@@ -2,8 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // Client-side preference: how long activity titles render on the calendar.
-//   'truncate' (default) — one line, cut off with "…" (unchanged behavior)
-//   'wrap'               — full title, wrapped onto as many lines as needed
+//   'truncate'           — one line, cut off with "…"
+//   'wrap' (default)     — full title, wrapped onto as many lines as needed
 //   'shrink'             — smaller font so more fits, wrapping if still long
 //
 // Applied as a `data-title-display` attribute on <html> (set pre-paint by the
@@ -21,17 +21,20 @@ const CHANGE_EVENT = "mission:title-display-changed";
 
 export type TitleDisplay = "truncate" | "wrap" | "shrink";
 
+/** Used when the viewer hasn't picked one (no stored value). */
+export const DEFAULT_TITLE_DISPLAY: TitleDisplay = "wrap";
+
 export function isTitleDisplay(v: unknown): v is TitleDisplay {
   return v === "truncate" || v === "wrap" || v === "shrink";
 }
 
 function readSnapshot(): TitleDisplay {
-  if (typeof window === "undefined") return "truncate";
+  if (typeof window === "undefined") return DEFAULT_TITLE_DISPLAY;
   try {
     const v = window.localStorage.getItem(TITLE_DISPLAY_KEY);
-    return isTitleDisplay(v) ? v : "truncate";
+    return isTitleDisplay(v) ? v : DEFAULT_TITLE_DISPLAY;
   } catch {
-    return "truncate";
+    return DEFAULT_TITLE_DISPLAY;
   }
 }
 
@@ -57,7 +60,7 @@ function subscribe(cb: () => void): () => void {
 }
 
 export function useTitleDisplay(): TitleDisplay {
-  return useSyncExternalStore(subscribe, readSnapshot, () => "truncate");
+  return useSyncExternalStore(subscribe, readSnapshot, () => DEFAULT_TITLE_DISPLAY);
 }
 
 export function setTitleDisplayClient(v: TitleDisplay) {

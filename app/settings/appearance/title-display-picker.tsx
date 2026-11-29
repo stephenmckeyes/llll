@@ -15,8 +15,8 @@ import {
 } from "@/lib/ui/title-display-client";
 
 const OPTIONS = [
-  ["truncate", "Cut off (…)"],
   ["wrap", "Wrap"],
+  ["truncate", "Cut off (…)"],
   ["shrink", "Smaller text"],
 ] as const;
 

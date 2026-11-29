@@ -149,8 +149,8 @@ export default async function AppearanceSettingsPage() {
         <h2 className="text-sm font-medium">Activity titles</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           How long activity names show on the calendar (Day list and
-          Week/Month banners): cut off with &ldquo;…&rdquo;, wrapped onto more
-          lines, or in smaller text so more of the name fits.
+          Week/Month banners): wrapped onto more lines (default), cut off with
+          &ldquo;…&rdquo;, or in smaller text so more of the name fits.
         </p>
         <TitleDisplayPicker />
       </div>

@@ -122,7 +122,7 @@ set-by-set entries). Out of scope for v1 of coach plans.
    server action) — fine for now.
 
 2. ✅ **Activity-title display setting** DONE. Settings → Appearance →
-   "Activity titles": Cut off (…) [default] / Wrap / Smaller text (smaller
+   "Activity titles": Wrap [default] / Cut off (…) / Smaller text (smaller
    font, still wraps if needed). localStorage (`mission-title-display`,
    `lib/ui/title-display-client.ts`), applied as `data-title-display` on <html>
    (pre-paint in the layout <head> script, re-asserted by ThemeApplier) and
