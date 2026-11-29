@@ -48,7 +48,16 @@ Edit / Cancel / see Attendees. STILL TODO:
   ✅ Viewer "Choose on map" DONE: next to "Use my location", a picker (place
   search + tap-the-map, shows the distance-filter radius) sets the point the
   list is searched/sorted from ("📍 Near <place>"); remembered in this
-  browser only (localStorage `mission.invitations.pickedPoint`).
+  browser only.
+  ✅ **Remembered location (consent-based)** DONE: a location is always a
+  one-off stamp the user shares (device once, or a map pick) — Mission NEVER
+  watches/re-reads the device in the background. On the first stamp a
+  "Remember this location?" prompt asks; if yes, the stamp is saved on this
+  device (lib/ui/saved-location-client, localStorage, never the server) and
+  re-used on later visits until changed. Settings → Location toggles
+  remembering + shows/forgets the saved spot. "Turn off" in Invitations also
+  forgets it. Cross-device sync would need a server column — deliberately not
+  done for privacy; revisit only if asked.
 - **Real skill levels.** Skill level is a self-declared label + filter; there's
   no per-user skill. Tie to Levels / guild tracks when those land so
   "Intermediate+" invitations can be audience-gated, not just filtered.

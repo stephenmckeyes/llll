@@ -39,6 +39,11 @@ const TILES: TileItem[] = [
     hint: "Light, dark, sleep mode.",
   },
   {
+    href: "/settings/location",
+    label: "Location",
+    hint: "Remember the location you last shared.",
+  },
+  {
     href: "/settings/notifications",
     label: "Notifications",
     hint: "Choose which notices you get.",

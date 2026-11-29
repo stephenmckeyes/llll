@@ -6,11 +6,13 @@
 // - List of every invitation the viewer can see (RLS + get_available_
 //   invitations), filtered client-side (search, source, community, skill,
 //   tag, date range, distance) and sorted (soonest / nearest / newest).
-// - "Use my location" asks the browser for coordinates (or "Choose on map"
-//   lets the viewer search/tap a spot) and re-queries so distance shows +
-//   Nearby-only invitations within range appear. The point is only sent with
-//   that query — never stored server-side (a chosen spot is remembered in
-//   this browser's localStorage only).
+// - "Use my location" takes ONE stamp of the device position (or "Choose on
+//   map" lets the viewer search/tap a spot) and re-queries so distance shows
+//   + Nearby-only invitations within range appear. The device is never
+//   watched or re-read automatically. With the viewer's consent (asked on
+//   their first stamp; Settings → Location), the stamp is remembered on this
+//   device and re-used on later visits until they change it — see
+//   lib/ui/saved-location-client. Never stored server-side.
 // - "+ New invitation" opens the shared ActivityFormFields plus the
 //   invitation-only fields (host, audience, location, radius, skill, spots).
 // - "Add to my calendar" copies it onto the viewer's calendar with their
@@ -63,12 +65,19 @@ import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
+import {
+  getRememberLocationPref,
+  getSavedLocation,
+  saveLocation,
+  clearSavedLocation,
+  setRememberLocationPref,
+  type LocationSource,
+  type SavedLocation,
+} from "@/lib/ui/saved-location-client";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import type { Reminder } from "@/lib/validators/reminder";
 
-const LOCATION_PREF_KEY = "mission.invitations.useLocation";
-const PICKED_POINT_KEY = "mission.invitations.pickedPoint";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
@@ -123,10 +132,12 @@ export function InvitationsTab({
   const [located, setLocated] = useState<Invitation[] | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  // Where the point came from: the device, or a spot chosen on the map.
-  const [locSource, setLocSource] = useState<"device" | "map" | null>(null);
-  const [pickedLabel, setPickedLabel] = useState<string | null>(null);
+  // The current stamp (device or map) and how to describe it on the button.
+  const [stamp, setStamp] = useState<SavedLocation | null>(null);
+  const [locText, setLocText] = useState("");
   const [picking, setPicking] = useState(false);
+  // First stamp ever: ask whether to remember it.
+  const [askRemember, setAskRemember] = useState<SavedLocation | null>(null);
   const [filters, setFilters] = useState<InvitationFilters>(() =>
     scope ? { ...DEFAULT_INVITATION_FILTERS, communityId: scope.communityId } : DEFAULT_INVITATION_FILTERS
   );
@@ -143,21 +154,24 @@ export function InvitationsTab({
   const [refetched, setRefetched] = useState<Invitation[] | null>(null);
   const invitations = located ?? refetched ?? initialInvitations;
 
-  async function applyPoint(c: Coords, source: "device" | "map", label?: string | null) {
+  function describe(p: SavedLocation, restored: boolean): string {
+    if (p.label) return `Near ${p.label.split(",")[0]}`;
+    if (p.source === "device") return restored ? "Near your saved location" : "Near you";
+    return "Near chosen spot";
+  }
+
+  async function applyPoint(p: SavedLocation, restored = false) {
     setLocError(null);
+    const c = { lat: p.lat, lng: p.lng };
     setCoords(c);
-    setLocSource(source);
-    setPickedLabel(source === "map" ? label ?? null : null);
+    setStamp(p);
+    setLocText(describe(p, restored));
     setPicking(false);
-    try {
-      if (source === "device") {
-        localStorage.setItem(LOCATION_PREF_KEY, "1");
-        localStorage.removeItem(PICKED_POINT_KEY);
-      } else {
-        localStorage.setItem(PICKED_POINT_KEY, JSON.stringify({ ...c, label: label ?? null }));
-        localStorage.removeItem(LOCATION_PREF_KEY);
-      }
-    } catch {}
+    if (!restored) {
+      const pref = getRememberLocationPref();
+      if (pref === "yes") saveLocation(p);
+      else if (pref === null) setAskRemember(p);
+    }
     setLocated(await getAvailableInvitations(c));
   }
 
@@ -165,48 +179,34 @@ export function InvitationsTab({
     setLocError(null);
     setLocating(true);
     try {
-      await applyPoint(await getBrowserCoords(), "device");
+      const c = await getBrowserCoords();
+      await applyPoint({ ...c, label: null, source: "device" });
     } catch (e) {
       setLocError((e as Error).message);
     } finally {
       setLocating(false);
     }
   }
+  // "Turn off" stops using a location here and forgets the saved stamp (so
+  // it doesn't come back next visit); the remember preference itself stays.
   function disableLocation() {
     setCoords(null);
-    setLocSource(null);
-    setPickedLabel(null);
+    setStamp(null);
+    setLocText("");
     setPicking(false);
     setLocated(null);
     setFilters((f) => ({ ...f, maxDistanceKm: null }));
     setRefetched(null);
     if (sort === "nearest") setSort("soonest");
-    try {
-      localStorage.removeItem(LOCATION_PREF_KEY);
-      localStorage.removeItem(PICKED_POINT_KEY);
-    } catch {}
+    clearSavedLocation();
   }
 
-  // Remembered opt-in: re-use the chosen spot, or re-locate, on mount.
+  // Re-use a remembered stamp on mount — never re-reads the device.
   useEffect(() => {
-    let want = false;
-    let picked: { lat: number; lng: number; label: string | null } | null = null;
-    try {
-      const raw = localStorage.getItem(PICKED_POINT_KEY);
-      if (raw) {
-        const v = JSON.parse(raw);
-        if (Number.isFinite(v?.lat) && Number.isFinite(v?.lng)) {
-          picked = { lat: v.lat, lng: v.lng, label: typeof v.label === "string" ? v.label : null };
-        }
-      }
-      want = localStorage.getItem(LOCATION_PREF_KEY) === "1";
-    } catch {}
-    if (!picked && !want) return;
+    const saved = getSavedLocation();
+    if (!saved) return;
     // Deferred so the state updates happen outside the effect body.
-    const t = setTimeout(() => {
-      if (picked) void applyPoint({ lat: picked.lat, lng: picked.lng }, "map", picked.label);
-      else void enableLocation();
-    }, 0);
+    const t = setTimeout(() => void applyPoint(saved, true), 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -346,10 +346,7 @@ export function InvitationsTab({
                 aria-expanded={picking}
                 title="Change location"
               >
-                📍{" "}
-                {locSource === "map"
-                  ? `Near ${pickedLabel ? pickedLabel.split(",")[0] : "chosen spot"}`
-                  : "Near you"}
+                📍 {locText}
               </button>
               <button type="button" onClick={disableLocation} className={smallBtn}>
                 Turn off
@@ -394,10 +391,20 @@ export function InvitationsTab({
         {picking && (
           <NearPointPicker
             initial={coords}
-            initialLabel={locSource === "map" ? pickedLabel : null}
+            initialLabel={stamp?.label ?? null}
             radiusKm={filters.maxDistanceKm}
-            onApply={(c, label) => void applyPoint(c, "map", label)}
+            onApply={(c, label, source) => void applyPoint({ ...c, label, source })}
             onCancel={() => setPicking(false)}
+          />
+        )}
+        {askRemember && (
+          <RememberLocationPrompt
+            point={askRemember}
+            onAnswer={(remember) => {
+              setRememberLocationPref(remember ? "yes" : "no");
+              if (remember) saveLocation(askRemember);
+              setAskRemember(null);
+            }}
           />
         )}
         {showFilters && (
@@ -468,6 +475,50 @@ export function InvitationsTab({
 
 // --- filters -----------------------------------------------------------------
 
+// Asked once, on the viewer's first location stamp: keep using it next time?
+function RememberLocationPrompt({
+  point,
+  onAnswer,
+}: {
+  point: SavedLocation;
+  onAnswer: (remember: boolean) => void;
+}) {
+  useBodyScrollLock();
+  const where = point.label
+    ? point.label.split(",").slice(0, 2).join(",")
+    : point.source === "device"
+      ? "your current location"
+      : "this spot";
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="remember-location-title"
+    >
+      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-white p-5 shadow-xl dark:bg-zinc-900">
+        <h2 id="remember-location-title" className="text-lg font-semibold">
+          Remember this location?
+        </h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Mission can keep using {where} to find invitations near you next time, until you
+          change it. It&rsquo;s saved on this device only, and Mission never tracks your
+          location in the background — it only uses spots you choose to share.
+        </p>
+        <p className="text-xs text-zinc-500">You can change this anytime in Settings → Location.</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => onAnswer(false)} className={smallBtn}>
+            Just this time
+          </button>
+          <button type="button" onClick={() => onAnswer(true)} className={primaryBtn}>
+            Remember it
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Viewer-side "near here" picker: search a place (on demand — Nominatim
 // forbids search-as-you-type) or tap the map, then search invitations near it.
 function NearPointPicker({
@@ -480,11 +531,12 @@ function NearPointPicker({
   initial: Coords | null;
   initialLabel: string | null;
   radiusKm: number | null;
-  onApply: (c: Coords, label: string | null) => void;
+  onApply: (c: Coords, label: string | null, source: LocationSource) => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<Coords | null>(initial);
   const [label, setLabel] = useState<string | null>(initialLabel);
+  const [source, setSource] = useState<LocationSource>("map");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -508,6 +560,7 @@ function NearPointPicker({
   function pick(r: GeocodeResult) {
     setDraft({ lat: r.lat, lng: r.lng });
     setLabel(r.label.slice(0, 200));
+    setSource("map");
     setResults(null);
   }
   async function locateDevice() {
@@ -516,6 +569,7 @@ function NearPointPicker({
     try {
       setDraft(await getBrowserCoords());
       setLabel(null);
+      setSource("device");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -570,6 +624,7 @@ function NearPointPicker({
         onPick={(p) => {
           setDraft(p);
           setLabel(null);
+          setSource("map");
         }}
       />
       {error && (
@@ -580,7 +635,7 @@ function NearPointPicker({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => draft && onApply(draft, label)}
+          onClick={() => draft && onApply(draft, label, source)}
           disabled={!draft}
           className={primaryBtn}
         >
