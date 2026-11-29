@@ -36,6 +36,27 @@ export const SKILL_LABEL: Record<SkillLevel, string> = {
   advanced: "Advanced",
 };
 
+/** Human label for who an invitation is posted to, e.g. "Friends · Run Club ·
+ *  Nearby (10 km)". Community names the viewer can't see collapse to
+ *  "Community". */
+export function audienceSummary(
+  inv: Pick<Invitation, "audiences" | "audienceCommunityNames" | "radiusKm">
+): string {
+  const parts: string[] = [];
+  for (const a of INVITATION_AUDIENCES) {
+    if (!inv.audiences.includes(a)) continue;
+    if (a === "community") {
+      if (inv.audienceCommunityNames.length > 0) parts.push(...inv.audienceCommunityNames);
+      else parts.push(AUDIENCE_LABEL.community);
+    } else if (a === "nearby" && inv.radiusKm) {
+      parts.push(`Nearby (${inv.radiusKm} km)`);
+    } else {
+      parts.push(AUDIENCE_LABEL[a]);
+    }
+  }
+  return parts.join(" · ") || AUDIENCE_LABEL.friends;
+}
+
 export function isAudience(v: unknown): v is InvitationAudience {
   return (INVITATION_AUDIENCES as readonly string[]).includes(String(v));
 }
@@ -60,9 +81,11 @@ export type Invitation = {
   locationName: string;
   latitude: number | null;
   longitude: number | null;
-  audience: InvitationAudience;
-  audienceCommunityId: string | null;
-  audienceCommunityName: string | null;
+  /** Every audience it's posted to (migration 0090) — visibility is the union. */
+  audiences: InvitationAudience[];
+  /** Targeted communities the viewer may know about (ids + names aligned). */
+  audienceCommunityIds: string[];
+  audienceCommunityNames: string[];
   radiusKm: number | null;
   skillLevel: SkillLevel;
   capacity: number | null;
@@ -102,9 +125,9 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     locationName: String(r.location_name ?? ""),
     latitude: num(r.latitude),
     longitude: num(r.longitude),
-    audience: isAudience(r.audience) ? r.audience : "friends",
-    audienceCommunityId: (r.audience_community_id as string | null) ?? null,
-    audienceCommunityName: (r.audience_community_name as string | null) ?? null,
+    audiences: ((r.audiences as unknown[] | null) ?? []).filter(isAudience),
+    audienceCommunityIds: (r.audience_community_ids as string[] | null) ?? [],
+    audienceCommunityNames: (r.audience_community_names as string[] | null) ?? [],
     radiusKm: num(r.radius_km),
     skillLevel: isSkillLevel(r.skill_level) ? r.skill_level : "all",
     capacity: num(r.capacity),
@@ -176,16 +199,16 @@ export function filterInvitations(
     }
     switch (f.source) {
       case "friends":
-        if (inv.audience !== "friends") return false;
+        if (!inv.audiences.includes("friends")) return false;
         break;
       case "communities":
-        if (inv.audience !== "community" && !inv.hostCommunityId) return false;
+        if (!inv.audiences.includes("community") && !inv.hostCommunityId) return false;
         break;
       case "nearby":
-        if (inv.audience !== "nearby") return false;
+        if (!inv.audiences.includes("nearby")) return false;
         break;
       case "public":
-        if (inv.audience !== "public") return false;
+        if (!inv.audiences.includes("public")) return false;
         break;
       case "going":
         if (!inv.iAmGoing) return false;
@@ -196,7 +219,7 @@ export function filterInvitations(
     }
     if (
       f.communityId &&
-      inv.audienceCommunityId !== f.communityId &&
+      !inv.audienceCommunityIds.includes(f.communityId) &&
       inv.hostCommunityId !== f.communityId
     )
       return false;

@@ -59,9 +59,9 @@ Edit / Cancel / see Attendees. STILL TODO:
   don't fan out. Joining clears your 'new' notice and tells the host
   ('joined'); leaving tells the host ('left'); a join→leave (or leave→rejoin)
   before the host looks cancels out. /notifications → "Invitations" (View /
-  Dismiss / Dismiss all), counted in the nav badge. STILL TODO (optional):
-  notify a newly added audience when the host CHANGES the audience on edit
-  (fan-out is insert-only), and a per-user mute for new-invitation notices.
+  Dismiss / Dismiss all), counted in the nav badge. ✅ Editing to ADD an
+  audience notifies just the newly reached people (0090). STILL TODO
+  (optional): a per-user mute for new-invitation notices.
 - ✅ **Surface inside a community** DONE (migration 0089): an "invitations"
   member tab (page_layout key; in DEFAULT_PAGE_LAYOUT after Calendar, so
   default-layout communities get it; custom layouts add it in Settings → Page
@@ -71,7 +71,21 @@ Edit / Cancel / see Attendees. STILL TODO:
   defaults to hosting as the community (if the viewer can_add_activities) else
   posting to its members. The community tab strip now fits 5 tabs (incl.
   Settings) at phone width.
-- **Multiple audiences** (e.g. friends + a community at once).
+- ✅ **Multiple audiences** DONE (migration 0090): `invitations.audiences
+  text[]` + `audience_community_ids uuid[]` (backfilled); the legacy
+  `audience`/`audience_community_id` are derived by a BEFORE trigger (primary
+  = broadest audience, first community). Visibility = union of audiences via
+  `_invitation_audience_grants` (SELECT policy, can_view_invitation,
+  get_available_invitations); the Nearby distance gate only applies when no
+  other audience already grants the viewer. Every targeted community must be
+  one the poster belongs to (community hosts: only their own). The listing
+  only returns names of targeted communities the viewer is in / that are public
+  (no leaking private group names to a friends-audience viewer). Form: toggle
+  chips (Friends / Community / Nearby / Anyone — Anyone is exclusive) + a
+  multi-pick community chip row; cards show "Friends · Run Club · Nearby (10 km)".
+  Fan-out (0088) unions all audiences via `_invitation_fanout`. Tested in a
+  rolled-back transaction (visibility, nearby gate, RLS, constraint, fan-out +
+  added-audience notices) and the form in the browser (not posted).
 
 ## Structured-input activities (asked for)
 

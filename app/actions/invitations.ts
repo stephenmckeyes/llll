@@ -132,26 +132,38 @@ function parseInvitationForm(
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180;
 
-  const audienceRaw = String(formData.get("audience") ?? "friends");
-  if (!isAudience(audienceRaw)) return { error: "Pick who to invite." };
-  const audience = audienceRaw;
+  // Several audiences may be picked (migration 0090); "Anyone" already
+  // includes everyone, so it stands alone.
+  let audiences = Array.from(
+    new Set(formData.getAll("audiences").map(String).filter(isAudience))
+  );
+  if (audiences.includes("public")) audiences = ["public"];
+  if (audiences.length === 0) return { error: "Pick who to invite." };
 
   const hostCommunityId =
     String(formData.get("hostCommunityId") ?? "").trim() || null;
-  let audienceCommunityId =
-    String(formData.get("audienceCommunityId") ?? "").trim() || null;
-  if (audience === "community") {
-    if (hostCommunityId) audienceCommunityId = hostCommunityId;
-    if (!audienceCommunityId) return { error: "Pick which community to invite." };
-  } else {
-    audienceCommunityId = null;
+  let audienceCommunityIds: string[] = [];
+  if (audiences.includes("community")) {
+    audienceCommunityIds = hostCommunityId
+      ? [hostCommunityId]
+      : Array.from(
+          new Set(
+            formData
+              .getAll("audienceCommunityIds")
+              .map((v) => String(v).trim())
+              .filter(Boolean)
+          )
+        );
+    if (audienceCommunityIds.length === 0) {
+      return { error: "Pick at least one community to invite." };
+    }
   }
-  if (hostCommunityId && audience === "friends") {
+  if (hostCommunityId && audiences.includes("friends")) {
     return { error: "A community invitation can't target friends — pick Community, Nearby, or Anyone." };
   }
 
   let radiusKm: number | null = null;
-  if (audience === "nearby") {
+  if (audiences.includes("nearby")) {
     if (!hasCoords) {
       return { error: "Nearby invitations need coordinates — tap “Use my current location”." };
     }
@@ -188,8 +200,8 @@ function parseInvitationForm(
       location_name: locationName,
       latitude: hasCoords ? lat : null,
       longitude: hasCoords ? lng : null,
-      audience,
-      audience_community_id: audienceCommunityId,
+      audiences,
+      audience_community_ids: audienceCommunityIds,
       radius_km: radiusKm,
       skill_level: skillLevel,
       capacity,

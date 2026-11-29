@@ -41,6 +41,7 @@ import { RemindersField } from "@/app/_components/reminders-field";
 import { Segmented } from "@/app/_components/segmented";
 import { TagChip } from "@/app/_components/tag-chip";
 import {
+  audienceSummary,
   AUDIENCE_LABEL,
   DEFAULT_INVITATION_FILTERS,
   SKILL_LABEL,
@@ -234,8 +235,8 @@ export function InvitationsTab({
   const createDefaults: InvitationFormDefaults | undefined = scope
     ? {
         hostCommunityId: scopeCanHost ? scope.communityId : "",
-        audience: "community",
-        audienceCommunityId: scope.communityId,
+        audiences: ["community"],
+        audienceCommunityIds: [scope.communityId],
       }
     : undefined;
 
@@ -559,12 +560,7 @@ function InvitationCard({
     .map((t, i) => formatTimeRange(t, inv.scheduledEndTimes[i], timeFormat))
     .join(", ");
   const host = inv.hostCommunityName ?? inv.hostName ?? "Someone";
-  const audience =
-    inv.audience === "community"
-      ? inv.audienceCommunityName ?? AUDIENCE_LABEL.community
-      : inv.audience === "nearby" && inv.radiusKm
-        ? `Nearby (${inv.radiusKm} km)`
-        : AUDIENCE_LABEL[inv.audience];
+  const audience = audienceSummary(inv);
 
   function run(fn: () => Promise<{ error: string } | { ok: true }>) {
     setError(null);
@@ -756,8 +752,8 @@ function AddToCalendarModal({
 /** Pre-selected host/audience for a NEW invitation (ignored when editing). */
 type InvitationFormDefaults = {
   hostCommunityId: string;
-  audience: InvitationAudience;
-  audienceCommunityId: string;
+  audiences: InvitationAudience[];
+  audienceCommunityIds: string[];
 };
 
 function InvitationFormModal({
@@ -790,11 +786,11 @@ function InvitationFormModal({
   const [hostCommunityId, setHostCommunityId] = useState<string>(
     existing?.hostCommunityId ?? defaults?.hostCommunityId ?? ""
   );
-  const [audience, setAudience] = useState<InvitationAudience>(
-    existing?.audience ?? defaults?.audience ?? "friends"
+  const [audiences, setAudiences] = useState<InvitationAudience[]>(
+    existing?.audiences ?? defaults?.audiences ?? ["friends"]
   );
-  const [audienceCommunityId, setAudienceCommunityId] = useState<string>(
-    existing?.audienceCommunityId ?? defaults?.audienceCommunityId ?? communities[0]?.id ?? ""
+  const [communityIds, setCommunityIds] = useState<string[]>(
+    existing?.audienceCommunityIds ?? defaults?.audienceCommunityIds ?? []
   );
   const [skill, setSkill] = useState<SkillLevel>(existing?.skillLevel ?? "all");
   const [coords, setCoords] = useState<Coords | null>(
@@ -822,9 +818,31 @@ function InvitationFormModal({
     if (v === "community") return Boolean(hostCommunityId) || communities.length > 0;
     return true;
   });
-  const effectiveAudience = audienceOptions.some(([v]) => v === audience)
-    ? audience
-    : audienceOptions[0][0];
+  // Several audiences can be combined; "Anyone" already covers everyone, so it
+  // stands alone (picking it clears the others and vice versa).
+  const availableAudiences = audiences.filter((a) =>
+    audienceOptions.some(([v]) => v === a)
+  );
+  const effectiveAudiences: InvitationAudience[] =
+    availableAudiences.length > 0 ? availableAudiences : [audienceOptions[0][0]];
+  const hasAudience = (a: InvitationAudience) => effectiveAudiences.includes(a);
+
+  function toggleAudience(a: InvitationAudience) {
+    if (a === "public") {
+      setAudiences(["public"]);
+      return;
+    }
+    const without = effectiveAudiences.filter((x) => x !== "public");
+    const next = without.includes(a) ? without.filter((x) => x !== a) : [...without, a];
+    if (next.length === 0) return; // keep at least one
+    setAudiences(next);
+    if (a === "community" && next.includes("community") && communityIds.length === 0 && communities[0]) {
+      setCommunityIds([communities[0].id]);
+    }
+  }
+  function toggleCommunity(id: string) {
+    setCommunityIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
 
   async function locate() {
     setLocError(null);
@@ -875,12 +893,13 @@ function InvitationFormModal({
         </h2>
 
         <input type="hidden" name="hostCommunityId" value={hostCommunityId} />
-        <input type="hidden" name="audience" value={effectiveAudience} />
-        <input
-          type="hidden"
-          name="audienceCommunityId"
-          value={effectiveAudience === "community" ? hostCommunityId || audienceCommunityId : ""}
-        />
+        {effectiveAudiences.map((a) => (
+          <input key={a} type="hidden" name="audiences" value={a} />
+        ))}
+        {hasAudience("community") &&
+          (hostCommunityId ? [hostCommunityId] : communityIds).map((id) => (
+            <input key={id} type="hidden" name="audienceCommunityIds" value={id} />
+          ))}
         <input type="hidden" name="skillLevel" value={skill} />
         <input type="hidden" name="latitude" value={coords ? String(coords.lat) : ""} />
         <input type="hidden" name="longitude" value={coords ? String(coords.lng) : ""} />
@@ -955,26 +974,51 @@ function InvitationFormModal({
           </p>
         )}
 
-        <Segmented
-          options={audienceOptions}
-          value={effectiveAudience}
-          onChange={(v) => setAudience(v as InvitationAudience)}
-        />
-        {effectiveAudience === "community" && !hostCommunityId && (
-          <select
-            value={audienceCommunityId}
-            onChange={(e) => setAudienceCommunityId(e.target.value)}
-            className={inputCls}
-            aria-label="Community to invite"
-          >
-            {communities.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Who to invite">
+          {audienceOptions.map(([v, label]) => {
+            const on = hasAudience(v);
+            return (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleAudience(v)}
+                className={`touch-manipulation rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  on
+                    ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                    : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                }`}
+              >
+                {on && v !== "public" ? "✓ " : ""}
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {hasAudience("community") && !hostCommunityId && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Communities to invite">
+            {communities.map((c) => {
+              const on = communityIds.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleCommunity(c.id)}
+                  className={`touch-manipulation rounded-full border px-3 py-1 text-xs transition-colors ${
+                    on
+                      ? "border-zinc-900 bg-zinc-100 font-medium text-zinc-900 dark:border-zinc-50 dark:bg-zinc-800 dark:text-zinc-50"
+                      : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  {on ? "✓ " : ""}
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
         )}
-        {effectiveAudience === "nearby" && (
+        {hasAudience("nearby") && (
           <label className="flex items-center gap-2 text-sm">
             Within
             <input
