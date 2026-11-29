@@ -21,6 +21,7 @@
     "@vercel/speed-insights": "^2.0.0",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.45.2",
+    "leaflet": "^1.9.4",
     "next": "16.2.6",
     "postgres": "^3.4.9",
     "react": "19.2.4",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/leaflet": "^1.9.12",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

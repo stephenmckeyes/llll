@@ -37,6 +37,8 @@ import {
   ActivityFormFields,
   type ActivityFormInitial,
 } from "@/app/_components/activity-form-fields";
+import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
+import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { RemindersField } from "@/app/_components/reminders-field";
 import { Segmented } from "@/app/_components/segmented";
 import { TagChip } from "@/app/_components/tag-chip";
@@ -58,6 +60,7 @@ import {
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { mapsLink } from "@/lib/ui/maps-link";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import type { Reminder } from "@/lib/validators/reminder";
@@ -554,6 +557,11 @@ function InvitationCard({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Array<{ userId: string; name: string }> | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  const point =
+    inv.latitude !== null && inv.longitude !== null
+      ? { lat: inv.latitude, lng: inv.longitude }
+      : null;
   const full = inv.capacity !== null && inv.attendeeCount >= inv.capacity;
 
   const times = inv.scheduledTimes
@@ -596,8 +604,31 @@ function InvitationCard({
         <p>
           📍 {inv.locationName}
           {inv.distanceKm !== null ? ` · ${formatDistance(inv.distanceKm)} away` : ""}
+          {point && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setShowMap((s) => !s)}
+                aria-expanded={showMap}
+                className="underline-offset-2 hover:underline"
+              >
+                {showMap ? "Hide map" : "Map"}
+              </button>
+              {" · "}
+              <a
+                href={mapsLink(point)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-2 hover:underline"
+              >
+                Open in Maps
+              </a>
+            </>
+          )}
         </p>
       </div>
+      {point && showMap && <LocationMapLazy point={point} height={160} />}
 
       {inv.notes && (
         <p className="whitespace-pre-wrap text-xs text-zinc-600 dark:text-zinc-400">
@@ -803,6 +834,32 @@ function InvitationFormModal({
   );
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [locationText, setLocationText] = useState(existing?.locationName ?? "");
+  const [results, setResults] = useState<GeocodeResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  // Look up the typed place (on demand only — Nominatim forbids
+  // search-as-you-type) and offer the matches to pin.
+  async function findPlace() {
+    setLocError(null);
+    setResults(null);
+    setSearching(true);
+    try {
+      const res = await geocodeAddress(locationText);
+      if ("error" in res) setLocError(res.error);
+      else if (res.results.length === 0) setLocError("No matches — try adding a city or street.");
+      else if (res.results.length === 1) pickResult(res.results[0]);
+      else setResults(res.results);
+    } finally {
+      setSearching(false);
+    }
+  }
+  function pickResult(r: GeocodeResult) {
+    setCoords({ lat: r.lat, lng: r.lng });
+    setResults(null);
+    // Keep what the host typed; only fill the name in when it was blank.
+    if (!locationText.trim()) setLocationText(r.label.slice(0, 200));
+  }
 
   // A community-hosted invitation can't target "friends"; a person can only
   // target "community" if they belong to one.
@@ -934,16 +991,53 @@ function InvitationFormModal({
 
         <label className="block">
           <span className="text-sm font-medium">Location</span>
-          <input
-            type="text"
-            name="locationName"
-            required
-            maxLength={200}
-            defaultValue={existing?.locationName ?? ""}
-            placeholder="e.g. Riverside Park, north entrance"
-            className={inputCls}
-          />
+          <div className="flex gap-2">
+            <input
+              type="text"
+              name="locationName"
+              required
+              maxLength={200}
+              value={locationText}
+              onChange={(e) => setLocationText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void findPlace();
+                }
+              }}
+              placeholder="e.g. Riverside Park, north entrance"
+              className={inputCls}
+            />
+            <button
+              type="button"
+              onClick={() => void findPlace()}
+              disabled={searching || locationText.trim().length < 3}
+              className={`${smallBtn} mt-1 shrink-0 self-start`}
+            >
+              {searching ? "Finding…" : "Find"}
+            </button>
+          </div>
         </label>
+        {results && (
+          <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
+            {results.map((r, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => pickResult(r)}
+                  className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                >
+                  {r.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <LocationMapLazy
+          point={coords}
+          radiusKm={hasAudience("nearby") ? Number(radiusKm) || null : null}
+          onPick={(p) => setCoords(p)}
+        />
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"

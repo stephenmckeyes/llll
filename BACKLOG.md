@@ -34,10 +34,19 @@ distance; sort soonest/nearest/newest) and "+ Add to my calendar" copies it as
 a personal activity with their own reminders + RSVPs (`invitation_attendees`,
 capacity enforced in `join_invitation`). Leave archives the copy. Hosts can
 Edit / Cancel / see Attendees. STILL TODO:
-- **Geocode typed addresses / map pin.** Coordinates currently come only from
-  "Use my current location" (browser geolocation), so you can't pin a place
-  you aren't standing at. Add geocoding (Mapbox / Google / Nominatim — needs a
-  key + ToS check) or a map picker.
+- ✅ **Geocode typed addresses / map pin** DONE — OpenStreetMap, no key.
+  `geocodeAddress` (app/actions/geocode.ts) proxies Nominatim server-side on
+  "Find"/Enter only (its policy forbids search-as-you-type), with an in-memory
+  cache, ≥1.1s spacing per instance, a generic User-Agent, and only the typed
+  text sent; `NOMINATIM_URL` env can point at a self-hosted instance.
+  `LocationMap` (Leaflet 1.9.4 + OSM raster tiles, loaded client-only via
+  `LocationMapLazy`) shows the pin + Nearby radius circle; in the form, tap
+  the map to move the pin. Cards get "Map" (inline map) + "Open in Maps"
+  (Google universal link → Maps app on phones). FOLLOW-UPS: OSM's public tile
+  + Nominatim servers are for light use — if traffic grows, move to a paid or
+  self-hosted provider (Mapbox/MapTiler/Stadia; swap TILE_URL + geocode.ts).
+  Viewer side could also pick a "near here" point on the map instead of only
+  browser location.
 - **Real skill levels.** Skill level is a self-declared label + filter; there's
   no per-user skill. Tie to Levels / guild tracks when those land so
   "Intermediate+" invitations can be audience-gated, not just filtered.
