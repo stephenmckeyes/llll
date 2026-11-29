@@ -6,9 +6,11 @@
 // - List of every invitation the viewer can see (RLS + get_available_
 //   invitations), filtered client-side (search, source, community, skill,
 //   tag, date range, distance) and sorted (soonest / nearest / newest).
-// - "Use my location" asks the browser for coordinates and re-queries so
-//   distance shows + Nearby-only invitations within range appear. The
-//   coordinates are only sent with that query — never stored.
+// - "Use my location" asks the browser for coordinates (or "Choose on map"
+//   lets the viewer search/tap a spot) and re-queries so distance shows +
+//   Nearby-only invitations within range appear. The point is only sent with
+//   that query — never stored server-side (a chosen spot is remembered in
+//   this browser's localStorage only).
 // - "+ New invitation" opens the shared ActivityFormFields plus the
 //   invitation-only fields (host, audience, location, radius, skill, spots).
 // - "Add to my calendar" copies it onto the viewer's calendar with their
@@ -66,6 +68,7 @@ import { useTimeFormat } from "@/lib/ui/format-time-client";
 import type { Reminder } from "@/lib/validators/reminder";
 
 const LOCATION_PREF_KEY = "mission.invitations.useLocation";
+const PICKED_POINT_KEY = "mission.invitations.pickedPoint";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
@@ -120,6 +123,10 @@ export function InvitationsTab({
   const [located, setLocated] = useState<Invitation[] | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  // Where the point came from: the device, or a spot chosen on the map.
+  const [locSource, setLocSource] = useState<"device" | "map" | null>(null);
+  const [pickedLabel, setPickedLabel] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const [filters, setFilters] = useState<InvitationFilters>(() =>
     scope ? { ...DEFAULT_INVITATION_FILTERS, communityId: scope.communityId } : DEFAULT_INVITATION_FILTERS
   );
@@ -136,16 +143,29 @@ export function InvitationsTab({
   const [refetched, setRefetched] = useState<Invitation[] | null>(null);
   const invitations = located ?? refetched ?? initialInvitations;
 
+  async function applyPoint(c: Coords, source: "device" | "map", label?: string | null) {
+    setLocError(null);
+    setCoords(c);
+    setLocSource(source);
+    setPickedLabel(source === "map" ? label ?? null : null);
+    setPicking(false);
+    try {
+      if (source === "device") {
+        localStorage.setItem(LOCATION_PREF_KEY, "1");
+        localStorage.removeItem(PICKED_POINT_KEY);
+      } else {
+        localStorage.setItem(PICKED_POINT_KEY, JSON.stringify({ ...c, label: label ?? null }));
+        localStorage.removeItem(LOCATION_PREF_KEY);
+      }
+    } catch {}
+    setLocated(await getAvailableInvitations(c));
+  }
+
   async function enableLocation() {
     setLocError(null);
     setLocating(true);
     try {
-      const c = await getBrowserCoords();
-      setCoords(c);
-      setLocated(await getAvailableInvitations(c));
-      try {
-        localStorage.setItem(LOCATION_PREF_KEY, "1");
-      } catch {}
+      await applyPoint(await getBrowserCoords(), "device");
     } catch (e) {
       setLocError((e as Error).message);
     } finally {
@@ -154,25 +174,41 @@ export function InvitationsTab({
   }
   function disableLocation() {
     setCoords(null);
+    setLocSource(null);
+    setPickedLabel(null);
+    setPicking(false);
     setLocated(null);
     setFilters((f) => ({ ...f, maxDistanceKm: null }));
     setRefetched(null);
     if (sort === "nearest") setSort("soonest");
     try {
       localStorage.removeItem(LOCATION_PREF_KEY);
+      localStorage.removeItem(PICKED_POINT_KEY);
     } catch {}
   }
 
-  // Remembered opt-in: re-locate on mount.
+  // Remembered opt-in: re-use the chosen spot, or re-locate, on mount.
   useEffect(() => {
     let want = false;
+    let picked: { lat: number; lng: number; label: string | null } | null = null;
     try {
+      const raw = localStorage.getItem(PICKED_POINT_KEY);
+      if (raw) {
+        const v = JSON.parse(raw);
+        if (Number.isFinite(v?.lat) && Number.isFinite(v?.lng)) {
+          picked = { lat: v.lat, lng: v.lng, label: typeof v.label === "string" ? v.label : null };
+        }
+      }
       want = localStorage.getItem(LOCATION_PREF_KEY) === "1";
     } catch {}
-    if (!want) return;
-    // Deferred so the re-locate's state updates happen outside the effect body.
-    const t = setTimeout(() => void enableLocation(), 0);
+    if (!picked && !want) return;
+    // Deferred so the state updates happen outside the effect body.
+    const t = setTimeout(() => {
+      if (picked) void applyPoint({ lat: picked.lat, lng: picked.lng }, "map", picked.label);
+      else void enableLocation();
+    }, 0);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // After a mutation: refresh the server list, and the located copy if on.
@@ -302,18 +338,42 @@ export function InvitationsTab({
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
           </button>
           {coords ? (
-            <button type="button" onClick={disableLocation} className={smallBtn}>
-              📍 Location on · turn off
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setPicking((p) => !p)}
+                className={`${smallBtn} max-w-[14rem] truncate`}
+                aria-expanded={picking}
+                title="Change location"
+              >
+                📍{" "}
+                {locSource === "map"
+                  ? `Near ${pickedLabel ? pickedLabel.split(",")[0] : "chosen spot"}`
+                  : "Near you"}
+              </button>
+              <button type="button" onClick={disableLocation} className={smallBtn}>
+                Turn off
+              </button>
+            </>
           ) : (
-            <button
-              type="button"
-              onClick={() => void enableLocation()}
-              disabled={locating}
-              className={smallBtn}
-            >
-              {locating ? "Locating…" : "📍 Use my location"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => void enableLocation()}
+                disabled={locating}
+                className={smallBtn}
+              >
+                {locating ? "Locating…" : "📍 Use my location"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPicking((p) => !p)}
+                className={smallBtn}
+                aria-expanded={picking}
+              >
+                🗺 Choose on map
+              </button>
+            </>
           )}
           <select
             value={sort}
@@ -330,6 +390,15 @@ export function InvitationsTab({
           <p role="alert" className="text-xs text-red-600 dark:text-red-400">
             {locError}
           </p>
+        )}
+        {picking && (
+          <NearPointPicker
+            initial={coords}
+            initialLabel={locSource === "map" ? pickedLabel : null}
+            radiusKm={filters.maxDistanceKm}
+            onApply={(c, label) => void applyPoint(c, "map", label)}
+            onCancel={() => setPicking(false)}
+          />
         )}
         {showFilters && (
           <FiltersPanel
@@ -398,6 +467,144 @@ export function InvitationsTab({
 }
 
 // --- filters -----------------------------------------------------------------
+
+// Viewer-side "near here" picker: search a place (on demand — Nominatim
+// forbids search-as-you-type) or tap the map, then search invitations near it.
+function NearPointPicker({
+  initial,
+  initialLabel,
+  radiusKm,
+  onApply,
+  onCancel,
+}: {
+  initial: Coords | null;
+  initialLabel: string | null;
+  radiusKm: number | null;
+  onApply: (c: Coords, label: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState<Coords | null>(initial);
+  const [label, setLabel] = useState<string | null>(initialLabel);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GeocodeResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function find() {
+    setError(null);
+    setResults(null);
+    setSearching(true);
+    try {
+      const res = await geocodeAddress(query);
+      if ("error" in res) setError(res.error);
+      else if (res.results.length === 0) setError("No matches — try adding a city or street.");
+      else if (res.results.length === 1) pick(res.results[0]);
+      else setResults(res.results);
+    } finally {
+      setSearching(false);
+    }
+  }
+  function pick(r: GeocodeResult) {
+    setDraft({ lat: r.lat, lng: r.lng });
+    setLabel(r.label.slice(0, 200));
+    setResults(null);
+  }
+  async function locateDevice() {
+    setError(null);
+    setLocating(true);
+    try {
+      setDraft(await getBrowserCoords());
+      setLabel(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+      <div className="flex gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (query.trim().length >= 3) void find();
+            }
+          }}
+          placeholder="Search a place, or tap the map"
+          className={inputCls}
+          aria-label="Search a place"
+        />
+        <button
+          type="button"
+          onClick={() => void find()}
+          disabled={searching || query.trim().length < 3}
+          className={`${smallBtn} mt-1 shrink-0 self-start`}
+        >
+          {searching ? "Finding…" : "Find"}
+        </button>
+      </div>
+      {results && (
+        <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
+          {results.map((r, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => pick(r)}
+                className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              >
+                {r.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LocationMapLazy
+        point={draft}
+        radiusKm={radiusKm}
+        onPick={(p) => {
+          setDraft(p);
+          setLabel(null);
+        }}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => draft && onApply(draft, label)}
+          disabled={!draft}
+          className={primaryBtn}
+        >
+          Search near here
+        </button>
+        <button
+          type="button"
+          onClick={() => void locateDevice()}
+          disabled={locating}
+          className={smallBtn}
+        >
+          {locating ? "Locating…" : "📍 My location"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="ml-auto text-xs text-zinc-500 underline-offset-2 hover:underline"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function FiltersPanel({
   filters,
@@ -496,7 +703,7 @@ function FiltersPanel({
           }
           className={selCls}
         >
-          <option value="">{hasLocation ? "Any distance" : "Turn on location to filter by distance"}</option>
+          <option value="">{hasLocation ? "Any distance" : "Set a location to filter by distance"}</option>
           {[2, 5, 10, 25, 50, 100, 250].map((km) => (
             <option key={km} value={km}>
               Within {km} km

@@ -39,6 +39,11 @@ const TILES: TileItem[] = [
     hint: "Light, dark, sleep mode.",
   },
   {
+    href: "/settings/notifications",
+    label: "Notifications",
+    hint: "Choose which notices you get.",
+  },
+  {
     href: "/settings/tags",
     label: "Tags",
     hint: "Rename or delete tags across every activity that uses them.",

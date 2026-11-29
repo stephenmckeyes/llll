@@ -763,3 +763,38 @@ export async function getMyInvitationTagMap(): Promise<TagMap> {
   const { data } = await supabase.from("tags").select("id, name, color").is("archived_at", null);
   return buildTagMap((data ?? []) as Array<{ id: string; name: string; color: string }>);
 }
+
+// ---------------------------------------------------------------------------
+// Per-user mute for "new invitation" notices (migration 0091). Read in its own
+// tolerant query so a missing column reads as the default (on).
+// ---------------------------------------------------------------------------
+
+export async function getNewInvitationNoticesEnabled(): Promise<boolean> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("notify_new_invitations")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error || !data) return true;
+  return (data as { notify_new_invitations?: boolean }).notify_new_invitations !== false;
+}
+
+export async function setNewInvitationNoticesEnabled(on: boolean): Promise<Result> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase
+    .from("profiles")
+    .update({ notify_new_invitations: Boolean(on) })
+    .eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/settings/notifications");
+  return { ok: true };
+}

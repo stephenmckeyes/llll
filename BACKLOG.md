@@ -45,8 +45,10 @@ Edit / Cancel / see Attendees. STILL TODO:
   (Google universal link → Maps app on phones). FOLLOW-UPS: OSM's public tile
   + Nominatim servers are for light use — if traffic grows, move to a paid or
   self-hosted provider (Mapbox/MapTiler/Stadia; swap TILE_URL + geocode.ts).
-  Viewer side could also pick a "near here" point on the map instead of only
-  browser location.
+  ✅ Viewer "Choose on map" DONE: next to "Use my location", a picker (place
+  search + tap-the-map, shows the distance-filter radius) sets the point the
+  list is searched/sorted from ("📍 Near <place>"); remembered in this
+  browser only (localStorage `mission.invitations.pickedPoint`).
 - **Real skill levels.** Skill level is a self-declared label + filter; there's
   no per-user skill. Tie to Levels / guild tracks when those land so
   "Intermediate+" invitations can be audience-gated, not just filtered.
@@ -69,8 +71,10 @@ Edit / Cancel / see Attendees. STILL TODO:
   ('joined'); leaving tells the host ('left'); a join→leave (or leave→rejoin)
   before the host looks cancels out. /notifications → "Invitations" (View /
   Dismiss / Dismiss all), counted in the nav badge. ✅ Editing to ADD an
-  audience notifies just the newly reached people (0090). STILL TODO
-  (optional): a per-user mute for new-invitation notices.
+  audience notifies just the newly reached people (0090). ✅ Per-user
+  mute DONE (0091): Settings → Notifications → "New invitations" (Notify me /
+  Don't notify me) → `profiles.notify_new_invitations`, honored by
+  `_invitation_fanout`; joined/left + change notices unaffected.
 - ✅ **Surface inside a community** DONE (migration 0089): an "invitations"
   member tab (page_layout key; in DEFAULT_PAGE_LAYOUT after Calendar, so
   default-layout communities get it; custom layouts add it in Settings → Page
