@@ -29,6 +29,7 @@ import {
   type InvitationCommunity,
 } from "@/lib/domain/invitations";
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
+import { buildTagMap, type TagMap } from "@/lib/domain/tags";
 import { generateInstances } from "@/lib/domain/rhythms";
 import { remindersSchema, type Reminder } from "@/lib/validators/reminder";
 import type { Rhythm } from "@/lib/validators/rhythm";
@@ -741,4 +742,12 @@ export async function dismissInvitationActivityNotices(noticeId?: string): Promi
   if (error) return { error: error.message };
   revalidatePath("/notifications");
   return { ok: true };
+}
+
+/** The viewer's tag colors, for invitation cards rendered outside the
+ *  Invitations page (e.g. a community page's Invitations tab). */
+export async function getMyInvitationTagMap(): Promise<TagMap> {
+  const { supabase } = await authed();
+  const { data } = await supabase.from("tags").select("id, name, color").is("archived_at", null);
+  return buildTagMap((data ?? []) as Array<{ id: string; name: string; color: string }>);
 }

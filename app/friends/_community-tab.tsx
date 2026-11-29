@@ -80,6 +80,7 @@ import {
   CommunityHomeWidgets,
 } from "./_community-home";
 import { InviteCombobox } from "./_invite-combobox";
+import { CommunityInvitations } from "./invitations/community-invitations";
 
 // Per-type copy — kept here so every page passes the same props and
 // deltas are one edit.
@@ -583,6 +584,7 @@ type CommunityView =
   | "calendar"
   | "total"
   | "streaks"
+  | "invitations"
   | "chat"
   | "settings";
 
@@ -606,6 +608,7 @@ function CommunityBody({
     calendar: "Calendar",
     total: "Total View",
     streaks: "Streaks",
+    invitations: "Invitations",
     chat: "Chat",
   };
   const tabs = [
@@ -621,13 +624,13 @@ function CommunityBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <nav className="flex shrink-0 gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800">
+      <nav className="flex shrink-0 gap-0.5 overflow-x-auto rounded-md border border-zinc-200 p-0.5 sm:gap-1 dark:border-zinc-800">
         {tabs.map(({ v, label }) => (
           <button
             key={v}
             type="button"
             onClick={() => setView(v)}
-            className={`flex flex-1 items-center justify-center rounded px-3 py-1 text-center text-sm font-medium transition-colors ${
+            className={`flex flex-auto items-center justify-center whitespace-nowrap rounded px-1.5 py-1 text-center text-[13px] font-medium transition-colors sm:flex-1 sm:px-3 sm:text-sm ${
               active === v
                 ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
                 : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
@@ -660,6 +663,13 @@ function CommunityBody({
             Loading&hellip;
           </p>
         ))}
+      {active === "invitations" && (
+        <CommunityInvitations
+          viewerId={detail.myUserId}
+          communityId={detail.id}
+          communityName={detail.name}
+        />
+      )}
       {active === "chat" &&
         (detail.chatEnabled ? (
           <CommunityChat
@@ -829,6 +839,7 @@ const PAGE_TAB_LABEL: Record<CommunityMemberTab, string> = {
   calendar: "Calendar",
   total: "Total View",
   streaks: "Streaks",
+  invitations: "Invitations",
   chat: "Chat",
 };
 

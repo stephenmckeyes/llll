@@ -94,23 +94,31 @@ function getBrowserCoords(): Promise<Coords> {
   });
 }
 
+/** Scope the tab to one community (its page's Invitations tab): only
+ *  invitations hosted by or posted to it, and new ones default to it. */
+export type InvitationScope = { communityId: string; communityName: string };
+
 export function InvitationsTab({
   viewerId,
   initialInvitations,
   communities,
   tagMap,
+  scope,
 }: {
   viewerId: string;
   initialInvitations: Invitation[];
   communities: InvitationCommunity[];
   tagMap: TagMap;
+  scope?: InvitationScope;
 }) {
   const router = useRouter();
   const [coords, setCoords] = useState<Coords | null>(null);
   const [located, setLocated] = useState<Invitation[] | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const [filters, setFilters] = useState<InvitationFilters>(DEFAULT_INVITATION_FILTERS);
+  const [filters, setFilters] = useState<InvitationFilters>(() =>
+    scope ? { ...DEFAULT_INVITATION_FILTERS, communityId: scope.communityId } : DEFAULT_INVITATION_FILTERS
+  );
   const [sort, setSort] = useState<SortKey>("soonest");
   const [showFilters, setShowFilters] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -119,7 +127,10 @@ export function InvitationsTab({
 
   // Server data is the source of truth; when location is on, the located
   // re-query (which includes distance + in-range Nearby invitations) wins.
-  const invitations = located ?? initialInvitations;
+  // `refetched` covers surfaces where router.refresh() doesn't reload the
+  // list (the community page loads it client-side).
+  const [refetched, setRefetched] = useState<Invitation[] | null>(null);
+  const invitations = located ?? refetched ?? initialInvitations;
 
   async function enableLocation() {
     setLocError(null);
@@ -141,6 +152,7 @@ export function InvitationsTab({
     setCoords(null);
     setLocated(null);
     setFilters((f) => ({ ...f, maxDistanceKm: null }));
+    setRefetched(null);
     if (sort === "nearest") setSort("soonest");
     try {
       localStorage.removeItem(LOCATION_PREF_KEY);
@@ -163,6 +175,7 @@ export function InvitationsTab({
   async function refreshAll() {
     router.refresh();
     if (coords) setLocated(await getAvailableInvitations(coords));
+    else setRefetched(await getAvailableInvitations(null));
   }
 
   const allTags = useMemo(
@@ -190,28 +203,51 @@ export function InvitationsTab({
   }, [invitations, filters, sort, viewerId]);
 
   const activeFilterCount =
-    (filters.communityId ? 1 : 0) +
+    (filters.communityId && !scope ? 1 : 0) +
     (filters.skill !== "any" ? 1 : 0) +
     (filters.tag ? 1 : 0) +
     (filters.from ? 1 : 0) +
     (filters.to ? 1 : 0) +
     (filters.maxDistanceKm !== null ? 1 : 0);
 
-  const sourceOptions: ReadonlyArray<readonly [InvitationSource, string]> = [
-    ["all", "All"],
-    ["going", "Going"],
-    ["mine", "Mine"],
-    ["friends", "Friends"],
-    ["communities", "Communities"],
-    ["nearby", "Nearby"],
-    ["public", "Anyone"],
-  ];
+  // Scoped to one community, only the viewer-relative sources make sense.
+  const sourceOptions: ReadonlyArray<readonly [InvitationSource, string]> = scope
+    ? [
+        ["all", "All"],
+        ["going", "Going"],
+        ["mine", "Mine"],
+      ]
+    : [
+        ["all", "All"],
+        ["going", "Going"],
+        ["mine", "Mine"],
+        ["friends", "Friends"],
+        ["communities", "Communities"],
+        ["nearby", "Nearby"],
+        ["public", "Anyone"],
+      ];
+
+  // New invitations from a community page default to that community: hosted
+  // by it if the viewer may host for it, else posted to its members.
+  const scopeCanHost =
+    !!scope && communities.some((c) => c.id === scope.communityId && c.canHost);
+  const createDefaults: InvitationFormDefaults | undefined = scope
+    ? {
+        hostCommunityId: scopeCanHost ? scope.communityId : "",
+        audience: "community",
+        audienceCommunityId: scope.communityId,
+      }
+    : undefined;
 
   return (
     <div className="flex flex-col gap-4 pb-4">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Invitations</h1>
+          {scope ? (
+            <h2 className="text-lg font-semibold tracking-tight">Invitations</h2>
+          ) : (
+            <h1 className="text-2xl font-semibold tracking-tight">Invitations</h1>
+          )}
           <button
             type="button"
             onClick={() => setCreating(true)}
@@ -221,7 +257,9 @@ export function InvitationsTab({
           </button>
         </div>
         <p className="text-sm text-zinc-500">
-          Join activities from friends, your communities, and people nearby.
+          {scope
+            ? `Activities hosted by or posted to ${scope.communityName}.`
+            : "Join activities from friends, your communities, and people nearby."}
         </p>
       </header>
 
@@ -293,7 +331,7 @@ export function InvitationsTab({
           <FiltersPanel
             filters={filters}
             setFilters={setFilters}
-            communities={communities}
+            communities={scope ? [] : communities}
             tags={allTags}
             hasLocation={coords !== null}
           />
@@ -303,7 +341,9 @@ export function InvitationsTab({
       {shown.length === 0 ? (
         <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
           {invitations.length === 0
-            ? "No invitations yet. Post one to invite friends, a community, or people nearby."
+            ? scope
+              ? `No invitations for ${scope.communityName} yet. Post one to invite its members.`
+              : "No invitations yet. Post one to invite friends, a community, or people nearby."
             : "No invitations match these filters."}
         </p>
       ) : (
@@ -324,6 +364,7 @@ export function InvitationsTab({
       {(creating || editing) && (
         <InvitationFormModal
           existing={editing}
+          defaults={editing ? undefined : createDefaults}
           communities={communities}
           tagMap={tagMap}
           onClose={() => {
@@ -712,14 +753,23 @@ function AddToCalendarModal({
 
 // --- create / edit form -----------------------------------------------------
 
+/** Pre-selected host/audience for a NEW invitation (ignored when editing). */
+type InvitationFormDefaults = {
+  hostCommunityId: string;
+  audience: InvitationAudience;
+  audienceCommunityId: string;
+};
+
 function InvitationFormModal({
   existing,
+  defaults,
   communities,
   tagMap,
   onClose,
   onSaved,
 }: {
   existing: Invitation | null;
+  defaults?: InvitationFormDefaults;
   communities: InvitationCommunity[];
   tagMap: TagMap;
   onClose: () => void;
@@ -738,13 +788,13 @@ function InvitationFormModal({
 
   const hostable = communities.filter((c) => c.canHost);
   const [hostCommunityId, setHostCommunityId] = useState<string>(
-    existing?.hostCommunityId ?? ""
+    existing?.hostCommunityId ?? defaults?.hostCommunityId ?? ""
   );
   const [audience, setAudience] = useState<InvitationAudience>(
-    existing?.audience ?? "friends"
+    existing?.audience ?? defaults?.audience ?? "friends"
   );
   const [audienceCommunityId, setAudienceCommunityId] = useState<string>(
-    existing?.audienceCommunityId ?? communities[0]?.id ?? ""
+    existing?.audienceCommunityId ?? defaults?.audienceCommunityId ?? communities[0]?.id ?? ""
   );
   const [skill, setSkill] = useState<SkillLevel>(existing?.skillLevel ?? "all");
   const [coords, setCoords] = useState<Coords | null>(

@@ -66,15 +66,18 @@ export const MEMBER_TABS = [
   "calendar",
   "total",
   "streaks",
+  "invitations",
   "chat",
 ] as const;
 export type CommunityMemberTab = (typeof MEMBER_TABS)[number];
-// Default order is unchanged from phase 1 — Total/Streaks are opt-in, so
-// existing communities keep Home / Calendar / Chat (the Calendar tab still has
-// its own Total/Calendar/Streaks switcher).
+// Default: Home / Calendar / Invitations / Chat. Total/Streaks are opt-in
+// (the Calendar tab has its own Total/Calendar/Streaks switcher). Invitations
+// (migration 0089) is on by default for communities on the default layout; a
+// custom layout adds it in Settings → Page layout.
 export const DEFAULT_PAGE_LAYOUT: CommunityMemberTab[] = [
   "home",
   "calendar",
+  "invitations",
   "chat",
 ];
 

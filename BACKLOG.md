@@ -62,8 +62,15 @@ Edit / Cancel / see Attendees. STILL TODO:
   Dismiss / Dismiss all), counted in the nav badge. STILL TODO (optional):
   notify a newly added audience when the host CHANGES the audience on edit
   (fan-out is insert-only), and a per-user mute for new-invitation notices.
-- **Surface inside a community** — an Invitations section/tab on the community
-  page itself (page_layout key) filtered to that community.
+- ✅ **Surface inside a community** DONE (migration 0089): an "invitations"
+  member tab (page_layout key; in DEFAULT_PAGE_LAYOUT after Calendar, so
+  default-layout communities get it; custom layouts add it in Settings → Page
+  layout). `CommunityInvitations` loads client-side and renders the real
+  `InvitationsTab` with a `scope` — only invitations hosted by / posted to that
+  community, sources trimmed to All/Going/Mine, and "+ New invitation"
+  defaults to hosting as the community (if the viewer can_add_activities) else
+  posting to its members. The community tab strip now fits 5 tabs (incl.
+  Settings) at phone width.
 - **Multiple audiences** (e.g. friends + a community at once).
 
 ## Structured-input activities (asked for)
