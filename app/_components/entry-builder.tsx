@@ -455,25 +455,30 @@ export function EntryBuilder({
                 >
                   {x.measure === "reps" ? "reps" : "sec"}
                 </button>
-                <span>@</span>
-                <input
-                  value={x.weight}
-                  onChange={(e) => patchExercise(i, { weight: e.target.value })}
-                  inputMode="decimal"
-                  placeholder="—"
-                  aria-label="Weight"
-                  className={`${smallInput} w-16`}
-                />
-                <span>{unit}</span>
-                <span className="ml-1">rest</span>
-                <input
-                  value={x.restSec}
-                  onChange={(e) => patchExercise(i, { restSec: e.target.value })}
-                  inputMode="numeric"
-                  aria-label="Rest seconds"
-                  className={`${smallInput} w-14`}
-                />
-                <span>s</span>
+                {/* Each label stays with its box when the row wraps. */}
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span>@</span>
+                  <input
+                    value={x.weight}
+                    onChange={(e) => patchExercise(i, { weight: e.target.value })}
+                    inputMode="decimal"
+                    placeholder="—"
+                    aria-label="Weight"
+                    className={`${smallInput} w-16`}
+                  />
+                  <span>{unit}</span>
+                </span>
+                <span className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span>rest</span>
+                  <input
+                    value={x.restSec}
+                    onChange={(e) => patchExercise(i, { restSec: e.target.value })}
+                    inputMode="numeric"
+                    aria-label="Rest seconds"
+                    className={`${smallInput} w-14`}
+                  />
+                  <span>s</span>
+                </span>
               </div>
               <div className="flex justify-end gap-1">
                 <button type="button" onClick={() => setExercises((xs) => move(xs, i, -1))} disabled={i === 0} className={iconBtn} aria-label="Move up">
