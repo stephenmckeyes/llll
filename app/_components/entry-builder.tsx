@@ -14,7 +14,7 @@
 // stored form/workout untouched instead of wiping it.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getActivityEntrySchema } from "@/app/actions/entries";
 import {
@@ -169,7 +169,15 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
   return next;
 }
 
-export function EntryBuilder({ activityId }: { activityId?: string }) {
+export function EntryBuilder({
+  activityId,
+  onSchemaChange,
+}: {
+  activityId?: string;
+  /** Fires with the current kind + schema once loaded and on every edit
+   *  (lets the Goal field offer this activity's numbers as goal metrics). */
+  onSchemaChange?: (kind: EntryKind | null, schema: unknown) => void;
+}) {
   const [loaded, setLoaded] = useState(!activityId);
   const [kind, setKind] = useState<EntryKind | null>(null);
   const [fields, setFields] = useState<FieldDraft[]>(() => [newField()]);
@@ -211,9 +219,21 @@ export function EntryBuilder({ activityId }: { activityId?: string }) {
     };
   }, [activityId]);
 
-  if (!loaded) {
-    return <div className="mt-3 h-9 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-900" />;
-  }
+  // Report changes upward (after load, so an unloaded edit form reports nothing).
+  const reportRef = useRef(onSchemaChange);
+  useEffect(() => {
+    reportRef.current = onSchemaChange;
+  }, [onSchemaChange]);
+  const schemaKey =
+    kind === "form"
+      ? JSON.stringify(toFormSchema(fields))
+      : kind === "workout"
+        ? JSON.stringify(toWorkoutPlan(exercises, unit))
+        : "";
+  useEffect(() => {
+    if (!loaded) return;
+    reportRef.current?.(kind, schemaKey ? JSON.parse(schemaKey) : null);
+  }, [loaded, kind, schemaKey]);
 
   const schemaJson =
     kind === "form"
@@ -221,6 +241,10 @@ export function EntryBuilder({ activityId }: { activityId?: string }) {
       : kind === "workout"
         ? JSON.stringify(toWorkoutPlan(exercises, unit))
         : "";
+
+  if (!loaded) {
+    return <div className="mt-3 h-9 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-900" />;
+  }
 
   function patchField(i: number, p: Partial<FieldDraft>) {
     setFields((fs) => fs.map((f, idx) => (idx === i ? { ...f, ...p } : f)));

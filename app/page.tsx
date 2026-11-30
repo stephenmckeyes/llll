@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import { isEntryKind } from "@/lib/domain/entries";
-import { goalCompletedInPeriod, type GoalProgress } from "@/app/_components/goal-bar";
+import { loadGoalProgress, type GoalProgress } from "@/lib/domain/goal-progress";
 import {
   addDays,
   addMonths,
@@ -988,6 +988,7 @@ async function DayView({
         streak_goal,
         goal_target,
         goal_period,
+        goal_metric,
         entry_kind
       ),
       completion_instances (
@@ -1187,81 +1188,20 @@ async function DayView({
     }
   }
 
-  // ---- Goal progress bars (migration 0083) ------------------------------
-  // Activities with a goal_target get a progress bar on their day row: how
-  // many completed occurrences they have in the current period (week / month
-  // / all-time) vs the target. Only runs when a shown activity actually has a
-  // goal, so there's no cost otherwise.
+  // ---- Goal progress bars (migrations 0083 + 0093) ----------------------
+  // Activities with a goal get a progress bar on their day row: completed
+  // occurrences — or, for a value goal, the summed logged number — in the
+  // current period vs the target. Shared loader with the Grid; it only
+  // queries when a shown activity actually has a goal.
   {
-    const goalActs = new Map<
-      string,
-      { target: number; period: "week" | "month" | "total" }
-    >();
-    for (const r of live) {
-      const act = r.activities as DayInstance["activity"] & {
-        goal_target?: number | null;
-        goal_period?: string | null;
-      };
-      if (goalActs.has(act.id)) continue;
-      const target = act.goal_target ?? null;
-      if (!target || target < 1) continue;
-      const period: "week" | "month" | "total" =
-        act.goal_period === "month"
-          ? "month"
-          : act.goal_period === "total"
-            ? "total"
-            : "week";
-      goalActs.set(act.id, { target, period });
-    }
-    if (goalActs.size > 0) {
-      const today = parseDate(todayStr);
-      const wkStart = format(startOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
-      const wkEnd = format(endOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
-      const moStart = format(startOfMonth(today), "yyyy-MM-dd");
-      const moEnd = format(endOfMonth(today), "yyyy-MM-dd");
-      const ids = Array.from(goalActs.keys());
-      const anyTotal = Array.from(goalActs.values()).some(
-        (g) => g.period === "total"
-      );
-      // Lower bound keeps the query small for week/month goals; a 'total' goal
-      // needs all-time completions, so drop the bound when any is present.
-      const lowerBound = anyTotal ? null : wkStart < moStart ? wkStart : moStart;
-      let q = supabase
-        .from("activity_instances")
-        .select("activity_id, scheduled_for")
-        .eq("status", "completed")
-        .in("activity_id", ids);
-      if (lowerBound) q = q.gte("scheduled_for", lowerBound);
-      const { data: gdata } = await q;
-      const completedDates = new Map<string, string[]>();
-      for (const row of (gdata ?? []) as Array<{
-        activity_id: string;
-        scheduled_for: string;
-      }>) {
-        const arr = completedDates.get(row.activity_id) ?? [];
-        arr.push(row.scheduled_for);
-        completedDates.set(row.activity_id, arr);
-      }
+    const goalById = await loadGoalProgress(
+      supabase,
+      live.map((r) => r.activities as DayInstance["activity"]),
+      todayStr
+    );
+    if (goalById.size > 0) {
       for (const inst of instances) {
-        const cfg = goalActs.get(inst.activity.id);
-        if (!cfg) {
-          inst.goalProgress = null;
-          continue;
-        }
-        const dates = completedDates.get(inst.activity.id) ?? [];
-        let completed = 0;
-        for (const d of dates) {
-          if (cfg.period === "total") completed++;
-          else if (cfg.period === "week" && d >= wkStart && d <= wkEnd)
-            completed++;
-          else if (cfg.period === "month" && d >= moStart && d <= moEnd)
-            completed++;
-        }
-        inst.goalProgress = {
-          completed,
-          target: cfg.target,
-          period: cfg.period,
-        };
+        inst.goalProgress = goalById.get(inst.activity.id) ?? null;
       }
     }
   }
@@ -1368,6 +1308,7 @@ async function TimelineWeekView({
         completion_mode,
         goal_target,
         goal_period,
+        goal_metric,
         entry_kind
       ),
       completion_instances (
@@ -2033,7 +1974,7 @@ async function GridView({
     supabase
       .from("activities")
       .select(
-        "id, name, notes, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, streak_mode, streak_goal, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_resolve, completion_mode, goal_target, goal_period, entry_kind"
+        "id, name, notes, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, streak_mode, streak_goal, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_resolve, completion_mode, goal_target, goal_period, goal_metric, entry_kind"
       )
       .eq("user_id", userId)
       .is("archived_at", null)
@@ -2069,6 +2010,7 @@ async function GridView({
     completion_mode: string | null;
     goal_target: number | null;
     goal_period: string | null;
+    goal_metric?: string | null;
     entry_kind?: string | null;
   };
   // Grid only DISPLAYS activities the user opted into (track_on_grid).
@@ -2305,13 +2247,8 @@ async function GridView({
   }
 
   // ---- 6. Build row data -------------------------------------------------
-  const goalToday = parseDate(todayStr);
-  const goalBounds = {
-    wkStart: format(startOfWeek(goalToday, { weekStartsOn: 1 }), "yyyy-MM-dd"),
-    wkEnd: format(endOfWeek(goalToday, { weekStartsOn: 1 }), "yyyy-MM-dd"),
-    moStart: format(startOfMonth(goalToday), "yyyy-MM-dd"),
-    moEnd: format(endOfMonth(goalToday), "yyyy-MM-dd"),
-  };
+  // Goal progress per row (counts or summed values) — same loader as Day.
+  const gridGoals = await loadGoalProgress(supabase, rhythmicActivities, todayStr);
   const rows: GridTableRow[] = rhythmicActivities.map((act) => {
     const byDate = instancesByActivityDate.get(act.id);
 
@@ -2389,22 +2326,7 @@ async function GridView({
     const history = streakByActivity.get(act.id) ?? [];
     const streak = computeStreakValue(effectiveMode, history, todayStr);
 
-    // Goal progress for the current period (same rule as the Day view).
-    const goalTarget = act.goal_target ?? null;
-    const goalPeriod: GoalProgress["period"] =
-      act.goal_period === "month" ? "month" : act.goal_period === "total" ? "total" : "week";
-    const goal: GoalProgress | null =
-      goalTarget && goalTarget > 0
-        ? {
-            target: goalTarget,
-            period: goalPeriod,
-            completed: goalCompletedInPeriod(
-              history.filter((h) => h.status === "completed").map((h) => h.scheduled_for),
-              goalPeriod,
-              goalBounds
-            ),
-          }
-        : null;
+    const goal: GoalProgress | null = gridGoals.get(act.id) ?? null;
 
     return {
       activity: {
@@ -2633,6 +2555,7 @@ function toDayInstance(
     completion_mode?: string | null;
     goal_target?: number | null;
     goal_period?: string | null;
+    goal_metric?: string | null;
     entry_kind?: string | null;
   }
 ): DayInstance {
@@ -2676,6 +2599,7 @@ function toDayInstance(
       completion_mode: coerceCompletionMode(act.completion_mode),
       goal_target: act.goal_target ?? null,
       goal_period: act.goal_period ?? null,
+      goal_metric: act.goal_metric ?? null,
       entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },
   };

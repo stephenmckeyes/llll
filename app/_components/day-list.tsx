@@ -105,6 +105,8 @@ export type DayInstance = {
     completed: number;
     target: number;
     period: "week" | "month" | "total";
+    /** Value goals (0093): the summed metric's unit. Absent = a count. */
+    unit?: string;
   } | null;
   activity: {
     id: string;
@@ -154,6 +156,9 @@ export type DayInstance = {
      *  = no goal. goal_period is the window the target counts in. */
     goal_target?: number | null;
     goal_period?: string | null;
+    /** Value goal (0093): 'f:<fieldId>' / 'x:<exerciseId>' sums that logged
+     *  number instead of counting completions. null = count. */
+    goal_metric?: string | null;
     /** Structured completion (migration 0092): 'form' / 'workout' swap the
      *  one-tap Complete for a form or a guided workout. null/undefined =
      *  plain Complete. The schema itself is loaded on demand. */

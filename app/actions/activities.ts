@@ -12,7 +12,12 @@ import { z } from "zod";
 
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
 import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
-import { isEntryKind, parseEntrySchema } from "@/lib/domain/entries";
+import {
+  entryMetrics,
+  GOAL_METRIC_RE,
+  isEntryKind,
+  parseEntrySchema,
+} from "@/lib/domain/entries";
 import { generateInstances } from "@/lib/domain/rhythms";
 import { coerceCompletionMode } from "@/lib/domain/completion-mode";
 import { createClient } from "@/lib/supabase/server";
@@ -35,16 +40,36 @@ const INSTANCE_HORIZON_DAYS = 30;
 function parseGoalFromForm(formData: FormData): {
   goal_target: number | null;
   goal_period: string | null;
+  goal_metric?: string | null;
 } {
   const raw = String(formData.get("goalTarget") ?? "").trim();
   const n = raw === "" ? NaN : Number(raw);
+  // goalMetric (0093) is only rendered alongside the entry builder; when
+  // absent, the stored metric is left untouched.
+  const hasMetric = formData.has("goalMetric");
   if (!Number.isFinite(n) || n < 1) {
-    return { goal_target: null, goal_period: null };
+    return { goal_target: null, goal_period: null, ...(hasMetric ? { goal_metric: null } : {}) };
   }
   const period = String(formData.get("goalPeriod") ?? "week");
   const goal_period =
     period === "month" || period === "total" ? period : "week";
-  return { goal_target: Math.min(Math.floor(n), 100000), goal_period };
+  const out = { goal_target: Math.min(Math.floor(n), 100000), goal_period };
+  if (!hasMetric) return out;
+  return { ...out, goal_metric: parseGoalMetric(formData) };
+}
+
+// A value-goal metric must name a number the submitted form / workout logs.
+function parseGoalMetric(formData: FormData): string | null {
+  const key = String(formData.get("goalMetric") ?? "");
+  if (!GOAL_METRIC_RE.test(key)) return null;
+  const kind = String(formData.get("entryKind") ?? "");
+  if (!isEntryKind(kind)) return null;
+  try {
+    const schema = JSON.parse(String(formData.get("entrySchema") ?? "null"));
+    return entryMetrics(kind, schema).some((m) => m.key === key) ? key : null;
+  } catch {
+    return null;
+  }
 }
 
 // Parse the Form / Workout entry fields (migration 0092). The builder only

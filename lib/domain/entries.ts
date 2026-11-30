@@ -365,3 +365,54 @@ export function asCompletionEntry(v: unknown): CompletionEntry | null {
   }
   return null;
 }
+
+// ---- Goal metrics (migration 0093) -------------------------------------------
+// A value-based goal sums one logged number per completion:
+//   'f:<fieldId>'    a form Number answer
+//   'x:<exerciseId>' a workout exercise's reps / seconds (done sets)
+
+export type EntryMetric = { key: string; label: string; unit: string };
+
+export const GOAL_METRIC_RE = /^[fx]:[A-Za-z0-9_-]{1,40}$/;
+
+/** The numbers an activity's entries log that a goal can add up. */
+export function entryMetrics(kind: EntryKind | null, schema: unknown): EntryMetric[] {
+  if (kind === "form") {
+    const s = formSchemaSchema.safeParse(schema);
+    if (!s.success) return [];
+    return s.data.fields
+      .filter((f) => f.type === "number")
+      .map((f) => ({ key: `f:${f.id}`, label: f.label || "Number", unit: f.unit ?? "" }));
+  }
+  if (kind === "workout") {
+    const p = workoutPlanSchema.safeParse(schema);
+    if (!p.success) return [];
+    return p.data.exercises.map((e) => ({
+      key: `x:${e.id}`,
+      label: e.name || "Exercise",
+      unit: e.measure === "seconds" ? "s" : "reps",
+    }));
+  }
+  return [];
+}
+
+/** The amount one logged entry contributes to a metric (null = none). */
+export function metricValue(entry: CompletionEntry, key: string): number | null {
+  const id = key.slice(2);
+  if (key.startsWith("f:") && entry.kind === "form") {
+    const v = entry.answers[id];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  }
+  if (key.startsWith("x:") && entry.kind === "workout") {
+    let sum = 0;
+    let any = false;
+    for (const s of entry.sets) {
+      if (s.exerciseId === id && s.done && s.value !== null) {
+        sum += s.value;
+        any = true;
+      }
+    }
+    return any ? sum : null;
+  }
+  return null;
+}

@@ -43,6 +43,8 @@ import {
   type Rhythm,
 } from "@/lib/validators/rhythm";
 
+import { entryMetrics, type EntryKind } from "@/lib/domain/entries";
+
 import { EntryBuilder } from "./entry-builder";
 import { RemindersField } from "./reminders-field";
 import { RolloverButtonGroup } from "./rollover-button-group";
@@ -120,6 +122,8 @@ export type ActivityFormInitial = {
    *  goal_period is the window the target counts in. */
   goal_target?: number | null;
   goal_period?: string | null;
+  /** Migration 0093 — value goal metric ('f:<id>' / 'x:<id>'); null = count. */
+  goal_metric?: string | null;
   /** Migration 0092 — 'form' | 'workout' | null. The schema is loaded on
    *  demand by the EntryBuilder (needs the activity id). */
   entry_kind?: "form" | "workout" | null;
@@ -282,6 +286,19 @@ export function ActivityFormFields({
         ? "total"
         : "week"
   );
+  // Value goal (0093): sum a logged number instead of counting completions.
+  // Options come from the entry builder's current form / workout (null until
+  // it reports — then an unknown metric falls back to counting).
+  const [goalMetric, setGoalMetric] = useState<string>(initialValues.goal_metric ?? "");
+  const [entryState, setEntryState] = useState<{ kind: EntryKind | null; schema: unknown } | null>(null);
+  const metricOptions = entryState ? entryMetrics(entryState.kind, entryState.schema) : null;
+  const effectiveGoalMetric =
+    metricOptions === null
+      ? goalMetric
+      : metricOptions.some((m) => m.key === goalMetric)
+        ? goalMetric
+        : "";
+
   // Uncontrolled end-date input needs a ref so the Clear button can
   // reset it to "" (which the server treats as "no end date" →
   // indefinite rhythm). Same for the compact copy of the input.
@@ -397,6 +414,9 @@ export function ActivityFormFields({
       {/* Calendar progress-bar goal (0083). Empty target → server stores NULL. */}
       <input type="hidden" name="goalTarget" value={showGoal ? goalTarget : ""} />
       <input type="hidden" name="goalPeriod" value={goalPeriod} />
+      {/* Value-goal metric (0093). Only sent when the entry builder is shown,
+          so other forms never touch it. */}
+      {showEntry && <input type="hidden" name="goalMetric" value={effectiveGoalMetric} />}
       {/* Legacy field kept so any server still reading autoResolve maps
           Auto-Complete → the old auto-drop bit; new code reads completionMode. */}
       <input
@@ -1079,7 +1099,23 @@ export function ActivityFormFields({
               aria-label="Goal target"
               className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             />
-            <span className="text-zinc-600 dark:text-zinc-400">times</span>
+            {metricOptions && metricOptions.length > 0 ? (
+              <select
+                value={effectiveGoalMetric}
+                onChange={(e) => setGoalMetric(e.target.value)}
+                aria-label="Goal measures"
+                className="max-w-[12rem] rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <option value="">times</option>
+                {metricOptions.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.unit ? `${m.unit} · ${m.label}` : m.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-zinc-600 dark:text-zinc-400">times</span>
+            )}
             <select
               value={goalPeriod}
               onChange={(e) =>
@@ -1228,7 +1264,12 @@ export function ActivityFormFields({
       )}
 
       {/* --- Form / Workout entry (migration 0092) ------------------- */}
-      {showEntry && <EntryBuilder activityId={activityId} />}
+      {showEntry && (
+        <EntryBuilder
+          activityId={activityId}
+          onSchemaChange={(kind, schema) => setEntryState({ kind, schema })}
+        />
+      )}
 
       {/* --- Auto-resolve (community-owned, migration 0059/0060) --------- */}
       {/* Reuses the completion-mode state (drives the hidden autoResolve

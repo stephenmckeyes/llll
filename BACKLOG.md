@@ -163,8 +163,16 @@ set-by-set entries). Out of scope for v1 of coach plans.
     computed from the Grid's existing ≤today history — no extra query.
   - **Week/Month calendar surfaces** — still Day + Grid only. Add it to the
     Week banner / Month cell for parity.
-  - **Value-based goals** (e.g. "100 miles") — waits for structured-input
-    activities (sum a per-completion metric instead of counting occurrences).
+  - ✅ **Value-based goals** DONE (migration 0093): `activities.goal_metric`
+    ('f:<fieldId>' = a form Number answer, 'x:<exerciseId>' = a workout
+    exercise's reps/seconds; NULL = count). The Goal row's "times" becomes a
+    dropdown of the activity's numbers ("Complete 20 [km · Distance] per
+    week"), fed live by the entry builder; the server re-checks the metric
+    against the submitted schema. Progress sums each logged entry in the
+    period (every +1 submission counts) via the shared
+    `lib/domain/goal-progress.ts` loader, now used by BOTH the Day view and
+    the Grid (GoalBar shows "5.2/20 km"). Verified live (create → log 5.2 km →
+    Day + Grid show 5.2/20 km → Edit rhythm prefills the metric).
   - **Color by tag** — the bar is currently neutral/emerald; could tint by the
     activity's first tag like the calendar banners.
   - Friend-view parity (the friend's goals on their shared calendar) — deferred

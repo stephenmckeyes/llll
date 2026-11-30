@@ -4,11 +4,10 @@
 // Day-list row (InstanceRow) and the Grid's activity column.
 // ---------------------------------------------------------------------------
 
-export type GoalProgress = {
-  completed: number;
-  target: number;
-  period: "week" | "month" | "total";
-};
+import type { GoalProgress } from "@/lib/domain/goal-progress";
+import { trimNum } from "@/lib/domain/entries";
+
+export type { GoalProgress };
 
 const GOAL_PERIOD_LABEL: Record<GoalProgress["period"], string> = {
   week: "this week",
@@ -24,18 +23,20 @@ export function GoalBar({
   /** Grid cell: smaller, no period label. */
   compact?: boolean;
 }) {
-  const { completed, target, period } = progress;
+  const { completed, target, period, unit } = progress;
+  const unitSuffix = unit ? ` ${unit}` : "";
   const pct = Math.min(100, Math.round((completed / target) * 100));
   const done = completed >= target;
   return (
     <div
       className={compact ? "mt-1" : "mt-1.5"}
-      title={`Goal: ${completed} of ${target} ${GOAL_PERIOD_LABEL[period]}`}
+      title={`Goal: ${trimNum(completed)} of ${target}${unitSuffix} ${GOAL_PERIOD_LABEL[period]}`}
     >
       <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
         <span className="truncate">{compact ? "Goal" : `Goal · ${GOAL_PERIOD_LABEL[period]}`}</span>
         <span className="tabular-nums">
-          {completed}/{target}
+          {trimNum(completed)}/{target}
+          {unitSuffix}
           {done ? " ✓" : ""}
         </span>
       </div>
@@ -53,19 +54,4 @@ export function GoalBar({
       </div>
     </div>
   );
-}
-
-/** Count completed dates falling in the current goal period. */
-export function goalCompletedInPeriod(
-  completedDates: Iterable<string>,
-  period: GoalProgress["period"],
-  bounds: { wkStart: string; wkEnd: string; moStart: string; moEnd: string }
-): number {
-  let n = 0;
-  for (const d of completedDates) {
-    if (period === "total") n++;
-    else if (period === "week" && d >= bounds.wkStart && d <= bounds.wkEnd) n++;
-    else if (period === "month" && d >= bounds.moStart && d <= bounds.moEnd) n++;
-  }
-  return n;
 }
