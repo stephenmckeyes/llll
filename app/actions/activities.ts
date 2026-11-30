@@ -11,7 +11,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
-import { logCompletion } from "@/lib/domain/completions";
+import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
+import { isEntryKind, parseEntrySchema } from "@/lib/domain/entries";
 import { generateInstances } from "@/lib/domain/rhythms";
 import { coerceCompletionMode } from "@/lib/domain/completion-mode";
 import { createClient } from "@/lib/supabase/server";
@@ -44,6 +45,32 @@ function parseGoalFromForm(formData: FormData): {
   const goal_period =
     period === "month" || period === "total" ? period : "week";
   return { goal_target: Math.min(Math.floor(n), 100000), goal_period };
+}
+
+// Parse the Form / Workout entry fields (migration 0092). The builder only
+// renders its hidden inputs where it's shown (personal forms) and once an
+// existing schema has loaded — so an ABSENT field means "leave as is"
+// (returns {}), "" means "plain one-tap Complete", and a kind + JSON schema
+// is validated with the shared parser. Local (non-exported).
+function parseEntryFromForm(
+  formData: FormData
+):
+  | { error: string }
+  | { fields: { entry_kind?: string | null; entry_schema?: unknown } } {
+  if (!formData.has("entryKind")) return { fields: {} };
+  const kind = String(formData.get("entryKind") ?? "");
+  if (!isEntryKind(kind)) {
+    return { fields: { entry_kind: null, entry_schema: null } };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("entrySchema") ?? "null"));
+  } catch {
+    return { error: "The form / workout details couldn't be read." };
+  }
+  const parsed = parseEntrySchema(kind, raw);
+  if (!parsed.ok) return { error: parsed.error };
+  return { fields: { entry_kind: kind, entry_schema: parsed.value } };
 }
 
 // Parse the two parallel form arrays scheduledTime + scheduledEndTime,
@@ -254,6 +281,8 @@ export async function createActivity(
   if (!remindersValidated.success) {
     return { error: "One of the reminders is invalid." };
   }
+  const entryParsed = parseEntryFromForm(formData);
+  if ("error" in entryParsed) return { error: entryParsed.error };
 
   // ---- 5+6. Insert + pre-generate instances ------------------------------
   // For non-selection: one iteration with the form's single start date.
@@ -298,6 +327,7 @@ export async function createActivity(
         auto_resolve: autoResolve,
         completion_mode: completionMode,
         ...parseGoalFromForm(formData),
+        ...entryParsed.fields,
       })
       .select("id")
       .single();
@@ -446,6 +476,10 @@ export async function createDraftActivity(
     auto_resolve: coerceCompletionMode(formData.get("completionMode")) === "auto",
     completion_mode: coerceCompletionMode(formData.get("completionMode")),
     ...parseGoalFromForm(formData),
+    ...(() => {
+      const e = parseEntryFromForm(formData);
+      return "error" in e ? {} : e.fields;
+    })(),
     // The whole point: parked in the archive, generating no instances.
     archived_at: new Date().toISOString(),
   });
@@ -599,35 +633,6 @@ export async function completeInstance(instanceId: string) {
   // doesn't change future instance generation.)
 }
 
-// ---------------------------------------------------------------------------
-// maybeAutoArchive — set activities.archived_at = now() when the parent
-// of the given instance is a single-rhythm activity with auto_archive
-// = true. Called from completeInstance + missInstance (in the "finalise
-// as missed" branch). No-op for anything else — recurring activities
-// don't have a natural "done" moment.
-// ---------------------------------------------------------------------------
-
-async function maybeAutoArchive(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  instanceId: string
-) {
-  const { data: row } = await supabase
-    .from("activity_instances")
-    .select("activities ( id, rhythm, auto_archive, archived_at )")
-    .eq("id", instanceId)
-    .maybeSingle();
-
-  const activity = (row as { activities: { id: string; rhythm: Rhythm; auto_archive: boolean; archived_at: string | null } | null } | null)?.activities;
-  if (!activity) return;
-  if (activity.archived_at) return; // already archived
-  if (!activity.auto_archive) return;
-  if (activity.rhythm.type !== "single") return;
-
-  await supabase
-    .from("activities")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", activity.id);
-}
 
 // ---------------------------------------------------------------------------
 // updateActivityRhythm — change an activity's rhythm + scheduled_times
@@ -735,6 +740,8 @@ export async function updateActivityRhythm(
   if (!remindersValidated.success) {
     return { error: "One of the reminders is invalid." };
   }
+  const entryParsed = parseEntryFromForm(formData);
+  if ("error" in entryParsed) return { error: entryParsed.error };
 
   // ---- 4. Schedule range (start_date, end_date) --------------------------
 
@@ -788,6 +795,7 @@ export async function updateActivityRhythm(
       auto_resolve: completionMode === "auto",
       completion_mode: completionMode,
       ...parseGoalFromForm(formData),
+      ...entryParsed.fields,
     })
     .eq("id", activityId);
   if (uerr) return { error: uerr.message };
@@ -1063,6 +1071,8 @@ export async function updateActivityFields(
   if (!remindersValidated.success) {
     return { error: "One of the reminders is invalid." };
   }
+  const entryParsed = parseEntryFromForm(formData);
+  if ("error" in entryParsed) return { error: entryParsed.error };
 
   const supabase = await createClient();
   const {
@@ -1082,6 +1092,7 @@ export async function updateActivityFields(
       start_date: parsed.data.startDate,
       end_date: newEndDate,
       reminders: remindersValidated.data,
+      ...entryParsed.fields,
     })
     .eq("id", activityId);
 

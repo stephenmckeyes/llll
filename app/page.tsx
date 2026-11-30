@@ -10,6 +10,7 @@
 //   - Click any day cell in Week or Month → jumps to Day view at that date.
 // ---------------------------------------------------------------------------
 
+import { isEntryKind } from "@/lib/domain/entries";
 import { goalCompletedInPeriod, type GoalProgress } from "@/app/_components/goal-bar";
 import {
   addDays,
@@ -986,7 +987,8 @@ async function DayView({
         streak_mode,
         streak_goal,
         goal_target,
-        goal_period
+        goal_period,
+        entry_kind
       ),
       completion_instances (
         completion_id,
@@ -1365,7 +1367,8 @@ async function TimelineWeekView({
         auto_resolve,
         completion_mode,
         goal_target,
-        goal_period
+        goal_period,
+        entry_kind
       ),
       completion_instances (
         completion_id,
@@ -2030,7 +2033,7 @@ async function GridView({
     supabase
       .from("activities")
       .select(
-        "id, name, notes, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, streak_mode, streak_goal, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_resolve, completion_mode, goal_target, goal_period"
+        "id, name, notes, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, streak_mode, streak_goal, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_resolve, completion_mode, goal_target, goal_period, entry_kind"
       )
       .eq("user_id", userId)
       .is("archived_at", null)
@@ -2066,6 +2069,7 @@ async function GridView({
     completion_mode: string | null;
     goal_target: number | null;
     goal_period: string | null;
+    entry_kind?: string | null;
   };
   // Grid only DISPLAYS activities the user opted into (track_on_grid).
   // Everything is still tracked elsewhere; this is a display filter.
@@ -2629,6 +2633,7 @@ function toDayInstance(
     completion_mode?: string | null;
     goal_target?: number | null;
     goal_period?: string | null;
+    entry_kind?: string | null;
   }
 ): DayInstance {
   return {
@@ -2671,6 +2676,7 @@ function toDayInstance(
       completion_mode: coerceCompletionMode(act.completion_mode),
       goal_target: act.goal_target ?? null,
       goal_period: act.goal_period ?? null,
+      entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },
   };
 }

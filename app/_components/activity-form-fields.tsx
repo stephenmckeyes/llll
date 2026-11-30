@@ -43,6 +43,7 @@ import {
   type Rhythm,
 } from "@/lib/validators/rhythm";
 
+import { EntryBuilder } from "./entry-builder";
 import { RemindersField } from "./reminders-field";
 import { RolloverButtonGroup } from "./rollover-button-group";
 import { TagPicker } from "./tag-picker";
@@ -119,6 +120,9 @@ export type ActivityFormInitial = {
    *  goal_period is the window the target counts in. */
   goal_target?: number | null;
   goal_period?: string | null;
+  /** Migration 0092 — 'form' | 'workout' | null. The schema is loaded on
+   *  demand by the EntryBuilder (needs the activity id). */
+  entry_kind?: "form" | "workout" | null;
 };
 
 export function ActivityFormFields({
@@ -137,6 +141,8 @@ export function ActivityFormFields({
   showCompletionMode = true,
   showAutoResolve = false,
   showGoal = true,
+  showEntry = false,
+  activityId,
 }: {
   initialValues: ActivityFormInitial;
   /** When true, render the start-date input empty regardless of the
@@ -179,6 +185,13 @@ export function ActivityFormFields({
    *  (personal calendar). Off for community-owned + coach-template forms,
    *  which don't surface per-activity goals. */
   showGoal?: boolean;
+  /** Show the One tap / Form / Workout picker + builder (migration 0092).
+   *  Default false — only the personal add/edit forms opt in (community,
+   *  coach-template, invitation and copy forms don't support entries). */
+  showEntry?: boolean;
+  /** The activity being edited (edit forms). Lets the entry builder load
+   *  the activity's current form / workout plan. Omit when creating. */
+  activityId?: string;
   /** Add Activity form density (migration 0023). "compact" swaps in a
    *  stripped-down JSX that hides all section labels, drops Priority,
    *  turns the rhythm picker into inline text chips, collapses Tags to
@@ -1213,6 +1226,9 @@ export function ActivityFormFields({
           </div>
         </div>
       )}
+
+      {/* --- Form / Workout entry (migration 0092) ------------------- */}
+      {showEntry && <EntryBuilder activityId={activityId} />}
 
       {/* --- Auto-resolve (community-owned, migration 0059/0060) --------- */}
       {/* Reuses the completion-mode state (drives the hidden autoResolve

@@ -148,6 +148,7 @@ export function NewActivityModal({
               initialValues={blankActivity(startDate)}
               tagMap={tagMap}
               density={density}
+              showEntry
             />
 
             {error && (

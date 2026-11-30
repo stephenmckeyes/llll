@@ -8,6 +8,7 @@
 // controlled value attributes flow through naturally.
 // ---------------------------------------------------------------------------
 
+import { EntryBuilder } from "@/app/_components/entry-builder";
 import { useActionState, useRef, useState, useTransition } from "react";
 
 import {
@@ -1105,6 +1106,8 @@ export function ActivityForm({
             </button>
           ))}
         </div>
+        {/* Form / Workout entry (migration 0092). */}
+        <EntryBuilder />
       </div>
       </div>
 

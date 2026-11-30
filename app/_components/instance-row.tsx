@@ -10,6 +10,7 @@
 // own onClick, no event-bubbling games required.
 // ---------------------------------------------------------------------------
 
+import { StructuredCompleteModal } from "@/app/_components/entry-modals";
 import { GoalBar } from "@/app/_components/goal-bar";
 import { useRef, useState, useTransition } from "react";
 
@@ -242,6 +243,11 @@ export function InstanceRow({
   // don't change the chip.
   const isCurrentlyUnlabeled = instance.scheduled_for < todayStr;
 
+  // Form / Workout activities (migration 0092): Complete opens the form or
+  // the guided session; the row resolves once that's saved.
+  const entryKind = activity.entry_kind ?? null;
+  const [entryOpen, setEntryOpen] = useState(false);
+
   function handleComplete() {
     if (confirmFuture && instance.scheduled_for > todayStr) {
       const ok = window.confirm(
@@ -249,6 +255,17 @@ export function InstanceRow({
       );
       if (!ok) return;
     }
+    if (entryKind) {
+      setEntryOpen(true);
+      return;
+    }
+    applyCompletedOptimistic();
+    startTransition(async () => {
+      await completeInstance(instance.id);
+    });
+  }
+
+  function applyCompletedOptimistic() {
     // Optimistic feedback fires INSTANTLY, before the server call:
     //   - Non-accumulating: one click = done → mark the row resolved
     //     in place (it stays in its slot, dimmed, so the list doesn't
@@ -270,9 +287,6 @@ export function InstanceRow({
     } else {
       setOptimisticDelta((d) => d + 1);
     }
-    startTransition(async () => {
-      await completeInstance(instance.id);
-    });
   }
 
   // The in-flight / finished missInstance call from THIS row, so an in-place
@@ -669,7 +683,15 @@ export function InstanceRow({
             onClick={handleComplete}
             className="min-h-11 shrink-0 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
-            {isAccumulating ? "+1" : "Complete"}
+            {entryKind === "form"
+              ? isAccumulating
+                ? "📋 +1"
+                : "📋 Form"
+              : entryKind === "workout"
+                ? "🏋 Start"
+                : isAccumulating
+                  ? "+1"
+                  : "Complete"}
           </button>
           <button
             type="button"
@@ -679,6 +701,18 @@ export function InstanceRow({
             Missed
           </button>
         </>
+      )}
+      {entryOpen && (
+        <StructuredCompleteModal
+          instanceId={instance.id}
+          activityId={activity.id}
+          activityName={effectiveName}
+          onClose={() => setEntryOpen(false)}
+          onCompleted={() => {
+            setEntryOpen(false);
+            applyCompletedOptimistic();
+          }}
+        />
       )}
       {commentOpen && (
         <CommentModal

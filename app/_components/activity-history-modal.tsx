@@ -28,6 +28,7 @@ import {
   fetchActivityHistory,
   type HistoryPayload,
 } from "@/app/actions/history";
+import { EntryHistory } from "@/app/_components/entry-charts";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 type Status = "pending" | "completed" | "missed";
@@ -137,6 +138,9 @@ export function ActivityHistoryModal({
           ) : (
             <>
               <StatsGrid stats={payload.stats} />
+              {/* Form / Workout activities (0092): progress charts + the
+                  logged entries. Renders nothing for one-tap activities. */}
+              <EntryHistory activityId={activityId} />
               <InstanceLog instances={payload.instances} />
             </>
           )}

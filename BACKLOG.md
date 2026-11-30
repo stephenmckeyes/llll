@@ -111,6 +111,26 @@ Edit / Cancel / see Attendees. STILL TODO:
 
 ## Structured-input activities (asked for)
 
+✅ **v1 DONE (migration 0092) — Workout activities.** Shared schema with Form
+activities: `activities.entry_kind` ('form' | 'workout' | NULL) +
+`activities.entry_schema`, and each completion stores what was logged in
+`completions.entry` WITH a snapshot of the plan (edits never break history;
+exercise/field ids stay stable for charts). Validation is shared client/server
+in `lib/domain/entries.ts`; actions in `app/actions/entries.ts`. Builder
+(`EntryBuilder`: One tap / Form / Workout) is in the personal add (/new +
+day-list modal) and Edit-rhythm forms; it loads the current schema before
+rendering its inputs so a save can never wipe it. Workout = exercises × sets ×
+reps-or-seconds × weight (kg/lb) + rest seconds. Completing opens a full-screen
+guided session (`WorkoutSessionModal`): ✓ per set, rest countdown (−15/+15/
+Skip; beep + vibrate at 0), elapsed timer, screen wake-lock, progress kept in
+localStorage per occurrence until Finish/Discard. Logged sets show in the
+activity modal ("Logged") and History (per-exercise top-weight / total-reps
+trend chart + the full log). Verified live end to end (create → session → rest
+timer → close/resume → finish → Logged → History chart).
+STILL TODO: edit a past workout's sets; ad-hoc "add exercise" mid-session;
+supersets/circuits; per-set RPE; plate math; friend-view parity (showing a
+friend's logged entries needs their data via the share RPCs — deferred, ask).
+
 Asked for. A richer completion type where completing an activity captures
 structured, progressive data — e.g. a **workout**: per-exercise sets × reps (and
 weight), with a built-in **rest timer** that counts down between sets as you
@@ -1051,6 +1071,21 @@ colored by first tag. Month view collapses overflow into "+N tag ·
   approach (dot per activity, or per-month aggregate).
 
 ## Form-type activities (survey-style completion)
+
+✅ **v1 DONE (migration 0092)** — see "Structured-input activities" for the
+shared schema. Field types: Short/Long text, Number (unit/min/max), Scale
+(1–5 default, custom range), Pick one, Pick several, Yes/No, Date, Time; each
+with label, optional hint, Required, reorder/remove. Completing opens
+`FormEntryModal` (required check client + server); answers live on the
+completion with a schema snapshot. Past answers: view + **Edit** in the activity
+modal's "Logged" section (`updateCompletionEntry`, validated against the
+snapshot). History shows a trend chart per Number/Scale question, counts tables
+for Pick/Yes-No, and every logged entry. Multi-time / Target Count rows show
+"📋 +1" (each submission is one completion). Hidden in community / coach /
+invitation / copy forms (`showEntry` opt-in). STILL TODO from the spec below:
+revision rows (edits currently overwrite), conditional fields, Duration type,
+friend-view read-only answers, a dedicated analytics page with date-range/tag
+filters.
 
 Asked for. A NEW activity kind ("Form") alongside the existing
 single/daily/weekdays/interval/frequency rhythms — really an

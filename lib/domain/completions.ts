@@ -26,6 +26,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { CompletionEntry } from "@/lib/domain/entries";
+import type { Rhythm } from "@/lib/validators/rhythm";
+
 export type Visibility = "private" | "friends" | "clan" | "public";
 
 export type LogCompletionInput = {
@@ -46,6 +49,9 @@ export type LogCompletionInput = {
    */
   skillTags?: string[];
   metrics?: Record<string, unknown>;
+  /** Structured log for Form / Workout activities (migration 0092) — already
+   *  validated by the caller against the activity's schema. */
+  entry?: CompletionEntry | null;
 };
 
 export type LogCompletionResult =
@@ -101,6 +107,7 @@ export async function logCompletion(
       effort_rating: input.effortRating ?? null,
       note: input.note ?? null,
       visibility: input.visibility ?? "private",
+      ...(input.entry ? { entry: input.entry } : {}),
     })
     .select("id")
     .single();
@@ -188,4 +195,42 @@ export async function logCompletion(
   // -----------------------------------------------------------------------
 
   return { ok: true, completionId: completion.id };
+}
+
+// ---------------------------------------------------------------------------
+// maybeAutoArchive — set activities.archived_at = now() when the parent of
+// the given instance is a single-rhythm activity with auto_archive = true.
+// Called after completing (and after finalising a single as missed). No-op
+// for anything else — recurring activities don't have a natural "done".
+// Lives here (not in a "use server" file) so several actions can share it
+// without exposing it as a callable server action.
+// ---------------------------------------------------------------------------
+
+export async function maybeAutoArchive(
+  supabase: SupabaseClient,
+  instanceId: string
+) {
+  const { data: row } = await supabase
+    .from("activity_instances")
+    .select("activities ( id, rhythm, auto_archive, archived_at )")
+    .eq("id", instanceId)
+    .maybeSingle();
+
+  const activity = (row as {
+    activities: {
+      id: string;
+      rhythm: Rhythm;
+      auto_archive: boolean;
+      archived_at: string | null;
+    } | null;
+  } | null)?.activities;
+  if (!activity) return;
+  if (activity.archived_at) return; // already archived
+  if (!activity.auto_archive) return;
+  if (activity.rhythm.type !== "single") return;
+
+  await supabase
+    .from("activities")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", activity.id);
 }

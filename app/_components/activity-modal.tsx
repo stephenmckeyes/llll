@@ -14,6 +14,7 @@
 // Closes on: outside click, Escape, or the explicit ×.
 // ---------------------------------------------------------------------------
 
+import { LoggedEntries, StructuredCompleteModal } from "@/app/_components/entry-modals";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 
@@ -83,6 +84,8 @@ export function ActivityModal({
   const [mode, setMode] = useState<Mode>("details");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  // Form / Workout activities (0092): Complete opens the form / session.
+  const [entryOpen, setEntryOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const activity = instance.activity;
   const isSingle = activity.rhythm.type === "single";
@@ -118,6 +121,10 @@ export function ActivityModal({
         `This is scheduled for ${instance.scheduled_for}, in the future. Mark complete anyway?`
       );
       if (!ok) return;
+    }
+    if (activity.entry_kind) {
+      setEntryOpen(true);
+      return;
     }
     onClose();
     if (isCurrentlyUnlabeled) {
@@ -245,7 +252,13 @@ export function ActivityModal({
               />
             ) : (
               <Primary
-                label="Complete"
+                label={
+                  activity.entry_kind === "form"
+                    ? "📋 Fill form"
+                    : activity.entry_kind === "workout"
+                      ? "🏋 Start workout"
+                      : "Complete"
+                }
                 disabled={isPending}
                 onClick={handleComplete}
               />
@@ -305,6 +318,22 @@ export function ActivityModal({
           activityId={activity.id}
           activityName={activity.name}
           onClose={() => setHistoryOpen(false)}
+        />
+      )}
+      {entryOpen && (
+        <StructuredCompleteModal
+          instanceId={instance.id}
+          activityId={activity.id}
+          activityName={instance.overrideName ?? activity.name}
+          onClose={() => setEntryOpen(false)}
+          onCompleted={() => {
+            setEntryOpen(false);
+            onClose();
+            if (isCurrentlyUnlabeled) {
+              dispatchInstanceResolved({ wasUnlabeled: true });
+            }
+            router.refresh();
+          }}
         />
       )}
       {commentOpen && (
@@ -389,6 +418,19 @@ function DetailsBody({
           </p>
         </div>
       )}
+
+      {activity.entry_kind &&
+        (instance.status === "completed" || instance.completionCount > 0) && (
+          <div className="mt-5">
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+              Logged
+            </h3>
+            <LoggedEntries
+              instanceId={instance.id}
+              activityName={instance.overrideName ?? activity.name}
+            />
+          </div>
+        )}
 
       {instance.tags.length > 0 && (
         <div className="mt-5">
@@ -679,6 +721,8 @@ export function EditRhythmBody({
           initialValues={activity}
           tagMap={tagMap}
           density={density}
+          showEntry
+          activityId={activity.id}
         />
 
         <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
