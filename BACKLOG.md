@@ -1139,8 +1139,10 @@ next. Still to do:
   before each primary-tag bucket (alphabetical, "No tag" bucket last); shared
   `buildGridItems` + `TagGroupHeaderRow` across Week/Month/Total tables (all 4
   columns, header spans colSpan=4). Verified live (community Streaks grid shows
-  "NO TAG (2)" when toggled) + algorithm unit-checked. STILL TODO (optional):
-  collapse/expand per group; persist the toggle.
+  "NO TAG (2)" when toggled) + algorithm unit-checked. ✅ The toggle is now
+  remembered per browser (localStorage `mission-grid-group-by-tag`, shared by
+  personal/friend/community grids). STILL TODO (optional): collapse/expand
+  per group.
 - **Color cells by activity tag** (a soft tint, additive on top of
   the status color).
 - **Quick-complete from grid cell** — clicking an overdue/scheduled

@@ -210,7 +210,13 @@ export function GridTable({
   // ---- Click-to-sort state ----------------------------------------------
   const [sort, setSort] = useState<SortState>(null);
   // ---- Group-by-tag (opt-in; default off keeps the flat list) -----------
-  const [groupByTag, setGroupByTag] = useState(false);
+  // Remembered per browser (shared by personal / friend / community grids).
+  const groupByTag = useSyncExternalStore(
+    subscribeGroupByTag,
+    readGroupByTag,
+    () => false
+  );
+  const setGroupByTag = (fn: (v: boolean) => boolean) => writeGroupByTag(fn(groupByTag));
   // Right-click context menu — coordinates + which column requested it.
   // Closed by clicking outside (window-level listener inside the menu
   // component itself).
@@ -525,6 +531,35 @@ type GridItem =
   | { kind: "row"; row: GridRow };
 
 const NO_TAG_LABEL = "No tag";
+
+// "Group by tag" preference — localStorage-backed, like other view prefs.
+const GROUP_BY_TAG_KEY = "mission-grid-group-by-tag";
+const GROUP_BY_TAG_EVENT = "mission:grid-group-by-tag-changed";
+function readGroupByTag(): boolean {
+  try {
+    return window.localStorage.getItem(GROUP_BY_TAG_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeGroupByTag(v: boolean) {
+  try {
+    if (v) window.localStorage.setItem(GROUP_BY_TAG_KEY, "1");
+    else window.localStorage.removeItem(GROUP_BY_TAG_KEY);
+  } catch {}
+  window.dispatchEvent(new Event(GROUP_BY_TAG_EVENT));
+}
+function subscribeGroupByTag(cb: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === GROUP_BY_TAG_KEY) cb();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(GROUP_BY_TAG_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(GROUP_BY_TAG_EVENT, cb);
+  };
+}
 
 function buildGridItems(rows: GridRow[], groupByTag: boolean): GridItem[] {
   if (!groupByTag) return rows.map((row) => ({ kind: "row" as const, row }));
