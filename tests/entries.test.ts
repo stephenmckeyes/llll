@@ -203,3 +203,20 @@ describe("display + narrowing", () => {
     expect(asCompletionEntry({ kind: "workout", plan, sets: "bad" })).toMatchObject({ kind: "workout", sets: [] });
   });
 });
+
+describe("duration fields", () => {
+  const schema: FormSchema = {
+    fields: [{ id: "f_med", type: "duration", label: "Meditated", required: true }],
+  };
+  it("stores whole minutes, validates range, formats as h/m", async () => {
+    const { formatMinutes } = await import("@/lib/domain/entries");
+    expect(parseFormAnswers(schema, { f_med: 75.4 })).toEqual({ ok: true, value: { f_med: 75 } });
+    expect(parseFormAnswers(schema, { f_med: -5 }).ok).toBe(false);
+    expect(parseFormAnswers(schema, {})).toEqual({ ok: false, error: "“Meditated” is required." });
+    expect(formatMinutes(75)).toBe("1h 15m");
+    expect(formatMinutes(45)).toBe("45m");
+    expect(formatMinutes(120)).toBe("2h");
+    expect(formatAnswer(schema.fields[0], 75)).toBe("1h 15m");
+    expect(entryMetrics("form", schema)).toEqual([{ key: "f:f_med", label: "Meditated", unit: "min" }]);
+  });
+});

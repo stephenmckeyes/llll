@@ -1087,7 +1087,9 @@ colored by first tag. Month view collapses overflow into "+N tag ·
 
 ✅ **v1 DONE (migration 0092)** — see "Structured-input activities" for the
 shared schema. Field types: Short/Long text, Number (unit/min/max), Scale
-(1–5 default, custom range), Pick one, Pick several, Yes/No, Date, Time; each
+(1–5 default, custom range), Pick one, Pick several, Yes/No, Date, Time,
+Duration (entered as h + min, stored as whole minutes — also usable as a
+value-goal metric "min" and charted in History); each
 with label, optional hint, Required, reorder/remove. Completing opens
 `FormEntryModal` (required check client + server); answers live on the
 completion with a schema snapshot. Past answers: view + **Edit** in the activity
@@ -1096,7 +1098,7 @@ snapshot). History shows a trend chart per Number/Scale question, counts tables
 for Pick/Yes-No, and every logged entry. Multi-time / Target Count rows show
 "📋 +1" (each submission is one completion). Hidden in community / coach /
 invitation / copy forms (`showEntry` opt-in). STILL TODO from the spec below:
-revision rows (edits currently overwrite), conditional fields, Duration type,
+revision rows (edits currently overwrite), conditional fields,
 friend-view read-only answers, a dedicated analytics page with date-range/tag
 filters.
 

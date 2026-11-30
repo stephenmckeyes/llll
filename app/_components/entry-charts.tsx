@@ -49,10 +49,10 @@ function buildSeries(history: LoggedEntry[]): { series: Series[]; counts: CountT
     if (e.entry.kind === "form") {
       for (const f of e.entry.schema.fields) {
         const v = e.entry.answers[f.id];
-        if ((f.type === "number" || f.type === "scale") && typeof v === "number") {
+        if ((f.type === "number" || f.type === "scale" || f.type === "duration") && typeof v === "number") {
           const s = series.get(f.id) ?? { key: f.id, title: f.label, unit: "", points: [] };
           s.title = f.label; // latest label wins
-          s.unit = f.type === "number" ? f.unit ?? "" : "";
+          s.unit = f.type === "number" ? f.unit ?? "" : f.type === "duration" ? "min" : "";
           if (f.type === "scale") {
             const b = scaleBounds(f);
             s.domain = [b.min, b.max];

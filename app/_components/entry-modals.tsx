@@ -370,6 +370,45 @@ function FieldInput({
     case "time":
       control = <input id={id} type="time" value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value || null)} className={`${fieldInput} max-w-[10rem]`} />;
       break;
+    case "duration": {
+      // Stored as whole minutes; entered as hours + minutes.
+      const total = typeof value === "number" ? value : null;
+      const h = total === null ? "" : String(Math.floor(total / 60));
+      const m = total === null ? "" : String(total % 60);
+      const set = (hs: string, ms: string) => {
+        if (hs.trim() === "" && ms.trim() === "") return onChange(null);
+        const hn = Math.max(0, Math.floor(Number(hs) || 0));
+        const mn = Math.max(0, Math.floor(Number(ms) || 0));
+        onChange(hn * 60 + mn);
+      };
+      control = (
+        <div className="flex items-center gap-2">
+          <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={h}
+            onChange={(e) => set(e.target.value, m)}
+            aria-label={`${f.label} hours`}
+            className={`${fieldInput} w-20`}
+          />
+          <span className="text-sm text-zinc-500">h</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={59}
+            value={m}
+            onChange={(e) => set(h, e.target.value)}
+            aria-label={`${f.label} minutes`}
+            className={`${fieldInput} w-20`}
+          />
+          <span className="text-sm text-zinc-500">min</span>
+        </div>
+      );
+      break;
+    }
   }
   return (
     <div className="flex flex-col gap-1.5">

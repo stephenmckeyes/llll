@@ -32,6 +32,7 @@ export const FORM_FIELD_TYPES = [
   "yes_no",
   "date",
   "time",
+  "duration",
 ] as const;
 export type FormFieldType = (typeof FORM_FIELD_TYPES)[number];
 
@@ -45,6 +46,7 @@ export const FORM_FIELD_TYPE_LABEL: Record<FormFieldType, string> = {
   yes_no: "Yes / No",
   date: "Date",
   time: "Time",
+  duration: "Duration",
 };
 
 export const LIMITS = {
@@ -253,6 +255,15 @@ export function parseFormAnswers(schema: FormSchema, raw: unknown): Parsed<FormA
         val = typeof v === "string" && /^\d{2}:\d{2}$/.test(v) ? v : null;
         break;
       }
+      case "duration": {
+        // Whole minutes (the form collects hours + minutes).
+        const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+        if (Number.isFinite(n)) {
+          if (n < 0 || n > 100000) return { ok: false, error: `“${f.label}” isn't a valid duration.` };
+          val = Math.round(n);
+        }
+        break;
+      }
     }
     if (val === null && f.required) {
       return { ok: false, error: `“${f.label}” is required.` };
@@ -288,9 +299,18 @@ export function formatAnswer(f: FormField, v: FormAnswer | undefined): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") {
     if (f.type === "scale") return `${v} / ${scaleBounds(f).max}`;
+    if (f.type === "duration") return formatMinutes(v);
     return f.unit ? `${v} ${f.unit}` : String(v);
   }
   return v;
+}
+
+/** 75 → "1h 15m", 45 → "45m", 120 → "2h". */
+export function formatMinutes(total: number): string {
+  const m = Math.max(0, Math.round(total));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return h === 0 ? `${r}m` : r === 0 ? `${h}h` : `${h}h ${String(r).padStart(2, "0")}m`;
 }
 
 export function formatTarget(e: WorkoutExercise, unit: WeightUnit): string {
@@ -381,8 +401,12 @@ export function entryMetrics(kind: EntryKind | null, schema: unknown): EntryMetr
     const s = formSchemaSchema.safeParse(schema);
     if (!s.success) return [];
     return s.data.fields
-      .filter((f) => f.type === "number")
-      .map((f) => ({ key: `f:${f.id}`, label: f.label || "Number", unit: f.unit ?? "" }));
+      .filter((f) => f.type === "number" || f.type === "duration")
+      .map((f) => ({
+        key: `f:${f.id}`,
+        label: f.label || (f.type === "duration" ? "Duration" : "Number"),
+        unit: f.type === "duration" ? "min" : f.unit ?? "",
+      }));
   }
   if (kind === "workout") {
     const p = workoutPlanSchema.safeParse(schema);
