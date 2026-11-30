@@ -26,6 +26,7 @@ import { FriendCalendar } from "./friend-calendar";
 import { FriendGrid } from "./friend-grid";
 import { RemindersButton } from "./reminders-button";
 import type { Occurrence } from "./shared-data";
+import { shareBucket } from "./share-bucket";
 import { SharedActivityModal } from "./shared-activity-modal";
 
 type ViewKind = "total" | "calendar" | "grid";
@@ -186,12 +187,12 @@ export function FriendView({
 }
 
 // ---------------------------------------------------------------------------
-// Total — same Group by (Status / Tag / Rhythm) + Show (All/Active/Archived)
+// Total — same Group by (Status / Tag / Rhythm) + Show (Active/Past/Archived/All)
 // controls as the individual Total View, read-only with a Copy action.
 // ---------------------------------------------------------------------------
 
 type GroupBy = "status" | "tag" | "rhythm";
-type StatusFilter = "all" | "active" | "archived";
+type StatusFilter = "all" | "active" | "past" | "archived";
 type ShareGroup = { key: string; label: string; items: SharedActivity[] };
 
 export function TotalReadOnly({
@@ -219,11 +220,8 @@ export function TotalReadOnly({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
 
   const filtered = useMemo(() => {
-    if (statusFilter === "active")
-      return shares.filter((s) => s.archivedAt === null);
-    if (statusFilter === "archived")
-      return shares.filter((s) => s.archivedAt !== null);
-    return shares;
+    if (statusFilter === "all") return shares;
+    return shares.filter((s) => shareBucket(s) === statusFilter);
   }, [shares, statusFilter]);
 
   const groups = useMemo(
@@ -248,9 +246,10 @@ export function TotalReadOnly({
         <ControlRow label="Show">
           <Segmented
             options={[
-              ["all", "All"],
               ["active", "Active"],
+              ["past", "Past"],
               ["archived", "Archived"],
+              ["all", "All"],
             ]}
             value={statusFilter}
             onChange={(v) => setStatusFilter(v as StatusFilter)}
@@ -287,17 +286,16 @@ function buildShareGroups(
   groupBy: GroupBy
 ): ShareGroup[] {
   if (groupBy === "status") {
-    const active = rows.filter((s) => s.archivedAt === null);
-    const archived = rows.filter((s) => s.archivedAt !== null);
     const out: ShareGroup[] = [];
-    if (active.length > 0 || archived.length === 0)
-      out.push({ key: "active", label: "Active", items: sortByName(active) });
-    if (archived.length > 0)
-      out.push({
-        key: "archived",
-        label: "Archived",
-        items: sortByName(archived),
-      });
+    for (const [key, label] of [
+      ["active", "Active"],
+      ["past", "Past"],
+      ["archived", "Archived"],
+    ] as const) {
+      const items = rows.filter((s) => shareBucket(s) === key);
+      if (items.length > 0) out.push({ key, label, items: sortByName(items) });
+    }
+    if (out.length === 0) out.push({ key: "active", label: "Active", items: [] });
     return out;
   }
   if (groupBy === "rhythm") {
@@ -370,6 +368,7 @@ function ShareCard({
   onOpenActivity?: (activityId: string, occurrence: Occurrence | null) => void;
 }) {
   const archived = share.archivedAt !== null;
+  const bucket = shareBucket(share);
   // Info area: a button when there's a detail to open (friend view), a plain
   // div otherwise (community — no rhythm-level detail modal).
   const InfoTag = onOpenActivity ? "button" : "div";
@@ -388,13 +387,17 @@ function ShareCard({
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`truncate font-medium ${
-              archived ? "text-zinc-500 line-through" : ""
+              bucket === "past"
+                ? "text-zinc-500 line-through"
+                : bucket === "archived"
+                  ? "text-zinc-500"
+                  : ""
             }`}
           >
             {share.name}
           </span>
-          {archived ? (
-            <Badge label="Archived" />
+          {bucket !== "active" ? (
+            <Badge label={bucket === "archived" ? "Archived" : "Past"} />
           ) : (
             !share.shareProgress && <Badge label="Template only" />
           )}

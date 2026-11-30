@@ -8,6 +8,7 @@
 // Copy to my schedule. View-only — no editing a friend's activity.
 // ---------------------------------------------------------------------------
 
+import { shareBucket } from "./share-bucket";
 import { useEffect } from "react";
 
 import type { SharedActivity } from "@/app/actions/sharing";
@@ -84,9 +85,9 @@ export function SharedActivityModal({
             >
               {share.name}
             </h2>
-            {archived && (
+            {shareBucket(share) !== "active" && (
               <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                Archived
+                {shareBucket(share) === "archived" ? "Archived" : "Past"}
               </span>
             )}
           </div>

@@ -232,6 +232,11 @@ export type SharedActivity = {
   startDate: string;
   endDate: string | null;
   archivedAt: string | null;
+  /** Total View bucket (migration 0095, mirrors the owner's own — 0094):
+   *  active = still on their calendar, archived = they saved it to Archive,
+   *  past = everything else. Undefined (community, pre-migration) falls back
+   *  to archivedAt (archived vs active). */
+  bucket?: "active" | "past" | "archived";
   createdAt: string;
   /** Migration 0059/0060 — "auto-drop when past". Only community-owned
    *  activities populate this (personal shares don't carry it); undefined
@@ -328,7 +333,28 @@ export async function getSharedWithMe(): Promise<SharedActivity[]> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data } = await supabase.rpc("get_shared_with_me");
+  const [{ data }, { data: profile }] = await Promise.all([
+    supabase.rpc("get_shared_with_me"),
+    supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle(),
+  ]);
+  // Buckets for the friend Total View (0095). Tolerant: no buckets → the
+  // view falls back to archived vs active.
+  const tz = (profile as { timezone?: string | null } | null)?.timezone ?? "UTC";
+  let today: string;
+  try {
+    today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  } catch {
+    today = new Date().toISOString().slice(0, 10);
+  }
+  const { data: bucketRows } = await supabase.rpc("get_shared_activity_buckets", {
+    p_today: today,
+  });
+  const bucketById = new Map<string, "active" | "past" | "archived">(
+    ((bucketRows ?? []) as Array<{ activity_id: string; bucket: string }>).map((b) => [
+      b.activity_id,
+      b.bucket === "archived" || b.bucket === "past" ? b.bucket : ("active" as const),
+    ])
+  );
   const rows = (data ?? []) as Array<{
     share_id: string;
     activity_id: string;
@@ -366,6 +392,7 @@ export async function getSharedWithMe(): Promise<SharedActivity[]> {
     startDate: r.start_date,
     endDate: r.end_date,
     archivedAt: r.archived_at,
+    bucket: bucketById.get(r.activity_id),
     createdAt: r.created_at,
   }));
 }

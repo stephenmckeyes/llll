@@ -272,9 +272,10 @@ Asked for alongside the plans rework.
   default Cancel (`DropChoiceModal`, Day modal + Total View); Total View rows
   get Move to Archive / Move to Past. Fixes: a multi-day "Once" no longer
   archives after its first day (maybeAutoArchive waits for no pending days,
-  also on the miss path); Unlabel undoes a one-off's auto-archive. FRIEND
-  PARITY NOT DONE: the friend Total still shows Active/Archived by archived_at
-  — needs the friend's keep_archived + live state via the share RPCs (asked).
+  also on the miss path); Unlabel undoes a one-off's auto-archive. Friend
+  Total parity DONE (migration 0095): `get_shared_activity_buckets` returns
+  only the bucket label per shared activity; the friend Total has the same
+  Active / Past / Archived filter + grouping + badges.
 - ✅ Invitations tab (migrations 0084 + 0085): Community → Invitations. People
   or communities post activity-shaped invitations (time + location required) to
   Friends / a Community / Nearby (radius) / Anyone with a skill level + spots;
