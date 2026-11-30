@@ -1369,9 +1369,8 @@ Calendar's vertical-scrolling year layout). Add as a follow-up: render
 - "Today" date math uses server UTC, not the user's profile timezone.
   Travel quirks acknowledged in the design doc; revisit when TZ
   settings ship.
-- `vite-tsconfig-paths` plugin shows a deprecation hint at every test
-  run; Vitest 4 supports it natively via `resolve.tsconfigPaths: true`.
-  Swap when convenient.
+- ✅ Swapped the deprecated `vite-tsconfig-paths` plugin for Vitest's
+  native `resolve.tsconfigPaths: true` (package removed; 97 tests pass).
 - **Two tabs in one browser share the same login.** Auth is cookie-based
   (`@supabase/ssr` — `createBrowserClient` + server/middleware read the
   same cookies), and cookies are per-browser-profile, not per-tab. So
