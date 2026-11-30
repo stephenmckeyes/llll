@@ -10,6 +10,7 @@
 //   - Click any day cell in Week or Month → jumps to Day view at that date.
 // ---------------------------------------------------------------------------
 
+import { goalCompletedInPeriod, type GoalProgress } from "@/app/_components/goal-bar";
 import {
   addDays,
   addMonths,
@@ -2300,6 +2301,13 @@ async function GridView({
   }
 
   // ---- 6. Build row data -------------------------------------------------
+  const goalToday = parseDate(todayStr);
+  const goalBounds = {
+    wkStart: format(startOfWeek(goalToday, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+    wkEnd: format(endOfWeek(goalToday, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+    moStart: format(startOfMonth(goalToday), "yyyy-MM-dd"),
+    moEnd: format(endOfMonth(goalToday), "yyyy-MM-dd"),
+  };
   const rows: GridTableRow[] = rhythmicActivities.map((act) => {
     const byDate = instancesByActivityDate.get(act.id);
 
@@ -2377,6 +2385,23 @@ async function GridView({
     const history = streakByActivity.get(act.id) ?? [];
     const streak = computeStreakValue(effectiveMode, history, todayStr);
 
+    // Goal progress for the current period (same rule as the Day view).
+    const goalTarget = act.goal_target ?? null;
+    const goalPeriod: GoalProgress["period"] =
+      act.goal_period === "month" ? "month" : act.goal_period === "total" ? "total" : "week";
+    const goal: GoalProgress | null =
+      goalTarget && goalTarget > 0
+        ? {
+            target: goalTarget,
+            period: goalPeriod,
+            completed: goalCompletedInPeriod(
+              history.filter((h) => h.status === "completed").map((h) => h.scheduled_for),
+              goalPeriod,
+              goalBounds
+            ),
+          }
+        : null;
+
     return {
       activity: {
         id: act.id,
@@ -2397,6 +2422,7 @@ async function GridView({
       streak,
       streakMode: effectiveMode,
       streakGoal,
+      goal,
     };
   });
 
@@ -2539,6 +2565,7 @@ type GridTableRow = {
   streak: number;
   streakMode: StreakMode;
   streakGoal: number | null;
+  goal?: GoalProgress | null;
 };
 
 function makeNonInstanceCell(

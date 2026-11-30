@@ -80,8 +80,18 @@ export function CalendarPreview({
     endDate && endDate < windowEndStr ? endDate : windowEndStr;
 
   let instances: ReturnType<typeof generateInstances> = [];
+  // A "Once" with a later end date is a multi-day event: it materializes one
+  // occurrence per day across its span (mirrors createActivity), so preview
+  // it that way too instead of a single day.
+  const isSpan =
+    rhythm.type === "single" &&
+    endDate !== null &&
+    isValidDateString(endDate) &&
+    endDate > startDate;
   try {
-    instances = generateInstances(rhythm, { from, to: effectiveTo });
+    instances = isSpan
+      ? generateInstances({ type: "daily" }, { from, to: effectiveTo })
+      : generateInstances(rhythm, { from, to: effectiveTo });
   } catch {
     instances = [];
   }

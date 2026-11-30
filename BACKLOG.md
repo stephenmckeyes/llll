@@ -138,8 +138,11 @@ set-by-set entries). Out of scope for v1 of coach plans.
   dependency (columns are in the main activity selects, like completion_mode) —
   apply it or the day view / create / edit error.
 - STILL TODO:
-  - **Week/Month/Total calendar surfaces** — the bar is Day-view only so far.
-    Add it to the Week banner / Month cell (and the Grid row) for parity.
+  - ✅ **Grid row** DONE: the personal Grid's activity column shows a compact
+    GoalBar (shared `app/_components/goal-bar.tsx`, also used by the Day row)
+    computed from the Grid's existing ≤today history — no extra query.
+  - **Week/Month calendar surfaces** — still Day + Grid only. Add it to the
+    Week banner / Month cell for parity.
   - **Value-based goals** (e.g. "100 miles") — waits for structured-input
     activities (sum a per-completion metric instead of counting occurrences).
   - **Color by tag** — the bar is currently neutral/emerald; could tint by the
@@ -358,8 +361,10 @@ Asked for alongside the plans rework.
   with spans split at week boundaries. Restructure MonthGrid into 6 relative
   week-row containers (cells + a per-row span overlay), reusing the WeekGrid
   lane logic. Read-only/secondary surface, so lower priority.
-- **Add-form schedule preview.** The standalone /new form's "Schedule preview"
-  shows a multi-day event as "1 occurrence" on the start day — it previews the
+- ✅ **Add-form schedule preview** DONE: a "Once" with a later end date now
+  previews one occurrence per day across the span (mirrors createActivity).
+  (Old note:) The standalone /new form's "Schedule preview" showed a multi-day
+  event as "1 occurrence" on the start day — it previews the
   single rhythm, not the materialized span. Make the preview expand a multi-day
   single to its per-day span so the count/preview matches what's created.
 - **Status coloring vs one bar.** Past days of a multi-day event auto-complete

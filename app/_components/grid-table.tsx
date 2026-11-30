@@ -28,6 +28,7 @@
 // the row to just [name + toggle], on shows everything.
 // ---------------------------------------------------------------------------
 
+import { GoalBar, type GoalProgress } from "@/app/_components/goal-bar";
 import {
   useCallback,
   useEffect,
@@ -90,6 +91,9 @@ export type GridRow = {
   streakMode: StreakMode;
   /** Countdown target (only meaningful when streakMode === "countdown"). */
   streakGoal: number | null;
+  /** Calendar goal progress for the CURRENT period (migration 0083), or
+   *  null/absent when the activity has no goal. */
+  goal?: GoalProgress | null;
 };
 
 export type DateCol = { date: Date; dateStr: string };
@@ -1224,6 +1228,7 @@ function NameCell({
             {row.activity.name}
           </span>
           {row.unlabeled > 0 && <UnlabeledBadge count={row.unlabeled} />}
+          {row.goal && row.goal.target > 0 && <GoalBar progress={row.goal} compact />}
         </div>
         <SlideToggle isOff={isOff} onClick={() => onToggle(row.activity.id)} />
       </div>
