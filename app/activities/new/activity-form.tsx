@@ -9,6 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import { EntryBuilder } from "@/app/_components/entry-builder";
+import { GoalField } from "@/app/_components/goal-field";
+import type { EntryKind } from "@/lib/domain/entries";
 import { useActionState, useRef, useState, useTransition } from "react";
 
 import {
@@ -119,6 +121,8 @@ export function ActivityForm({
   // Completion mode (migration 0065). Replaces the auto_resolve toggle.
   const [completionMode, setCompletionMode] = useState<CompletionMode>("mark");
   const [modeTouched, setModeTouched] = useState(false);
+  // Entry builder state → the Goal field's value-goal options.
+  const [entryState, setEntryState] = useState<{ kind: EntryKind | null; schema: unknown } | null>(null);
 
   function handleSaveForLater() {
     const form = formRef.current;
@@ -1107,7 +1111,9 @@ export function ActivityForm({
           ))}
         </div>
         {/* Form / Workout entry (migration 0092). */}
-        <EntryBuilder />
+        <EntryBuilder onSchemaChange={(kind, schema) => setEntryState({ kind, schema })} />
+        {/* Calendar goal + progress bar (0083 / 0093). */}
+        <GoalField entryState={entryState} withMetric />
       </div>
       </div>
 

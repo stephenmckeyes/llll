@@ -165,8 +165,12 @@ set-by-set entries). Out of scope for v1 of coach plans.
   - ✅ **Grid row** DONE: the personal Grid's activity column shows a compact
     GoalBar (shared `app/_components/goal-bar.tsx`, also used by the Day row)
     computed from the Grid's existing ≤today history — no extra query.
-  - **Week/Month calendar surfaces** — still Day + Grid only. Add it to the
-    Week banner / Month cell for parity.
+  - ✅ **Week/Month calendar surfaces** DONE: pills are too small for a bar
+    each, so a `GoalStrip` sits above the grid — one chip per goal activity
+    (name, X/Y, thin bar). Week = progress for the viewed week ("This week" /
+    "Wk of Nov 23"; month goals → that month); Month = today's periods (the
+    Month view scrolls across months). Shared `GoalField` now also gives the
+    standalone /activities/new form the Goal section it was missing.
   - ✅ **Value-based goals** DONE (migration 0093): `activities.goal_metric`
     ('f:<fieldId>' = a form Number answer, 'x:<exerciseId>' = a workout
     exercise's reps/seconds; NULL = count). The Goal row's "times" becomes a

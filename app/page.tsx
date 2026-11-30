@@ -12,6 +12,7 @@
 
 import { isEntryKind } from "@/lib/domain/entries";
 import { loadGoalProgress, type GoalProgress } from "@/lib/domain/goal-progress";
+import { GoalStrip, type GoalStripItem } from "./_components/goal-strip";
 import {
   addDays,
   addMonths,
@@ -1377,6 +1378,60 @@ async function TimelineWeekView({
 // Banners inside each column show that day's activities.
 // ---------------------------------------------------------------------------
 
+// Activities with a goal (not archived, started by `startedBy`, not hidden by
+// the tag filter) + their progress in the period containing `refStr`.
+async function loadGoalStrip(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  refStr: string,
+  todayStr: string,
+  startedBy: string,
+  hiddenTags: ReadonlySet<string>
+): Promise<GoalStripItem[]> {
+  const { data } = await supabase
+    .from("activities")
+    .select("id, name, default_skill_tags, goal_target, goal_period, goal_metric")
+    .is("archived_at", null)
+    .not("goal_target", "is", null)
+    .lte("start_date", startedBy)
+    .order("name");
+  type Row = {
+    id: string;
+    name: string;
+    default_skill_tags: string[] | null;
+    goal_target: number | null;
+    goal_period: string | null;
+    goal_metric: string | null;
+  };
+  const acts = ((data ?? []) as Row[]).filter((a) =>
+    keepForCalendar(a.default_skill_tags ?? [], hiddenTags)
+  );
+  if (acts.length === 0) return [];
+  const progress = await loadGoalProgress(supabase, acts, refStr);
+  const ref = parseDate(refStr);
+  const today = parseDate(todayStr);
+  const sameWeek =
+    format(startOfWeek(ref, { weekStartsOn: 1 }), "yyyy-MM-dd") ===
+    format(startOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
+  const sameMonth = refStr.slice(0, 7) === todayStr.slice(0, 7);
+  const items: GoalStripItem[] = [];
+  for (const a of acts) {
+    const p = progress.get(a.id);
+    if (!p) continue;
+    const periodLabel =
+      p.period === "total"
+        ? "Total"
+        : p.period === "week"
+          ? sameWeek
+            ? "This week"
+            : `Wk of ${format(startOfWeek(ref, { weekStartsOn: 1 }), "MMM d")}`
+          : sameMonth
+            ? "This month"
+            : format(ref, "MMMM");
+    items.push({ activityId: a.id, name: a.name, progress: p, periodLabel });
+  }
+  return items;
+}
+
 async function WeekView({
   weekDate,
   todayStr,
@@ -1547,6 +1602,12 @@ async function WeekView({
   const prevDate = format(addDays(weekStart, -7), "yyyy-MM-dd");
   const nextDate = format(addDays(weekStart, 7), "yyyy-MM-dd");
 
+  // Goal progress for the week being viewed (a past week shows how that
+  // week ended; a future one its week so far → usually 0).
+  const goalRef =
+    todayStr < weekStartStr ? weekStartStr : todayStr > weekEndStr ? weekEndStr : todayStr;
+  const goalItems = await loadGoalStrip(supabase, goalRef, todayStr, weekEndStr, hiddenTags);
+
   return (
     <div className="flex flex-col gap-3">
       <StickyNav>
@@ -1560,6 +1621,8 @@ async function WeekView({
           chipsSlot={chipsNode}
         />
       </StickyNav>
+
+      <GoalStrip items={goalItems} />
 
       {/* Same 7-column grid on every viewport. Cells are intentionally
           compact (p-1, gap-1, tiny banner text) so that on a narrow
@@ -1820,8 +1883,19 @@ async function MonthView({
   // inner month body scrolls. Wrapping it in a fixed-height sticky block
   // was what made the whole view overflow the page and scroll the date /
   // "‹ YYYY" controls off the top.
+  // Goal progress as of today (the Month view scrolls across months, so the
+  // strip tracks the current week / month rather than one scrolled-to month).
+  const goalItems = await loadGoalStrip(
+    supabase,
+    todayStr,
+    todayStr,
+    format(endOfMonth(parseDate(todayStr)), "yyyy-MM-dd"),
+    hiddenTags
+  );
+
   return (
     <MonthList
+      goalsSlot={goalItems.length > 0 ? <GoalStrip items={goalItems} /> : undefined}
       initialMonth={initialMonthKey}
       initialData={initialData}
       todayStr={todayStr}

@@ -43,7 +43,8 @@ import {
   type Rhythm,
 } from "@/lib/validators/rhythm";
 
-import { entryMetrics, type EntryKind } from "@/lib/domain/entries";
+import { type EntryKind } from "@/lib/domain/entries";
+import { GoalField } from "./goal-field";
 
 import { EntryBuilder } from "./entry-builder";
 import { RemindersField } from "./reminders-field";
@@ -275,29 +276,9 @@ export function ActivityFormFields({
   const [pinned, setPinned] = useState<boolean>(
     initialValues.pinned ?? false
   );
-  // Calendar progress-bar goal (0083). Empty target = no goal.
-  const [goalTarget, setGoalTarget] = useState<string>(
-    initialValues.goal_target != null ? String(initialValues.goal_target) : ""
-  );
-  const [goalPeriod, setGoalPeriod] = useState<"week" | "month" | "total">(
-    initialValues.goal_period === "month"
-      ? "month"
-      : initialValues.goal_period === "total"
-        ? "total"
-        : "week"
-  );
-  // Value goal (0093): sum a logged number instead of counting completions.
-  // Options come from the entry builder's current form / workout (null until
-  // it reports — then an unknown metric falls back to counting).
-  const [goalMetric, setGoalMetric] = useState<string>(initialValues.goal_metric ?? "");
+  // The entry builder's current form / workout — feeds GoalField's value-
+  // goal options (null until it reports).
   const [entryState, setEntryState] = useState<{ kind: EntryKind | null; schema: unknown } | null>(null);
-  const metricOptions = entryState ? entryMetrics(entryState.kind, entryState.schema) : null;
-  const effectiveGoalMetric =
-    metricOptions === null
-      ? goalMetric
-      : metricOptions.some((m) => m.key === goalMetric)
-        ? goalMetric
-        : "";
 
   // Uncontrolled end-date input needs a ref so the Clear button can
   // reset it to "" (which the server treats as "no end date" →
@@ -412,11 +393,7 @@ export function ActivityFormFields({
       />
       <input type="hidden" name="completionMode" value={effectiveMode} />
       {/* Calendar progress-bar goal (0083). Empty target → server stores NULL. */}
-      <input type="hidden" name="goalTarget" value={showGoal ? goalTarget : ""} />
-      <input type="hidden" name="goalPeriod" value={goalPeriod} />
-      {/* Value-goal metric (0093). Only sent when the entry builder is shown,
-          so other forms never touch it. */}
-      {showEntry && <input type="hidden" name="goalMetric" value={effectiveGoalMetric} />}
+      {!showGoal && <input type="hidden" name="goalTarget" value="" />}
       {/* Legacy field kept so any server still reading autoResolve maps
           Auto-Complete → the old auto-drop bit; new code reads completionMode. */}
       <input
@@ -1085,54 +1062,7 @@ export function ActivityFormFields({
           the Day-view row shows a progress bar toward it. Blank target = no
           goal (bar hidden). */}
       {showGoal && (
-        <fieldset className="mt-4 flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-          <legend className="px-1 text-sm font-medium">Goal</legend>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-zinc-600 dark:text-zinc-400">Complete</span>
-            <input
-              type="number"
-              min={1}
-              inputMode="numeric"
-              value={goalTarget}
-              onChange={(e) => setGoalTarget(e.target.value)}
-              placeholder="—"
-              aria-label="Goal target"
-              className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            {metricOptions && metricOptions.length > 0 ? (
-              <select
-                value={effectiveGoalMetric}
-                onChange={(e) => setGoalMetric(e.target.value)}
-                aria-label="Goal measures"
-                className="max-w-[12rem] rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-              >
-                <option value="">times</option>
-                {metricOptions.map((m) => (
-                  <option key={m.key} value={m.key}>
-                    {m.unit ? `${m.unit} · ${m.label}` : m.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-zinc-600 dark:text-zinc-400">times</span>
-            )}
-            <select
-              value={goalPeriod}
-              onChange={(e) =>
-                setGoalPeriod(e.target.value as "week" | "month" | "total")
-              }
-              aria-label="Goal period"
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              <option value="week">per week</option>
-              <option value="month">per month</option>
-              <option value="total">in total</option>
-            </select>
-          </div>
-          <p className="px-1 text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
-            Shows a progress bar on the calendar. Leave blank for no goal.
-          </p>
-        </fieldset>
+        <GoalField initial={initialValues} entryState={entryState} withMetric={showEntry} />
       )}
 
       {/* --- Pinned (migration 0035) ---------------------------------- */}

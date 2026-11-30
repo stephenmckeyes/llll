@@ -18,10 +18,13 @@ const GOAL_PERIOD_LABEL: Record<GoalProgress["period"], string> = {
 export function GoalBar({
   progress,
   compact = false,
+  label,
 }: {
   progress: GoalProgress;
   /** Grid cell: smaller, no period label. */
   compact?: boolean;
+  /** Overrides the left-hand text (e.g. the Week strip's "wk of Nov 23"). */
+  label?: string;
 }) {
   const { completed, target, period, unit } = progress;
   const unitSuffix = unit ? ` ${unit}` : "";
@@ -30,10 +33,12 @@ export function GoalBar({
   return (
     <div
       className={compact ? "mt-1" : "mt-1.5"}
-      title={`Goal: ${trimNum(completed)} of ${target}${unitSuffix} ${GOAL_PERIOD_LABEL[period]}`}
+      title={`Goal: ${trimNum(completed)} of ${target}${unitSuffix} ${label ?? GOAL_PERIOD_LABEL[period]}`}
     >
       <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-        <span className="truncate">{compact ? "Goal" : `Goal · ${GOAL_PERIOD_LABEL[period]}`}</span>
+        <span className="truncate">
+          {label ?? (compact ? "Goal" : `Goal · ${GOAL_PERIOD_LABEL[period]}`)}
+        </span>
         <span className="tabular-nums">
           {trimNum(completed)}/{target}
           {unitSuffix}
