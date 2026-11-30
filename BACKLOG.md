@@ -127,7 +127,11 @@ localStorage per occurrence until Finish/Discard. Logged sets show in the
 activity modal ("Logged") and History (per-exercise top-weight / total-reps
 trend chart + the full log). Verified live end to end (create → session → rest
 timer → close/resume → finish → Logged → History chart).
-STILL TODO: edit a past workout's sets; ad-hoc "add exercise" mid-session;
+✅ Edit a past workout's sets DONE: "Logged" → Edit opens a sheet with each
+exercise's sets (reps/seconds, weight, done, + Set); `updateCompletionEntry`
+validates against the session's plan snapshot and keeps its start/finish
+times. Verified live (10·10 → 10·7 saved).
+STILL TODO: ad-hoc "add exercise" mid-session;
 supersets/circuits; per-set RPE; plate math; friend-view parity (showing a
 friend's logged entries needs their data via the share RPCs — deferred, ask).
 

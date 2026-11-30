@@ -174,11 +174,13 @@ function toLogged(data: unknown): LoggedEntry[] {
   return out.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 }
 
-/** Edit a past FORM submission. Validated against the schema snapshot it was
- *  originally filled in with (so later form edits don't block fixing it). */
+/** Edit a past entry, validated against the snapshot it was logged with (so
+ *  later edits to the activity's form / plan don't block fixing it).
+ *  Form: `payload` = the answers. Workout: `payload` = { sets } (the session's
+ *  start/finish times are kept). */
 export async function updateCompletionEntry(
   completionId: string,
-  answers: unknown
+  payload: unknown
 ): Promise<Result> {
   const { supabase } = await requireUser();
   const { data } = await supabase
@@ -188,12 +190,21 @@ export async function updateCompletionEntry(
     .maybeSingle();
   const current = asCompletionEntry((data as { entry: unknown } | null)?.entry);
   if (!current) return { error: "That entry couldn't be found." };
-  if (current.kind !== "form") return { error: "Only form answers can be edited." };
-  const parsed = parseFormAnswers(current.schema, answers);
-  if (!parsed.ok) return { error: parsed.error };
+
+  let next: CompletionEntry;
+  if (current.kind === "form") {
+    const parsed = parseFormAnswers(current.schema, payload);
+    if (!parsed.ok) return { error: parsed.error };
+    next = { ...current, answers: parsed.value };
+  } else {
+    const src = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+    const parsed = parseWorkoutLog(current.plan, { sets: src.sets });
+    if (!parsed.ok) return { error: parsed.error };
+    next = { ...current, sets: parsed.value.sets };
+  }
   const { error } = await supabase
     .from("completions")
-    .update({ entry: { ...current, answers: parsed.value } })
+    .update({ entry: next })
     .eq("id", completionId);
   if (error) return { error: error.message };
   return { ok: true };

@@ -35,6 +35,7 @@ import {
   type FormAnswers,
   type FormField,
   type FormSchema,
+  type WorkoutEntry,
   type WorkoutPlan,
   type WorkoutSetLog,
 } from "@/lib/domain/entries";
@@ -869,15 +870,34 @@ export function LoggedEntries({ instanceId, activityName }: { instanceId: string
               {e.entry.kind === "form" ? "📋 Form" : "🏋 Workout"} ·{" "}
               {new Date(e.occurredAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
             </span>
-            {e.entry.kind === "form" && (
-              <button type="button" onClick={() => setEditing(e)} className="rounded px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900">
-                Edit
-              </button>
-            )}
+            <button type="button" onClick={() => setEditing(e)} className="rounded px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900">
+              Edit
+            </button>
           </div>
           <EntryDetails logged={e} />
         </div>
       ))}
+      {editing && editing.entry.kind === "workout" && (
+        <WorkoutEditModal
+          title={activityName}
+          entry={editing.entry}
+          onClose={() => setEditing(null)}
+          onSubmit={async (sets) => {
+            const r = await updateCompletionEntry(editing.completionId, { sets });
+            if ("ok" in r) {
+              setEntries((list) =>
+                (list ?? []).map((x) =>
+                  x.completionId === editing.completionId && x.entry.kind === "workout"
+                    ? { ...x, entry: { ...x.entry, sets } }
+                    : x
+                )
+              );
+              setEditing(null);
+            }
+            return r;
+          }}
+        />
+      )}
       {editing && editing.entry.kind === "form" && (
         <FormEntryModal
           title={activityName}
@@ -902,5 +922,161 @@ export function LoggedEntries({ instanceId, activityName }: { instanceId: string
         />
       )}
     </div>
+  );
+}
+
+// ---- Editing a past workout ----------------------------------------------------
+
+/** Fix a logged session: each exercise's sets (reps / seconds, weight, done).
+ *  Validated server-side against the plan snapshot the session was logged
+ *  with. */
+function WorkoutEditModal({
+  title,
+  entry,
+  onClose,
+  onSubmit,
+}: {
+  title: string;
+  entry: WorkoutEntry;
+  onClose: () => void;
+  onSubmit: (sets: WorkoutSetLog[]) => Promise<Result>;
+}) {
+  type Row = { value: string; weight: string; done: boolean; at?: string };
+  const [rows, setRows] = useState<Record<string, Row[]>>(() => {
+    const out: Record<string, Row[]> = {};
+    for (const e of entry.plan.exercises) {
+      out[e.id] = entry.sets
+        .filter((x) => x.exerciseId === e.id)
+        .sort((a, b) => a.set - b.set)
+        .map((x) => ({
+          value: x.value === null ? "" : String(x.value),
+          weight: x.weight === null ? "" : trimNum(x.weight),
+          done: x.done,
+          ...(x.at ? { at: x.at } : {}),
+        }));
+    }
+    return out;
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const patch = (exId: string, i: number, p: Partial<Row>) =>
+    setRows((r) => ({ ...r, [exId]: (r[exId] ?? []).map((d, idx) => (idx === i ? { ...d, ...p } : d)) }));
+
+  async function save() {
+    setError(null);
+    setSaving(true);
+    const sets: WorkoutSetLog[] = [];
+    for (const e of entry.plan.exercises) {
+      (rows[e.id] ?? []).forEach((d, i) => {
+        const value = d.value.trim() === "" ? null : Math.max(0, Math.round(Number(d.value)));
+        const weight = d.weight.trim() === "" ? null : Math.max(0, Number(d.weight));
+        sets.push({
+          exerciseId: e.id,
+          set: i + 1,
+          value: Number.isFinite(value) ? value : null,
+          weight: Number.isFinite(weight) ? weight : null,
+          done: d.done,
+          ...(d.at ? { at: d.at } : {}),
+        });
+      });
+    }
+    try {
+      const r = await onSubmit(sets);
+      if ("error" in r) setError(r.error);
+    } catch {
+      setError("Couldn't save — check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const cell =
+    "w-16 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-center text-sm dark:border-zinc-700 dark:bg-zinc-900";
+  return (
+    <Sheet
+      title={title}
+      subtitle="Edit logged sets"
+      onClose={onClose}
+      footer={
+        <div className="flex flex-col gap-2">
+          {error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className={secondaryBtn}>
+              Cancel
+            </button>
+            <button type="button" onClick={() => void save()} disabled={saving} className={primaryBtn}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {entry.plan.exercises.map((e) => (
+          <section key={e.id} className="flex flex-col gap-1.5">
+            <h3 className="font-semibold">{e.name}</h3>
+            {(rows[e.id] ?? []).map((d, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-5 text-center text-xs text-zinc-500">{i + 1}</span>
+                <input
+                  value={d.value}
+                  onChange={(ev) => patch(e.id, i, { value: ev.target.value })}
+                  inputMode="numeric"
+                  aria-label={`${e.name} set ${i + 1} ${e.measure === "seconds" ? "seconds" : "reps"}`}
+                  className={cell}
+                />
+                <span className="text-xs text-zinc-500">{e.measure === "seconds" ? "sec" : "reps"}</span>
+                <input
+                  value={d.weight}
+                  onChange={(ev) => patch(e.id, i, { weight: ev.target.value })}
+                  inputMode="decimal"
+                  placeholder="—"
+                  aria-label={`${e.name} set ${i + 1} weight`}
+                  className={cell}
+                />
+                <span className="text-xs text-zinc-500">{entry.plan.unit}</span>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  onClick={() => patch(e.id, i, { done: !d.done })}
+                  aria-pressed={d.done}
+                  aria-label={`${e.name} set ${i + 1} ${d.done ? "done" : "not done"}`}
+                  className={`flex h-10 w-10 items-center justify-center rounded-md text-base font-semibold ${
+                    d.done
+                      ? "bg-emerald-600 text-white hover:bg-emerald-500"
+                      : "border border-zinc-300 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  ✓
+                </button>
+              </div>
+            ))}
+            {(rows[e.id] ?? []).length < 40 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setRows((r) => {
+                    const list = r[e.id] ?? [];
+                    const last = list[list.length - 1];
+                    return {
+                      ...r,
+                      [e.id]: [...list, { value: last?.value ?? "", weight: last?.weight ?? "", done: true }],
+                    };
+                  })
+                }
+                className="self-start rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              >
+                + Set
+              </button>
+            )}
+          </section>
+        ))}
+      </div>
+    </Sheet>
   );
 }
