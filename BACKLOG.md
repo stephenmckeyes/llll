@@ -959,9 +959,12 @@ client disclaimer gating engaging a coach (first time). ✅ Community CREATE and
 JOIN now gated too: a `COMMUNITY_CONDUCT_TERMS` agreement blocks the "+ New"
 flow (CommunityTab) and the Discover "Join/Request" flow (DiscoverModal) on
 first use — accepting once covers both (`acks` threaded from the groups/clubs
-pages). STILL TODO: gate becoming leadership (role change by others — decide the
-trigger, e.g. first open of a leadership Settings area); and an optional Settings
-"replay intros" toggle. Original notes:
+pages). ✅ Leadership gate DONE: anyone with management permissions who hasn't
+accepted the community guidelines (e.g. promoted after joining by direct invite,
+or a leader from before the terms existed) must accept them the first time they
+open a community's Settings tab; Cancel returns them to the first tab. Reuses
+COMMUNITY_CONDUCT_TERMS (it already covers leadership tools). ✅ "Replay intros"
+already shipped (Settings → Appearance, `resetSeenIntros`). Original notes:
 
 Two related needs:
 - **First-time pop-ups per page/tab.** When a user opens a page/tab for the

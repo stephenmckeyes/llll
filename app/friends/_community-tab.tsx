@@ -254,7 +254,7 @@ export function CommunityTab({
       </div>
 
       {detail ? (
-        <CommunityBody detail={detail} bundle={bundle} />
+        <CommunityBody detail={detail} bundle={bundle} acks={acks} />
       ) : (
         <div className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
           Loading&hellip;
@@ -591,14 +591,24 @@ type CommunityView =
 function CommunityBody({
   detail,
   bundle,
+  acks = {},
 }: {
   detail: CommunityDetail;
   bundle: CommunityActivityBundle | null;
+  /** For gating leadership tools behind the community guidelines. */
+  acks?: Record<string, number>;
 }) {
   const perms = detail.myPermissions;
   const canManage = isLeadership(detail.myRole);
   const canSeeSettings = hasAnyManagementPermission(perms);
   const [view, setView] = useState<CommunityView>("home");
+  // Leadership gate: someone promoted into leadership (e.g. after joining by
+  // direct invite) may never have accepted the community guidelines, which
+  // cover how leadership tools may be used. The first time they open Settings
+  // they accept them; cancelling returns them to the first tab.
+  const [guidelinesOk, setGuidelinesOk] = useState(
+    () => !needsAck(acks, COMMUNITY_CONDUCT_TERMS)
+  );
 
   // Member tabs follow the leadership-configured order (migration 0068);
   // Settings is never part of that config — it's appended for management
@@ -682,8 +692,15 @@ function CommunityBody({
             Chat is turned off for this {KIND_LABEL[detail.kind].one}.
           </p>
         ))}
-      {active === "settings" && canSeeSettings && (
+      {active === "settings" && canSeeSettings && guidelinesOk && (
         <CommunitySettingsSection detail={detail} />
+      )}
+      {active === "settings" && canSeeSettings && !guidelinesOk && (
+        <TermsModal
+          agreement={COMMUNITY_CONDUCT_TERMS}
+          onAccept={() => setGuidelinesOk(true)}
+          onCancel={() => setView(tabs[0]?.v ?? "home")}
+        />
       )}
     </div>
   );
