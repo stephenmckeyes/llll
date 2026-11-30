@@ -228,6 +228,14 @@ export async function maybeAutoArchive(
   if (activity.archived_at) return; // already archived
   if (!activity.auto_archive) return;
   if (activity.rhythm.type !== "single") return;
+  // A multi-day event (one occurrence per day) is only done once none of
+  // its days are still pending.
+  const { count } = await supabase
+    .from("activity_instances")
+    .select("id", { count: "exact", head: true })
+    .eq("activity_id", activity.id)
+    .eq("status", "pending");
+  if ((count ?? 0) > 0) return;
 
   await supabase
     .from("activities")

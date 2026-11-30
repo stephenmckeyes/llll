@@ -28,6 +28,7 @@ import {
   type UpdateActivityRhythmState,
   type UpdateActivityState,
 } from "@/app/actions/activities";
+import { DropChoiceModal } from "./drop-choice-modal";
 import {
   summarizeDateRange,
   summarizeRhythm,
@@ -167,14 +168,14 @@ export function ActivityModal({
     });
   }
 
-  function handleDropAndSave() {
-    const ok = window.confirm(
-      "Drop this activity and save its history? You can recover it from Manage → Archived."
-    );
-    if (!ok) return;
+  // Drop → choose Past (done with it) or Archive (to come back to) —
+  // migration 0094. Cancel is the default.
+  const [dropOpen, setDropOpen] = useState(false);
+  function handleDrop(keep: boolean) {
+    setDropOpen(false);
     onClose();
     startTransition(async () => {
-      await archiveActivity(activity.id);
+      await archiveActivity(activity.id, { keep });
     });
   }
 
@@ -303,11 +304,19 @@ export function ActivityModal({
             <Danger
               label="Drop"
               disabled={isPending}
-              onClick={handleDropAndSave}
+              onClick={() => setDropOpen(true)}
             />
           </div>
         )}
       </div>
+
+      {dropOpen && (
+        <DropChoiceModal
+          name={activity.name}
+          onCancel={() => setDropOpen(false)}
+          onChoose={handleDrop}
+        />
+      )}
 
       {/* Nested history modal — lazy-mounts only when the user clicks
           History. fetchActivityHistory runs once when this mounts and

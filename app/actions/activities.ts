@@ -507,6 +507,7 @@ export async function createDraftActivity(
     })(),
     // The whole point: parked in the archive, generating no instances.
     archived_at: new Date().toISOString(),
+    keep_archived: true,
   });
   if (error) return { error: error.message };
 
@@ -979,9 +980,15 @@ export async function setInstanceProgress(
 // archiveActivity — soft-delete. The row stays for history; today/week
 // queries filter on archived_at IS NULL so it disappears from active
 // surfaces. RLS already scopes to the owning user.
+//
+// `keep` (migration 0094): true = "save it to Archive" (you mean to come back
+// to it); false (default) = it goes to Past with everything else finished.
 // ---------------------------------------------------------------------------
 
-export async function archiveActivity(activityId: string) {
+export async function archiveActivity(
+  activityId: string,
+  opts: { keep?: boolean } = {}
+) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -990,7 +997,7 @@ export async function archiveActivity(activityId: string) {
 
   await supabase
     .from("activities")
-    .update({ archived_at: new Date().toISOString() })
+    .update({ archived_at: new Date().toISOString(), keep_archived: opts.keep === true })
     .eq("id", activityId);
 
   // Drop the future pending occurrences (today onward). Without this they'd
@@ -1012,6 +1019,34 @@ export async function archiveActivity(activityId: string) {
   // next page-load doesn't keep extending an activity the user just hid.
   invalidateBackfillCache(user.id);
   revalidatePath("/");
+  revalidatePath("/activities");
+}
+
+// ---------------------------------------------------------------------------
+// setKeepArchived (migration 0094) — move an activity between Total View's
+// Past and Archived buckets. Keeping it (→ Archived) also takes it off the
+// calendar if it was still live; un-keeping (→ Past) leaves it archived.
+// ---------------------------------------------------------------------------
+
+export async function setKeepArchived(activityId: string, keep: boolean) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data } = await supabase
+    .from("activities")
+    .select("archived_at")
+    .eq("id", activityId)
+    .maybeSingle();
+  if (!data) return;
+  if (keep && !(data as { archived_at: string | null }).archived_at) {
+    // Same as Drop → Archive (also clears its future pending occurrences).
+    await archiveActivity(activityId, { keep: true });
+    return;
+  }
+  await supabase.from("activities").update({ keep_archived: keep }).eq("id", activityId);
   revalidatePath("/activities");
 }
 
@@ -1299,7 +1334,7 @@ export async function unarchiveActivity(activityId: string) {
 
   await supabase
     .from("activities")
-    .update({ archived_at: null })
+    .update({ archived_at: null, keep_archived: false })
     .eq("id", activityId);
 
   // Re-included in the active set ⇒ backfill needs to re-extend it.
@@ -1339,7 +1374,7 @@ export async function unarchiveActivityWithEdit(
 
   const { error: uerr } = await supabase
     .from("activities")
-    .update({ archived_at: null })
+    .update({ archived_at: null, keep_archived: false })
     .eq("id", activityId);
   if (uerr) return { error: uerr.message };
 
@@ -1494,13 +1529,9 @@ export async function missInstance(
         .from("activity_instances")
         .update({ status: "missed" })
         .eq("id", instanceId);
-      // Finalising a single as missed counts as "done" for auto-archive.
-      if (activity.auto_archive) {
-        await supabase
-          .from("activities")
-          .update({ archived_at: new Date().toISOString() })
-          .eq("id", activity.id);
-      }
+      // Finalising a single as missed counts as "done" for auto-archive
+      // (once nothing of it is left — a multi-day event waits for its last day).
+      await maybeAutoArchive(supabase, instanceId);
       return { rescheduled: false };
     }
 
@@ -1519,12 +1550,7 @@ export async function missInstance(
         .from("activity_instances")
         .update({ status: "missed" })
         .eq("id", instanceId);
-      if (activity.auto_archive) {
-        await supabase
-          .from("activities")
-          .update({ archived_at: new Date().toISOString() })
-          .eq("id", activity.id);
-      }
+      await maybeAutoArchive(supabase, instanceId);
       return { rescheduled: false };
     }
 
@@ -1763,6 +1789,24 @@ export async function unlabelInstance(instanceId: string, undo?: UnlabelUndo) {
     .from("activity_instances")
     .update({ status: "pending" })
     .eq("id", instanceId);
+
+  // Undo an auto-archive (a one-off that archived itself when completed /
+  // missed): it's back on the calendar. Never touches one you archived by
+  // hand to keep (keep_archived).
+  {
+    const { data: row } = await supabase
+      .from("activity_instances")
+      .select("activities ( id, auto_archive, archived_at, keep_archived )")
+      .eq("id", instanceId)
+      .maybeSingle();
+    const act = (row as {
+      activities: { id: string; auto_archive: boolean; archived_at: string | null; keep_archived: boolean } | null;
+    } | null)?.activities;
+    if (act?.archived_at && act.auto_archive && !act.keep_archived) {
+      await supabase.from("activities").update({ archived_at: null }).eq("id", act.id);
+      invalidateBackfillCache(user.id);
+    }
+  }
 
   if (undo?.makeupInstanceId) {
     // Only an untouched make-up (still pending) is removed.

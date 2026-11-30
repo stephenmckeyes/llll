@@ -45,14 +45,41 @@ export default async function ActivitiesPage() {
     supabase
       .from("activities")
       .select(
-        "id, name, notes, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_archive, pinned"
+        "id, name, notes, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_archive, pinned, keep_archived"
       ),
     supabase.from("tags").select("id, name, color").is("archived_at", null),
   ]);
 
-  const all = (data ?? []) as unknown as ActivityRow[];
+  // Bucket by what actually happened (migration 0094): Active = still on
+  // the calendar (an upcoming occurrence, or a past-due one awaiting a
+  // verdict); Archived = kept on purpose; Past = everything else.
+  const todayForBuckets = todayInTimeZone(profile.timezone ?? "UTC");
+  const { data: liveData } = await supabase.rpc("get_live_activity_ids", {
+    p_today: todayForBuckets,
+  });
+  const liveIds = new Set(
+    ((liveData ?? []) as Array<string | { get_live_activity_ids: string }>).map((r) =>
+      typeof r === "string" ? r : r.get_live_activity_ids
+    )
+  );
+  const all = ((data ?? []) as unknown as Array<Omit<ActivityRow, "bucket">>).map(
+    (a): ActivityRow => ({
+      ...a,
+      keep_archived: a.keep_archived ?? false,
+      bucket:
+        a.archived_at !== null
+          ? a.keep_archived
+            ? "archived"
+            : "past"
+          : liveIds.has(a.id)
+            ? "active"
+            : "past",
+    })
+  );
   const active = all.filter((a) => a.archived_at === null);
-  const archived = all.filter((a) => a.archived_at !== null);
+  const pastCount = all.filter((a) => a.bucket === "past").length;
+  const keptCount = all.filter((a) => a.bucket === "archived").length;
+  const liveCount = all.filter((a) => a.bucket === "active").length;
 
   // For auto-archived (Past-filter) activities we surface both the
   // originally-scheduled date and the day the user actually completed
@@ -61,7 +88,7 @@ export default async function ActivitiesPage() {
   // is scoped to auto_archive=true anyway so we don't pay for it on
   // the Active or Archived tabs.
   const autoArchivedIds = all
-    .filter((a) => a.auto_archive)
+    .filter((a) => a.bucket === "past" && a.rhythm.type === "single")
     .map((a) => a.id);
 
   const completedByActivityId: Record<string, string> = {};
@@ -137,7 +164,7 @@ export default async function ActivitiesPage() {
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pt-4">
         <p className="text-sm text-zinc-500">
-          {active.length} active · {archived.length} archived · {all.length} total
+          {liveCount} active · {pastCount} past · {keptCount} archived · {all.length} total
         </p>
 
         <TotalView

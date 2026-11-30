@@ -29,11 +29,11 @@ import { ControlRow, Segmented } from "@/app/_components/segmented";
 import { ActivityDetailModal, type ActivityRow } from "./activity-detail-modal";
 
 type GroupBy = "status" | "tag" | "rhythm";
-// Total View is now split into three buckets so completed one-off
-// tasks don't clutter the "Active" list:
-//   - active   : archived_at IS NULL (day-to-day working set)
-//   - past     : auto-archived on completion (self-cleanup singles)
-//   - archived : manually archived / soft-deleted by the user
+// Three buckets by what actually happened (row.bucket, computed server-side —
+// migration 0094):
+//   - active   : still on your calendar
+//   - past     : finished / missed / ended / dropped to Past
+//   - archived : ONLY what you chose to keep and come back to
 // "pinned" ignores archived state and shows every activity the user
 // flagged as "I may want to re-initiate this" via the Add Activity
 // Pinned toggle (migration 0035). Default filter per user spec.
@@ -72,15 +72,11 @@ export function TotalView({
       statusFilter === "pinned"
         ? activities.filter((a) => a.pinned === true)
         : statusFilter === "active"
-          ? activities.filter((a) => a.archived_at === null)
+          ? activities.filter((a) => a.bucket === "active")
           : statusFilter === "past"
-            ? activities.filter(
-                (a) => a.archived_at !== null && a.auto_archive
-              )
+            ? activities.filter((a) => a.bucket === "past")
             : statusFilter === "archived"
-              ? activities.filter(
-                  (a) => a.archived_at !== null && !a.auto_archive
-                )
+              ? activities.filter((a) => a.bucket === "archived")
               : activities;
     if (!q) return base;
     // Case-insensitive substring match on name — the smallest useful
@@ -198,7 +194,7 @@ export function TotalView({
 
 function buildGroups(rows: ActivityRow[], groupBy: GroupBy): Group[] {
   if (groupBy === "status") {
-    // Four buckets: active/archived × on-grid/off-grid.
+    // Active (× on/off Streaks), then Past, then Archived.
     const out: Group[] = [];
     const bucket = (
       key: string,
@@ -211,23 +207,15 @@ function buildGroups(rows: ActivityRow[], groupBy: GroupBy): Group[] {
     bucket(
       "active-on",
       "Active · On Streaks",
-      (a) => a.archived_at === null && a.track_on_grid
+      (a) => a.bucket === "active" && a.track_on_grid
     );
     bucket(
       "active-off",
       "Active · Off Streaks",
-      (a) => a.archived_at === null && !a.track_on_grid
+      (a) => a.bucket === "active" && !a.track_on_grid
     );
-    bucket(
-      "archived-on",
-      "Archived · On Streaks",
-      (a) => a.archived_at !== null && a.track_on_grid
-    );
-    bucket(
-      "archived-off",
-      "Archived · Off Streaks",
-      (a) => a.archived_at !== null && !a.track_on_grid
-    );
+    bucket("past", "Past", (a) => a.bucket === "past");
+    bucket("archived", "Archived", (a) => a.bucket === "archived");
     if (out.length === 0)
       out.push({ key: "active-off", label: "Active · Off Streaks", items: [] });
     return out;
@@ -291,9 +279,9 @@ function ActivityCard({
   completedAt?: string | null;
   onOpen: () => void;
 }) {
-  const archived = activity.archived_at !== null;
   const isSingle = activity.rhythm.type === "single";
-  const isPast = archived && activity.auto_archive;
+  const isPast = activity.bucket === "past";
+  const isKept = activity.bucket === "archived";
   return (
     <li>
       <button
@@ -304,7 +292,7 @@ function ActivityCard({
         <div className="flex items-center gap-2">
           <span
             className={`min-w-0 truncate font-medium ${
-              archived ? "text-zinc-500 line-through" : ""
+              isPast ? "text-zinc-500 line-through" : isKept ? "text-zinc-500" : ""
             }`}
           >
             {activity.name}
@@ -318,12 +306,12 @@ function ActivityCard({
               Past
             </span>
           )}
-          {archived && !isPast && (
+          {isKept && (
             <span className="shrink-0 rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
               Archived
             </span>
           )}
-          {activity.track_on_grid && (
+          {activity.track_on_grid && activity.bucket === "active" && (
             <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
               On Streaks
             </span>

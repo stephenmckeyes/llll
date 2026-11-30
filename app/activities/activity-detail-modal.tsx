@@ -8,9 +8,11 @@
 // occurrence). The only actions are:
 //   - Edit rhythm   — reuses the same inline form as the Day modal.
 //   - History       — the per-activity completion history.
-//   - Archive       — soft-delete; drops all future occurrences from the
-//                     calendar (history kept). Confirmed first.
-//   - Unarchive     — only for archived rows; opens the full edit form so
+//   - Drop          — Active rows: takes it off the calendar (history kept),
+//                     asking Past or Archive first (DropChoiceModal).
+//   - Move to Archive / Move to Past — shift a row between those buckets
+//                     (migration 0094).
+//   - Unarchive / Restore — archived rows; opens the full edit form so
 //                     baseline info is re-validated before it goes live.
 //   - Delete        — only for archived rows; PERMANENT, confirmed first.
 //
@@ -23,8 +25,10 @@ import { useEffect, useState, useTransition } from "react";
 import {
   archiveActivity,
   deleteActivity,
+  setKeepArchived,
   setTrackOnGrid,
 } from "@/app/actions/activities";
+import { DropChoiceModal } from "@/app/_components/drop-choice-modal";
 import { EditRhythmBody } from "@/app/_components/activity-modal";
 import { ActivityHistoryModal } from "@/app/_components/activity-history-modal";
 import type { ActivityFormInitial } from "@/app/_components/activity-form-fields";
@@ -62,6 +66,12 @@ export type ActivityRow = ActivityFormInitial & {
   auto_archive: boolean;
   /** Pinned (migration 0035) — Total View's default filter. */
   pinned: boolean;
+  /** Saved to Archive on purpose (migration 0094). */
+  keep_archived: boolean;
+  /** Total View bucket, computed server-side (migration 0094):
+   *  active = still on the calendar; archived = kept on purpose to come
+   *  back to; past = everything else (finished, missed, ended, dropped). */
+  bucket: "active" | "past" | "archived";
 };
 
 type Mode = "details" | "edit-rhythm";
@@ -83,6 +93,7 @@ export function ActivityDetailModal({
   const [mode, setMode] = useState<Mode>("details");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [unarchiveOpen, setUnarchiveOpen] = useState(false);
+  const [dropOpen, setDropOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [onGrid, setOnGrid] = useState(activity.track_on_grid);
 
@@ -108,16 +119,19 @@ export function ActivityDetailModal({
 
   useBodyScrollLock();
 
-  function handleArchive() {
-    const ok = window.confirm(
-      "Archive this activity?\n\n" +
-        "All of its future occurrences will be dropped from your calendar " +
-        "and grid. Its past history is kept, and you can unarchive it later."
-    );
-    if (!ok) return;
+  function handleDrop(keep: boolean) {
+    setDropOpen(false);
     onClose();
     startTransition(async () => {
-      await archiveActivity(activity.id);
+      await archiveActivity(activity.id, { keep });
+      router.refresh();
+    });
+  }
+
+  function handleMove(keep: boolean) {
+    onClose();
+    startTransition(async () => {
+      await setKeepArchived(activity.id, keep);
       router.refresh();
     });
   }
@@ -155,9 +169,9 @@ export function ActivityDetailModal({
             >
               {mode === "edit-rhythm" ? "Edit rhythm" : activity.name}
             </h2>
-            {mode === "details" && archived && (
+            {mode === "details" && activity.bucket !== "active" && (
               <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                Archived
+                {activity.bucket === "archived" ? "Archived" : "Past"}
               </span>
             )}
           </div>
@@ -274,10 +288,24 @@ export function ActivityDetailModal({
                 disabled={isPending}
                 onClick={() => setHistoryOpen(true)}
               />
+              {activity.bucket === "past" && (
+                <Secondary
+                  label="Move to Archive"
+                  disabled={isPending}
+                  onClick={() => handleMove(true)}
+                />
+              )}
+              {activity.bucket === "archived" && (
+                <Secondary
+                  label="Move to Past"
+                  disabled={isPending}
+                  onClick={() => handleMove(false)}
+                />
+              )}
               {archived ? (
                 <>
                   <Secondary
-                    label="Unarchive"
+                    label={activity.bucket === "archived" ? "Unarchive" : "Restore"}
                     disabled={isPending}
                     onClick={() => setUnarchiveOpen(true)}
                   />
@@ -288,11 +316,13 @@ export function ActivityDetailModal({
                   />
                 </>
               ) : (
-                <Danger
-                  label="Archive"
-                  disabled={isPending}
-                  onClick={handleArchive}
-                />
+                activity.bucket === "active" && (
+                  <Danger
+                    label="Drop"
+                    disabled={isPending}
+                    onClick={() => setDropOpen(true)}
+                  />
+                )
               )}
             </div>
           </>
@@ -310,6 +340,13 @@ export function ActivityDetailModal({
         )}
       </div>
 
+      {dropOpen && (
+        <DropChoiceModal
+          name={activity.name}
+          onCancel={() => setDropOpen(false)}
+          onChoose={handleDrop}
+        />
+      )}
       {historyOpen && (
         <ActivityHistoryModal
           activityId={activity.id}

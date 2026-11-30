@@ -263,6 +263,18 @@ Asked for alongside the plans rework.
 
 ## Recently done
 
+- ✅ Total View buckets by real state (migration 0094): **Active** = still on
+  your calendar (an upcoming pending occurrence, or a past-due one awaiting a
+  verdict in 'mark' mode — `get_live_activity_ids`); **Archived** = ONLY what
+  you chose to keep (`activities.keep_archived`; drafts too; old hand-archived
+  rows backfilled); **Past** = everything else (finished, missed, ended rhythms,
+  dropped to Past). Drop now asks "Move to Past / Save to Archive" with a big
+  default Cancel (`DropChoiceModal`, Day modal + Total View); Total View rows
+  get Move to Archive / Move to Past. Fixes: a multi-day "Once" no longer
+  archives after its first day (maybeAutoArchive waits for no pending days,
+  also on the miss path); Unlabel undoes a one-off's auto-archive. FRIEND
+  PARITY NOT DONE: the friend Total still shows Active/Archived by archived_at
+  — needs the friend's keep_archived + live state via the share RPCs (asked).
 - ✅ Invitations tab (migrations 0084 + 0085): Community → Invitations. People
   or communities post activity-shaped invitations (time + location required) to
   Friends / a Community / Nearby (radius) / Anyone with a skill level + spots;
