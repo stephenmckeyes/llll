@@ -1202,10 +1202,12 @@ next. Still to do:
   per group.
 - **Color cells by activity tag** (a soft tint, additive on top of
   the status color).
-- **Quick-complete from grid cell** — clicking an overdue/scheduled
-  cell currently opens the full modal. A small popover with just
-  Complete / Missed / Open buttons would be even faster for the
-  "fix that one cell" workflow.
+- ✅ **Quick-complete from grid cell** DONE — tapping a pending (unlabeled /
+  scheduled) cell on the personal Grid opens a small popover (`GridQuickActions`)
+  with Complete (+1 for frequency / multi-time; 📋 Form / 🏋 Start opens the
+  entry flow) / Missed / Open…; the cell recolors at once and the row's
+  success % / streak refresh. Done/missed cells still open the full modal.
+  Friend/community grids are read-only, so no port.
 - **Frequency rhythms ("3× per week")** currently get one cell per
   anchor day. Consider showing "2/3 done" per period instead — would
   pair well with the tag-grouping above (you'd see weekly tag totals

@@ -22,7 +22,9 @@
 // exceeds the container width, cells shrink uniformly to fit. No
 // horizontal scrollbars at typical user scales.
 //
-// Cell click — always opens the ActivityModal.
+// Cell click — a pending cell opens the quick Complete / Missed / Open
+// popover (GridQuickActions); a done/missed cell opens the ActivityModal.
+// Read-only grids (friend / community) route clicks to onReadOnlyOpen.
 // Hover  — custom 3-line tooltip: status / activity name / "DD Mon YYYY".
 // Per-row slide toggle (replaces the old hide-footer): off collapses
 // the row to just [name + toggle], on shows everything.
@@ -30,7 +32,9 @@
 
 import { GoalBar, type GoalProgress } from "@/app/_components/goal-bar";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -43,6 +47,7 @@ import { formatStreakDisplay, type StreakMode } from "@/lib/domain/streak";
 import { tagDotClasses, type TagMap } from "@/lib/domain/tags";
 
 import { ActivityModal } from "./activity-modal";
+import { GridQuickActions, type QuickTarget } from "./grid-quick-actions";
 import type { DayInstance } from "./day-list";
 import { TagChipList } from "./tag-chip";
 
@@ -205,6 +210,22 @@ export function GridTable({
   const handleOpenInstance = readOnly
     ? onReadOnlyOpen ?? (() => {})
     : setOpenInstance;
+  // Quick popover for pending cells + instant recolor of what it resolved
+  // (dropped once fresh rows arrive from the router.refresh()).
+  const [quick, setQuick] = useState<QuickTarget | null>(null);
+  const [resolved, setResolved] = useState<Record<string, "completed" | "missed">>({});
+  const [resolvedFor, setResolvedFor] = useState(rows);
+  if (resolvedFor !== rows) {
+    setResolvedFor(rows);
+    setResolved({});
+  }
+  const handleCellOpen = (inst: DayInstance, rect?: DOMRect) => {
+    if (!readOnly && rect && inst.status === "pending" && !resolved[inst.id]) {
+      setQuick({ instance: inst, rect });
+    } else {
+      handleOpenInstance(inst);
+    }
+  };
   const { off, toggle } = useRowOffSet(userId);
 
   // ---- Click-to-sort state ----------------------------------------------
@@ -356,6 +377,7 @@ export function GridTable({
   };
 
   return (
+    <ResolvedContext.Provider value={resolved}>
     <>
       {rows.length > 0 && (
         <div className="mb-1 flex justify-end">
@@ -386,7 +408,7 @@ export function GridTable({
           todayStr={todayStr}
           off={off}
           onToggle={toggle}
-          onOpenInstance={handleOpenInstance}
+          onOpenInstance={handleCellOpen}
           tagMap={tagMap}
           headerControls={headerControls}
           highlightActivityId={highlightActivityId}
@@ -401,7 +423,7 @@ export function GridTable({
           todayStr={todayStr}
           off={off}
           onToggle={toggle}
-          onOpenInstance={handleOpenInstance}
+          onOpenInstance={handleCellOpen}
           tagMap={tagMap}
           headerControls={headerControls}
           highlightActivityId={highlightActivityId}
@@ -416,7 +438,7 @@ export function GridTable({
           todayStr={todayStr}
           off={off}
           onToggle={toggle}
-          onOpenInstance={handleOpenInstance}
+          onOpenInstance={handleCellOpen}
           tagMap={tagMap}
           headerControls={headerControls}
           highlightActivityId={highlightActivityId}
@@ -434,6 +456,16 @@ export function GridTable({
       />
 
       <GridLegend />
+
+      {quick && (
+        <GridQuickActions
+          target={quick}
+          todayStr={todayStr}
+          onClose={() => setQuick(null)}
+          onOpenFull={setOpenInstance}
+          onResolved={(id, status) => setResolved((r) => ({ ...r, [id]: status }))}
+        />
+      )}
 
       {openInstance && (
         <ActivityModal
@@ -453,6 +485,7 @@ export function GridTable({
         />
       )}
     </>
+    </ResolvedContext.Provider>
   );
 }
 
@@ -623,7 +656,7 @@ function WeekTable({
   todayStr: string;
   off: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  onOpenInstance: (i: DayInstance) => void;
+  onOpenInstance: (i: DayInstance, rect?: DOMRect) => void;
   tagMap: TagMap;
   /** Sort state + handlers wired into the column headers. Same object
    *  passed to every table renderer; the table's headers consume it. */
@@ -772,7 +805,7 @@ function MonthTable({
   todayStr: string;
   off: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  onOpenInstance: (i: DayInstance) => void;
+  onOpenInstance: (i: DayInstance, rect?: DOMRect) => void;
   tagMap: TagMap;
   /** Sort state + handlers wired into the column headers. Same object
    *  passed to every table renderer; the table's headers consume it. */
@@ -934,7 +967,7 @@ function TotalTable({
   todayStr: string;
   off: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  onOpenInstance: (i: DayInstance) => void;
+  onOpenInstance: (i: DayInstance, rect?: DOMRect) => void;
   tagMap: TagMap;
   /** Sort state + handlers wired into the column headers. Same object
    *  passed to every table renderer; the table's headers consume it. */
@@ -1094,8 +1127,11 @@ function CollapsedRow({ span }: { span: number }) {
 // invisible (Total mode only).
 // ---------------------------------------------------------------------------
 
+/** Verdicts just set from the quick popover, keyed by instance id. */
+const ResolvedContext = createContext<Record<string, "completed" | "missed">>({});
+
 function CellButton({
-  cell,
+  cell: rawCell,
   todayStr,
   activityName,
   showGlyph,
@@ -1108,8 +1144,11 @@ function CellButton({
   showGlyph: boolean;
   /** "aspect-square" | "aspect-[2/1]" | etc — the grid cell's shape. */
   aspectClass: string;
-  onOpen: (i: DayInstance) => void;
+  onOpen: (i: DayInstance, rect?: DOMRect) => void;
 }) {
+  const justResolved = useContext(ResolvedContext);
+  const override = rawCell.instance ? justResolved[rawCell.instance.id] : undefined;
+  const cell: GridCell = override ? { ...rawCell, state: override } : rawCell;
   // Outside-days (activity hadn't started yet / had already ended)
   // AND not-scheduled days (rhythm doesn't apply this day) both render
   // as empty grid slots. The grid is now a pure "things you were
@@ -1178,7 +1217,9 @@ function CellButton({
   return (
     <button
       type="button"
-      onClick={() => cell.instance && onOpen(cell.instance)}
+      onClick={(e) =>
+        cell.instance && onOpen(cell.instance, e.currentTarget.getBoundingClientRect())
+      }
       className={baseCls + ringCls + " cursor-pointer"}
       aria-label={`${statusLine} — ${activityName} on ${cell.dateStr}`}
     >
