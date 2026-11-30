@@ -413,16 +413,17 @@ export function YearList({
       {/* Server-only pre-hydration scroll anchor — see MonthList for why
           it's wrapped this way (avoids React 19's client <script> warning)
           and why it's gated on syncUrl (in-app surfaces don't cold-open). */}
+      {/* Identical markup on server and client (raw HTML, so React never
+          creates a <script> element and hydration matches). The browser runs
+          it while parsing the server HTML; scripts inserted via innerHTML on
+          a client render never execute, so client navigations are inert. */}
       {syncUrl && (
-        <div hidden suppressHydrationWarning>
-          {typeof window === "undefined" && (
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `(function(){try{var s=document.querySelector('[data-year-key="${initialYear}"]');if(!s)return;var c=s.closest('[data-year-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();`,
-              }}
-            />
-          )}
-        </div>
+        <div
+          hidden
+          dangerouslySetInnerHTML={{
+            __html: `<script>(function(){try{var s=document.querySelector('[data-year-key="${initialYear}"]');if(!s)return;var c=s.closest('[data-year-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();</script>`,
+          }}
+        />
       )}
     </div>
   );

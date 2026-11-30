@@ -435,11 +435,16 @@ and data is fetched server-side per view (best for privacy + performance).
     auto-revalidates the community page — the completed occurrence moves
     into the Completed/Missed dropdown immediately (better than mark-in-
     place-only).
-  - Pre-existing dev-only warning (day/month/year pre-hydration scroll
-    `<script>` causes a hydration mismatch: server renders it, the
-    `typeof window === undefined` guard renders null on client). NOT
-    fixed here — it's delicate (the scroll-anchor + theme-flash fixes were
-    hard-won); fix separately with a non-React script technique.
+  - ✅ FIXED: the day/month/year pre-hydration scroll `<script>` caused a
+    hydration mismatch on every cold load (server rendered a <script> child,
+    the client rendered none) — React threw "Hydration failed… regenerated on
+    the client" and rebuilt the tree client-side (which also re-rendered the
+    layout's head script → "Encountered a script tag"). Now the wrapper div
+    carries the script as raw `dangerouslySetInnerHTML` on BOTH sides:
+    identical markup, the browser still runs it while parsing the SSR HTML,
+    and innerHTML scripts never execute on client renders. Verified in a clean
+    tab: no hydration/script errors; Day lands on today, Month on the current
+    month, Year on the current year.
 
 ## HIGH PRIORITY (asked for, near-term)
 

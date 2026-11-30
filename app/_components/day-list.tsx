@@ -810,15 +810,16 @@ export function DayList({
       {/* Server-only pre-hydration scroll anchor — wrapped so the client
           never renders a <script> (avoids React 19's client <script>
           warning); the useLayoutEffect handles client-nav positioning. */}
-      <div hidden suppressHydrationWarning>
-        {typeof window === "undefined" && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `(function(){try{var s=document.getElementById('day-${initialDate}');if(!s)return;var c=s.closest('[data-day-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();`,
-            }}
-          />
-        )}
-      </div>
+      {/* Identical markup on server and client (raw HTML, so React never
+          creates a <script> element and hydration matches). The browser runs
+          it while parsing the server HTML; scripts inserted via innerHTML on
+          a client render never execute, so client navigations are inert. */}
+      <div
+        hidden
+        dangerouslySetInnerHTML={{
+          __html: `<script>(function(){try{var s=document.getElementById('day-${initialDate}');if(!s)return;var c=s.closest('[data-day-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();</script>`,
+        }}
+      />
 
       {/* Mutation modals never mount in read-only mode (openInstance /
           addDay can't be set there). */}

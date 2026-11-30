@@ -521,16 +521,17 @@ export function MonthList({
           surfaces (community/friend, syncUrl=false) always mount client-side
           via a tab switch, where the useLayoutEffect handles positioning — so
           the server-only script would just be dead weight (and noise). */}
+      {/* Identical markup on server and client (raw HTML, so React never
+          creates a <script> element and hydration matches). The browser runs
+          it while parsing the server HTML; scripts inserted via innerHTML on
+          a client render never execute, so client navigations are inert. */}
       {syncUrl && (
-        <div hidden suppressHydrationWarning>
-          {typeof window === "undefined" && (
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `(function(){try{var s=document.querySelector('[data-month-key="${initialMonth}"]');if(!s)return;var c=s.closest('[data-month-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();`,
-              }}
-            />
-          )}
-        </div>
+        <div
+          hidden
+          dangerouslySetInnerHTML={{
+            __html: `<script>(function(){try{var s=document.querySelector('[data-month-key="${initialMonth}"]');if(!s)return;var c=s.closest('[data-month-scroll]');if(!c)return;c.scrollTop=s.offsetTop;}catch(e){}})();</script>`,
+          }}
+        />
       )}
     </div>
   );
