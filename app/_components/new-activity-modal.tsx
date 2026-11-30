@@ -55,7 +55,15 @@ export function NewActivityModal({
   tagMap,
   onClose,
   density = "compact",
+  initial,
+  title = "Add activity",
+  hidden,
 }: {
+  /** Prefill beyond the blank form (e.g. an adventure's name + notes). */
+  initial?: Partial<ActivityFormInitial>;
+  title?: string;
+  /** Extra hidden form fields sent to createActivity (e.g. adventureId). */
+  hidden?: Record<string, string>;
   /** YYYY-MM-DD the user tapped — prefills the form's Start date. */
   startDate: string;
   tagMap: TagMap;
@@ -116,7 +124,7 @@ export function NewActivityModal({
             id="new-activity-title"
             className="break-words text-xl font-semibold tracking-tight"
           >
-            Add activity
+            {title}
           </h2>
           <button
             type="button"
@@ -144,8 +152,12 @@ export function NewActivityModal({
           className="flex flex-1 flex-col overflow-hidden"
         >
           <div className="flex-1 overflow-y-auto px-5 py-4">
+            {hidden &&
+              Object.entries(hidden).map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
+              ))}
             <ActivityFormFields
-              initialValues={blankActivity(startDate)}
+              initialValues={{ ...blankActivity(startDate), ...initial }}
               tagMap={tagMap}
               density={density}
               showEntry

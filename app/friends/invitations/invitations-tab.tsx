@@ -43,6 +43,11 @@ import {
 } from "@/app/_components/activity-form-fields";
 import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
+import {
+  NearPointPicker,
+  RememberLocationPrompt,
+  getBrowserCoords,
+} from "@/app/_components/near-point";
 import { RemindersField } from "@/app/_components/reminders-field";
 import { Segmented } from "@/app/_components/segmented";
 import { TagChip } from "@/app/_components/tag-chip";
@@ -71,7 +76,6 @@ import {
   saveLocation,
   clearSavedLocation,
   setRememberLocationPref,
-  type LocationSource,
   type SavedLocation,
 } from "@/lib/ui/saved-location-client";
 import { formatTimeRange } from "@/lib/ui/format-time";
@@ -89,30 +93,10 @@ const primaryBtn =
 type Coords = { lat: number; lng: number };
 type SortKey = "soonest" | "nearest" | "newest";
 
-function getBrowserCoords(): Promise<Coords> {
-  return new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(new Error("Location isn't available in this browser."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      (err) =>
-        reject(
-          new Error(
-            err.code === err.PERMISSION_DENIED
-              ? "Location permission was denied."
-              : "Couldn't get your location."
-          )
-        ),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
-    );
-  });
-}
-
 /** Scope the tab to one community (its page's Invitations tab): only
  *  invitations hosted by or posted to it, and new ones default to it. */
 export type InvitationScope = { communityId: string; communityName: string };
+
 
 export function InvitationsTab({
   viewerId,
@@ -393,12 +377,14 @@ export function InvitationsTab({
             initial={coords}
             initialLabel={stamp?.label ?? null}
             radiusKm={filters.maxDistanceKm}
+            applyLabel="Search near here"
             onApply={(c, label, source) => void applyPoint({ ...c, label, source })}
             onCancel={() => setPicking(false)}
           />
         )}
         {askRemember && (
           <RememberLocationPrompt
+            purpose="invitations"
             point={askRemember}
             onAnswer={(remember) => {
               setRememberLocationPref(remember ? "yes" : "no");
@@ -475,191 +461,6 @@ export function InvitationsTab({
 
 // --- filters -----------------------------------------------------------------
 
-// Asked once, on the viewer's first location stamp: keep using it next time?
-function RememberLocationPrompt({
-  point,
-  onAnswer,
-}: {
-  point: SavedLocation;
-  onAnswer: (remember: boolean) => void;
-}) {
-  useBodyScrollLock();
-  const where = point.label
-    ? point.label.split(",").slice(0, 2).join(",")
-    : point.source === "device"
-      ? "your current location"
-      : "this spot";
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="remember-location-title"
-    >
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-white p-5 shadow-xl dark:bg-zinc-900">
-        <h2 id="remember-location-title" className="text-lg font-semibold">
-          Remember this location?
-        </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Mission can keep using {where} to find invitations near you next time, until you
-          change it. It&rsquo;s saved on this device only, and Mission never tracks your
-          location in the background — it only uses spots you choose to share.
-        </p>
-        <p className="text-xs text-zinc-500">You can change this anytime in Settings → Location.</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => onAnswer(false)} className={smallBtn}>
-            Just this time
-          </button>
-          <button type="button" onClick={() => onAnswer(true)} className={primaryBtn}>
-            Remember it
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Viewer-side "near here" picker: search a place (on demand — Nominatim
-// forbids search-as-you-type) or tap the map, then search invitations near it.
-function NearPointPicker({
-  initial,
-  initialLabel,
-  radiusKm,
-  onApply,
-  onCancel,
-}: {
-  initial: Coords | null;
-  initialLabel: string | null;
-  radiusKm: number | null;
-  onApply: (c: Coords, label: string | null, source: LocationSource) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState<Coords | null>(initial);
-  const [label, setLabel] = useState<string | null>(initialLabel);
-  const [source, setSource] = useState<LocationSource>("map");
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<GeocodeResult[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function find() {
-    setError(null);
-    setResults(null);
-    setSearching(true);
-    try {
-      const res = await geocodeAddress(query);
-      if ("error" in res) setError(res.error);
-      else if (res.results.length === 0) setError("No matches — try adding a city or street.");
-      else if (res.results.length === 1) pick(res.results[0]);
-      else setResults(res.results);
-    } finally {
-      setSearching(false);
-    }
-  }
-  function pick(r: GeocodeResult) {
-    setDraft({ lat: r.lat, lng: r.lng });
-    setLabel(r.label.slice(0, 200));
-    setSource("map");
-    setResults(null);
-  }
-  async function locateDevice() {
-    setError(null);
-    setLocating(true);
-    try {
-      setDraft(await getBrowserCoords());
-      setLabel(null);
-      setSource("device");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLocating(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-      <div className="flex gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (query.trim().length >= 3) void find();
-            }
-          }}
-          placeholder="Search a place, or tap the map"
-          className={inputCls}
-          aria-label="Search a place"
-        />
-        <button
-          type="button"
-          onClick={() => void find()}
-          disabled={searching || query.trim().length < 3}
-          className={`${smallBtn} mt-1 shrink-0 self-start`}
-        >
-          {searching ? "Finding…" : "Find"}
-        </button>
-      </div>
-      {results && (
-        <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
-          {results.map((r, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => pick(r)}
-                className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
-              >
-                {r.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <LocationMapLazy
-        point={draft}
-        radiusKm={radiusKm}
-        onPick={(p) => {
-          setDraft(p);
-          setLabel(null);
-          setSource("map");
-        }}
-      />
-      {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => draft && onApply(draft, label, source)}
-          disabled={!draft}
-          className={primaryBtn}
-        >
-          Search near here
-        </button>
-        <button
-          type="button"
-          onClick={() => void locateDevice()}
-          disabled={locating}
-          className={smallBtn}
-        >
-          {locating ? "Locating…" : "📍 My location"}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="ml-auto text-xs text-zinc-500 underline-offset-2 hover:underline"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function FiltersPanel({
   filters,

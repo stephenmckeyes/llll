@@ -17,6 +17,7 @@ import {
 } from "@/app/actions/communities";
 import { getUnacknowledgedConflictsForDate } from "@/app/actions/conflicts";
 import { getPendingCoachApplications } from "@/app/actions/coaches";
+import { getPendingAdventureCount } from "@/app/actions/adventures";
 import {
   getMyInvitationActivityNotices,
   getMyInvitationChangeNotices,
@@ -103,6 +104,7 @@ export default async function NotificationsPage() {
     coachApplications,
     invitationNotices,
     invitationActivity,
+    adventuresToReview,
   ] = await Promise.all([
     getSocialOverview(),
     getSharedWithMe(),
@@ -118,6 +120,8 @@ export default async function NotificationsPage() {
     getPendingCoachApplications(),
     getMyInvitationChangeNotices(),
     getMyInvitationActivityNotices(),
+    // Admin-only in effect: non-admins only see their own (excluded).
+    getPendingAdventureCount(),
   ]);
   const incoming = entries.filter(
     (e) => e.status === "pending" && e.direction === "incoming"
@@ -274,6 +278,22 @@ export default async function NotificationsPage() {
 
       {/* 1a. Coach applications (admin-only review queue) */}
       <CoachApplicationsNotifications pending={coachApplications} />
+
+      {/* 1a. Adventure submissions waiting for approval (admin, 0096) */}
+      {adventuresToReview > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Adventures to review ({adventuresToReview})
+          </h2>
+          <Link
+            href="/adventures"
+            className="rounded-md border border-zinc-200 px-4 py-3 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+          >
+            {adventuresToReview === 1 ? "1 submission is" : `${adventuresToReview} submissions are`} waiting
+            for approval → Review in Adventures
+          </Link>
+        </section>
+      )}
 
       {/* 1a. Community join requests (to communities you lead) */}
       <CommunityJoinRequests requests={joinRequests} />

@@ -1,0 +1,548 @@
+"use client";
+
+// ---------------------------------------------------------------------------
+// AdventureFormModal — submit a new adventure or edit one. Everything the
+// detail page shows: what it is, where (place search on demand + tap the map),
+// skill level + requirements, equipment, length / distance / elevation,
+// people needed, prerequisites (other adventures: required or recommended),
+// anything else useful. Non-admin submissions go to the admin for approval.
+// ---------------------------------------------------------------------------
+
+import { useState, useTransition } from "react";
+
+import { submitAdventure, updateAdventure } from "@/app/actions/adventures";
+import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
+import { LocationMapLazy } from "@/app/_components/location-map-lazy";
+import {
+  ADVENTURE_CATEGORIES,
+  ADVENTURE_SKILLS,
+  CATEGORY_LABEL,
+  SKILL_LABEL,
+  type Adventure,
+  type AdventureCategory,
+  type AdventureSkill,
+} from "@/lib/domain/adventures";
+import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+
+const inputCls =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
+const smallBtn =
+  "rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const labelCls = "text-sm font-medium";
+
+type DurUnit = "min" | "h" | "days";
+type DistUnit = "km" | "mi";
+type ElevUnit = "m" | "ft";
+
+function splitDuration(min: number | null): { value: string; unit: DurUnit } {
+  if (min === null) return { value: "", unit: "h" };
+  if (min % (24 * 60) === 0) return { value: String(min / (24 * 60)), unit: "days" };
+  if (min % 60 === 0 || min >= 120) return { value: String(Math.round((min / 60) * 10) / 10), unit: "h" };
+  return { value: String(min), unit: "min" };
+}
+
+export function AdventureFormModal({
+  existing,
+  catalog,
+  distUnit,
+  onClose,
+  onSaved,
+}: {
+  existing: Adventure | null;
+  /** Approved adventures to choose prerequisites from. */
+  catalog: Adventure[];
+  distUnit: DistUnit;
+  onClose: () => void;
+  onSaved: (msg: string) => void;
+}) {
+  useBodyScrollLock();
+  const [name, setName] = useState(existing?.name ?? "");
+  const [category, setCategory] = useState<AdventureCategory>(existing?.category ?? "hike");
+  const [description, setDescription] = useState(existing?.description ?? "");
+  const [locationLabel, setLocationLabel] = useState(existing?.locationLabel ?? "");
+  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(
+    existing ? { lat: existing.lat, lng: existing.lng } : null
+  );
+  const [results, setResults] = useState<GeocodeResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [skill, setSkill] = useState<AdventureSkill>(existing?.skillLevel ?? "beginner");
+  const [skillNotes, setSkillNotes] = useState(existing?.skillNotes ?? "");
+  const [equipment, setEquipment] = useState<string[]>(existing?.equipment ?? []);
+  const [equipDraft, setEquipDraft] = useState("");
+  const initDur = splitDuration(existing?.estDurationMinutes ?? null);
+  const [durValue, setDurValue] = useState(initDur.value);
+  const [durUnit, setDurUnit] = useState<DurUnit>(initDur.unit);
+  const [dUnit, setDUnit] = useState<DistUnit>(distUnit);
+  const [distValue, setDistValue] = useState(
+    existing?.distanceKm == null
+      ? ""
+      : String(Math.round((distUnit === "mi" ? existing.distanceKm / 1.609344 : existing.distanceKm) * 100) / 100)
+  );
+  const [eUnit, setEUnit] = useState<ElevUnit>(distUnit === "mi" ? "ft" : "m");
+  const [elevValue, setElevValue] = useState(
+    existing?.elevationGainM == null
+      ? ""
+      : String(Math.round(distUnit === "mi" ? existing.elevationGainM * 3.28084 : existing.elevationGainM))
+  );
+  const [minPeople, setMinPeople] = useState(String(existing?.minPeople ?? 1));
+  const [otherInfo, setOtherInfo] = useState(existing?.otherInfo ?? "");
+  const [prereqs, setPrereqs] = useState<Array<{ id: string; kind: "required" | "recommended" }>>(
+    existing?.prerequisites.map((p) => ({ id: p.id, kind: p.kind })) ?? []
+  );
+  const [prereqQuery, setPrereqQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const nameById = new Map(catalog.map((a) => [a.id, a.name]));
+  const prereqMatches =
+    prereqQuery.trim().length < 2
+      ? []
+      : catalog
+          .filter(
+            (a) =>
+              a.status === "approved" &&
+              a.id !== existing?.id &&
+              !prereqs.some((p) => p.id === a.id) &&
+              a.name.toLowerCase().includes(prereqQuery.trim().toLowerCase())
+          )
+          .slice(0, 6);
+
+  async function find() {
+    setError(null);
+    setResults(null);
+    setSearching(true);
+    try {
+      const res = await geocodeAddress(locationLabel);
+      if ("error" in res) setError(res.error);
+      else if (res.results.length === 0) setError("No matches — try adding a town or region, or tap the map.");
+      else if (res.results.length === 1) pickPlace(res.results[0]);
+      else setResults(res.results);
+    } finally {
+      setSearching(false);
+    }
+  }
+  function pickPlace(r: GeocodeResult) {
+    setPoint({ lat: r.lat, lng: r.lng });
+    if (!locationLabel.trim()) setLocationLabel(r.label.slice(0, 200));
+    setResults(null);
+  }
+
+  function addEquipment() {
+    const parts = equipDraft
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    setEquipment((xs) => Array.from(new Set([...xs, ...parts])).slice(0, 30));
+    setEquipDraft("");
+  }
+
+  function save() {
+    setError(null);
+    const dur = durValue.trim() === "" ? null : Number(durValue);
+    const durMin =
+      dur === null || !Number.isFinite(dur)
+        ? null
+        : Math.round(dur * (durUnit === "days" ? 1440 : durUnit === "h" ? 60 : 1));
+    const dist = distValue.trim() === "" ? null : Number(distValue);
+    const distKm = dist === null || !Number.isFinite(dist) ? null : dUnit === "mi" ? dist * 1.609344 : dist;
+    const elev = elevValue.trim() === "" ? null : Number(elevValue);
+    const elevM = elev === null || !Number.isFinite(elev) ? null : eUnit === "ft" ? elev / 3.28084 : elev;
+    const payload = {
+      name,
+      description,
+      category,
+      locationLabel,
+      lat: point?.lat,
+      lng: point?.lng,
+      skillLevel: skill,
+      skillNotes,
+      equipment: equipDraft.trim() ? [...equipment, ...equipDraft.split(",")] : equipment,
+      distanceKm: distKm === null ? null : Math.round(distKm * 100) / 100,
+      elevationGainM: elevM,
+      estDurationMinutes: durMin,
+      minPeople: Number(minPeople) || 1,
+      otherInfo,
+      prerequisites: prereqs,
+    };
+    startTransition(async () => {
+      if (existing) {
+        const r = await updateAdventure(existing.id, payload);
+        if ("error" in r) setError(r.error);
+        else onSaved(existing.status === "approved" ? "Saved." : "Saved — sent for review.");
+      } else {
+        const r = await submitAdventure(payload);
+        if ("error" in r) setError(r.error);
+        else
+          onSaved(
+            r.status === "approved"
+              ? "Added to the catalog."
+              : "Submitted! It'll appear for everyone once it's approved."
+          );
+      }
+    });
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="adventure-form-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92svh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl dark:bg-zinc-950 sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+          <h2 id="adventure-form-title" className="text-xl font-semibold tracking-tight">
+            {existing ? "Edit adventure" : "Submit an adventure"}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-1 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+          >
+            <span className="text-xl leading-none">×</span>
+          </button>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <label className="flex flex-col gap-1">
+            <span className={labelCls}>Name</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={120}
+              placeholder="e.g. Summit Flattop Mountain"
+              className={inputCls}
+            />
+          </label>
+
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap gap-1.5">
+              {ADVENTURE_CATEGORIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  aria-pressed={category === c}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                    category === c
+                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  {CATEGORY_LABEL[c]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className={labelCls}>What is it?</span>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={4000}
+              rows={3}
+              placeholder="What you'll do, the route, what makes it worth it."
+              className={inputCls}
+            />
+          </label>
+
+          <div className="flex flex-col gap-1">
+            <span className={labelCls}>Where</span>
+            <div className="flex gap-2">
+              <input
+                value={locationLabel}
+                onChange={(e) => setLocationLabel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (locationLabel.trim().length >= 3) void find();
+                  }
+                }}
+                maxLength={200}
+                placeholder="Trailhead, park, or place name"
+                className={inputCls}
+              />
+              <button
+                type="button"
+                onClick={() => void find()}
+                disabled={searching || locationLabel.trim().length < 3}
+                className={`${smallBtn} mt-1 shrink-0 self-start`}
+              >
+                {searching ? "Finding…" : "Find"}
+              </button>
+            </div>
+            {results && (
+              <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
+                {results.map((r, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => pickPlace(r)}
+                      className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
+                      {r.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <LocationMapLazy point={point} onPick={setPoint} />
+            <span className="text-[11px] text-zinc-500">
+              {point ? "Tap the map to move the pin." : "Find the place, or tap the map to drop a pin."}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <div className="grid grid-cols-4 gap-1">
+              {ADVENTURE_SKILLS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSkill(s)}
+                  aria-pressed={skill === s}
+                  className={`rounded-md border px-1 py-1.5 text-xs font-medium ${
+                    skill === s
+                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  {SKILL_LABEL[s]}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={skillNotes}
+              onChange={(e) => setSkillNotes(e.target.value)}
+              maxLength={1000}
+              rows={2}
+              placeholder="Skills needed (e.g. scrambling, glacier travel, comfortable with exposure)"
+              className={inputCls}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className={labelCls}>Equipment</span>
+            {equipment.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {equipment.map((e) => (
+                  <span
+                    key={e}
+                    className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs dark:bg-zinc-800"
+                  >
+                    {e}
+                    <button
+                      type="button"
+                      onClick={() => setEquipment((xs) => xs.filter((x) => x !== e))}
+                      aria-label={`Remove ${e}`}
+                      className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={equipDraft}
+                onChange={(e) => setEquipDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addEquipment();
+                  }
+                }}
+                placeholder="e.g. Rope, harness, headlamp"
+                className={inputCls}
+              />
+              <button type="button" onClick={addEquipment} className={`${smallBtn} mt-1 shrink-0 self-start`}>
+                Add
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className={labelCls}>Length</span>
+              <span className="flex gap-1">
+                <input
+                  value={durValue}
+                  onChange={(e) => setDurValue(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="—"
+                  className={inputCls}
+                />
+                <select
+                  value={durUnit}
+                  onChange={(e) => setDurUnit(e.target.value as DurUnit)}
+                  aria-label="Length unit"
+                  className="rounded-md border border-zinc-300 bg-white px-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  <option value="min">min</option>
+                  <option value="h">hours</option>
+                  <option value="days">days</option>
+                </select>
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={labelCls}>Distance</span>
+              <span className="flex gap-1">
+                <input
+                  value={distValue}
+                  onChange={(e) => setDistValue(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="—"
+                  className={inputCls}
+                />
+                <select
+                  value={dUnit}
+                  onChange={(e) => setDUnit(e.target.value as DistUnit)}
+                  aria-label="Distance unit"
+                  className="rounded-md border border-zinc-300 bg-white px-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  <option value="km">km</option>
+                  <option value="mi">mi</option>
+                </select>
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={labelCls}>Elevation gain</span>
+              <span className="flex gap-1">
+                <input
+                  value={elevValue}
+                  onChange={(e) => setElevValue(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="—"
+                  className={inputCls}
+                />
+                <select
+                  value={eUnit}
+                  onChange={(e) => setEUnit(e.target.value as ElevUnit)}
+                  aria-label="Elevation unit"
+                  className="rounded-md border border-zinc-300 bg-white px-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  <option value="m">m</option>
+                  <option value="ft">ft</option>
+                </select>
+              </span>
+            </label>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className={labelCls}>People needed</span>
+            <input
+              value={minPeople}
+              onChange={(e) => setMinPeople(e.target.value)}
+              inputMode="numeric"
+              className={`${inputCls} w-24`}
+            />
+          </label>
+
+          <div className="flex flex-col gap-1">
+            <span className={labelCls}>Do these first</span>
+            {prereqs.length > 0 && (
+              <ul className="flex flex-col gap-1">
+                {prereqs.map((p) => (
+                  <li key={p.id} className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{nameById.get(p.id) ?? "Adventure"}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPrereqs((xs) =>
+                          xs.map((x) =>
+                            x.id === p.id
+                              ? { ...x, kind: x.kind === "required" ? "recommended" : "required" }
+                              : x
+                          )
+                        )
+                      }
+                      className={smallBtn}
+                    >
+                      {p.kind === "required" ? "Required" : "Recommended"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrereqs((xs) => xs.filter((x) => x.id !== p.id))}
+                      aria-label="Remove"
+                      className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <input
+              value={prereqQuery}
+              onChange={(e) => setPrereqQuery(e.target.value)}
+              placeholder="Search adventures to add"
+              className={inputCls}
+            />
+            {prereqMatches.length > 0 && (
+              <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-sm dark:border-zinc-800">
+                {prereqMatches.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrereqs((xs) => [...xs, { id: a.id, kind: "required" }]);
+                        setPrereqQuery("");
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
+                      {a.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className={labelCls}>Anything else useful</span>
+            <textarea
+              value={otherInfo}
+              onChange={(e) => setOtherInfo(e.target.value)}
+              maxLength={2000}
+              rows={2}
+              placeholder="Best season, permits, parking, water, hazards…"
+              className={inputCls}
+            />
+          </label>
+
+          {error && (
+            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {error}
+            </p>
+          )}
+        </div>
+
+        <div className="flex gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            className="flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={pending}
+            className="flex-1 rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            {pending ? "Saving…" : existing ? "Save" : "Submit"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

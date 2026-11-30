@@ -322,6 +322,20 @@ export async function createActivity(
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // Adventures (migration 0096): "Add to my calendar" from an adventure
+  // links the copy so completing it marks the adventure done. RLS only lets
+  // us read adventures we can see, so a bogus id links nothing.
+  let adventureLink: { adventure_id: string } | Record<string, never> = {};
+  const adventureIdRaw = String(formData.get("adventureId") ?? "");
+  if (/^[0-9a-f-]{36}$/i.test(adventureIdRaw)) {
+    const { data: adv } = await supabase
+      .from("adventures")
+      .select("id")
+      .eq("id", adventureIdRaw)
+      .maybeSingle();
+    if (adv) adventureLink = { adventure_id: adventureIdRaw };
+  }
+
   for (const startDate of startDates) {
     // Plain single: end == start (one day) unless multiDayEnd makes it a
     // span. Selection singles are always one day.
@@ -353,6 +367,7 @@ export async function createActivity(
         completion_mode: completionMode,
         ...parseGoalFromForm(formData),
         ...entryParsed.fields,
+        ...adventureLink,
       })
       .select("id")
       .single();

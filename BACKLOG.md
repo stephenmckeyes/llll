@@ -4,6 +4,36 @@ Captured ideas and follow-ups for future sessions. Not in priority order.
 Imported by `CLAUDE.md` so every new Claude Code session sees this on
 startup.
 
+## Adventures (v1 DONE, migration 0096)
+
+A shared catalog of SPECIFIC outings ("Climb X", "Run Z trail", "Sunset at X",
+"See buffalo at the reserve") — not long-term challenges (maybe later).
+Anyone submits; a platform admin (profiles.is_admin) approves before it's
+public (`set_adventure_status`; the `adventures_guard` trigger forces
+non-admin writes to 'pending'; submitters edit/delete only while pending or
+rejected — an edit resubmits). Each has: type, description, location (place
+search on demand + map pin), skill level + skills-needed text, equipment,
+length / distance / elevation, people needed, prerequisites (other adventures,
+required or recommended), anything else. /adventures: List or Map
+(`MultiPinMap`), search, filters (type, skill, done / not done, prerequisites
+met, max length, max distance from a one-off location stamp — shared
+`near-point` picker with Invitations, distances computed in the browser),
+sort (A–Z, nearest, top rated, newest), km/mi toggle. Detail: map + Open in
+Maps, ✓ prerequisites, "+ Add to my calendar" (the normal add form, prefilled,
+hidden `adventureId` → `activities.adventure_id`; completing the copy marks
+the adventure done via the `record_adventure_completion` trigger), "I've done
+this" / undo, reviews (1–5 ★ + text, only once done; `get_adventure_stats`
+shows ★ avg, count, "N done it"). Admin: "Waiting for your approval" on the tab
++ /notifications + nav badge. Verified: RLS/guard/trigger in a rolled-back
+transaction; submit → pending, approve, list, map pin, detail, add to calendar
+→ complete → ✓ done → review, live in the browser (test data deleted).
+STILL TODO (asked for): **share to a community calendar** and **post as an
+invitation** from an adventure; **current conditions** (skipped for v1 —
+user reports and/or weather later); **skills tie-in** (skill requirements →
+quantifiable Levels; length tailored to a person's level); multi-person
+adventures beyond the "N people" note; suggest-an-edit for approved entries
+(today only admins edit approved ones); flag/report.
+
 ## Reminders are broken — and need a real app to matter (asked for)
 
 Per user: the **reminders function is broken**. Reminders can be configured

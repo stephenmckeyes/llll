@@ -16,6 +16,7 @@ import {
 } from "@/app/actions/communities";
 import { getUnacknowledgedConflictsForDate } from "@/app/actions/conflicts";
 import { getPendingCoachApplications } from "@/app/actions/coaches";
+import { getPendingAdventureCount } from "@/app/actions/adventures";
 import {
   getMyInvitationActivityNotices,
   getMyInvitationChangeNotices,
@@ -39,6 +40,7 @@ export async function NotificationsBadge() {
     coachApps,
     invitationNotices,
     invitationActivity,
+    adventuresToReview,
   ] = await Promise.all([
     getUnreadCounts(),
     getSocialOverview(),
@@ -52,6 +54,7 @@ export async function NotificationsBadge() {
     getPendingCoachApplications(),
     getMyInvitationChangeNotices(),
     getMyInvitationActivityNotices(),
+    getPendingAdventureCount(),
   ]);
   const messages = Object.values(unread).reduce((s, n) => s + n, 0);
   const requests = social.filter(
@@ -67,7 +70,8 @@ export async function NotificationsBadge() {
     autoAddEvents.length +
     coachApps.length +
     invitationNotices.length +
-    invitationActivity.length;
+    invitationActivity.length +
+    adventuresToReview;
   if (total <= 0) return null;
   return (
     <span
