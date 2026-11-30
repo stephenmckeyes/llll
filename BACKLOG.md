@@ -1280,7 +1280,7 @@ testing. Audit and polish for mobile:
 
 Also still pending from prior rounds (defer until mobile polish):
 - Reminders.
-- Year view "scroll between years."
+- ✅ Year view "scroll between years" (done — see that section).
 
 ## Wording / UX reminders
 
@@ -1340,9 +1340,11 @@ to navigate to the Archived section and confirm. The `deleteActivity`
 server action exists for this; UI is wired in the All-activities page's
 Archived section only.
 
-## Year view "scroll between years" (asked for, partial)
+## Year view "scroll between years" ✅ DONE (verified 2026-11-29)
 
-Initial Year view renders the current year only with prev/next arrows.
+The Year view now scrolls vertically through stacked years (2014–2038 rendered,
+cold-opens on the current year). Original note: the initial Year view rendered
+the current year only with prev/next arrows.
 The user mentioned wanting to scroll up/down to other years (à la iPhone
 Calendar's vertical-scrolling year layout). Add as a follow-up: render
 3-5 years stacked, lazy-load more as the user scrolls.
