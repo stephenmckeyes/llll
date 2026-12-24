@@ -64,7 +64,19 @@ export async function getAvailableInvitations(
     console.error("get_available_invitations failed", error.message);
     return [];
   }
-  return ((data ?? []) as Array<Record<string, unknown>>).map(mapInvitationRow);
+  const list = ((data ?? []) as Array<Record<string, unknown>>).map(mapInvitationRow);
+  if (list.length === 0) return list;
+  // Which ones came from an adventure (0097) — own query, so the listing
+  // still works if it fails; rows the SELECT policy hides just lose the link.
+  const { data: links } = await supabase
+    .from("invitations")
+    .select("id, adventure_id")
+    .in("id", list.map((i) => i.id))
+    .not("adventure_id", "is", null);
+  const advById = new Map(
+    ((links ?? []) as Array<{ id: string; adventure_id: string }>).map((l) => [l.id, l.adventure_id])
+  );
+  return list.map((i) => ({ ...i, adventureId: advById.get(i.id) ?? null }));
 }
 
 export async function getMyInvitationCommunities(): Promise<InvitationCommunity[]> {
@@ -217,9 +229,22 @@ export async function createInvitationFormAction(
   const { supabase, user } = await authed();
   const parsed = parseInvitationForm(formData);
   if ("error" in parsed) return parsed;
+  // Posted from an adventure (0097): link it, if it's an approved one.
+  let adventureId: string | null = null;
+  const rawAdv = String(formData.get("adventureId") ?? "");
+  if (/^[0-9a-f-]{36}$/i.test(rawAdv)) {
+    const { data: adv } = await supabase
+      .from("adventures")
+      .select("id")
+      .eq("id", rawAdv)
+      .eq("status", "approved")
+      .maybeSingle();
+    if (!adv) return { error: "That adventure isn't available to share." };
+    adventureId = rawAdv;
+  }
   const { error } = await supabase
     .from("invitations")
-    .insert({ ...parsed.row, host_user_id: user.id });
+    .insert({ ...parsed.row, host_user_id: user.id, adventure_id: adventureId });
   if (error) {
     return {
       error: error.message.includes("row-level security")
@@ -301,7 +326,7 @@ export async function addInvitationToCalendarFormAction(
   const { data: inv } = await supabase
     .from("invitations")
     .select(
-      "id, name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name, archived_at"
+      "id, name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name, archived_at, adventure_id"
     )
     .eq("id", invitationId)
     .maybeSingle();
@@ -317,6 +342,7 @@ export async function addInvitationToCalendarFormAction(
     default_skill_tags: string[];
     location_name: string;
     archived_at: string | null;
+    adventure_id: string | null;
   };
   if (i.archived_at) return { error: "This invitation was cancelled." };
 
@@ -356,6 +382,8 @@ export async function addInvitationToCalendarFormAction(
       scheduled_end_times: i.scheduled_end_times ?? [],
       reminders: remindersParsed.data,
       auto_archive: isSingle,
+      // Completing this copy marks the adventure done for the attendee.
+      adventure_id: i.adventure_id,
     })
     .select("id")
     .single();

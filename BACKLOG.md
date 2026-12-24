@@ -27,8 +27,17 @@ shows ★ avg, count, "N done it"). Admin: "Waiting for your approval" on the ta
 + /notifications + nav badge. Verified: RLS/guard/trigger in a rolled-back
 transaction; submit → pending, approve, list, map pin, detail, add to calendar
 → complete → ✓ done → review, live in the browser (test data deleted).
-STILL TODO (asked for): **share to a community calendar** and **post as an
-invitation** from an adventure; **current conditions** (skipped for v1 —
+✅ **Sharing** DONE (migration 0097): the detail sheet has "Invite people" (the
+real InvitationFormModal, prefilled) and "Add to a community" (the community
+ActivityFormModal + a community picker, only where you can_add_activities;
+defaults to per-member marking). `invitations.adventure_id` /
+`community_owned_activities.adventure_id` keep the link: an attendee's calendar
+copy, or a member's own per-member mark, marks the adventure done for them (a
+shared one-mark completion credits nobody). Invitation cards link back via
+`/adventures?open=<id>`. Also fixed: a multi-day outing now counts as done only
+once no day is still open. Rules tested in a rolled-back transaction; the two
+forms NOT yet clicked through in a browser.
+STILL TODO (asked for): **current conditions** (skipped for v1 —
 user reports and/or weather later); **skills tie-in** (skill requirements →
 quantifiable Levels; length tailored to a person's level); multi-person
 adventures beyond the "N people" note; suggest-an-edit for approved entries
@@ -1421,6 +1430,10 @@ Calendar's vertical-scrolling year layout). Add as a follow-up: render
   outside home wifi.
 
 ## Known quirks / cleanup
+
+- **Supabase free tier pauses after ~7 idle days.** `vercel.json` runs a daily
+  cron on `/api/ping` (one tiny query) to keep it active. Not guaranteed by
+  Supabase; Pro projects aren't paused.
 
 - Drizzle migration snapshots are out of sync with `schema.ts` since
   the 0002 custom unification migration; `drizzle-kit generate` would

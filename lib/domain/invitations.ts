@@ -95,6 +95,8 @@ export type Invitation = {
   canManage: boolean;
   distanceKm: number | null;
   createdAt: string;
+  /** The adventure it was posted from (migration 0097), if any. */
+  adventureId?: string | null;
 };
 
 export type InvitationCommunity = {

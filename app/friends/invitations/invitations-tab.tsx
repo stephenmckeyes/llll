@@ -26,6 +26,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -693,6 +694,15 @@ function InvitationCard({
       </div>
       {point && showMap && <LocationMapLazy point={point} height={160} />}
 
+      {inv.adventureId && (
+        <Link
+          href={`/adventures?open=${inv.adventureId}`}
+          className="self-start text-xs font-medium underline underline-offset-2"
+        >
+          View adventure
+        </Link>
+      )}
+
       {inv.notes && (
         <p className="whitespace-pre-wrap text-xs text-zinc-600 dark:text-zinc-400">
           {inv.notes}
@@ -844,13 +854,23 @@ function AddToCalendarModal({
 // --- create / edit form -----------------------------------------------------
 
 /** Pre-selected host/audience for a NEW invitation (ignored when editing). */
-type InvitationFormDefaults = {
-  hostCommunityId: string;
-  audiences: InvitationAudience[];
-  audienceCommunityIds: string[];
+export type InvitationFormDefaults = {
+  hostCommunityId?: string;
+  audiences?: InvitationAudience[];
+  audienceCommunityIds?: string[];
+  /** Prefill from an adventure (0097); adventureId links the two. */
+  adventureId?: string;
+  name?: string;
+  notes?: string;
+  locationName?: string;
+  coords?: Coords;
+  skill?: SkillLevel;
+  startDate?: string;
+  endDate?: string | null;
+  startTime?: string;
 };
 
-function InvitationFormModal({
+export function InvitationFormModal({
   existing,
   defaults,
   communities,
@@ -886,18 +906,18 @@ function InvitationFormModal({
   const [communityIds, setCommunityIds] = useState<string[]>(
     existing?.audienceCommunityIds ?? defaults?.audienceCommunityIds ?? []
   );
-  const [skill, setSkill] = useState<SkillLevel>(existing?.skillLevel ?? "all");
+  const [skill, setSkill] = useState<SkillLevel>(existing?.skillLevel ?? defaults?.skill ?? "all");
   const [coords, setCoords] = useState<Coords | null>(
     existing?.latitude != null && existing?.longitude != null
       ? { lat: existing.latitude, lng: existing.longitude }
-      : null
+      : (defaults?.coords ?? null)
   );
   const [radiusKm, setRadiusKm] = useState<string>(
     existing?.radiusKm != null ? String(existing.radiusKm) : "10"
   );
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const [locationText, setLocationText] = useState(existing?.locationName ?? "");
+  const [locationText, setLocationText] = useState(existing?.locationName ?? defaults?.locationName ?? "");
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
 
@@ -977,15 +997,15 @@ function InvitationFormModal({
   }
 
   const initialValues: ActivityFormInitial = {
-    name: existing?.name ?? "",
-    notes: existing?.notes ?? null,
+    name: existing?.name ?? defaults?.name ?? "",
+    notes: existing?.notes ?? defaults?.notes ?? null,
     rhythm: existing?.rhythm ?? { type: "single" },
     priority: 2,
-    scheduled_times: existing?.scheduledTimes ?? ["18:00"],
+    scheduled_times: existing?.scheduledTimes ?? [defaults?.startTime ?? "18:00"],
     scheduled_end_times: existing?.scheduledEndTimes ?? [""],
     default_skill_tags: existing?.tags ?? [],
-    start_date: existing?.startDate ?? todayStr,
-    end_date: existing?.endDate ?? null,
+    start_date: existing?.startDate ?? defaults?.startDate ?? todayStr,
+    end_date: existing?.endDate ?? defaults?.endDate ?? null,
     reminders: [] as unknown as ActivityFormInitial["reminders"],
     track_on_grid: false,
     rollover_missed_days: false,
@@ -1013,6 +1033,9 @@ function InvitationFormModal({
         </h2>
 
         <input type="hidden" name="hostCommunityId" value={hostCommunityId} />
+        {!existing && defaults?.adventureId && (
+          <input type="hidden" name="adventureId" value={defaults.adventureId} />
+        )}
         {effectiveAudiences.map((a) => (
           <input key={a} type="hidden" name="audiences" value={a} />
         ))}

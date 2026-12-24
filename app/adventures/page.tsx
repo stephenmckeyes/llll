@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import { getAdventureCatalog } from "@/app/actions/adventures";
-import { getMyInvitationTagMap } from "@/app/actions/invitations";
+import { getMyInvitationCommunities, getMyInvitationTagMap } from "@/app/actions/invitations";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
@@ -20,9 +20,18 @@ function todayIn(tz: string): string {
   }
 }
 
-export default async function AdventuresPage() {
+export default async function AdventuresPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ open?: string | string[] }>;
+}) {
+  const { open } = await searchParams;
   const { profile } = await requireOnboardedUser();
-  const [catalog, tagMap] = await Promise.all([getAdventureCatalog(), getMyInvitationTagMap()]);
+  const [catalog, tagMap, communities] = await Promise.all([
+    getAdventureCatalog(),
+    getMyInvitationTagMap(),
+    getMyInvitationCommunities(),
+  ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <header className="flex items-start justify-between gap-3">
@@ -36,6 +45,8 @@ export default async function AdventuresPage() {
       </header>
       <AdventuresView
         catalog={catalog}
+        communities={communities}
+        initialOpenId={typeof open === "string" ? open : null}
         tagMap={tagMap}
         todayStr={todayIn((profile as { timezone?: string | null }).timezone ?? "UTC")}
       />

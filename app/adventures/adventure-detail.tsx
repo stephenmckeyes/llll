@@ -5,14 +5,21 @@
 // skill level + requirements, equipment, length / distance / elevation,
 // people needed, prerequisites (with your ✓), anything else, reviews.
 //
+// Sharing (migration 0097, approved adventures): "Invite people" opens the
+// normal invitation form prefilled; "Add to a community" opens the community
+// activity form (communities where you may add activities). Both keep the link,
+// so whoever then does it gets the adventure marked done.
+//
 // Actions: "+ Add to my calendar" (the normal add form, prefilled and linked
 // — completing it marks the adventure done), "I've done this" / undo,
 // a review once done, and for the submitter / admin: Edit / Delete; admins
 // also Approve / Reject pending submissions.
 // ---------------------------------------------------------------------------
 
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 
 import {
   deleteAdventure,
@@ -29,13 +36,25 @@ import {
   CATEGORY_LABEL,
   SKILL_LABEL,
   adventureCalendarNotes,
+  adventureEndDate,
+  adventureInvitationNotes,
   formatDistance,
   formatDuration,
+  invitationSkill,
   type Adventure,
 } from "@/lib/domain/adventures";
+import type { InvitationCommunity } from "@/lib/domain/invitations";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
+
+// Loaded on tap: both live in large modules this page otherwise doesn't need.
+const InvitationFormModal = dynamic(() =>
+  import("@/app/friends/invitations/invitations-tab").then((m) => m.InvitationFormModal)
+);
+const CommunityActivityFormModal = dynamic(() =>
+  import("@/app/friends/_community-calendar").then((m) => m.ActivityFormModal)
+);
 
 const smallBtn =
   "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
@@ -50,10 +69,12 @@ export function AdventureDetail({
   distUnit,
   todayStr,
   tagMap,
+  communities,
   onClose,
   onEdit,
   onOpenOther,
 }: {
+  communities: InvitationCommunity[];
   adventure: Adventure;
   doneIds: ReadonlySet<string>;
   userId: string;
@@ -70,6 +91,12 @@ export function AdventureDetail({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [sharing, setSharing] = useState<"invite" | "community" | null>(null);
+  const [shared, setShared] = useState<"invite" | "community" | null>(null);
+  const addable = communities.filter((c) => c.canHost);
+  const [communityId, setCommunityId] = useState(addable[0]?.id ?? "");
+  const endDate = adventureEndDate(todayStr, a.estDurationMinutes);
+  const nested = adding || sharing !== null;
   const [reviews, setReviews] = useState<AdventureReview[] | null>(null);
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
@@ -99,11 +126,11 @@ export function AdventureDetail({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !adding) onClose();
+      if (e.key === "Escape" && !nested) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, adding]);
+  }, [onClose, nested]);
 
   function run(fn: () => Promise<{ ok: true } | { error: string }>, after?: () => void) {
     setError(null);
@@ -116,6 +143,12 @@ export function AdventureDetail({
       }
     });
   }
+
+  // Stable: both forms call it from an effect once the action succeeds.
+  const onShared = useCallback(() => {
+    setShared(sharing);
+    setSharing(null);
+  }, [sharing]);
 
   const facts: Array<[string, string]> = [];
   const dur = formatDuration(a.estDurationMinutes);
@@ -397,6 +430,26 @@ export function AdventureDetail({
             </section>
           )}
 
+          {shared && (
+            <p
+              role="status"
+              className="rounded-md bg-emerald-50 px-3 py-2 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+            >
+              {shared === "invite" ? (
+                <>
+                  Invitation posted.{" "}
+                  <Link href="/friends/invitations" className="underline underline-offset-2">
+                    See it in Invitations
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Added to {communities.find((c) => c.id === communityId)?.name ?? "the community"}
+                  &rsquo;s calendar.
+                </>
+              )}
+            </p>
+          )}
           {error && (
             <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">
               {error}
@@ -408,6 +461,32 @@ export function AdventureDetail({
           {a.status === "approved" && (
             <button type="button" onClick={() => setAdding(true)} disabled={pending} className={primaryBtn}>
               + Add to my calendar
+            </button>
+          )}
+          {a.status === "approved" && (
+            <button
+              type="button"
+              onClick={() => {
+                setShared(null);
+                setSharing("invite");
+              }}
+              disabled={pending}
+              className={smallBtn}
+            >
+              Invite people
+            </button>
+          )}
+          {a.status === "approved" && addable.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShared(null);
+                setSharing("community");
+              }}
+              disabled={pending}
+              className={smallBtn}
+            >
+              Add to a community
             </button>
           )}
           {a.status === "approved" &&
@@ -453,13 +532,66 @@ export function AdventureDetail({
         </div>
       </div>
 
+      {sharing && (
+        <div onClick={(e) => e.stopPropagation()}>
+          {sharing === "invite" ? (
+            <InvitationFormModal
+              existing={null}
+              defaults={{
+                adventureId: a.id,
+                name: a.name,
+                notes: adventureInvitationNotes(a),
+                locationName: a.locationLabel,
+                coords: { lat: a.lat, lng: a.lng },
+                skill: invitationSkill(a.skillLevel),
+                startDate: todayStr,
+                endDate,
+                startTime: "09:00",
+              }}
+              communities={communities}
+              tagMap={tagMap}
+              onClose={() => setSharing(null)}
+              onSaved={onShared}
+            />
+          ) : (
+            <CommunityActivityFormModal
+              communityId={communityId}
+              todayStr={todayStr}
+              tagMap={tagMap}
+              defaults={{
+                adventureId: a.id,
+                name: a.name,
+                notes: adventureCalendarNotes(a),
+                endDate,
+              }}
+              header={
+                <select
+                  value={communityId}
+                  onChange={(e) => setCommunityId(e.target.value)}
+                  aria-label="Community"
+                  className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  {addable.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              }
+              onClose={() => setSharing(null)}
+              onSaved={onShared}
+            />
+          )}
+        </div>
+      )}
+
       {adding && (
         <div onClick={(e) => e.stopPropagation()}>
           <NewActivityModal
             startDate={todayStr}
             tagMap={tagMap}
             title="Add to my calendar"
-            initial={{ name: a.name.slice(0, 120), notes: adventureCalendarNotes(a) }}
+            initial={{ name: a.name.slice(0, 120), notes: adventureCalendarNotes(a), end_date: endDate }}
             hidden={{ adventureId: a.id }}
             onClose={() => setAdding(false)}
           />

@@ -35,6 +35,7 @@ import {
   type AdventureCategory,
   type AdventureSkill,
 } from "@/lib/domain/adventures";
+import type { InvitationCommunity } from "@/lib/domain/invitations";
 import type { TagMap } from "@/lib/domain/tags";
 import {
   clearSavedLocation,
@@ -85,9 +86,15 @@ function writeUnit(u: "km" | "mi") {
 
 export function AdventuresView({
   catalog,
+  communities,
+  initialOpenId,
   tagMap,
   todayStr,
 }: {
+  /** The viewer's communities (canHost = may add to its calendar). */
+  communities: InvitationCommunity[];
+  /** ?open=<id>: open this adventure on arrival (links from invitations). */
+  initialOpenId: string | null;
   catalog: AdventureCatalog;
   tagMap: TagMap;
   todayStr: string;
@@ -107,7 +114,7 @@ export function AdventuresView({
   const [sort, setSort] = useState<Sort>("name");
   const [showFilters, setShowFilters] = useState(false);
 
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [editing, setEditing] = useState<Adventure | "new" | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -483,6 +490,7 @@ export function AdventuresView({
           distUnit={distUnit}
           todayStr={todayStr}
           tagMap={tagMap}
+          communities={communities}
           onClose={() => setOpenId(null)}
           onEdit={() => {
             setEditing(open);

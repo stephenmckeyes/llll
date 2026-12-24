@@ -137,7 +137,16 @@ export type AdventureInput = z.infer<typeof adventureInputSchema>;
 export function parseAdventureInput(
   raw: unknown
 ): { ok: true; value: AdventureInput } | { ok: false; error: string } {
-  const r = adventureInputSchema.safeParse(raw);
+  // zod requires the keys to be present even when undefined is allowed.
+  const r = adventureInputSchema.safeParse({
+    description: null,
+    skillNotes: null,
+    distanceKm: null,
+    elevationGainM: null,
+    estDurationMinutes: null,
+    otherInfo: null,
+    ...(raw && typeof raw === "object" ? raw : {}),
+  });
   if (r.success) return { ok: true, value: r.data };
   const issue = r.error.issues[0];
   const field = issue?.path?.[0];
@@ -210,4 +219,28 @@ export function adventureCalendarNotes(a: Pick<
   if (a.equipment.length > 0) parts.push(`Bring: ${a.equipment.join(", ")}`);
   if (a.description) parts.push(a.description);
   return parts.join("\n\n").slice(0, 2000);
+}
+
+/** Notes for an invitation: like the calendar notes, minus the place (an
+ *  invitation has its own location field). */
+export function adventureInvitationNotes(a: Pick<Adventure, "description" | "equipment">): string {
+  const parts: string[] = [];
+  if (a.equipment.length > 0) parts.push(`Bring: ${a.equipment.join(", ")}`);
+  if (a.description) parts.push(a.description);
+  return parts.join("\n\n").slice(0, 2000);
+}
+
+/** Invitations have no "expert" tier; the closest is advanced. */
+export function invitationSkill(s: AdventureSkill): "beginner" | "intermediate" | "advanced" {
+  return s === "expert" ? "advanced" : s;
+}
+
+/** Last day of an outing that starts on `start` (YYYY-MM-DD): null when it
+ *  fits in one day, else one calendar day per 24 h, rounded up. */
+export function adventureEndDate(start: string, minutes: number | null): string | null {
+  const days = minutes === null ? 1 : Math.ceil(minutes / 1440);
+  if (days <= 1) return null;
+  const d = new Date(`${start}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days - 1);
+  return d.toISOString().slice(0, 10);
 }

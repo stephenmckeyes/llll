@@ -1219,6 +1219,8 @@ export async function createCommunityCalendarActivity(input: {
   pinned?: boolean;
   rolloverMissedDays?: boolean;
   rolloverChangeRhythm?: boolean;
+  /** Added from an adventure (migration 0097). */
+  adventureId?: string | null;
 }): Promise<{ error: string } | { ok: true; id: string }> {
   const name = input.name.trim();
   if (name.length === 0 || name.length > 120) {
@@ -1253,6 +1255,15 @@ export async function createCommunityCalendarActivity(input: {
     p_rollover_change_rhythm: input.rolloverChangeRhythm ?? false,
   });
   if (error) return { error: error.message };
+
+  if (input.adventureId) {
+    const { error: advErr } = await supabase.rpc("set_community_activity_adventure", {
+      p_activity_id: id as string,
+      p_adventure_id: input.adventureId,
+    });
+    // The activity itself is fine without the link; don't fail the add.
+    if (advErr) console.error("set_community_activity_adventure failed", advErr.message);
+  }
 
   // Materialize occurrences from start_date to the horizon (capped by end).
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -1592,6 +1603,8 @@ export async function createCommunityActivityFormAction(
   // "Pick Dates" (selection): fan out one single activity per picked date,
   // each sharing every other field. Matches the personal createActivity path.
   const { selectionDates, ...rest } = parsed;
+  const rawAdv = String(formData.get("adventureId") ?? "");
+  const adventureId = /^[0-9a-f-]{36}$/i.test(rawAdv) ? rawAdv : null;
   if (selectionDates && selectionDates.length > 0) {
     for (const d of selectionDates) {
       const res = await createCommunityCalendarActivity({
@@ -1600,13 +1613,14 @@ export async function createCommunityActivityFormAction(
         rhythm: { type: "single" },
         startDate: d,
         endDate: null,
+        adventureId,
       });
       if ("error" in res) return res;
     }
     return { ok: true };
   }
 
-  const res = await createCommunityCalendarActivity({ communityId, ...rest });
+  const res = await createCommunityCalendarActivity({ communityId, ...rest, adventureId });
   if ("error" in res) return res;
   return { ok: true };
 }
@@ -1679,7 +1693,7 @@ export async function linkCommunityAggregateActivity(
   const { data: caRow } = await supabase
     .from("community_owned_activities")
     .select(
-      "id, name, notes, rhythm, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, completion_type, archived_at"
+      "id, name, notes, rhythm, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, completion_type, archived_at, adventure_id"
     )
     .eq("id", communityActivityId)
     .maybeSingle();
@@ -1696,6 +1710,7 @@ export async function linkCommunityAggregateActivity(
         end_date: string | null;
         completion_type: string | null;
         archived_at: string | null;
+        adventure_id: string | null;
       }
     | null;
   if (!ca || ca.archived_at) return { error: "Activity not found." };
@@ -1736,6 +1751,7 @@ export async function linkCommunityAggregateActivity(
       scheduled_times: ca.scheduled_times ?? [],
       scheduled_end_times: ca.scheduled_end_times ?? [],
       linked_community_activity_id: communityActivityId,
+      adventure_id: ca.adventure_id,
     })
     .select("id")
     .single();

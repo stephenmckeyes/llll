@@ -809,14 +809,20 @@ function AggregateModal({
 // ---------------------------------------------------------------------------
 
 
-function ActivityFormModal({
+export function ActivityFormModal({
   communityId,
   todayStr,
   tagMap,
   existing,
+  defaults,
+  header,
   onClose,
   onSaved,
 }: {
+  /** Prefill a NEW activity from an adventure (migration 0097). */
+  defaults?: { adventureId: string; name: string; notes: string; endDate: string | null };
+  /** Extra control above the fields (e.g. which community to add it to). */
+  header?: React.ReactNode;
   communityId: string;
   todayStr: string;
   tagMap: TagMap;
@@ -843,15 +849,15 @@ function ActivityFormModal({
   }, [state, onSaved]);
 
   const initialValues: ActivityFormInitial = {
-    name: existing?.name ?? "",
-    notes: existing?.notes ?? null,
+    name: existing?.name ?? defaults?.name ?? "",
+    notes: existing?.notes ?? defaults?.notes ?? null,
     rhythm: existing?.rhythm ?? { type: "single" },
     priority: existing?.priority ?? 2,
     scheduled_times: existing?.scheduledTimes ?? [],
     scheduled_end_times: existing?.scheduledEndTimes ?? [],
     default_skill_tags: existing?.defaultSkillTags ?? [],
     start_date: existing?.startDate ?? todayStr,
-    end_date: existing?.endDate ?? null,
+    end_date: existing?.endDate ?? defaults?.endDate ?? null,
     // ActivityFormInitial.reminders is legacy-typed {amount,unit}[]; real
     // data (and RemindersField) use {days,hours,minutes}, coerced by
     // normalizeReminder. Cast through unknown at the boundary.
@@ -888,11 +894,17 @@ function ActivityFormModal({
             Pinned, Rollover, Reminders all show (Priority stays hidden by
             the compact density, matching the personal compact form) — plus
             the community-only completion-type toggle. */}
+        {header}
+        {!existing && defaults && (
+          <input type="hidden" name="adventureId" value={defaults.adventureId} />
+        )}
         <ActivityFormFields
           initialValues={initialValues}
           tagMap={tagMap}
           showCompletionType
-          initialCompletionType={existing?.completionType ?? "collective"}
+          initialCompletionType={
+            existing?.completionType ?? (defaults ? "aggregate" : "collective")
+          }
           showSelection={!existing}
           showCompletionMode={false}
           showAutoResolve

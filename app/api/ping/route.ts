@@ -11,6 +11,9 @@
 // minutes. Each hit keeps the serverless function warm and exercises a
 // trivial DB round-trip so the first REAL user navigation is fast
 // instead of cold. Cheap insurance; no auth required.
+//
+// vercel.json also calls it once a day (cron), so the free-tier Supabase
+// project sees regular activity and isn't paused for being idle.
 // ---------------------------------------------------------------------------
 
 import { NextResponse } from "next/server";
