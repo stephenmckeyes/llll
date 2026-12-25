@@ -234,6 +234,8 @@ export function GridTable({
   // Remembered per browser (shared by personal / friend / community grids).
   const groupByTag = usePref(GROUP_BY_TAG_KEY) === "1";
   const tagColors = usePref(TAG_COLORS_KEY) === "1";
+  // The Week header lines up with its cells, so the chain is for longer ranges.
+  const chain = usePref(CHAIN_KEY) === "1" && mode !== "week";
   const collapsedRaw = usePref(COLLAPSED_KEY);
   const gridPrefs = useMemo(() => {
     const collapsed = parseCollapsed(collapsedRaw);
@@ -247,8 +249,9 @@ export function GridTable({
           )
         ),
       doneColor: (tags: string[]) => (tagColors && tags[0] ? tagColorFor(tags[0], tagMap) : null),
+      chain,
     };
-  }, [collapsedRaw, tagColors, tagMap]);
+  }, [collapsedRaw, tagColors, tagMap, chain]);
   // Right-click context menu — coordinates + which column requested it.
   // Closed by clicking outside (window-level listener inside the menu
   // component itself).
@@ -394,6 +397,7 @@ export function GridTable({
         <div className="mb-1 flex justify-end gap-1.5">
           {(
             [
+              ...(mode === "week" ? [] : [[CHAIN_KEY, chain, "Chain"] as const]),
               [TAG_COLORS_KEY, tagColors, "Tag colors"],
               [GROUP_BY_TAG_KEY, groupByTag, "Group by tag"],
             ] as const
@@ -589,6 +593,7 @@ const NO_TAG_LABEL = "No tag";
 const GROUP_BY_TAG_KEY = "mission-grid-group-by-tag"; // "1" = on
 const COLLAPSED_KEY = "mission-grid-collapsed-tags"; // JSON string[]
 const TAG_COLORS_KEY = "mission-grid-tag-colors"; // "1" = on
+const CHAIN_KEY = "mission-grid-chain"; // "1" = on (Month / Total / Custom)
 const GRID_PREF_EVENT = "mission:grid-pref-changed";
 function readPref(key: string): string | null {
   try {
@@ -634,7 +639,8 @@ const GridPrefsContext = createContext<{
   toggleCollapsed: (label: string) => void;
   /** null = the normal green. */
   doneColor: (tags: string[]) => TagColor | null;
-}>({ collapsed: [], toggleCollapsed: () => {}, doneColor: () => null });
+  chain: boolean;
+}>({ collapsed: [], toggleCollapsed: () => {}, doneColor: () => null, chain: false });
 
 function buildGridItems(rows: GridRow[], groupByTag: boolean, collapsed: string[]): GridItem[] {
   if (!groupByTag) return rows.map((row) => ({ kind: "row" as const, row }));
@@ -660,6 +666,68 @@ function buildGridItems(rows: GridRow[], groupByTag: boolean, collapsed: string[
     for (const row of group) items.push({ kind: "row", row });
   }
   return items;
+}
+
+// ---------------------------------------------------------------------------
+// ChainCells — "don't break the chain": only the days the activity was due,
+// in order. Done days are interlocking links; a missed day is a visible break.
+// ---------------------------------------------------------------------------
+function ChainCells({
+  row,
+  onOpen,
+}: {
+  row: GridRow;
+  onOpen: (i: DayInstance, rect?: DOMRect) => void;
+}) {
+  const justResolved = useContext(ResolvedContext);
+  const { doneColor } = useContext(GridPrefsContext);
+  const due = row.cells
+    .map((c) => ({ ...c, state: (c.instance && justResolved[c.instance.id]) || c.state }))
+    .filter((c) => c.state !== "outside" && c.state !== "not-scheduled");
+  const color = doneColor(row.activity.tags) ?? "emerald";
+  return (
+    <div className="flex flex-wrap items-center gap-y-1 py-1 pl-1">
+      {due.map((c, i) => {
+        const linked = c.state === "completed" && due[i - 1]?.state === "completed";
+        const label =
+          c.state === "completed"
+            ? "Completed"
+            : c.state === "missed"
+              ? "Missed"
+              : c.state === "overdue"
+                ? "Unlabeled"
+                : "Scheduled";
+        return (
+          <button
+            key={c.dateStr}
+            type="button"
+            disabled={!c.instance}
+            onClick={(e) => c.instance && onOpen(c.instance, e.currentTarget.getBoundingClientRect())}
+            title={`${label} · ${formatDateDmy(c.dateStr)}`}
+            aria-label={`${label} — ${row.activity.name} on ${c.dateStr}`}
+            className={`flex h-4 shrink-0 items-center justify-center ${linked ? "-ml-1.5" : ""} ${
+              c.state === "missed" ? "w-4" : "w-5"
+            }`}
+          >
+            {c.state === "completed" ? (
+              // Ring = the tag color behind a cut-out in the page color.
+              <span className={`flex h-3 w-5 items-center justify-center rounded-full ${tagDotClasses(color)}`}>
+                <span className="h-1.5 w-3.5 rounded-full bg-white dark:bg-zinc-950" />
+              </span>
+            ) : c.state === "missed" ? (
+              <span className="text-[11px] font-bold leading-none text-red-500">✗</span>
+            ) : (
+              <span
+                className={`h-3 w-[1.125rem] rounded-full border border-dashed ${
+                  c.state === "overdue" ? "border-amber-500" : "border-zinc-300 dark:border-zinc-700"
+                }`}
+              />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function TagGroupHeaderRow({ label, count }: { label: string; count: number }) {
@@ -873,7 +941,7 @@ function MonthTable({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
-  const { collapsed } = useContext(GridPrefsContext);
+  const { collapsed, chain } = useContext(GridPrefsContext);
   const padBefore = dateCols.length > 0 ? mondayPad(dateCols[0].date) : 0;
 
   // Like Week: 1fr cells with aspect-square fill the column horizontally.
@@ -901,7 +969,7 @@ function MonthTable({
           </SortableTH>
           <SortableTH column="days" controls={headerControls}>
             <div className="grid grid-cols-7" style={gridStyle}>
-              {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+              {(chain ? ["Days"] : ["M", "T", "W", "T", "F", "S", "S"]).map((d, i) => (
                 <div
                   key={i}
                   className="text-center text-[10px] font-medium text-zinc-400"
@@ -955,6 +1023,9 @@ function MonthTable({
                       row height instead of the ~230px that aspect-square
                       cells would produce. */}
                   <td className="border-b border-zinc-100 px-1 py-0.5 align-top dark:border-zinc-900">
+                    {chain ? (
+                      <ChainCells row={row} onOpen={onOpenInstance} />
+                    ) : (
                     <div className="grid grid-cols-7" style={gridStyle}>
                       {Array.from({ length: padBefore }, (_, i) => (
                         <div
@@ -975,6 +1046,7 @@ function MonthTable({
                         />
                       ))}
                     </div>
+                    )}
                   </td>
                   <SuccessCell
                     row={row}
@@ -1037,7 +1109,7 @@ function TotalTable({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
-  const { collapsed } = useContext(GridPrefsContext);
+  const { collapsed, chain } = useContext(GridPrefsContext);
   const padBefore = dateCols.length > 0 ? mondayPad(dateCols[0].date) : 0;
   const totalWithStart = padBefore + dateCols.length;
   const padAfter = (7 - (totalWithStart % 7)) % 7;
@@ -1120,6 +1192,9 @@ function TotalTable({
                         into the next activity's row. Now the strip's height
                         is fixed at width x 7/weekCount (<= ~7 cells tall),
                         so it stays confined and the cells stay square. */}
+                    {chain ? (
+                      <ChainCells row={row} onOpen={onOpenInstance} />
+                    ) : (
                     <div
                       className="grid w-full"
                       style={{
@@ -1150,6 +1225,7 @@ function TotalTable({
                         <div key={`pad-a-${i}`} />
                       ))}
                     </div>
+                    )}
                   </td>
                   <SuccessCell
                     row={row}

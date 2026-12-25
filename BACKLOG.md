@@ -460,12 +460,7 @@ Asked for alongside the plans rework.
   community WeekGrid — an **overlay lane**: a second grid-cols-7/gap grid above
   the cells where each span is ONE grid item spanning its columns + their gaps,
   greedy lane stacking, cells reserve lane space, squared where it continues
-  past a week edge). ONLY REMAINING: the **friend MonthGrid** (the friend
-  view's Month — community Month already uses the seamless MonthSection). It's
-  the hardest: a 6-week grid, so the Week overlay must be applied PER WEEK ROW
-  with spans split at week boundaries. Restructure MonthGrid into 6 relative
-  week-row containers (cells + a per-row span overlay), reusing the WeekGrid
-  lane logic. Read-only/secondary surface, so lower priority.
+  past a week edge). ✅ The friend MonthGrid has the same per-week-row overlay too.
 - ✅ **Add-form schedule preview** DONE: a "Once" with a later end date now
   previews one occurrence per day across the span (mirrors createActivity).
   (Old note:) The standalone /new form's "Schedule preview" showed a multi-day
@@ -1127,7 +1122,8 @@ heatmap). The user wants additional visualization options so the
 same data can be looked at multiple ways. Picker would live in the
 grid's sub-tabs or a per-view dropdown.
 
-- **Chain** — for each activity, draw the days as connected links of
+- ✅ **Chain** DONE — "Chain" toggle on Month / Total / Custom grids (personal,
+  friend, community; per browser). Original idea: for each activity, draw the days as connected links of
   a chain going day to day. A missed day is a visible **break** in
   the chain (the link before/after is rendered jagged or with a gap).
   Reinforces the "don't break the chain" mental model viscerally.
