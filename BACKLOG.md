@@ -44,10 +44,9 @@ get "Suggest an edit" (the normal form; only changed fields are stored, merged
 over the CURRENT entry on Apply) and "Report a problem"; admins see both in a
 queue on the tab + /notifications + badge, senders see the outcome. "People
 going" lists upcoming invitations to that adventure with joined / needed.
-STILL TODO: **live weather** (WAITING ON USER: would send the adventure's
-coordinates to an outside weather service); **skills tie-in** (Levels exist
-now — map an adventure's skill level to a level, tailor length); real group
-planning beyond invitations.
+STILL TODO: **skills tie-in** (Levels exist now — map an adventure's skill
+level to a level, tailor length); real group planning beyond invitations.
+Live weather: dropped per user (minor detail).
 
 ## Levels (v1 DONE, migration 0099)
 
@@ -60,7 +59,21 @@ never subtract. Tap a skill → what earned it + "Don't count this tag"
 related tags into one skill, guild tracks, show levels to friends, gate
 invitations / adventures by level.
 
+## Reviews — weekly / monthly / quarterly / half-year / yearly (asked for)
+
+Per user: like Spotify Wrapped without the fluff — hard data in a succinct set
+of slides you click through in the app; a setting picks which cadences you get.
+Plan: calculate on read (nothing stored) from instances, completions, entries,
+tags, goals, levels; one RPC returning a period + the one before it; a pure,
+tested domain module turns that into slides (empty slides are skipped); one
+slide viewer for every cadence; an in-app card when a period closes (no push).
+Phase 1 weekly + monthly, then the longer three (same code, wider ranges, plus
+month-by-month trend slides), then past reviews + share-with-friends if wanted.
+
 ## Reminders are broken — and need a real app to matter (asked for)
+
+**ON HOLD per user until Mission is in the app stores** — push notifications
+only; no email / text interim.
 
 Per user: the **reminders function is broken**. Reminders can be configured
 per activity (`activities.reminders` jsonb, RemindersField in the Add/Edit
@@ -189,8 +202,10 @@ validates against the session's plan snapshot and keeps its start/finish
 times. Verified live (10·10 → 10·7 saved).
 ✅ "+ Exercise" mid-session DONE — kept on that completion's plan snapshot only
 (`planWithExtras`), never added to the activity's plan.
-STILL TODO: supersets/circuits; per-set RPE; plate math; friend-view parity (showing a
-friend's logged entries needs their data via the share RPCs — deferred, ask).
+STILL TODO: supersets/circuits; per-set RPE; plate math. ✅ Friend view DONE
+(migration 0101): a shared activity's detail shows the whole workout / form,
+what was logged, and the history charts (`SharedEntries`); logged results need
+the owner's "share progress", like occurrences do.
 
 Asked for. A richer completion type where completing an activity captures
 structured, progressive data — e.g. a **workout**: per-exercise sets × reps (and
@@ -1175,7 +1190,7 @@ for Pick/Yes-No, and every logged entry. Multi-time / Target Count rows show
 "📋 +1" (each submission is one completion). Hidden in community / coach /
 invitation / copy forms (`showEntry` opt-in). STILL TODO from the spec below:
 revision rows (edits currently overwrite), conditional fields,
-friend-view read-only answers, a dedicated analytics page with date-range/tag
+a dedicated analytics page with date-range/tag
 filters.
 
 Asked for. A NEW activity kind ("Form") alongside the existing
@@ -1343,8 +1358,9 @@ testing. Audit and polish for mobile:
   keyboard; test with the date input focused.
 - Activity form: the multi-daily times rows likely wrap awkwardly;
   Schedule grid-cols-2 might be cramped on small phones.
-- Week view's 7-column banners are illegible on phones — consider
-  collapsing to a horizontal-scroll list on narrow viewports.
+- Week view's 7-column banners are illegible on phones — WAITING ON USER to
+  pick a layout from the mockups (stacked days / day strip + list / week table).
+  Port the pick to the friend + community Week.
 - Year view's 3-up mini-month grid is probably tiny; switch to 2-up
   or 1-up on `sm:` breakpoint.
 - Add a hamburger or bottom-tab nav on mobile (currently header

@@ -20,6 +20,7 @@ import {
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
+import { SharedEntries } from "@/app/_components/shared-entries";
 import { TagChipList } from "@/app/_components/tag-chip";
 
 import type { Occurrence } from "./shared-data";
@@ -137,6 +138,11 @@ export function SharedActivityModal({
             </DetailRow>
             {/* Priority row hidden per user spec (soft removal). */}
           </dl>
+
+          <SharedEntries
+            activityId={share.activityId}
+            scheduledFor={occurrence?.scheduledFor ?? null}
+          />
 
           <div className="mt-5">
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">

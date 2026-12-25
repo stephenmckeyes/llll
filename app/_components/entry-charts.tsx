@@ -100,7 +100,6 @@ function buildSeries(history: LoggedEntry[]): { series: Series[]; counts: CountT
 
 export function EntryHistory({ activityId }: { activityId: string }) {
   const [history, setHistory] = useState<LoggedEntry[] | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,9 +115,16 @@ export function EntryHistory({ activityId }: { activityId: string }) {
     };
   }, [activityId]);
 
-  const built = useMemo(() => (history ? buildSeries(history) : null), [history]);
+  return history ? <EntryHistoryView history={history} /> : null;
+}
 
-  if (!history || !built || history.length === 0) return null;
+/** The charts + log for already-loaded entries (newest first). Also used
+ *  read-only for a friend's shared activity. */
+export function EntryHistoryView({ history }: { history: LoggedEntry[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const built = useMemo(() => buildSeries(history), [history]);
+
+  if (history.length === 0) return null;
 
   const listed = showAll ? history : history.slice(0, 10);
 

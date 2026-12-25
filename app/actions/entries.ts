@@ -156,6 +156,38 @@ export async function getActivityEntryHistory(
   );
 }
 
+export type SharedEntryData = {
+  kind: EntryKind;
+  schema: EntrySchema;
+  /** Newest first; empty when the owner doesn't share progress. */
+  entries: LoggedEntry[];
+};
+
+/** The workout / form of an activity shared WITH the caller, plus what the
+ *  owner logged (migration 0101). Null when it has neither. */
+export async function getSharedActivityEntries(
+  activityId: string
+): Promise<SharedEntryData | null> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.rpc("get_shared_activity_entries", {
+    p_activity_id: activityId,
+  });
+  const row = data as {
+    kind: string;
+    schema: unknown;
+    entries: Array<Omit<LoggedEntry, "entry"> & { entry: unknown }>;
+  } | null;
+  if (!row || !isEntryKind(row.kind)) return null;
+  const schema = parseEntrySchema(row.kind, row.schema);
+  if (!schema.ok) return null;
+  const entries: LoggedEntry[] = [];
+  for (const e of row.entries) {
+    const entry = asCompletionEntry(e.entry);
+    if (entry) entries.push({ ...e, entry });
+  }
+  return { kind: row.kind, schema: schema.value, entries };
+}
+
 function toLogged(data: unknown): LoggedEntry[] {
   type Row = {
     completion_id: string;
