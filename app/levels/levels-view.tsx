@@ -10,9 +10,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { getSkillActivities, setTagCountsAsSkill } from "@/app/actions/levels";
+import { getSkillActivities, setTagCountsAsSkill, setTagSkill } from "@/app/actions/levels";
 import { CATEGORY_LABEL } from "@/lib/domain/adventures";
 import type { AdventureLevel, LevelInfo } from "@/lib/domain/levels";
+import { BASE_SKILLS, NO_SKILL } from "@/lib/domain/skill-tree";
 import { TAG_COLOR_FALLBACK, tagDotClasses, type TagColor } from "@/lib/domain/tags";
 
 export type SkillRow = {
@@ -21,6 +22,8 @@ export type SkillRow = {
   name: string;
   color: string | null;
   counts: boolean;
+  /** Baseline skill it counts toward, if any. */
+  skill: string | null;
   total: number;
   recent: number;
   info: LevelInfo;
@@ -74,6 +77,15 @@ export function LevelsView({ skills, adventures }: { skills: SkillRow[]; adventu
         setOpenName(null);
         router.refresh();
       }
+    });
+  }
+
+  function setSkill(s: SkillRow, skill: string) {
+    setError(null);
+    startTransition(async () => {
+      const r = await setTagSkill(s.tagId!, skill);
+      if ("error" in r) setError(r.error);
+      else router.refresh();
     });
   }
 
@@ -147,6 +159,25 @@ export function LevelsView({ skills, adventures }: { skills: SkillRow[]; adventu
                             <span className="shrink-0 tabular-nums text-zinc-500">{r.total}</span>
                           </p>
                         ))
+                      )}
+                      {s.tagId && (
+                        <label className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <span>Counts toward</span>
+                          <select
+                            value={s.skill ?? NO_SKILL}
+                            disabled={pending}
+                            onChange={(e) => setSkill(s, e.target.value)}
+                            className="min-h-11 rounded-md border border-zinc-300 bg-white px-2 text-base dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
+                          >
+                            <option value={NO_SKILL}>No foundation</option>
+                            {BASE_SKILLS.map((b) => (
+                              <option key={b.key} value={b.key}>
+                                {b.parent ? "– " : ""}
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       )}
                       {s.tagId && (
                         <button type="button" disabled={pending} onClick={() => setCounts(s, false)} className={`${linkBtn} mt-1 self-start`}>

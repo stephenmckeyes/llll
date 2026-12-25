@@ -59,6 +59,12 @@ never subtract. Tap a skill → what earned it + "Don't count this tag"
 related tags into one skill, guild tracks, show levels to friends, gate
 invitations / adventures by level.
 
+**Foundations** (migration 0104): five baseline skills everyone has (fitness with
+six parts, sleep, nutrition, mind, community; `lib/domain/skill-tree.ts`), each
+with a 0–99 consistency score = active weeks of the last 104. Tags feed them by
+name or by the owner's pick (`tags.skill_key`). Performance levels, XP's future
+and third-party links: see docs/LEVELS.md (waiting on the user's decisions).
+
 ## Reviews (v1 DONE, migration 0103)
 
 /reviews: weekly (Mon–Sun) / monthly / quarterly / half-year / yearly, picked in

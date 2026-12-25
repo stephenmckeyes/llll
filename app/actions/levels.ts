@@ -8,6 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { NO_SKILL, isSkillKey } from "@/lib/domain/skill-tree";
 import { createClient } from "@/lib/supabase/server";
 
 async function authed() {
@@ -30,6 +31,24 @@ export async function getSkillActivities(
     name: r.name,
     total: r.total,
   }));
+}
+
+/** Which baseline skill a tag counts toward ('none' = none). */
+export async function setTagSkill(
+  tagId: string,
+  skill: string
+): Promise<{ ok: true } | { error: string }> {
+  if (skill !== NO_SKILL && !isSkillKey(skill)) return { error: "Unknown skill." };
+  const { supabase, user } = await authed();
+  const { data, error } = await supabase
+    .from("tags")
+    .update({ skill_key: skill })
+    .eq("id", tagId)
+    .eq("user_id", user.id)
+    .select("id");
+  if (error || !data || data.length === 0) return { error: "Couldn't save that. Try again." };
+  revalidatePath("/levels");
+  return { ok: true };
 }
 
 /** Put a tag on / take it off the Levels page (its history is untouched). */

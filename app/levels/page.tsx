@@ -9,7 +9,9 @@ import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import type { AdventureCategory, AdventureSkill } from "@/lib/domain/adventures";
 import { XP_PER_COMPLETION, adventureLevels, levelFromXp } from "@/lib/domain/levels";
+import { buildSkillTree, skillOfTag } from "@/lib/domain/skill-tree";
 
+import { Foundations } from "./foundations";
 import { LevelsView, type SkillRow } from "./levels-view";
 
 function todayIn(tz: string): string {
@@ -23,13 +25,14 @@ function todayIn(tz: string): string {
 export default async function LevelsPage() {
   const { supabase, user, profile } = await requireOnboardedUser();
   const today = todayIn((profile as { timezone?: string | null }).timezone ?? "UTC");
-  const [totalsRes, tagsRes, doneRes] = await Promise.all([
+  const [totalsRes, tagsRes, doneRes, weeksRes] = await Promise.all([
     supabase.rpc("get_my_skill_totals", { p_today: today }),
-    supabase.from("tags").select("id, name, color, counts_as_skill, archived_at"),
+    supabase.from("tags").select("id, name, color, counts_as_skill, skill_key, archived_at"),
     supabase
       .from("adventure_completions")
       .select("completed_on, adventures!inner(category, skill_level)")
       .eq("user_id", user.id),
+    supabase.rpc("get_my_skill_weeks", { p_today: today }),
   ]);
 
   const tagBy = new Map(
@@ -39,6 +42,7 @@ export default async function LevelsPage() {
         name: string;
         color: string;
         counts_as_skill: boolean;
+        skill_key: string | null;
         archived_at: string | null;
       }>
     ).map((t) => [t.name, t])
@@ -53,12 +57,23 @@ export default async function LevelsPage() {
         name: r.tag,
         color: t?.color ?? null,
         counts: t?.counts_as_skill ?? true,
+        skill: skillOfTag(r.tag, t?.skill_key ?? null),
         total: r.total,
         recent: r.recent,
         info: levelFromXp(r.total * XP_PER_COMPLETION),
       };
     })
     .sort((a, b) => b.info.xp - a.info.xp || a.name.localeCompare(b.name));
+
+  const tree = buildSkillTree(
+    ((weeksRes.data ?? []) as Array<{ tag: string; weeks: string[] }>)
+      .filter((w) => tagBy.get(w.tag)?.counts_as_skill ?? true)
+      .map((w) => ({
+        name: w.tag,
+        skill: skillOfTag(w.tag, tagBy.get(w.tag)?.skill_key ?? null),
+        weeks: w.weeks,
+      }))
+  );
 
   type Adv = { category: AdventureCategory; skill_level: AdventureSkill };
   const adventures = adventureLevels(
@@ -89,12 +104,15 @@ export default async function LevelsPage() {
         </div>
         <NotificationBell />
       </header>
-      {totalsRes.error ? (
+      {totalsRes.error || weeksRes.error ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           Couldn&rsquo;t load your levels. Try again in a moment.
         </p>
       ) : (
-        <LevelsView skills={skills} adventures={adventures} />
+        <>
+          <Foundations tree={tree} />
+          <LevelsView skills={skills} adventures={adventures} />
+        </>
       )}
     </main>
   );
