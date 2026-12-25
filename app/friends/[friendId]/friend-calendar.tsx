@@ -38,14 +38,14 @@ import {
   summarizeOverflow,
   type MonthBanner,
 } from "@/app/_components/month-cell";
-import { SwipeNav } from "@/app/_components/swipe-nav";
-import { WeekBannerPill } from "@/app/_components/week-banner";
+import { WeekBoard } from "@/app/_components/week-board";
 import { YearMiniMonths } from "@/app/_components/year-mini-months";
 import {
   isPastDuePending,
   unlabeledLandingDay,
 } from "@/lib/domain/frequency-period";
 import { tagChipClasses, type TagMap } from "@/lib/domain/tags";
+import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
 
 import {
   buildFriendDayData,
@@ -189,6 +189,7 @@ export function FriendCalendar({
             refDate={refDate}
             setRefDate={setRefDate}
             onOpenActivity={onOpenActivity}
+            onJumpToDay={jumpToDay}
           />
         </div>
       )}
@@ -310,7 +311,7 @@ export function FriendCalendar({
 type ById = Map<string, SharedActivity>;
 
 // ---------------------------------------------------------------------------
-// Week — 7 columns Mon..Sun, compact name banners per day.
+// Week — the shared WeekBoard, fed from the shared occurrences.
 // ---------------------------------------------------------------------------
 
 function WeekGrid({
@@ -321,6 +322,7 @@ function WeekGrid({
   refDate,
   setRefDate,
   onOpenActivity,
+  onJumpToDay,
 }: {
   instances: SharedInstance[];
   byId: ById;
@@ -329,218 +331,65 @@ function WeekGrid({
   refDate: string;
   setRefDate: (s: string) => void;
   onOpenActivity: (activityId: string, occurrence: Occurrence | null) => void;
+  onJumpToDay: (date: string) => void;
 }) {
   const ref = parseYmd(refDate);
   const weekStart = startOfWeek(ref, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(ref, { weekStartsOn: 1 });
 
-  const byDate = useMemo(() => indexByDate(instances), [instances]);
-
-  // A shared multi-day event: a "Once" activity whose end_date is after its
-  // start. Rendered as a connected bar across its days (same as personal).
-  const isShareSpan = (inst: SharedInstance): boolean => {
-    const a = byId.get(inst.activityId);
-    return (
-      !!a &&
-      a.rhythm.type === "single" &&
-      !!a.endDate &&
-      !!a.startDate &&
-      a.endDate > a.startDate
-    );
-  };
-
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(weekStart, i);
-    const dateStr = format(date, "yyyy-MM-dd");
-    // Spans first (stable by start+activity so a bar keeps one lane across
-    // days), then the usual time-of-day order.
-    const items = sortByTime(byDate.get(dateStr) ?? [], byId).slice();
-    items.sort((a, b) => {
-      const sa = isShareSpan(a);
-      const sb = isShareSpan(b);
-      if (sa !== sb) return sa ? -1 : 1;
-      if (sa && sb) {
-        const aa = byId.get(a.activityId);
-        const bb = byId.get(b.activityId);
-        const s = (aa?.startDate ?? "").localeCompare(bb?.startDate ?? "");
-        if (s !== 0) return s;
-        return a.activityId.localeCompare(b.activityId);
-      }
-      return 0; // keep sortByTime order for non-spans (stable sort)
+  const weekStartStr = format(weekStart, "yyyy-MM-dd");
+  const weekEndStr = format(weekEnd, "yyyy-MM-dd");
+  const instById = new Map(instances.map((i) => [i.instanceId, i]));
+  const items: WeekItem[] = [];
+  for (const i of instances) {
+    if (i.scheduledFor < weekStartStr || i.scheduledFor > weekEndStr) continue;
+    const a = byId.get(i.activityId);
+    if (!a) continue;
+    items.push({
+      id: i.instanceId,
+      date: i.scheduledFor,
+      activityId: i.activityId,
+      name: a.name,
+      time: a.scheduledTimes[0] ?? null,
+      tags: a.defaultSkillTags,
+      status: weekStatus(i.status),
+      priority: a.priority ?? 2,
+      ...spanFields(a.rhythm.type, a.startDate, a.endDate),
     });
-    return { date, dateStr, items };
-  });
-
-  // Multi-day events → connected OVERLAY bars above the cell grid (mirrors
-  // the personal WeekView). Aggregate each span's run within the week + lanes.
-  const spanAgg = new Map<
-    string,
-    { startCol: number; endCol: number; name: string; start: string; end: string | null }
-  >();
-  days.forEach((d, di) => {
-    for (const inst of d.items) {
-      if (!isShareSpan(inst)) continue;
-      const a = byId.get(inst.activityId);
-      if (!a) continue;
-      const ex = spanAgg.get(inst.activityId);
-      if (ex) {
-        ex.startCol = Math.min(ex.startCol, di);
-        ex.endCol = Math.max(ex.endCol, di);
-      } else {
-        spanAgg.set(inst.activityId, {
-          startCol: di,
-          endCol: di,
-          name: a.name,
-          start: a.startDate,
-          end: a.endDate,
-        });
-      }
-    }
-  });
-  const laneEnds: number[] = [];
-  const weekSpans = [...spanAgg.entries()]
-    .map(([activityId, v]) => ({ activityId, ...v }))
-    .sort((a, b) => a.startCol - b.startCol || a.endCol - b.endCol)
-    .map((s) => {
-      let lane = laneEnds.findIndex((e) => e < s.startCol);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(s.endCol);
-      } else {
-        laneEnds[lane] = s.endCol;
-      }
-      return {
-        activityId: s.activityId,
-        name: s.name,
-        startCol: s.startCol,
-        endCol: s.endCol,
-        continuesLeft: s.start < days[0].dateStr,
-        continuesRight: !!s.end && s.end > days[6].dateStr,
-        lane,
-      };
-    });
-  const spanLaneCount = laneEnds.length;
-  const nonSpanByDay = days.map((d) => d.items.filter((i) => !isShareSpan(i)));
-  const WEEK_LANE_H = 18;
-  const WEEK_SPAN_TOP = 44;
+  }
+  const move = (days: number) =>
+    setRefDate(format(addDays(weekStart, days), "yyyy-MM-dd"));
 
   return (
     <div className="flex flex-col gap-3">
       <Nav
         label={`${format(weekStart, "MMM d")} – ${format(weekEnd, "MMM d, yyyy")}`}
-        onPrev={() => setRefDate(format(addDays(weekStart, -7), "yyyy-MM-dd"))}
-        onNext={() => setRefDate(format(addDays(weekStart, 7), "yyyy-MM-dd"))}
+        onPrev={() => move(-7)}
+        onNext={() => move(7)}
         onToday={() => setRefDate(todayStr)}
       />
-      <div className="relative">
-        <SwipeNav
-          onPrev={() => setRefDate(format(addDays(weekStart, -7), "yyyy-MM-dd"))}
-          onNext={() => setRefDate(format(addDays(weekStart, 7), "yyyy-MM-dd"))}
-          className="grid grid-cols-7 gap-1"
-        >
-          {days.map((d, di) => (
-            <div
-              key={d.dateStr}
-              className={`flex min-h-[7rem] min-w-0 flex-col gap-1 rounded-md border p-1 ${
-                d.dateStr === todayStr
-                  ? "border-zinc-900 dark:border-zinc-50"
-                  : "border-zinc-200 dark:border-zinc-800"
-              }`}
-            >
-              <div className="text-center">
-                <div className="text-[9px] font-medium uppercase tracking-wide text-zinc-500">
-                  {format(d.date, "EEE")}
-                </div>
-                <div
-                  className={`text-sm ${
-                    d.dateStr === todayStr
-                      ? "font-semibold"
-                      : "text-zinc-700 dark:text-zinc-300"
-                  }`}
-                >
-                  {d.date.getDate()}
-                </div>
-              </div>
-              {spanLaneCount > 0 && (
-                <div aria-hidden style={{ height: spanLaneCount * WEEK_LANE_H }} />
-              )}
-              {nonSpanByDay[di].length > 0 ? (
-                <ul className="flex min-w-0 flex-col gap-0.5">
-                  {nonSpanByDay[di].map((inst) => {
-                    const act = byId.get(inst.activityId);
-                    const status =
-                      inst.status === "completed"
-                        ? "completed"
-                        : inst.status === "missed"
-                          ? "missed"
-                          : "pending";
-                    return (
-                      <li key={inst.instanceId}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenActivity(inst.activityId, {
-                              scheduledFor: inst.scheduledFor,
-                              statusLabel: occurrenceStatusLabel(
-                                inst.status,
-                                inst.scheduledFor,
-                                todayStr
-                              ),
-                              comment: inst.comment,
-                            })
-                          }
-                          className="block w-full min-w-0 text-left"
-                        >
-                          <WeekBannerPill
-                            name={act?.name ?? "Activity"}
-                            firstTime={act?.scheduledTimes?.[0]}
-                            tags={act?.defaultSkillTags ?? []}
-                            status={status}
-                            tagMap={tagMap}
-                          />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                spanLaneCount === 0 && (
-                  <div className="flex flex-1 items-center justify-center text-[9px] text-zinc-300 dark:text-zinc-700">
-                    —
-                  </div>
-                )
-              )}
-            </div>
-          ))}
-        </SwipeNav>
-
-        {/* Multi-day span bars overlaid on the cell grid — one grid item per
-            span, spanning its columns (and their gaps) → a continuous bar. */}
-        {weekSpans.length > 0 && (
-          <div
-            className="absolute inset-x-0 grid grid-cols-7 gap-1"
-            style={{ top: WEEK_SPAN_TOP, gridAutoRows: `${WEEK_LANE_H}px` }}
-          >
-            {weekSpans.map((s) => (
-              <button
-                key={s.activityId}
-                type="button"
-                title={s.name}
-                onClick={() => onOpenActivity(s.activityId, null)}
-                style={{
-                  gridColumn: `${s.startCol + 1} / span ${s.endCol - s.startCol + 1}`,
-                  gridRowStart: s.lane + 1,
-                }}
-                className={`mx-0.5 h-4 overflow-hidden truncate px-1 text-left text-[9px] font-medium leading-4 bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900 ${
-                  s.continuesLeft ? "rounded-l-none" : "rounded-l"
-                } ${s.continuesRight ? "rounded-r-none" : "rounded-r"}`}
-              >
-                {s.continuesLeft ? " " : s.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <WeekBoard
+        weekStart={weekStartStr}
+        todayStr={todayStr}
+        items={items}
+        tagMap={tagMap}
+        onPrev={() => move(-7)}
+        onNext={() => move(7)}
+        onDay={onJumpToDay}
+        onOpen={(item, whole) => {
+          const inst = instById.get(item.id);
+          onOpenActivity(
+            item.activityId,
+            whole || !inst
+              ? null
+              : {
+                  scheduledFor: inst.scheduledFor,
+                  statusLabel: occurrenceStatusLabel(inst.status, inst.scheduledFor, todayStr),
+                  comment: inst.comment,
+                }
+          );
+        }}
+      />
     </div>
   );
 }
@@ -925,18 +774,6 @@ function sortByTime(items: SharedInstance[], byId: ById): SharedInstance[] {
     if (pa !== pb) return pa - pb;
     return (aa?.name ?? "").localeCompare(bb?.name ?? "");
   });
-}
-
-function indexByDate(
-  instances: SharedInstance[]
-): Map<string, SharedInstance[]> {
-  const m = new Map<string, SharedInstance[]>();
-  for (const i of instances) {
-    const arr = m.get(i.scheduledFor);
-    if (arr) arr.push(i);
-    else m.set(i.scheduledFor, [i]);
-  }
-  return m;
 }
 
 function parseYmd(ymd: string): Date {

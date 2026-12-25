@@ -1358,9 +1358,9 @@ testing. Audit and polish for mobile:
   keyboard; test with the date input focused.
 - Activity form: the multi-daily times rows likely wrap awkwardly;
   Schedule grid-cols-2 might be cramped on small phones.
-- Week view's 7-column banners are illegible on phones — WAITING ON USER to
-  pick a layout from the mockups (stacked days / day strip + list / week table).
-  Port the pick to the friend + community Week.
+- ✅ Phone Week view = stacked days (3 items, then "+N more"), on every calendar.
+  The whole Week body is ONE shared component (`WeekBoard` + the pure, tested
+  `lib/domain/week-layout.ts`); surfaces only say what a tap does.
 - Year view's 3-up mini-month grid is probably tiny; switch to 2-up
   or 1-up on `sm:` breakpoint.
 - Add a hamburger or bottom-tab nav on mobile (currently header

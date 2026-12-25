@@ -83,8 +83,8 @@ import { YearList } from "./_components/year-list";
 import type { MonthBannersByDate, YearCountsByDate } from "./actions/calendar-fetch";
 import { readTimelinePref } from "./actions/timeline-pref";
 import { SectionTabs } from "./_components/section-tabs";
-import { SwipeNav } from "./_components/swipe-nav";
-import { WeekBannerPill } from "./_components/week-banner";
+import { WeekBoard } from "./_components/week-board";
+import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
 import { TabPending } from "./_components/tab-pending";
 import { listAcknowledgedPairKeys } from "./actions/conflicts";
 import { TimelineWeek } from "./_components/timeline-week";
@@ -1476,7 +1476,7 @@ async function WeekView({
     scheduled_for: string;
     status: string;
     /** Per-instance tag snapshot. We pass these (not the activity's
-     *  current tags) into WeekBanner so a tag change via Edit Activity
+     *  current tags) into WeekBoard so a tag change via Edit Activity
      *  doesn't retroactively reshuffle the dots on past banners. */
     tags: string[] | null;
     activities: {
@@ -1493,111 +1493,23 @@ async function WeekView({
   };
 
   const all = (data ?? []) as unknown as WeekInstance[];
-  const byDate: Record<string, WeekInstance[]> = {};
+  const weekItems: WeekItem[] = [];
   for (const i of all) {
-    if (!i.activities || i.activities.archived_at) continue;
-    if (
-      !keepForCalendar(i.activities.default_skill_tags ?? [], hiddenTags)
-    )
-      continue;
-    (byDate[i.scheduled_for] ??= []).push(i);
-  }
-  const isWeekSpan = (i: WeekInstance): boolean =>
-    i.activities?.rhythm.type === "single" &&
-    !!i.activities.end_date &&
-    i.activities.end_date > i.activities.start_date;
-
-  for (const list of Object.values(byDate)) {
-    list.sort((a, b) => {
-      // Multi-day events (spans) sort FIRST and by (start, id) so a bar holds
-      // the same lane across days; then the usual time/status/priority/name.
-      const sa = isWeekSpan(a);
-      const sb = isWeekSpan(b);
-      if (sa !== sb) return sa ? -1 : 1;
-      if (sa && sb) {
-        const s = (a.activities?.start_date ?? "").localeCompare(
-          b.activities?.start_date ?? ""
-        );
-        if (s !== 0) return s;
-        return (a.activities?.id ?? "").localeCompare(b.activities?.id ?? "");
-      }
-      // Primary: time of day (08:00 before 10:00 before 13:00). Activities
-      // with NO set time sort last ("99:99" sentinel). Then pending before
-      // done, then priority, then name.
-      const ta = a.activities?.scheduled_times?.[0] ?? "99:99";
-      const tb = b.activities?.scheduled_times?.[0] ?? "99:99";
-      if (ta !== tb) return ta.localeCompare(tb);
-      if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
-      const pa = a.activities?.priority ?? 2;
-      const pb = b.activities?.priority ?? 2;
-      if (pa !== pb) return pa - pb;
-      return (a.activities?.name ?? "").localeCompare(b.activities?.name ?? "");
+    const a = i.activities;
+    if (!a || a.archived_at) continue;
+    if (!keepForCalendar(a.default_skill_tags ?? [], hiddenTags)) continue;
+    weekItems.push({
+      id: i.id,
+      date: i.scheduled_for,
+      activityId: a.id,
+      name: a.name,
+      time: a.scheduled_times?.[0] ?? null,
+      tags: i.tags ?? [],
+      status: weekStatus(i.status),
+      priority: a.priority ?? 2,
+      ...spanFields(a.rhythm.type, a.start_date, a.end_date),
     });
   }
-
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(weekStart, i);
-    const dateStr = format(date, "yyyy-MM-dd");
-    return {
-      date,
-      dateStr,
-      isToday: dateStr === todayStr,
-      items: byDate[dateStr] ?? [],
-    };
-  });
-
-  // Multi-day events render as a connected OVERLAY bar spanning their days
-  // (above the bordered day cells); single-day items stay as per-cell pills.
-  // Aggregate each span activity's run within this week + assign lanes.
-  const spanAgg = new Map<
-    string,
-    { startCol: number; endCol: number; name: string; start: string; end: string | null }
-  >();
-  days.forEach((d, di) => {
-    for (const i of d.items) {
-      if (!isWeekSpan(i) || !i.activities) continue;
-      const aid = i.activities.id;
-      const ex = spanAgg.get(aid);
-      if (ex) {
-        ex.startCol = Math.min(ex.startCol, di);
-        ex.endCol = Math.max(ex.endCol, di);
-      } else {
-        spanAgg.set(aid, {
-          startCol: di,
-          endCol: di,
-          name: i.activities.name,
-          start: i.activities.start_date,
-          end: i.activities.end_date,
-        });
-      }
-    }
-  });
-  const laneEnds: number[] = []; // last endCol occupied, per lane
-  const weekSpans = [...spanAgg.entries()]
-    .map(([activityId, v]) => ({ activityId, ...v }))
-    .sort((a, b) => a.startCol - b.startCol || a.endCol - b.endCol)
-    .map((s) => {
-      let lane = laneEnds.findIndex((end) => end < s.startCol);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(s.endCol);
-      } else {
-        laneEnds[lane] = s.endCol;
-      }
-      return {
-        activityId: s.activityId,
-        name: s.name,
-        startCol: s.startCol,
-        endCol: s.endCol,
-        continuesLeft: s.start < days[0].dateStr,
-        continuesRight: !!s.end && s.end > days[6].dateStr,
-        lane,
-      };
-    });
-  const spanLaneCount = laneEnds.length;
-  const nonSpanByDay = days.map((d) => d.items.filter((i) => !isWeekSpan(i)));
-  const WEEK_LANE_H = 18; // px per span lane (bar + gap)
-  const WEEK_SPAN_TOP = 44; // px: day name+number header before the lanes
 
   const prevDate = format(addDays(weekStart, -7), "yyyy-MM-dd");
   const nextDate = format(addDays(weekStart, 7), "yyyy-MM-dd");
@@ -1624,127 +1536,14 @@ async function WeekView({
 
       <GoalStrip items={goalItems} />
 
-      {/* Same 7-column grid on every viewport. Cells are intentionally
-          compact (p-1, gap-1, tiny banner text) so that on a narrow
-          viewport (phone width ≈ 320–430px) each cell still fits ~5+
-          characters of activity name per line of the banner.
-          Wrapped in SwipeNav so a horizontal swipe flips weeks (swipe
-          left = next, right = previous), same targets as the arrows. */}
-      <div className="relative">
-        <SwipeNav clickNav className="grid grid-cols-7 gap-1">
-          {days.map((d, di) => (
-            <Link
-              key={d.dateStr}
-              href={`/?view=day&date=${d.dateStr}`}
-              className={`flex min-h-[7rem] min-w-0 touch-manipulation flex-col gap-1 rounded-md border p-1 transition-colors hover:bg-zinc-50 active:bg-zinc-100 dark:hover:bg-zinc-900 dark:active:bg-zinc-800 ${
-                d.isToday
-                  ? "border-zinc-900 dark:border-zinc-50"
-                  : "border-zinc-200 dark:border-zinc-800"
-              }`}
-            >
-              <div className="text-center">
-                <div className="text-[9px] font-medium uppercase tracking-wide text-zinc-500">
-                  {format(d.date, "EEE")}
-                </div>
-                <div className={`text-sm ${d.isToday ? "font-semibold" : "text-zinc-700 dark:text-zinc-300"}`}>
-                  {d.date.getDate()}
-                </div>
-              </div>
-              {/* Reserve vertical space for the span-overlay lanes so the
-                  single-day pills below don't sit under the bars. */}
-              {spanLaneCount > 0 && (
-                <div aria-hidden style={{ height: spanLaneCount * WEEK_LANE_H }} />
-              )}
-              {nonSpanByDay[di].length > 0 ? (
-                <ul className="flex min-w-0 flex-col gap-0.5">
-                  {nonSpanByDay[di].map((i) => (
-                    <WeekBanner key={i.id} item={i} tagMap={tagMap} />
-                  ))}
-                </ul>
-              ) : (
-                spanLaneCount === 0 && (
-                  <div className="flex flex-1 items-center justify-center text-[9px] text-zinc-300 dark:text-zinc-700">
-                    —
-                  </div>
-                )
-              )}
-            </Link>
-          ))}
-        </SwipeNav>
-
-        {/* Multi-day span bars overlaid on the cell grid. Same 7-col grid +
-            gap so columns align; each bar is ONE grid item spanning its
-            columns (and the gaps between them) → a continuous bar. */}
-        {weekSpans.length > 0 && (
-          <div
-            className="pointer-events-none absolute inset-x-0 grid grid-cols-7 gap-1"
-            style={{ top: WEEK_SPAN_TOP, gridAutoRows: `${WEEK_LANE_H}px` }}
-          >
-            {weekSpans.map((s) => (
-              <div
-                key={s.activityId}
-                title={s.name}
-                style={{
-                  gridColumn: `${s.startCol + 1} / span ${s.endCol - s.startCol + 1}`,
-                  gridRowStart: s.lane + 1,
-                }}
-                className={`mx-0.5 h-4 overflow-hidden truncate px-1 text-[9px] font-medium leading-4 bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900 ${
-                  s.continuesLeft ? "rounded-l-none" : "rounded-l"
-                } ${s.continuesRight ? "rounded-r-none" : "rounded-r"}`}
-              >
-                {s.continuesLeft ? " " : s.name}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function WeekBanner({
-  item,
-  tagMap,
-  span,
-}: {
-  item: {
-    status: string;
-    /** Snapshotted per-instance tags. The week-view dots read this
-     *  rather than the activity's current set so editing the
-     *  activity's tags doesn't change past banners. */
-    tags?: string[] | null;
-    activities: {
-      name: string;
-      priority: number;
-      scheduled_times: string[];
-    } | null;
-  };
-  tagMap: TagMap;
-  /** Present when this is a multi-day event; drives the connected-bar look. */
-  span?: { left: boolean; right: boolean };
-}) {
-  if (!item.activities) return null;
-  const firstTime = item.activities.scheduled_times?.[0];
-  const status =
-    item.status === "completed"
-      ? "completed"
-      : item.status === "missed"
-        ? "missed"
-        : "pending";
-
-  return (
-    <li className="min-w-0">
-      <WeekBannerPill
-        name={item.activities.name}
-        firstTime={firstTime}
-        tags={item.tags ?? []}
-        status={status}
+      <WeekBoard
+        weekStart={weekStartStr}
+        todayStr={todayStr}
+        items={weekItems}
         tagMap={tagMap}
-        isSpan={!!span}
-        connectLeft={span?.left}
-        connectRight={span?.right}
+        linkDays
       />
-    </li>
+    </div>
   );
 }
 

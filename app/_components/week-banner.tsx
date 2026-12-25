@@ -51,7 +51,7 @@ export function WeekBannerPill({
     const roundR = connectRight ? "rounded-r-none" : "rounded-r";
     return (
       <span
-        className={`block min-w-0 overflow-hidden px-1 py-0.5 text-[9px] font-medium leading-tight ${roundL} ${roundR} ${cls}`}
+        className={`block min-w-0 overflow-hidden px-1 py-0.5 text-[11px] font-medium leading-tight ${roundL} ${roundR} ${cls}`}
         title={`${name}${firstTime ? ` @ ${firstTime}` : ""}`}
       >
         {/* Name only at the start of the run; continuation keeps bar height. */}
@@ -62,7 +62,7 @@ export function WeekBannerPill({
 
   return (
     <span
-      className={`block min-w-0 overflow-hidden rounded px-1 py-0.5 text-[9px] leading-tight ${cls}`}
+      className={`block min-w-0 overflow-hidden rounded px-1 py-0.5 text-[11px] leading-tight ${cls}`}
       title={`${name}${firstTime ? ` @ ${firstTime}` : ""}${
         tags.length > 0 ? ` · ${tags.join(", ")}` : ""
       }`}
