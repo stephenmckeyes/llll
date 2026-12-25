@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 
 import { NotificationBell } from "@/app/_components/notification-bell";
+import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import type { AdventureCategory, AdventureSkill } from "@/lib/domain/adventures";
 import { XP_PER_COMPLETION, adventureLevels, levelFromXp } from "@/lib/domain/levels";
@@ -79,6 +80,12 @@ export default async function LevelsPage() {
           <p className="mt-1 text-sm text-zinc-500">
             Every completion earns {XP_PER_COMPLETION} XP in that activity&rsquo;s tags. Missing one never costs you.
           </p>
+          <PendingLink
+            href="/reviews"
+            className="inline-flex min-h-9 items-center text-sm text-zinc-500 underline underline-offset-2"
+          >
+            Your reviews
+          </PendingLink>
         </div>
         <NotificationBell />
       </header>

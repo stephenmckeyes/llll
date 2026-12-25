@@ -47,7 +47,12 @@ const TILES: TileItem[] = [
   {
     href: "/settings/notifications",
     label: "Notifications",
-    hint: "Choose which notices you get.",
+    hint: "Push notifications and which notices you get.",
+  },
+  {
+    href: "/settings/reviews",
+    label: "Reviews",
+    hint: "Weekly, monthly, quarterly, half-year or yearly.",
   },
   {
     href: "/settings/tags",

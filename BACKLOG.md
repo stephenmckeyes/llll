@@ -59,37 +59,35 @@ never subtract. Tap a skill → what earned it + "Don't count this tag"
 related tags into one skill, guild tracks, show levels to friends, gate
 invitations / adventures by level.
 
-## Reviews — weekly / monthly / quarterly / half-year / yearly (asked for)
+## Reviews (v1 DONE, migration 0103)
 
-Per user: like Spotify Wrapped without the fluff — hard data in a succinct set
-of slides you click through in the app; a setting picks which cadences you get.
-Plan: calculate on read (nothing stored) from instances, completions, entries,
-tags, goals, levels; one RPC returning a period + the one before it; a pure,
-tested domain module turns that into slides (empty slides are skipped); one
-slide viewer for every cadence; an in-app card when a period closes (no push).
-Phase 1 weekly + monthly, then the longer three (same code, wider ranges, plus
-month-by-month trend slides), then past reviews + share-with-friends if wanted.
+/reviews: weekly (Mon–Sun) / monthly / quarterly / half-year / yearly, picked in
+Settings → Reviews (`profiles.review_cadences`, default weekly + monthly). Each
+is a set of tap-through slides (overall vs last period, trend, weekdays, most
+consistent, needs attention, goals, logged results, tags, levels + adventures);
+slides with no data are skipped. Nothing is stored: `get_review_data` returns raw
+rows for the period + the one before, `lib/domain/reviews.ts` (pure, tested) does
+the math. A finished one shows on /notifications + badge until opened
+(`review_seen`), and as a push at 9 AM local. Ideas: share a review with a
+friend / coach, community reviews, notes on a review.
 
-## Reminders are broken — and need a real app to matter (asked for)
+## Push notifications + reminders (v1 DONE, migration 0102)
 
-**ON HOLD per user until Mission is in the app stores** — push notifications
-only; no email / text interim.
-
-Per user: the **reminders function is broken**. Reminders can be configured
-per activity (`activities.reminders` jsonb, RemindersField in the Add/Edit
-form, and now the Invitations "Add to my calendar" modal) but nothing reliably
-fires them. Investigate what's actually wired (any cron / scheduled function,
-in-app delivery, the /notifications surface) vs. what the UI implies, and fix
-or clearly label it.
-- **Bigger point: it needs to be an actual app for reminders to matter much.**
-  Browser-tab reminders are near-useless — you need OS-level push
-  notifications that arrive when the app isn't open. Options: (a) a proper
-  PWA with a service worker + Web Push (works on Android/desktop; iOS only
-  for home-screen-installed PWAs, iOS 16.4+), or (b) a native wrapper
-  (Capacitor / Expo) with APNs/FCM. Either way needs a push-subscription
-  table, a scheduler that expands `reminders` × `scheduled_times` per
-  occurrence (see "Multi-time reminders verification"), and a sender.
-  Treat this as its own phase; email (Resend) is a cheaper interim channel.
+Mission installs to the Home Screen (manifest + icons + `public/sw.js`, which
+caches nothing). Settings → Notifications → "Turn on for this device"; kinds:
+reminders, messages, friend requests + invitations, reviews. iPhone needs the
+Home Screen app (iOS 16.4+), and an icon added BEFORE 2026-12-25 must be removed
+and re-added.
+- pg_cron runs `push_private.tick()` every minute: queues due reminders (every
+  time of day × every reminder; untimed = 9:00 local; >15 min late is dropped)
+  and reviews, then calls POST /api/push via pg_net. That route claims the batch
+  with a secret, sends with `web-push`, removes dead devices. Triggers queue the
+  social kinds. No message text is ever put in a notice.
+- Keys + secret + site URL live only in `push_private.config` (no API role can
+  read it; NOT in this PUBLIC repo). If the site URL changes, run
+  `node scripts/setup-push.mjs https://new-site` (keeps the keys).
+- STILL TODO: community chat pushes, watched-friend activity pushes, quiet
+  hours, snooze / Complete buttons on the notice (Android only).
 
 ## Invitations — follow-ups (v1 DONE, migration 0084)
 

@@ -23,6 +23,7 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getNewReviews } from "@/app/actions/reviews";
 
 function todayYmd(): string {
   return new Date().toISOString().slice(0, 10);
@@ -41,6 +42,7 @@ export async function NotificationsBadge() {
     invitationNotices,
     invitationActivity,
     adventuresToReview,
+    newReviews,
   ] = await Promise.all([
     getUnreadCounts(),
     getSocialOverview(),
@@ -55,6 +57,7 @@ export async function NotificationsBadge() {
     getMyInvitationChangeNotices(),
     getMyInvitationActivityNotices(),
     getPendingAdventureCount(),
+    getNewReviews(),
   ]);
   const messages = Object.values(unread).reduce((s, n) => s + n, 0);
   const requests = social.filter(
@@ -71,7 +74,8 @@ export async function NotificationsBadge() {
     coachApps.length +
     invitationNotices.length +
     invitationActivity.length +
-    adventuresToReview;
+    adventuresToReview +
+    newReviews.length;
   if (total <= 0) return null;
   return (
     <span

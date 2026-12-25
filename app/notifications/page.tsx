@@ -24,6 +24,7 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview, type SocialEntry } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getNewReviews } from "@/app/actions/reviews";
 import { getSharedInstancesWithMe, getSharedWithMe } from "@/app/actions/sharing";
 import { getWatches } from "@/app/actions/watches";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -45,6 +46,7 @@ import { ConflictsList } from "./conflicts-list";
 import { FriendActivityNotifications } from "./friend-activity-notifications";
 import { InvitationActivity } from "./invitation-activity";
 import { InvitationChanges } from "./invitation-changes";
+import { NewReviews } from "./new-reviews";
 import { RequestActions } from "./request-actions";
 import { SharedNotifications } from "./shared-notifications";
 
@@ -105,6 +107,7 @@ export default async function NotificationsPage() {
     invitationNotices,
     invitationActivity,
     adventuresToReview,
+    newReviews,
   ] = await Promise.all([
     getSocialOverview(),
     getSharedWithMe(),
@@ -122,6 +125,7 @@ export default async function NotificationsPage() {
     getMyInvitationActivityNotices(),
     // Admin-only in effect: non-admins only see their own (excluded).
     getPendingAdventureCount(),
+    getNewReviews(),
   ]);
   const incoming = entries.filter(
     (e) => e.status === "pending" && e.direction === "incoming"
@@ -266,6 +270,9 @@ export default async function NotificationsPage() {
           </ul>
         )}
       </section>
+
+      {/* 1a. Finished reviews you haven't opened (0103) */}
+      <NewReviews reviews={newReviews} />
 
       {/* 1a. Invitations you joined that the host changed / cancelled (0086) */}
       <InvitationChanges notices={invitationNotices} />
