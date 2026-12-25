@@ -667,7 +667,10 @@ export function DayList({
             ‹ {format(parseLocalDate(currentDate), "MMM yyyy")}
           </Link>
         )}
-        <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <p
+          // On a phone the long date sits right of the "‹ MMM YYYY" link, not under it.
+          className={`${readOnly ? "text-center" : "text-right sm:text-center"} text-sm font-medium text-zinc-700 dark:text-zinc-300`}
+        >
           {labelLong(currentDate)}
         </p>
         {/* Wrap on narrow screens so nothing (date input, Today, the
