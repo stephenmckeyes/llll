@@ -44,7 +44,7 @@ import {
 
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { formatStreakDisplay, type StreakMode } from "@/lib/domain/streak";
-import { tagDotClasses, type TagMap } from "@/lib/domain/tags";
+import { tagColorFor, tagDotClasses, type TagColor, type TagMap } from "@/lib/domain/tags";
 
 import { ActivityModal } from "./activity-modal";
 import { GridQuickActions, type QuickTarget } from "./grid-quick-actions";
@@ -232,12 +232,23 @@ export function GridTable({
   const [sort, setSort] = useState<SortState>(null);
   // ---- Group-by-tag (opt-in; default off keeps the flat list) -----------
   // Remembered per browser (shared by personal / friend / community grids).
-  const groupByTag = useSyncExternalStore(
-    subscribeGroupByTag,
-    readGroupByTag,
-    () => false
-  );
-  const setGroupByTag = (fn: (v: boolean) => boolean) => writeGroupByTag(fn(groupByTag));
+  const groupByTag = usePref(GROUP_BY_TAG_KEY) === "1";
+  const tagColors = usePref(TAG_COLORS_KEY) === "1";
+  const collapsedRaw = usePref(COLLAPSED_KEY);
+  const gridPrefs = useMemo(() => {
+    const collapsed = parseCollapsed(collapsedRaw);
+    return {
+      collapsed,
+      toggleCollapsed: (label: string) =>
+        writePref(
+          COLLAPSED_KEY,
+          JSON.stringify(
+            collapsed.includes(label) ? collapsed.filter((x) => x !== label) : [...collapsed, label]
+          )
+        ),
+      doneColor: (tags: string[]) => (tagColors && tags[0] ? tagColorFor(tags[0], tagMap) : null),
+    };
+  }, [collapsedRaw, tagColors, tagMap]);
   // Right-click context menu — coordinates + which column requested it.
   // Closed by clicking outside (window-level listener inside the menu
   // component itself).
@@ -378,21 +389,29 @@ export function GridTable({
 
   return (
     <ResolvedContext.Provider value={resolved}>
-    <>
+    <GridPrefsContext.Provider value={gridPrefs}>
       {rows.length > 0 && (
-        <div className="mb-1 flex justify-end">
-          <button
-            type="button"
-            onClick={() => setGroupByTag((v) => !v)}
-            aria-pressed={groupByTag}
-            className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-              groupByTag
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            }`}
-          >
-            Group by tag
-          </button>
+        <div className="mb-1 flex justify-end gap-1.5">
+          {(
+            [
+              [TAG_COLORS_KEY, tagColors, "Tag colors"],
+              [GROUP_BY_TAG_KEY, groupByTag, "Group by tag"],
+            ] as const
+          ).map(([key, on, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => writePref(key, on ? null : "1")}
+              aria-pressed={on}
+              className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                on
+                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                  : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
       {rows.length === 0 ? (
@@ -484,7 +503,7 @@ export function GridTable({
           onClose={() => setContextMenu(null)}
         />
       )}
-    </>
+    </GridPrefsContext.Provider>
     </ResolvedContext.Provider>
   );
 }
@@ -565,36 +584,59 @@ type GridItem =
 
 const NO_TAG_LABEL = "No tag";
 
-// "Group by tag" preference — localStorage-backed, like other view prefs.
-const GROUP_BY_TAG_KEY = "mission-grid-group-by-tag";
-const GROUP_BY_TAG_EVENT = "mission:grid-group-by-tag-changed";
-function readGroupByTag(): boolean {
+// Display preferences — localStorage-backed, like other view prefs, and shared
+// by the personal / friend / community grids in this browser.
+const GROUP_BY_TAG_KEY = "mission-grid-group-by-tag"; // "1" = on
+const COLLAPSED_KEY = "mission-grid-collapsed-tags"; // JSON string[]
+const TAG_COLORS_KEY = "mission-grid-tag-colors"; // "1" = on
+const GRID_PREF_EVENT = "mission:grid-pref-changed";
+function readPref(key: string): string | null {
   try {
-    return window.localStorage.getItem(GROUP_BY_TAG_KEY) === "1";
+    return window.localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
-function writeGroupByTag(v: boolean) {
+function writePref(key: string, v: string | null) {
   try {
-    if (v) window.localStorage.setItem(GROUP_BY_TAG_KEY, "1");
-    else window.localStorage.removeItem(GROUP_BY_TAG_KEY);
+    if (v !== null) window.localStorage.setItem(key, v);
+    else window.localStorage.removeItem(key);
   } catch {}
-  window.dispatchEvent(new Event(GROUP_BY_TAG_EVENT));
+  window.dispatchEvent(new Event(GRID_PREF_EVENT));
 }
-function subscribeGroupByTag(cb: () => void): () => void {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === GROUP_BY_TAG_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(GROUP_BY_TAG_EVENT, cb);
+function subscribePrefs(cb: () => void): () => void {
+  window.addEventListener("storage", cb);
+  window.addEventListener(GRID_PREF_EVENT, cb);
   return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(GROUP_BY_TAG_EVENT, cb);
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(GRID_PREF_EVENT, cb);
   };
+}
+function usePref(key: string): string | null {
+  return useSyncExternalStore(
+    subscribePrefs,
+    () => readPref(key),
+    () => null
+  );
+}
+function parseCollapsed(raw: string | null): string[] {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
-function buildGridItems(rows: GridRow[], groupByTag: boolean): GridItem[] {
+/** Collapsed tag groups + the optional "done cells in the tag's color" mode. */
+const GridPrefsContext = createContext<{
+  collapsed: string[];
+  toggleCollapsed: (label: string) => void;
+  /** null = the normal green. */
+  doneColor: (tags: string[]) => TagColor | null;
+}>({ collapsed: [], toggleCollapsed: () => {}, doneColor: () => null });
+
+function buildGridItems(rows: GridRow[], groupByTag: boolean, collapsed: string[]): GridItem[] {
   if (!groupByTag) return rows.map((row) => ({ kind: "row" as const, row }));
 
   const buckets = new Map<string, GridRow[]>();
@@ -614,19 +656,30 @@ function buildGridItems(rows: GridRow[], groupByTag: boolean): GridItem[] {
   for (const k of keys) {
     const group = buckets.get(k) ?? [];
     items.push({ kind: "header", label: k, count: group.length });
+    if (collapsed.includes(k)) continue;
     for (const row of group) items.push({ kind: "row", row });
   }
   return items;
 }
 
 function TagGroupHeaderRow({ label, count }: { label: string; count: number }) {
+  const { collapsed, toggleCollapsed } = useContext(GridPrefsContext);
+  const open = !collapsed.includes(label);
   return (
     <tr>
       <td
         colSpan={4}
-        className="border-b border-zinc-200 bg-zinc-50 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+        className="border-b border-zinc-200 bg-zinc-50 text-left dark:border-zinc-800 dark:bg-zinc-900"
       >
-        {label} ({count})
+        <button
+          type="button"
+          onClick={() => toggleCollapsed(label)}
+          aria-expanded={open}
+          className="flex w-full items-center gap-1 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          <span aria-hidden className="w-3">{open ? "▾" : "▸"}</span>
+          {label} ({count})
+        </button>
       </td>
     </tr>
   );
@@ -669,6 +722,7 @@ function WeekTable({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
+  const { collapsed } = useContext(GridPrefsContext);
   // Cells fill the entire Activity-cells column horizontally via 1fr.
   // No hard cap — the column's auto width drives cell size. With
   // aspect-square cells AND name col line-clamp-1, the row stays
@@ -722,7 +776,7 @@ function WeekTable({
         </tr>
       </thead>
       <tbody>
-        {buildGridItems(rows, groupByTag).map((it) => {
+        {buildGridItems(rows, groupByTag, collapsed).map((it) => {
           if (it.kind === "header") {
             return (
               <TagGroupHeaderRow
@@ -758,6 +812,7 @@ function WeekTable({
                           cell={cell}
                           todayStr={todayStr}
                           activityName={row.activity.name}
+                          tags={row.activity.tags}
                           showGlyph={true}
                           aspectClass={WEEK_CELL_ASPECT}
                           onOpen={onOpenInstance}
@@ -818,6 +873,7 @@ function MonthTable({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
+  const { collapsed } = useContext(GridPrefsContext);
   const padBefore = dateCols.length > 0 ? mondayPad(dateCols[0].date) : 0;
 
   // Like Week: 1fr cells with aspect-square fill the column horizontally.
@@ -865,7 +921,7 @@ function MonthTable({
         </tr>
       </thead>
       <tbody>
-        {buildGridItems(rows, groupByTag).map((it) => {
+        {buildGridItems(rows, groupByTag, collapsed).map((it) => {
           if (it.kind === "header") {
             return (
               <TagGroupHeaderRow
@@ -912,6 +968,7 @@ function MonthTable({
                           cell={cell}
                           todayStr={todayStr}
                           activityName={row.activity.name}
+                          tags={row.activity.tags}
                           showGlyph={true}
                           aspectClass={MONTH_CELL_ASPECT}
                           onOpen={onOpenInstance}
@@ -980,6 +1037,7 @@ function TotalTable({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
+  const { collapsed } = useContext(GridPrefsContext);
   const padBefore = dateCols.length > 0 ? mondayPad(dateCols[0].date) : 0;
   const totalWithStart = padBefore + dateCols.length;
   const padAfter = (7 - (totalWithStart % 7)) % 7;
@@ -1026,7 +1084,7 @@ function TotalTable({
         </tr>
       </thead>
       <tbody>
-        {buildGridItems(rows, groupByTag).map((it) => {
+        {buildGridItems(rows, groupByTag, collapsed).map((it) => {
           if (it.kind === "header") {
             return (
               <TagGroupHeaderRow
@@ -1082,6 +1140,7 @@ function TotalTable({
                           cell={cell}
                           todayStr={todayStr}
                           activityName={row.activity.name}
+                          tags={row.activity.tags}
                           showGlyph={false}
                           aspectClass=""
                           onOpen={onOpenInstance}
@@ -1134,6 +1193,7 @@ function CellButton({
   cell: rawCell,
   todayStr,
   activityName,
+  tags,
   showGlyph,
   aspectClass,
   onOpen,
@@ -1141,12 +1201,14 @@ function CellButton({
   cell: GridCell;
   todayStr: string;
   activityName: string;
+  tags: string[];
   showGlyph: boolean;
   /** "aspect-square" | "aspect-[2/1]" | etc — the grid cell's shape. */
   aspectClass: string;
   onOpen: (i: DayInstance, rect?: DOMRect) => void;
 }) {
   const justResolved = useContext(ResolvedContext);
+  const { doneColor } = useContext(GridPrefsContext);
   const override = rawCell.instance ? justResolved[rawCell.instance.id] : undefined;
   const cell: GridCell = override ? { ...rawCell, state: override } : rawCell;
   // Outside-days (activity hadn't started yet / had already ended)
@@ -1163,11 +1225,15 @@ function CellButton({
   let statusLine: string;
 
   switch (cell.state) {
-    case "completed":
-      bg = "bg-emerald-500 text-white hover:bg-emerald-600";
+    case "completed": {
+      const color = doneColor(tags);
+      bg = color
+        ? `${tagDotClasses(color)} text-zinc-950 hover:opacity-80`
+        : "bg-emerald-500 text-white hover:bg-emerald-600";
       glyph = "✓";
       statusLine = "Completed";
       break;
+    }
     case "missed":
       bg = "bg-red-500 text-white hover:bg-red-600";
       glyph = "✗";
@@ -1287,18 +1353,19 @@ function NameCell({
       scope="row"
       className="border-b border-zinc-100 px-2 py-0.5 text-left align-top text-sm font-medium text-zinc-800 dark:border-zinc-900 dark:text-zinc-200"
     >
-      <div className="flex items-start gap-1.5">
-        <div className="min-w-0 flex-1">
+      {/* Phone: the toggle sits under the name so names get the full width. */}
+      <div className="flex flex-col items-start gap-1 sm:flex-row sm:gap-1.5">
+        <div className="w-full min-w-0 flex-1">
           {/* No `block` here — that overrides line-clamp's
               `display: -webkit-box` and prevents the clamp from
               taking effect, which is what was letting long unbroken
               names like "testtttttttt..." spill past the line limit.
-              `break-all` (not `break-words`) is required so long
-              run-on words wrap at character boundaries; otherwise
+              `overflow-wrap:anywhere` (not `break-words`) is required so long
+              run-on words can break (normal words stay whole); otherwise
               they'd overflow horizontally and line-clamp wouldn't
               save us. */}
           <span
-            className={`break-all font-medium leading-tight ${clampCls}`}
+            className={`font-medium leading-tight [overflow-wrap:anywhere] ${clampCls}`}
             title={row.activity.name}
           >
             {row.activity.name}

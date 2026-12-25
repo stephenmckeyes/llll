@@ -182,7 +182,7 @@ export function TagPicker({
                   )}`}
                 >
                   {name}
-                  <span aria-hidden className="text-[10px] opacity-70">
+                  <span aria-hidden className="text-[11px] opacity-70">
                     ✕
                   </span>
                 </button>
@@ -204,7 +204,7 @@ export function TagPicker({
             (no tags yet) hides the row. */}
         {frequentTags.length > 0 && (
           <div>
-            <p className="mb-1 text-[10px] text-zinc-500">
+            <p className="mb-1 text-[11px] text-zinc-500">
               Most frequent
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -481,7 +481,7 @@ function CompactTagRow({
                 type="button"
                 onClick={() => onToggleTag(name)}
                 title="Click to remove"
-                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tagChipClasses(
+                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium ${tagChipClasses(
                   color
                 )}`}
               >
@@ -541,7 +541,7 @@ function CompactTagRow({
             })}
           </div>
           {error && (
-            <p className="text-[10px] text-red-600 dark:text-red-400">
+            <p className="text-[11px] text-red-600 dark:text-red-400">
               {error}
             </p>
           )}

@@ -14,6 +14,7 @@ import {
   archiveCoachPlan,
   removePlanActivity,
   sendCoachPlanOffer,
+  setPlanGrant,
   updateCoachPlan,
   updatePlanActivityFormAction,
   type CoachPlanActivity,
@@ -31,7 +32,10 @@ import { PendingLink } from "@/app/_components/pending-link";
 export function PlanDetailView({
   plan,
   clients,
+  grantedIds,
 }: {
+  /** Clients who can preview this plan while it's private (0100). */
+  grantedIds: string[];
   plan: CoachPlanDetail;
   clients: CoachingParty[];
 }) {
@@ -51,6 +55,9 @@ export function PlanDetailView({
       </PendingLink>
 
       <PlanHeader plan={plan} />
+      {plan.visibility === "private" && clients.length > 0 && (
+        <PlanGrants planId={plan.id} clients={clients} grantedIds={grantedIds} />
+      )}
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -483,5 +490,57 @@ function SendPlanModal({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Private plan: choose which clients can preview it on your coach profile. */
+function PlanGrants({
+  planId,
+  clients,
+  grantedIds,
+}: {
+  planId: string;
+  clients: CoachingParty[];
+  grantedIds: string[];
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Clients who can see it</h2>
+      <div className="flex flex-wrap gap-1.5">
+        {clients.map((c) => {
+          const on = grantedIds.includes(c.otherUserId);
+          return (
+            <button
+              key={c.otherUserId}
+              type="button"
+              aria-pressed={on}
+              disabled={isPending}
+              onClick={() => {
+                setError(null);
+                startTransition(async () => {
+                  const r = await setPlanGrant(planId, c.otherUserId, !on);
+                  if ("error" in r) setError(r.error);
+                });
+              }}
+              className={`min-h-10 rounded-full border px-3 text-sm font-medium disabled:opacity-50 ${
+                on
+                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                  : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              }`}
+            >
+              {on ? "✓ " : ""}
+              {c.displayName || (c.username ? `@${c.username}` : "Client")}
+            </button>
+          );
+        })}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

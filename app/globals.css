@@ -179,6 +179,10 @@ form[data-density="compact"] textarea {
   min-height: 1.75rem;
   height: 2rem;
 }
+/* …but once there are notes to read, give them room. */
+form[data-density="compact"] textarea:not(:placeholder-shown) {
+  height: 5rem;
+}
 
 /* Buttons everywhere — Add/Remove chips, rhythm-kind radios, weekday
    pills, priority tabs, "+ Add time", "+ Add date", ✓ commit, "i"

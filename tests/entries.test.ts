@@ -14,6 +14,7 @@ import {
   parseEntrySchema,
   parseFormAnswers,
   parseWorkoutLog,
+  planWithExtras,
   scaleBounds,
   summarizeWorkout,
   type FormSchema,
@@ -218,5 +219,23 @@ describe("duration fields", () => {
     expect(formatMinutes(120)).toBe("2h");
     expect(formatAnswer(schema.fields[0], 75)).toBe("1h 15m");
     expect(entryMetrics("form", schema)).toEqual([{ key: "f:f_med", label: "Meditated", unit: "min" }]);
+  });
+});
+
+describe("exercises added mid-session", () => {
+  const extra = { id: "x_new", name: "Curls", sets: 2, target: null, measure: "reps", weight: null, restSec: 60 };
+  it("extends the snapshot, so the added sets are kept", () => {
+    const r = planWithExtras(plan, [extra]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.exercises).toHaveLength(plan.exercises.length + 1);
+    const log = parseWorkoutLog(r.value, {
+      sets: [{ exerciseId: "x_new", set: 1, value: 12, weight: null, done: true }],
+    });
+    expect(log.ok && log.value.sets).toHaveLength(1);
+  });
+  it("can't replace a planned exercise, and rejects bad ones", () => {
+    const r = planWithExtras(plan, [{ ...extra, id: plan.exercises[0].id }]);
+    expect(r.ok && r.value.exercises).toEqual(plan.exercises);
+    expect(planWithExtras(plan, [{ ...extra, name: " " }]).ok).toBe(false);
   });
 });

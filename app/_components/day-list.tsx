@@ -903,7 +903,7 @@ function DaySection({
       <h2 className="flex items-baseline gap-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
         <span>{formatDateMedium(date)}</span>
         {isToday && (
-          <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-white dark:bg-zinc-50 dark:text-zinc-900">
+          <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white dark:bg-zinc-50 dark:text-zinc-900">
             Today
           </span>
         )}
@@ -1024,7 +1024,7 @@ function MarkedTable({
     return (
       <div>
         <p
-          className={`text-[10px] font-medium uppercase tracking-wide ${headerCls}`}
+          className={`text-[11px] font-medium uppercase tracking-wide ${headerCls}`}
         >
           {title} (0)
         </p>
@@ -1036,7 +1036,7 @@ function MarkedTable({
   return (
     <div>
       <p
-        className={`text-[10px] font-medium uppercase tracking-wide ${headerCls}`}
+        className={`text-[11px] font-medium uppercase tracking-wide ${headerCls}`}
       >
         {title} ({items.length})
       </p>
@@ -1381,7 +1381,7 @@ function TimelineDayBody({
                 <div
                   key={hour}
                   style={{ height: HOUR_PX }}
-                  className="flex items-start justify-end pr-1 text-[10px] tabular-nums text-zinc-500"
+                  className="flex items-start justify-end pr-1 text-[11px] tabular-nums text-zinc-500"
                 >
                   {formatTimeRange(hhmm, "", timeFormat)}
                 </div>

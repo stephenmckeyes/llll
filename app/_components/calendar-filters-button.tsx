@@ -87,7 +87,7 @@ export function CalendarFiltersButton({
         <FunnelIcon />
         Filters
         {activeCount > 0 && (
-          <span className="text-[10px] font-semibold opacity-80">
+          <span className="text-[11px] font-semibold opacity-80">
             ({activeCount})
           </span>
         )}

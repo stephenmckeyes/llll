@@ -130,7 +130,7 @@ export function NewActivityModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            className="-mr-2 min-h-11 min-w-11 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
           >
             <span className="text-xl leading-none">×</span>
           </button>
@@ -178,7 +178,7 @@ export function NewActivityModal({
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="flex-1 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              className="min-h-11! flex-1 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
             >
               Cancel
             </button>
@@ -186,7 +186,7 @@ export function NewActivityModal({
               type="button"
               onClick={submit}
               disabled={isPending}
-              className="flex-1 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              className="min-h-11! flex-1 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               {isPending ? "Adding…" : "Add Activity"}
             </button>

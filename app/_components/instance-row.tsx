@@ -423,7 +423,7 @@ export function InstanceRow({
               the user sees what kind of activity this is at a glance
               without opening the modal. e.g. "Daily", "Once",
               "Every 3 days", "3x per week". */}
-          <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             {rhythmCategory}
           </p>
           <div className="flex items-center gap-1.5">
@@ -431,7 +431,7 @@ export function InstanceRow({
             {instance.streakDisplay && (
               <span
                 title="Current streak (Settings → Streaks)"
-                className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300"
               >
                 {instance.streakDisplay}
               </span>

@@ -273,6 +273,18 @@ export function parseFormAnswers(schema: FormSchema, raw: unknown): Parsed<FormA
   return { ok: true, value: out };
 }
 
+/** The plan a session actually followed: the activity's plan plus exercises
+ *  added during the session (these live only on this completion's snapshot). */
+export function planWithExtras(plan: WorkoutPlan, rawExtras: unknown): Parsed<WorkoutPlan> {
+  if (!Array.isArray(rawExtras) || rawExtras.length === 0) return { ok: true, value: plan };
+  const ids = new Set(plan.exercises.map((e) => e.id));
+  const extras = rawExtras.filter((e) => !ids.has((e as { id?: string } | null)?.id ?? ""));
+  const r = workoutPlanSchema.safeParse({ ...plan, exercises: [...plan.exercises, ...extras] });
+  return r.success
+    ? { ok: true, value: r.data }
+    : { ok: false, error: r.error.issues[0]?.message ?? "An added exercise isn't valid." };
+}
+
 /** Validate a finished session's set log against its plan. */
 export function parseWorkoutLog(
   plan: WorkoutPlan,

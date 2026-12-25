@@ -718,7 +718,7 @@ export function ActivityFormFields({
                     onClick={() => clearScheduledEndTime(i)}
                     aria-label="Clear end time"
                     title="No end time"
-                    className="rounded-md border border-zinc-300 px-1.5 py-0.5 text-[10px] text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                    className="rounded-md border border-zinc-300 px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
                   >
                     ×
                   </button>
@@ -727,7 +727,7 @@ export function ActivityFormFields({
                   type="button"
                   onClick={() => removeScheduledTime(i)}
                   aria-label="Remove time"
-                  className="rounded-md border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  className="min-w-9 rounded-md border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
                 >
                   ×
                 </button>
@@ -869,7 +869,7 @@ export function ActivityFormFields({
               defaultValue={initialValues.end_date ?? ""}
               onChange={(e) => setEndDateVal(e.target.value)}
               disabled={isSelection}
-              className={`${inputClasses} pr-7`}
+              className={`${inputClasses} pr-7!`}
             />
             <span className="pointer-events-none absolute left-1 top-0 text-[8px] font-medium uppercase text-zinc-400 dark:text-zinc-500">
               (end)
@@ -925,7 +925,7 @@ export function ActivityFormFields({
                   defaultValue={initialValues.end_date ?? ""}
                   onChange={(e) => setEndDateVal(e.target.value)}
                   disabled={isSelection}
-                  className={`${inputClasses} pr-8`}
+                  className={`${inputClasses} pr-8!`}
                 />
                 {!isSelection && (
                   <button
@@ -1105,7 +1105,7 @@ export function ActivityFormFields({
               📌 Pinned
             </button>
           </div>
-          <p className="text-[10px] leading-tight text-zinc-500 dark:text-zinc-400">
+          <p className="text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
             Pinned = surfaced on Total list by default.
           </p>
         </div>

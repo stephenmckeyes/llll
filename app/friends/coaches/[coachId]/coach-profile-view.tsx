@@ -192,7 +192,12 @@ function PlanPreview({ plan }: { plan: CoachPlanDetail }) {
         className="flex w-full items-start justify-between gap-2 text-left"
       >
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{plan.title}</p>
+          <p className="truncate text-sm font-semibold">
+            {plan.title}
+            {plan.visibility === "private" && (
+              <span className="ml-1.5 text-xs font-normal text-zinc-500">Shared with you</span>
+            )}
+          </p>
           {plan.description && (
             <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">
               {plan.description}

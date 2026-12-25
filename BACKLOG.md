@@ -37,11 +37,28 @@ shared one-mark completion credits nobody). Invitation cards link back via
 `/adventures?open=<id>`. Also fixed: a multi-day outing now counts as done only
 once no day is still open. Rules tested in a rolled-back transaction; the two
 forms NOT yet clicked through in a browser.
-STILL TODO (asked for): **current conditions** (skipped for v1 —
-user reports and/or weather later); **skills tie-in** (skill requirements →
-quantifiable Levels; length tailored to a person's level); multi-person
-adventures beyond the "N people" note; suggest-an-edit for approved entries
-(today only admins edit approved ones); flag/report.
+✅ **Conditions, suggested edits, problem reports, people going** DONE
+(migration 0098): dated condition reports (good / fair / poor / closed + note;
+one per person per day; the list shows the latest if ≤14 days old). Non-admins
+get "Suggest an edit" (the normal form; only changed fields are stored, merged
+over the CURRENT entry on Apply) and "Report a problem"; admins see both in a
+queue on the tab + /notifications + badge, senders see the outcome. "People
+going" lists upcoming invitations to that adventure with joined / needed.
+STILL TODO: **live weather** (WAITING ON USER: would send the adventure's
+coordinates to an outside weather service); **skills tie-in** (Levels exist
+now — map an adventure's skill level to a level, tailor length); real group
+planning beyond invitations.
+
+## Levels (v1 DONE, migration 0099)
+
+/levels: every tag is a skill. Each completion = 10 XP in the activity's tags;
+an adventure done = 50/100/200/400 XP (by skill level) in its type. Level L
+needs 50·L·(L−1) XP. All CALCULATED on read (`lib/domain/levels.ts`,
+`get_my_skill_totals`) — change the formula freely, nothing is stored. Misses
+never subtract. Tap a skill → what earned it + "Don't count this tag"
+(`tags.counts_as_skill`). STILL TODO: weight XP by effort / duration, merge
+related tags into one skill, guild tracks, show levels to friends, gate
+invitations / adventures by level.
 
 ## Reminders are broken — and need a real app to matter (asked for)
 
@@ -170,8 +187,9 @@ timer → close/resume → finish → Logged → History chart).
 exercise's sets (reps/seconds, weight, done, + Set); `updateCompletionEntry`
 validates against the session's plan snapshot and keeps its start/finish
 times. Verified live (10·10 → 10·7 saved).
-STILL TODO: ad-hoc "add exercise" mid-session;
-supersets/circuits; per-set RPE; plate math; friend-view parity (showing a
+✅ "+ Exercise" mid-session DONE — kept on that completion's plan snapshot only
+(`planWithExtras`), never added to the activity's plan.
+STILL TODO: supersets/circuits; per-set RPE; plate math; friend-view parity (showing a
 friend's logged entries needs their data via the share RPCs — deferred, ask).
 
 Asked for. A richer completion type where completing an activity captures
@@ -295,10 +313,9 @@ Asked for alongside the plans rework.
 - ✅ **Public plans section** DONE for the public/free case — a coach marks a plan
   `visibility='public'` (toggle already in the plan editor) and it appears on
   their profile, expandable to preview its activities (read-only).
-- STILL TODO: **per-client plan grants** — letting a coach grant specific clients
-  access to an otherwise-private plan (needs a `coach_plan_grants` table + a read
-  that unions public plans with granted-to-me plans). The public/free previews
-  cover the "see plans before joining" ask; grants are the finer-grained layer.
+- ✅ **Per-client plan grants** DONE (migration 0100, `coach_plan_grants`): on a
+  private plan the coach toggles which active clients can preview it; it shows
+  on the coach's profile as "Shared with you" and stops when coaching ends.
 
 ## Recently done
 
@@ -1003,8 +1020,8 @@ client" (snapshots all activities). Accepting a plan offer materializes EVERY
 activity on the client's calendar. The old single-activity template tables
 (0074) are left in place but unused. `visibility` is seeded for the richer-
 profile work (public/free plan previews) — only private is honored for now.
-STILL TODO: per-client plan access grants; the public profile plans section
-(see "Richer coach profiles").
+(Per-client access + the profile plans section are done — see "Richer coach
+profiles".)
 
 ### First-run page intros + terms/disclaimers (asked for)
 
@@ -1254,10 +1271,9 @@ next. Still to do:
   columns, header spans colSpan=4). Verified live (community Streaks grid shows
   "NO TAG (2)" when toggled) + algorithm unit-checked. ✅ The toggle is now
   remembered per browser (localStorage `mission-grid-group-by-tag`, shared by
-  personal/friend/community grids). STILL TODO (optional): collapse/expand
-  per group.
-- **Color cells by activity tag** (a soft tint, additive on top of
-  the status color).
+  personal/friend/community grids). ✅ Groups collapse/expand (tap the header; remembered per browser).
+- ✅ **Color cells by activity tag** DONE — opt-in "Tag colors" toggle: done
+  cells use the first tag's color; missed / unlabeled keep theirs.
 - ✅ **Quick-complete from grid cell** DONE — tapping a pending (unlabeled /
   scheduled) cell on the personal Grid opens a small popover (`GridQuickActions`)
   with Complete (+1 for frequency / multi-time; 📋 Form / 🏋 Start opens the

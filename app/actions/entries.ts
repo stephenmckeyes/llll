@@ -29,6 +29,7 @@ import {
   parseEntrySchema,
   parseFormAnswers,
   parseWorkoutLog,
+  planWithExtras,
   type CompletionEntry,
   type EntryKind,
   type EntrySchema,
@@ -64,8 +65,8 @@ export async function getActivityEntrySchema(
 
 /**
  * Complete an occurrence of a Form / Workout activity with what was logged.
- * `payload` is `{ answers }` for a form, `{ sets, startedAt, finishedAt }`
- * for a workout.
+ * `payload` is `{ answers }` for a form, `{ sets, startedAt, finishedAt,
+ * extras }` for a workout (extras = exercises added during the session).
  */
 export async function completeInstanceWithEntry(
   instanceId: string,
@@ -99,7 +100,9 @@ export async function completeInstanceWithEntry(
     if (!answers.ok) return { error: answers.error };
     entry = { kind: "form", schema: formSchema, answers: answers.value };
   } else {
-    const plan = schema.value as WorkoutPlan;
+    const followed = planWithExtras(schema.value as WorkoutPlan, src.extras);
+    if (!followed.ok) return { error: followed.error };
+    const plan = followed.value;
     const log = parseWorkoutLog(plan, src);
     if (!log.ok) return { error: log.error };
     entry = { kind: "workout", plan, ...log.value };

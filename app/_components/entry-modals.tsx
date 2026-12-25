@@ -25,8 +25,10 @@ import {
   type LoggedEntry,
 } from "@/app/actions/entries";
 import {
+  LIMITS,
   formatAnswer,
   formatTarget,
+  newEntryId,
   scaleBounds,
   summarizeWorkout,
   trimNum,
@@ -36,6 +38,7 @@ import {
   type FormField,
   type FormSchema,
   type WorkoutEntry,
+  type WorkoutExercise,
   type WorkoutPlan,
   type WorkoutSetLog,
 } from "@/lib/domain/entries";
@@ -429,6 +432,8 @@ type SetDraft = { value: string; weight: string; done: boolean; at?: string };
 type Session = {
   startedAt: string;
   sets: Record<string, SetDraft[]>;
+  /** Exercises added during this session (not saved to the activity's plan). */
+  extras: WorkoutExercise[];
   restEndsAt: number | null;
   restTotal: number;
 };
@@ -444,7 +449,7 @@ function freshSession(plan: WorkoutPlan): Session {
       done: false,
     }));
   }
-  return { startedAt: new Date().toISOString(), sets, restEndsAt: null, restTotal: 0 };
+  return { startedAt: new Date().toISOString(), sets, extras: [], restEndsAt: null, restTotal: 0 };
 }
 
 function loadSession(instanceId: string, plan: WorkoutPlan): Session {
@@ -457,7 +462,9 @@ function loadSession(instanceId: string, plan: WorkoutPlan): Session {
         // Keep progress, but follow the plan's current exercise list.
         const base = freshSession(plan);
         for (const e of plan.exercises) if (Array.isArray(s.sets[e.id])) base.sets[e.id] = s.sets[e.id];
-        return { ...base, startedAt: s.startedAt, restEndsAt: s.restEndsAt ?? null, restTotal: s.restTotal ?? 0 };
+        const extras = Array.isArray(s.extras) ? s.extras : [];
+        for (const e of extras) base.sets[e.id] = Array.isArray(s.sets[e.id]) ? s.sets[e.id] : [];
+        return { ...base, extras, startedAt: s.startedAt, restEndsAt: s.restEndsAt ?? null, restTotal: s.restTotal ?? 0 };
       }
     }
   } catch {}
@@ -483,7 +490,12 @@ export function WorkoutSessionModal({
   title: string;
   plan: WorkoutPlan;
   onClose: () => void;
-  onFinish: (log: { sets: WorkoutSetLog[]; startedAt: string; finishedAt: string }) => Promise<Result>;
+  onFinish: (log: {
+    sets: WorkoutSetLog[];
+    startedAt: string;
+    finishedAt: string;
+    extras: WorkoutExercise[];
+  }) => Promise<Result>;
 }) {
   useBodyScrollLock();
   const [session, setSession] = useState<Session>(() => freshSession(plan));
@@ -493,6 +505,9 @@ export function WorkoutSessionModal({
   const [saving, setSaving] = useState(false);
   const [restDone, setRestDone] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
+  const [addingExercise, setAddingExercise] = useState(false);
+  const [extraName, setExtraName] = useState("");
+  const [extraMeasure, setExtraMeasure] = useState<"reps" | "seconds">("reps");
 
   // Restore saved progress after mount (localStorage is client-only).
   useEffect(() => {
@@ -580,7 +595,8 @@ export function WorkoutSessionModal({
     } catch {}
   }
 
-  const allSets = plan.exercises.flatMap((e) => session.sets[e.id] ?? []);
+  const exercises = [...plan.exercises, ...session.extras];
+  const allSets = exercises.flatMap((e) => session.sets[e.id] ?? []);
   const doneCount = allSets.filter((s) => s.done).length;
 
   function patchSet(exId: string, i: number, p: Partial<SetDraft>) {
@@ -622,6 +638,29 @@ export function WorkoutSessionModal({
     });
   }
 
+  function addExercise() {
+    const name = extraName.trim();
+    if (!name) return;
+    const id = newEntryId("x");
+    const restSec = exercises[exercises.length - 1]?.restSec ?? 60;
+    setSession((s) => ({
+      ...s,
+      extras: [...s.extras, { id, name, sets: 3, target: null, measure: extraMeasure, weight: null, restSec }],
+      sets: { ...s.sets, [id]: Array.from({ length: 3 }, () => ({ value: "", weight: "", done: false })) },
+    }));
+    setExtraName("");
+    setAddingExercise(false);
+  }
+
+  function removeExtra(e: WorkoutExercise) {
+    if ((session.sets[e.id] ?? []).some((d) => d.done) && !window.confirm(`Remove ${e.name} and its sets?`)) return;
+    setSession((s) => {
+      const sets = { ...s.sets };
+      delete sets[e.id];
+      return { ...s, extras: s.extras.filter((x) => x.id !== e.id), sets };
+    });
+  }
+
   function adjustRest(delta: number) {
     setSession((s) =>
       s.restEndsAt ? { ...s, restEndsAt: Math.max(Date.now(), s.restEndsAt + delta * 1000) } : s
@@ -633,7 +672,7 @@ export function WorkoutSessionModal({
     setError(null);
     setSaving(true);
     const sets: WorkoutSetLog[] = [];
-    for (const e of plan.exercises) {
+    for (const e of exercises) {
       (session.sets[e.id] ?? []).forEach((d, i) => {
         const value = d.value.trim() === "" ? null : Math.max(0, Math.round(Number(d.value)));
         const weight = d.weight.trim() === "" ? null : Math.max(0, Number(d.weight));
@@ -648,7 +687,7 @@ export function WorkoutSessionModal({
       });
     }
     try {
-      const r = await onFinish({ sets, startedAt: session.startedAt, finishedAt: new Date().toISOString() });
+      const r = await onFinish({ sets, startedAt: session.startedAt, finishedAt: new Date().toISOString(), extras: session.extras });
       if ("error" in r) setError(r.error);
       else {
         try {
@@ -688,13 +727,24 @@ export function WorkoutSessionModal({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <div className="mx-auto flex max-w-md flex-col gap-4">
-          {plan.exercises.map((e) => {
+          {exercises.map((e) => {
+            const isExtra = session.extras.some((x) => x.id === e.id);
             const list = session.sets[e.id] ?? [];
             return (
               <section key={e.id} className="flex flex-col gap-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="font-semibold">{e.name}</h3>
-                  <span className="shrink-0 text-xs text-zinc-500">{formatTarget(e, plan.unit)}</span>
+                  {isExtra ? (
+                    <button
+                      type="button"
+                      onClick={() => removeExtra(e)}
+                      className="shrink-0 px-2 py-1 text-xs text-zinc-500 underline-offset-2 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <span className="shrink-0 text-xs text-zinc-500">{formatTarget(e, plan.unit)}</span>
+                  )}
                 </div>
                 {list.map((d, i) => (
                   <div
@@ -747,6 +797,57 @@ export function WorkoutSessionModal({
               </section>
             );
           })}
+          {addingExercise ? (
+            <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <input
+                value={extraName}
+                onChange={(ev) => setExtraName(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter") addExercise();
+                }}
+                maxLength={LIMITS.exerciseName}
+                placeholder="Exercise name"
+                aria-label="Exercise name"
+                autoFocus
+                className={fieldInput}
+              />
+              <div className="flex gap-1.5">
+                {(["reps", "seconds"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={extraMeasure === m}
+                    onClick={() => setExtraMeasure(m)}
+                    className={`min-h-10 flex-1 rounded-md border text-sm font-medium ${
+                      extraMeasure === m
+                        ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                        : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    {m === "reps" ? "Reps" : "Seconds"}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setAddingExercise(false)} className={secondaryBtn}>
+                  Cancel
+                </button>
+                <button type="button" onClick={addExercise} disabled={!extraName.trim()} className={`${primaryBtn} flex-1`}>
+                  Add
+                </button>
+              </div>
+            </div>
+          ) : (
+            exercises.length < LIMITS.exercises && (
+              <button
+                type="button"
+                onClick={() => setAddingExercise(true)}
+                className="min-h-11 rounded-md border border-dashed border-zinc-300 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+              >
+                + Exercise
+              </button>
+            )
+          )}
         </div>
       </div>
 

@@ -7,7 +7,7 @@
 import { redirect } from "next/navigation";
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { getCoachPlan, getMyClients } from "@/app/actions/coaches";
+import { getCoachPlan, getMyClients, getPlanGrants } from "@/app/actions/coaches";
 
 import { PlanDetailView } from "./plan-detail-view";
 
@@ -18,15 +18,17 @@ export default async function CoachPlanPage({
 }) {
   await requireOnboardedUser();
   const { planId } = await params;
-  const [plan, clients] = await Promise.all([
+  const [plan, clients, grantedIds] = await Promise.all([
     getCoachPlan(planId),
     getMyClients(),
+    getPlanGrants(planId),
   ]);
   if (!plan) redirect("/friends/coaches/apply");
 
   return (
     <PlanDetailView
       plan={plan}
+      grantedIds={grantedIds}
       clients={clients.filter((c) => c.status === "active")}
     />
   );

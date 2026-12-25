@@ -35,7 +35,7 @@ export function GoalBar({
       className={compact ? "mt-1" : "mt-1.5"}
       title={`Goal: ${trimNum(completed)} of ${target}${unitSuffix} ${label ?? GOAL_PERIOD_LABEL[period]}`}
     >
-      <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+      <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
         <span className="truncate">
           {label ?? (compact ? "Goal" : `Goal · ${GOAL_PERIOD_LABEL[period]}`)}
         </span>

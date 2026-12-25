@@ -760,6 +760,43 @@ export async function getMyCoachPlans(): Promise<CoachPlanSummary[]> {
   }));
 }
 
+/** Clients who may preview this private plan (owner only, via RLS). */
+export async function getPlanGrants(planId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("coach_plan_grants")
+    .select("client_user_id")
+    .eq("plan_id", planId);
+  return ((data ?? []) as Array<{ client_user_id: string }>).map((g) => g.client_user_id);
+}
+
+export async function setPlanGrant(
+  planId: string,
+  clientUserId: string,
+  granted: boolean
+): Promise<{ ok: true } | { error: string }> {
+  const supabase = await createClient();
+  const { error } = granted
+    ? await supabase
+        .from("coach_plan_grants")
+        .insert({ plan_id: planId, client_user_id: clientUserId })
+    : await supabase
+        .from("coach_plan_grants")
+        .delete()
+        .eq("plan_id", planId)
+        .eq("client_user_id", clientUserId);
+  // 23505 = already granted, which is what was asked for.
+  if (error && error.code !== "23505") {
+    return {
+      error: error.message.includes("row-level security")
+        ? "You can only share a plan with an active client."
+        : error.message,
+    };
+  }
+  revalidatePath(`/friends/coaches/plans/${planId}`);
+  return { ok: true };
+}
+
 // A single plan + its activities (owner), or null.
 export async function getCoachPlan(planId: string): Promise<CoachPlanDetail | null> {
   const supabase = await createClient();
@@ -1284,13 +1321,22 @@ export async function getCoachPublicPlans(
   coachUserId: string
 ): Promise<CoachPlanDetail[]> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  // Public plans, plus private ones the coach opened to this client (0100).
+  // RLS decides what's really readable; this only skips the coach's own drafts.
+  const { data: grants } = user
+    ? await supabase.from("coach_plan_grants").select("plan_id").eq("client_user_id", user.id)
+    : { data: null };
+  const granted = ((grants ?? []) as Array<{ plan_id: string }>).map((g) => g.plan_id);
   const { data } = await supabase
     .from("coach_plans")
     .select(
       "id, title, description, visibility, coach_plan_activities(id, name, notes, rhythm, scheduled_times, scheduled_end_times, default_skill_tags, sort_order)"
     )
     .eq("coach_user_id", coachUserId)
-    .eq("visibility", "public")
+    .or(granted.length > 0 ? `visibility.eq.public,id.in.(${granted.join(",")})` : "visibility.eq.public")
     .is("archived_at", null)
     .order("created_at", { ascending: false });
   return ((data ?? []) as Array<{
@@ -1303,7 +1349,7 @@ export async function getCoachPublicPlans(
     id: p.id,
     title: p.title,
     description: p.description,
-    visibility: "public" as const,
+    visibility: p.visibility === "public" ? ("public" as const) : ("private" as const),
     activities: (p.coach_plan_activities ?? [])
       .map(mapPlanActivityRow)
       .sort((a, b) => a.sortOrder - b.sortOrder),
