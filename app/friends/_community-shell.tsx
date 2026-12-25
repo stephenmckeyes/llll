@@ -2,7 +2,7 @@
 // CommunityShell — bounded app-shell layout for the Community surface
 // (Friends / Groups / Clubs / Guilds), mirroring the Schedule surface:
 //
-//   [compact top: "← Mission" back link, no big title]
+//   [page title + notification bell, the same on every tab]
 //   [scrollable body — the page's content]
 //   [tab strip pinned at the BOTTOM, inverted left→right, just above the
 //    global BottomNav]
@@ -16,6 +16,15 @@ import { NotificationBell } from "@/app/_components/notification-bell";
 
 import { FriendsTabs, type FriendsTabKind } from "./_friends-tabs";
 
+const TITLE: Record<FriendsTabKind, string> = {
+  friends: "Friends",
+  groups: "Groups",
+  clubs: "Clubs",
+  guilds: "Guilds",
+  coaches: "Coaches",
+  invitations: "Invitations",
+};
+
 export function CommunityShell({
   active,
   children,
@@ -25,7 +34,8 @@ export function CommunityShell({
 }) {
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
-      <header className="mb-3 flex shrink-0 items-center justify-end gap-3">
+      <header className="mb-3 flex shrink-0 items-center justify-between gap-3">
+        <h1 className="truncate text-2xl font-semibold tracking-tight">{TITLE[active]}</h1>
         <NotificationBell />
       </header>
 

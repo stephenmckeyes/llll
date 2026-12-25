@@ -254,3 +254,24 @@ export const KIND_TITLE: Record<CommunityKind, string> = {
   club: "Clubs",
   guild: "Guilds",
 };
+
+/** Done vs due so far this week (Mon–today) across a community's occurrences.
+ *  Shared activities count once; per-member ones count once per member. */
+export function togetherThisWeek(
+  instances: Array<{ instanceId: string; scheduledFor: string; status: string }>,
+  aggregate: Record<string, { marked: number; total: number }>,
+  today: string
+): { done: number; planned: number } {
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const monday = d.toISOString().slice(0, 10);
+  let done = 0;
+  let planned = 0;
+  for (const i of instances) {
+    if (i.scheduledFor < monday || i.scheduledFor > today) continue;
+    const agg = aggregate[i.instanceId];
+    done += agg ? Math.min(agg.marked, agg.total) : i.status === "completed" ? 1 : 0;
+    planned += agg ? agg.total : 1;
+  }
+  return { done, planned };
+}

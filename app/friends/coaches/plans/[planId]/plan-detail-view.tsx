@@ -119,6 +119,7 @@ export function PlanDetailView({
           Send to client
         </button>
       </div>
+      <ArchivePlanButton planId={plan.id} title={plan.title} />
 
       {(creating || editing) && (
         <PlanActivityFormModal
@@ -254,6 +255,34 @@ function PlanHeader({ plan }: { plan: CoachPlanDetail }) {
           {isPending ? "Saving…" : "Save"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Takes the plan off the coach's list; plans already accepted stay put. */
+function ArchivePlanButton({ planId, title }: { planId: string; title: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-1 pt-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          if (!window.confirm(`Archive "${title}"? Clients who already added it keep their activities.`)) return;
+          setError(null);
+          start(async () => {
+            const r = await archiveCoachPlan(planId);
+            if ("error" in r) setError(r.error);
+            else router.push("/friends/coaches/apply");
+          });
+        }}
+        className="min-h-11 rounded-md border border-red-300 px-3 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+      >
+        Archive plan
+      </button>
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
 }

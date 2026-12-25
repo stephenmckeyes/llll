@@ -897,6 +897,14 @@ occurrence) and **ranks-gated management** (adding/editing gated by
   community's own + archived activities so the Status/Tag/Rhythm grouping and
   All/Active/Archived filter work.
 
+**Standard pages for now (2026-12-25, per user).** Every group / club has the same
+tabs (Home, Calendar, Invitations, Chat, + Settings for managers) and the same Home:
+this week together, next up (`CommunityOverview`), leaders' own text / pictures,
+members. Every Community tab has the same title + bell header (`CommunityShell`).
+Find lists public clubs right away. Saved `page_layout`s and home "upcoming /
+members" widgets are kept in the database but ignored; the layout editor is in git
+history for when personalization returns. Guilds are still closed (see below).
+
 **Leadership-configurable community page display (asked for).**
 ✅ PHASE 1 DONE (migration 0068): leadership can show/hide/reorder the
 member-facing sub-tabs (Home / Calendar / Chat) via Settings → "Page layout".

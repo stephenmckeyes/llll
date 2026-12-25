@@ -558,15 +558,16 @@ export async function searchPublicCommunities(
 
   // Strip characters that would break PostgREST's or()/ilike filter syntax.
   const safe = query.replace(/[,()*%\\]/g, " ").trim();
-  if (safe.length === 0) return [];
   const like = `%${safe}%`;
 
-  const { data } = await supabase
+  let q = supabase
     .from("communities")
     .select("id, kind, name, handle, description, visibility, join_policy")
     .eq("kind", kind)
-    .eq("visibility", "public")
-    .or(`name.ilike.${like},handle.ilike.${like}`)
+    .eq("visibility", "public");
+  // No search text = browse the first 20.
+  if (safe.length > 0) q = q.or(`name.ilike.${like},handle.ilike.${like}`);
+  const { data } = await q
     .order("name", { ascending: true })
     .limit(20);
 

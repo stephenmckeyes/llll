@@ -36,7 +36,6 @@ import {
   setCommunityChatSettings,
   setCommunityJoinPolicy,
   setCommunityOutsiderVisibility,
-  setCommunityPageLayout,
   setCommunityPublicCalendar,
   setCommunityShowMembers,
   setCommunityVisibility,
@@ -58,12 +57,10 @@ import {
   hasAnyManagementPermission,
   isLeadership,
   KIND_LABEL,
-  MEMBER_TABS,
   NO_PERMISSIONS,
   rankRoleValue,
   type CommunityJoinPolicy,
   type CommunityKind,
-  type CommunityMemberTab,
   type CommunityPermission,
   type CommunityPermissions,
   type CommunityRank,
@@ -79,6 +76,7 @@ import {
   CommunityHomeEditor,
   CommunityHomeWidgets,
 } from "./_community-home";
+import { CommunityOverview } from "./_community-overview";
 import { InviteCombobox } from "./_invite-combobox";
 import { CommunityInvitations } from "./invitations/community-invitations";
 
@@ -96,7 +94,7 @@ const KIND_COPY: Record<
   club: {
     emptyHeadline: "No clubs yet",
     emptyBody:
-      "Clubs are publicly discoverable. Create one that anyone can find, or wait for the club-discovery page to ship and browse existing ones.",
+      "Clubs are public. Find one to join, or start one that anyone can find.",
   },
   guild: {
     emptyHeadline: "No guilds yet",
@@ -168,12 +166,10 @@ export function CommunityTab({
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold tracking-tight">
+            <h2 className="text-lg font-semibold tracking-tight">
               {KIND_COPY[kind].emptyHeadline}
             </h2>
-            <p className="truncate text-xs text-zinc-500">
-              {KIND_COPY[kind].emptyBody}
-            </p>
+            <p className="text-sm text-zinc-500">{KIND_COPY[kind].emptyBody}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button
@@ -191,9 +187,6 @@ export function CommunityTab({
               + New
             </button>
           </div>
-        </div>
-        <div className="rounded-md border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
-          You&rsquo;re not in any {KIND_LABEL[kind].many} yet.
         </div>
         {creating && (
           <CreateCommunityModal
@@ -213,7 +206,7 @@ export function CommunityTab({
           />
         )}
         {discovering && (
-          <DiscoverModal kind={kind} acks={acks} onClose={() => setDiscovering(false)} />
+          <DiscoverModal kind={kind} joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
         )}
       </div>
     );
@@ -226,7 +219,7 @@ export function CommunityTab({
           value={effectiveId ?? ""}
           onChange={(e) => changeSelection(e.target.value)}
           aria-label={`Pick a ${KIND_LABEL[kind].one}`}
-          className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         >
           {communities.map((c) => (
             <option key={c.id} value={c.id}>
@@ -279,7 +272,7 @@ export function CommunityTab({
         />
       )}
       {discovering && (
-        <DiscoverModal kind={kind} acks={acks} onClose={() => setDiscovering(false)} />
+        <DiscoverModal kind={kind} joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
       )}
     </div>
   );
@@ -294,10 +287,13 @@ export function CommunityTab({
 
 function DiscoverModal({
   kind,
+  joinedIds,
   onClose,
   acks = {},
 }: {
   kind: CommunityKind;
+  /** Ones the viewer is already in: "Open" instead of "Join". */
+  joinedIds: string[];
   onClose: () => void;
   /** For gating the first join behind the community conduct agreement. */
   acks?: Record<string, number>;
@@ -339,9 +335,25 @@ function DiscoverModal({
   // Groups are private → handle-only lookup. Clubs/guilds → public search.
   const handleOnly = kind === "group";
 
+  // Public ones are listed right away, so you can browse without a name.
+  useEffect(() => {
+    if (handleOnly) return;
+    let live = true;
+    void searchPublicCommunities(kind, "")
+      .then((rows) => {
+        if (!live) return;
+        setResults((cur) => (cur.length > 0 ? cur : rows));
+        setSearched(true);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [handleOnly, kind]);
+
   function onSearch() {
     const q = query.trim();
-    if (!q) return;
+    if (!q && handleOnly) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {
@@ -356,6 +368,11 @@ function DiscoverModal({
   }
 
   function onJoin(c: DiscoveredCommunity) {
+    if (joinedIds.includes(c.id)) {
+      router.push(`/friends/${kind}s?id=${c.id}`);
+      onClose();
+      return;
+    }
     if (!conductAccepted) {
       setPendingJoin(c);
       return;
@@ -432,7 +449,7 @@ function DiscoverModal({
             <button
               type="button"
               onClick={onSearch}
-              disabled={isPending || query.trim().length === 0}
+              disabled={isPending || (handleOnly && query.trim().length === 0)}
               className="shrink-0 rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Search
@@ -482,7 +499,7 @@ function DiscoverModal({
                     <button
                       type="button"
                       onClick={() => onJoin(c)}
-                      disabled={isPending || c.joinPolicy === "invite"}
+                      disabled={isPending || (c.joinPolicy === "invite" && !joinedIds.includes(c.id))}
                       title={
                         c.joinPolicy === "invite"
                           ? "Invite-only — ask a member for an invite"
@@ -490,7 +507,9 @@ function DiscoverModal({
                       }
                       className="rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
                     >
-                      {c.joinPolicy === "open"
+                      {joinedIds.includes(c.id)
+                        ? "Open"
+                        : c.joinPolicy === "open"
                         ? "Join"
                         : c.joinPolicy === "application"
                           ? "Request"
@@ -582,8 +601,6 @@ function DiscoverModal({
 type CommunityView =
   | "home"
   | "calendar"
-  | "total"
-  | "streaks"
   | "invitations"
   | "chat"
   | "settings";
@@ -610,19 +627,17 @@ function CommunityBody({
     () => !needsAck(acks, COMMUNITY_CONDUCT_TERMS)
   );
 
-  // Member tabs follow the leadership-configured order (migration 0068);
-  // Settings is never part of that config — it's appended for management
-  // viewers only.
+  // The same tabs in the same order everywhere, so nobody has to relearn a
+  // group's page. Saved custom layouts (migration 0068) are kept but ignored
+  // for now; Settings shows only for people who can manage something.
   const MEMBER_TAB_LABEL: Record<string, string> = {
     home: "Home",
     calendar: "Calendar",
-    total: "Total View",
-    streaks: "Streaks",
     invitations: "Invitations",
     chat: "Chat",
   };
   const tabs = [
-    ...detail.pageLayout.map((v) => ({ v: v as CommunityView, label: MEMBER_TAB_LABEL[v] })),
+    ...DEFAULT_PAGE_LAYOUT.map((v) => ({ v: v as CommunityView, label: MEMBER_TAB_LABEL[v] })),
     ...(canSeeSettings ? [{ v: "settings" as CommunityView, label: "Settings" }] : []),
   ];
 
@@ -651,22 +666,12 @@ function CommunityBody({
         ))}
       </nav>
 
-      {active === "home" && <CommunityHome detail={detail} />}
-      {(active === "calendar" || active === "total" || active === "streaks") &&
+      {active === "home" && <CommunityHome detail={detail} bundle={bundle} onOpenCalendar={() => setView("calendar")} />}
+      {active === "calendar" &&
         (bundle ? (
           <CommunityOwnedCalendar
             detail={detail}
             bundle={bundle}
-            // A dedicated Total/Streaks top-level tab (migration 0071) forces
-            // that view and hides the internal switcher; the Calendar tab keeps
-            // the switcher (forcedView undefined).
-            forcedView={
-              active === "total"
-                ? "total"
-                : active === "streaks"
-                  ? "grid"
-                  : undefined
-            }
           />
         ) : (
           <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
@@ -710,16 +715,20 @@ function CommunityBody({
 // Home — editable landing page + community info + members (if shown) + leave.
 // ---------------------------------------------------------------------------
 
-function CommunityHome({ detail }: { detail: CommunityDetail }) {
+function CommunityHome({
+  detail,
+  bundle,
+  onOpenCalendar,
+}: {
+  detail: CommunityDetail;
+  bundle: CommunityActivityBundle | null;
+  onOpenCalendar: () => void;
+}) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const canManage = detail.myPermissions.can_edit_settings;
   const [editing, setEditing] = useState(false);
-
-  // Fit clips Home to one screen; scroll grows. While editing we always
-  // scroll (the editor can be tall).
-  const scrollMode = editing || !detail.homeFitOnePage;
 
   function onLeave() {
     if (
@@ -770,13 +779,15 @@ function CommunityHome({ detail }: { detail: CommunityDetail }) {
         )}
       </div>
 
-      {/* Customizable widget area + members + leave. Respects the fit-one-
-          page (clip) vs scroll setting; always scrolls while editing. */}
-      <div
-        className={`flex min-h-0 flex-1 flex-col gap-6 pr-1 ${
-          scrollMode ? "overflow-y-auto" : "overflow-hidden"
-        }`}
-      >
+      {/* This week + next up, leaders' own content, members, leave. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 pr-1">
+        {!editing && bundle && (
+          <CommunityOverview
+            bundle={bundle}
+            canAdd={detail.myPermissions.can_add_activities}
+            onOpenCalendar={onOpenCalendar}
+          />
+        )}
         {editing ? (
           <CommunityHomeEditor
             detail={detail}
@@ -843,139 +854,6 @@ function CommunityHome({ detail }: { detail: CommunityDetail }) {
   );
 }
 
-
-// ---------------------------------------------------------------------------
-// Page layout editor (Settings) — leadership choose which member-facing sub-
-// tabs show and in what order (migration 0068). Settings isn't listed here
-// (it's always leadership-only). Saves on each change; at least one tab must
-// stay enabled (the DB enforces this too).
-// ---------------------------------------------------------------------------
-
-const PAGE_TAB_LABEL: Record<CommunityMemberTab, string> = {
-  home: "Home",
-  calendar: "Calendar",
-  total: "Total View",
-  streaks: "Streaks",
-  invitations: "Invitations",
-  chat: "Chat",
-};
-
-function PageLayoutEditor({ detail }: { detail: CommunityDetail }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const enabled = detail.pageLayout;
-  const disabled = MEMBER_TABS.filter((t) => !enabled.includes(t));
-  const rows: Array<{ key: CommunityMemberTab; on: boolean }> = [
-    ...enabled.map((key) => ({ key, on: true })),
-    ...disabled.map((key) => ({ key, on: false })),
-  ];
-  const isDefault =
-    enabled.length === DEFAULT_PAGE_LAYOUT.length &&
-    enabled.every((k, i) => k === DEFAULT_PAGE_LAYOUT[i]);
-
-  function save(next: CommunityMemberTab[]) {
-    setError(null);
-    startTransition(async () => {
-      const res = await setCommunityPageLayout(detail.id, next);
-      if ("error" in res) setError(res.error);
-      else router.refresh();
-    });
-  }
-
-  function toggle(key: CommunityMemberTab, on: boolean) {
-    if (on) {
-      // disable — keep at least one tab
-      if (enabled.length <= 1) return;
-      save(enabled.filter((k) => k !== key));
-    } else {
-      save([...enabled, key]);
-    }
-  }
-
-  function move(key: CommunityMemberTab, dir: -1 | 1) {
-    const i = enabled.indexOf(key);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= enabled.length) return;
-    const next = [...enabled];
-    [next[i], next[j]] = [next[j], next[i]];
-    save(next);
-  }
-
-  const iconBtn =
-    "rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900";
-
-  return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-          Page layout
-        </h4>
-        {!isDefault && (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => save([...DEFAULT_PAGE_LAYOUT])}
-            className="text-xs font-medium text-zinc-500 hover:underline disabled:opacity-50"
-          >
-            Reset
-          </button>
-        )}
-      </div>
-      <ul className="flex flex-col gap-1.5">
-        {rows.map(({ key, on }) => {
-          const pos = enabled.indexOf(key);
-          return (
-            <li
-              key={key}
-              className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-1.5 dark:border-zinc-800"
-            >
-              <label className="flex min-w-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={isPending || (on && enabled.length <= 1)}
-                  onChange={() => toggle(key, on)}
-                />
-                <span className={on ? "" : "text-zinc-400"}>
-                  {PAGE_TAB_LABEL[key]}
-                </span>
-              </label>
-              {on && (
-                <div className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Move ${PAGE_TAB_LABEL[key]} up`}
-                    disabled={isPending || pos <= 0}
-                    onClick={() => move(key, -1)}
-                    className={iconBtn}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${PAGE_TAB_LABEL[key]} down`}
-                    disabled={isPending || pos >= enabled.length - 1}
-                    onClick={() => move(key, 1)}
-                    className={iconBtn}
-                  >
-                    ↓
-                  </button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
-    </section>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Settings (Phase 4) — leadership-only. A collapsible area with member
@@ -1133,7 +1011,6 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
       {perms.can_edit_settings && <RanksEditor detail={detail} />}
 
       {/* Page layout — which member tabs show + their order */}
-      {perms.can_edit_settings && <PageLayoutEditor detail={detail} />}
 
       {perms.can_edit_settings && (
         <>

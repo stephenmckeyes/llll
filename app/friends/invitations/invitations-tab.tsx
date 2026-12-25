@@ -267,12 +267,12 @@ export function InvitationsTab({
   return (
     <div className="flex flex-col gap-4 pb-4">
       <header className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          {scope ? (
-            <h2 className="text-lg font-semibold tracking-tight">Invitations</h2>
-          ) : (
-            <h1 className="text-2xl font-semibold tracking-tight">Invitations</h1>
-          )}
+        <div className="flex items-start justify-between gap-3">
+          <p className="min-w-0 text-sm text-zinc-500">
+            {scope
+              ? `Activities hosted by or posted to ${scope.communityName}.`
+              : "Join activities from friends, your communities, and people nearby."}
+          </p>
           <button
             type="button"
             onClick={() => setCreating(true)}
@@ -281,11 +281,6 @@ export function InvitationsTab({
             + New invitation
           </button>
         </div>
-        <p className="text-sm text-zinc-500">
-          {scope
-            ? `Activities hosted by or posted to ${scope.communityName}.`
-            : "Join activities from friends, your communities, and people nearby."}
-        </p>
       </header>
 
       <div className="flex flex-col gap-2">

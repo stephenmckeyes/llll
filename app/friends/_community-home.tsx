@@ -25,7 +25,10 @@ import {
 // Types offered in the editor's "add" menu. "members" exists in the model
 // but the Home tab already has a dedicated Members section, so it isn't
 // offered here to avoid duplication.
-const ADDABLE_TYPES: HomeWidgetType[] = ["text", "activities", "image"];
+// Upcoming activities have a fixed section on every Home (CommunityOverview),
+// so only leaders' own words and pictures are offered or shown.
+const ADDABLE_TYPES: HomeWidgetType[] = ["text", "image"];
+const isOwnContent = (w: HomeWidget) => ADDABLE_TYPES.includes(w.type);
 
 function formatDay(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -41,7 +44,7 @@ function formatDay(ymd: string): string {
 // ---------------------------------------------------------------------------
 
 export function CommunityHomeWidgets({ detail }: { detail: CommunityDetail }) {
-  const layout = detail.homeLayout;
+  const layout = detail.homeLayout.filter(isOwnContent);
 
   // Legacy fallback: no widgets yet but the old free-text home exists.
   if (layout.length === 0) {
@@ -52,13 +55,7 @@ export function CommunityHomeWidgets({ detail }: { detail: CommunityDetail }) {
         </p>
       );
     }
-    return (
-      <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700">
-        {detail.myPermissions.can_edit_settings
-          ? "No home page yet — tap Edit to add widgets."
-          : "No home page yet."}
-      </p>
-    );
+    return null;
   }
 
   return (
@@ -175,10 +172,10 @@ export function CommunityHomeEditor({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [fit, setFit] = useState(detail.homeFitOnePage);
   // Seed from the saved layout, or a text widget from the legacy home text.
   const [widgets, setWidgets] = useState<HomeLayout>(() => {
-    if (detail.homeLayout.length > 0) return detail.homeLayout;
+    const own = detail.homeLayout.filter(isOwnContent);
+    if (own.length > 0) return own;
     if (detail.homeContent) {
       return [
         {
@@ -219,7 +216,7 @@ export function CommunityHomeEditor({
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await setCommunityHomeLayout(detail.id, widgets, fit);
+      const res = await setCommunityHomeLayout(detail.id, widgets, false);
       if ("error" in res) setError(res.error);
       else {
         onClose();
@@ -233,36 +230,9 @@ export function CommunityHomeEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Page-fit toggle */}
-      <div className="flex flex-col gap-1 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-        <span className="text-xs font-medium text-zinc-500">Page size</span>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={() => setFit(true)}
-            aria-pressed={fit}
-            className={toggleCls(fit)}
-          >
-            Fit one page
-          </button>
-          <button
-            type="button"
-            onClick={() => setFit(false)}
-            aria-pressed={!fit}
-            className={toggleCls(!fit)}
-          >
-            Scroll for more
-          </button>
-        </div>
-        <p className="text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
-          Fit keeps Home to a single screen (extra content is clipped). Scroll
-          lets the page grow as long as you like.
-        </p>
-      </div>
-
       {widgets.length === 0 && (
         <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700">
-          No widgets yet — add one below.
+          Add a welcome message, your rules, or a picture.
         </p>
       )}
 
