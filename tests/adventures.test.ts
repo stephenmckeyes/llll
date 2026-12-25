@@ -5,8 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   adventureEndDate,
   adventureInvitationNotes,
+  daysAgoLabel,
+  describeAdventureChanges,
+  diffAdventureInput,
   formatDuration,
   haversineKm,
+  isFreshCondition,
   invitationSkill,
   parseAdventureInput,
   unmetPrereqs,
@@ -53,5 +57,52 @@ describe("adventures", () => {
     expect(formatDuration(150)).toBe("2.5 h");
     expect(formatDuration(3 * 1440)).toBe("3 days");
     expect(Math.round(haversineKm({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }))).toBe(111);
+  });
+});
+
+describe("suggested edits", () => {
+  const base = {
+    name: "Loop",
+    description: null,
+    category: "hike" as const,
+    locationLabel: "Park",
+    lat: 10,
+    lng: 20,
+    skillLevel: "beginner" as const,
+    skillNotes: null,
+    equipment: ["Boots"],
+    distanceKm: 5,
+    elevationGainM: 100,
+    estDurationMinutes: 125,
+    minPeople: 1,
+    otherInfo: null,
+    prerequisites: [{ id: "a", kind: "required" as const }],
+  };
+  it("ignores unit round-trip drift on untouched fields", () => {
+    expect(
+      diffAdventureInput(base, { ...base, distanceKm: 5.01, estDurationMinutes: 126 })
+    ).toEqual({});
+  });
+  it("keeps only real changes, and moves the pin as one", () => {
+    expect(diffAdventureInput(base, { ...base, name: "Big Loop", lat: 10.5 })).toEqual({
+      name: "Big Loop",
+      lat: 10.5,
+      lng: 20,
+    });
+    expect(
+      diffAdventureInput(base, { ...base, prerequisites: [{ id: "a", kind: "recommended" }] })
+    ).toHaveProperty("prerequisites");
+  });
+  it("describes changes for the reviewer", () => {
+    const rows = describeAdventureChanges(base, { minPeople: 3, equipment: [] }, () => "X");
+    expect(rows).toEqual([
+      { label: "Equipment", from: "Boots", to: "—" },
+      { label: "People needed", from: "1", to: "3" },
+    ]);
+  });
+  it("labels report age across a month boundary", () => {
+    expect(daysAgoLabel("2026-11-30", "2026-12-01")).toBe("yesterday");
+    expect(daysAgoLabel("2026-11-01", "2026-12-01")).toBe("30 days ago");
+    expect(isFreshCondition("2026-11-01", "2026-12-01")).toBe(false);
   });
 });

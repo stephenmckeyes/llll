@@ -46,6 +46,51 @@ export const SKILL_LABEL: Record<AdventureSkill, string> = {
 
 export type AdventureStatus = "pending" | "approved" | "rejected";
 
+// --- conditions + feedback (migration 0098) ----------------------------------
+
+export const CONDITION_STATUSES = ["good", "fair", "poor", "closed"] as const;
+export type ConditionStatus = (typeof CONDITION_STATUSES)[number];
+export const CONDITION_LABEL: Record<ConditionStatus, string> = {
+  good: "🟢 Good",
+  fair: "🟡 Fair",
+  poor: "🟠 Poor",
+  closed: "⛔ Closed",
+};
+/** Older reports still show in the detail, but not as "current". */
+export const CONDITION_FRESH_DAYS = 14;
+
+/** "today", "yesterday", "5 days ago" — both YYYY-MM-DD. */
+export function daysAgoLabel(day: string, today: string): string {
+  const n = daysBetween(day, today);
+  if (n <= 0) return "today";
+  if (n === 1) return "yesterday";
+  return `${n} days ago`;
+}
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+}
+export function isFreshCondition(day: string, today: string): boolean {
+  return daysBetween(day, today) <= CONDITION_FRESH_DAYS;
+}
+
+export const PROBLEM_REASONS = [
+  "unsafe",
+  "closed",
+  "wrong_info",
+  "duplicate",
+  "inappropriate",
+  "other",
+] as const;
+export type ProblemReason = (typeof PROBLEM_REASONS)[number];
+export const PROBLEM_LABEL: Record<ProblemReason, string> = {
+  unsafe: "Unsafe",
+  closed: "Closed or no access",
+  wrong_info: "Wrong information",
+  duplicate: "Duplicate",
+  inappropriate: "Inappropriate",
+  other: "Something else",
+};
+
 export type AdventurePrereq = {
   id: string;
   name: string;
@@ -78,6 +123,8 @@ export type Adventure = {
   avgRating: number | null;
   reviewCount: number;
   doneCount: number;
+  /** Most recent condition report (0098), whatever its age. */
+  latestCondition: { on: string; status: ConditionStatus } | null;
 };
 
 // --- validation --------------------------------------------------------------
@@ -166,6 +213,117 @@ export function parseAdventureInput(
     ok: false,
     error: typeof field === "string" && label[field] ? `${label[field]}: ${msg}` : msg,
   };
+}
+
+// --- suggested edits ----------------------------------------------------------
+
+/** The editable fields of a catalog entry, in the form's input shape. */
+export function adventureToInput(a: Adventure): AdventureInput {
+  return {
+    name: a.name,
+    description: a.description,
+    category: a.category,
+    locationLabel: a.locationLabel,
+    lat: a.lat,
+    lng: a.lng,
+    skillLevel: a.skillLevel,
+    skillNotes: a.skillNotes,
+    equipment: a.equipment,
+    distanceKm: a.distanceKm,
+    elevationGainM: a.elevationGainM,
+    estDurationMinutes: a.estDurationMinutes,
+    minPeople: a.minPeople,
+    otherInfo: a.otherInfo,
+    prerequisites: a.prerequisites.map((p) => ({ id: p.id, kind: p.kind })),
+  };
+}
+
+// The form shows rounded, unit-converted numbers; ignore the drift that
+// round-tripping an untouched field causes.
+const DRIFT: Partial<Record<keyof AdventureInput, number>> = {
+  lat: 1e-6,
+  lng: 1e-6,
+  distanceKm: 0.02,
+  elevationGainM: 1,
+  estDurationMinutes: 3,
+};
+
+function sameField(key: keyof AdventureInput, a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && typeof b === "number")
+    return Math.abs(a - b) <= (DRIFT[key] ?? 0) + 1e-9;
+  if (key === "prerequisites" && Array.isArray(a) && Array.isArray(b)) {
+    const norm = (xs: Array<{ id: string; kind: string }>) =>
+      xs.map((x) => `${x.id}:${x.kind}`).sort().join();
+    return norm(a) === norm(b);
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Only the fields `next` really changes. The pin moves as one (lat + lng). */
+export function diffAdventureInput(
+  current: AdventureInput,
+  next: AdventureInput
+): Partial<AdventureInput> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(current) as Array<keyof AdventureInput>) {
+    if (!sameField(key, current[key], next[key])) out[key] = next[key];
+  }
+  if ("lat" in out || "lng" in out) {
+    out.lat = next.lat;
+    out.lng = next.lng;
+  }
+  return out as Partial<AdventureInput>;
+}
+
+/** Human-readable from → to rows for the admin's review of a suggested edit. */
+export function describeAdventureChanges(
+  current: AdventureInput,
+  changes: Partial<AdventureInput>,
+  nameOf: (id: string) => string
+): Array<{ label: string; from: string; to: string }> {
+  const text = (key: keyof AdventureInput, v: unknown): string => {
+    if (v === null || v === undefined || v === "") return "—";
+    if (key === "category") return CATEGORY_LABEL[v as AdventureCategory] ?? String(v);
+    if (key === "skillLevel") return SKILL_LABEL[v as AdventureSkill] ?? String(v);
+    if (key === "distanceKm") return formatDistance(Number(v)) ?? "—";
+    if (key === "elevationGainM") return `${v} m`;
+    if (key === "estDurationMinutes") return formatDuration(Number(v)) ?? "—";
+    if (key === "equipment") return (v as string[]).join(", ") || "—";
+    if (key === "prerequisites")
+      return (
+        (v as AdventureInput["prerequisites"]).map((p) => `${nameOf(p.id)} (${p.kind})`).join(", ") || "—"
+      );
+    return String(v);
+  };
+  const labels: Partial<Record<keyof AdventureInput, string>> = {
+    name: "Name",
+    description: "Description",
+    category: "Type",
+    locationLabel: "Where",
+    skillLevel: "Skill level",
+    skillNotes: "Skills needed",
+    equipment: "Equipment",
+    distanceKm: "Distance",
+    elevationGainM: "Elevation gain",
+    estDurationMinutes: "Length",
+    minPeople: "People needed",
+    otherInfo: "Good to know",
+    prerequisites: "Do these first",
+  };
+  const rows: Array<{ label: string; from: string; to: string }> = [];
+  for (const [key, label] of Object.entries(labels) as Array<[keyof AdventureInput, string]>) {
+    if (key in changes) rows.push({ label, from: text(key, current[key]), to: text(key, changes[key]) });
+  }
+  if (changes.lat !== undefined && changes.lng !== undefined) {
+    const at = (p: { lat: number; lng: number }) => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+    const km = haversineKm(current, { lat: changes.lat, lng: changes.lng });
+    rows.push({
+      label: "Map pin",
+      from: at(current),
+      to: `${at({ lat: changes.lat, lng: changes.lng })} (moved ${km < 1 ? `${Math.round(km * 1000)} m` : formatDistance(km)})`,
+    });
+  }
+  return rows;
 }
 
 // --- formatting --------------------------------------------------------------

@@ -1101,7 +1101,7 @@ export type UpdateActivityState = { error: string } | { ok: true } | null;
 const editFieldsSchema = z
   .object({
     name: z.string().trim().min(1, "Name can't be empty.").max(120),
-    notes: z.string().trim().max(500),
+    notes: z.string().trim().max(2000),
     priority: z.number().int().min(1).max(3),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -1221,7 +1221,7 @@ export async function updateActivityFields(
 
 const instanceEditSchema = z.object({
   name: z.string().trim().min(1, "Name can't be empty.").max(120),
-  notes: z.string().trim().max(500),
+  notes: z.string().trim().max(2000),
   priority: z.number().int().min(1).max(3),
   scheduledFor: z
     .string()

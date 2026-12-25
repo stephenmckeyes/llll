@@ -26,10 +26,13 @@ import {
   ADVENTURE_CATEGORIES,
   ADVENTURE_SKILLS,
   CATEGORY_LABEL,
+  CONDITION_LABEL,
   SKILL_LABEL,
+  daysAgoLabel,
   formatDistance,
   formatDuration,
   haversineKm,
+  isFreshCondition,
   unmetPrereqs,
   type Adventure,
   type AdventureCategory,
@@ -47,6 +50,7 @@ import {
 } from "@/lib/ui/saved-location-client";
 
 import { AdventureDetail } from "./adventure-detail";
+import { FeedbackQueue } from "./adventure-extras";
 import { AdventureFormModal } from "./adventure-form";
 
 const inputCls =
@@ -116,6 +120,7 @@ export function AdventuresView({
 
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [editing, setEditing] = useState<Adventure | "new" | null>(null);
+  const [suggesting, setSuggesting] = useState<Adventure | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   // Location stamp (never watched).
@@ -235,6 +240,8 @@ export function AdventuresView({
           </ul>
         </section>
       )}
+
+      <FeedbackQueue feedback={catalog.feedback} adventures={adventures} onOpen={setOpenId} />
 
       {mineInReview.length > 0 && (
         <section className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
@@ -465,6 +472,12 @@ export function AdventuresView({
                       <span key={m} className="text-zinc-600 dark:text-zinc-400">· {m}</span>
                     ))}
                   </span>
+                  {a.latestCondition && isFreshCondition(a.latestCondition.on, todayStr) && (
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                      {CONDITION_LABEL[a.latestCondition.status]} conditions{" "}
+                      {daysAgoLabel(a.latestCondition.on, todayStr)}
+                    </span>
+                  )}
                   {a.equipment.length > 0 && (
                     <span className="truncate text-xs text-zinc-500">Gear: {a.equipment.join(", ")}</span>
                   )}
@@ -496,6 +509,10 @@ export function AdventuresView({
             setEditing(open);
             setOpenId(null);
           }}
+          onSuggestEdit={() => {
+            setSuggesting(open);
+            setOpenId(null);
+          }}
           onOpenOther={setOpenId}
         />
       )}
@@ -509,6 +526,19 @@ export function AdventuresView({
             setEditing(null);
             setFlash(msg);
             router.refresh();
+          }}
+        />
+      )}
+      {suggesting && (
+        <AdventureFormModal
+          existing={suggesting}
+          suggesting
+          catalog={adventures}
+          distUnit={distUnit}
+          onClose={() => setSuggesting(null)}
+          onSaved={(msg) => {
+            setSuggesting(null);
+            setFlash(msg);
           }}
         />
       )}

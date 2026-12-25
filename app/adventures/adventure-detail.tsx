@@ -48,6 +48,8 @@ import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
 
+import { ConditionsSection, FeedbackSection, GoingSection } from "./adventure-extras";
+
 // Loaded on tap: both live in large modules this page otherwise doesn't need.
 const InvitationFormModal = dynamic(() =>
   import("@/app/friends/invitations/invitations-tab").then((m) => m.InvitationFormModal)
@@ -72,6 +74,7 @@ export function AdventureDetail({
   communities,
   onClose,
   onEdit,
+  onSuggestEdit,
   onOpenOther,
 }: {
   communities: InvitationCommunity[];
@@ -84,6 +87,7 @@ export function AdventureDetail({
   tagMap: TagMap;
   onClose: () => void;
   onEdit: () => void;
+  onSuggestEdit: () => void;
   onOpenOther: (id: string) => void;
 }) {
   useBodyScrollLock();
@@ -295,6 +299,18 @@ export function AdventureDetail({
           )}
 
           {a.status === "approved" && (
+            <>
+              <ConditionsSection adventureId={a.id} userId={userId} isAdmin={isAdmin} todayStr={todayStr} />
+              <GoingSection
+                key={shared ?? "none"}
+                adventureId={a.id}
+                minPeople={a.minPeople}
+                todayStr={todayStr}
+              />
+            </>
+          )}
+
+          {a.status === "approved" && (
             <section className="flex flex-col gap-2">
               <h3 className="text-xs uppercase tracking-wide text-zinc-500">
                 Reviews{a.avgRating !== null ? ` · ★ ${a.avgRating} (${a.reviewCount})` : ""}
@@ -386,6 +402,10 @@ export function AdventureDetail({
                 </ul>
               )}
             </section>
+          )}
+
+          {a.status === "approved" && !canEdit && (
+            <FeedbackSection adventureId={a.id} onSuggestEdit={onSuggestEdit} />
           )}
 
           {isAdmin && a.status === "pending" && (

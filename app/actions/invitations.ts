@@ -79,6 +79,15 @@ export async function getAvailableInvitations(
   return list.map((i) => ({ ...i, adventureId: advById.get(i.id) ?? null }));
 }
 
+/** Invitations to one adventure (0097) that the viewer can see. "Nearby"-only
+ *  ones need a location, so they aren't included here. */
+export async function getAdventureInvitations(adventureId: string): Promise<Invitation[]> {
+  const all = await getAvailableInvitations(null);
+  return all
+    .filter((i) => i.adventureId === adventureId)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
 export async function getMyInvitationCommunities(): Promise<InvitationCommunity[]> {
   const { supabase } = await authed();
   const { data, error } = await supabase.rpc("get_my_invitation_communities");

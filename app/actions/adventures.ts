@@ -19,12 +19,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  CONDITION_STATUSES,
+  PROBLEM_REASONS,
+  adventureToInput,
+  diffAdventureInput,
   parseAdventureInput,
   type Adventure,
   type AdventureCategory,
+  type AdventureInput,
   type AdventurePrereq,
   type AdventureSkill,
   type AdventureStatus,
+  type ConditionStatus,
+  type ProblemReason,
 } from "@/lib/domain/adventures";
 import { createClient } from "@/lib/supabase/server";
 
@@ -68,7 +75,8 @@ function toAdventure(
   r: AdvRow,
   prereqs: AdventurePrereq[],
   doneOn: string | null,
-  stats: { avg: number | null; reviews: number; done: number } | undefined
+  stats: { avg: number | null; reviews: number; done: number } | undefined,
+  latestCondition: Adventure["latestCondition"] = null
 ): Adventure {
   return {
     id: r.id,
@@ -95,6 +103,7 @@ function toAdventure(
     avgRating: stats?.avg ?? null,
     reviewCount: stats?.reviews ?? 0,
     doneCount: stats?.done ?? 0,
+    latestCondition,
   };
 }
 
@@ -102,19 +111,39 @@ export type AdventureCatalog = {
   adventures: Adventure[];
   isAdmin: boolean;
   userId: string;
+  /** Admin only: suggested edits + reported problems waiting (else []). */
+  feedback: AdventureFeedback[];
+};
+
+export type AdventureFeedback = {
+  id: string;
+  adventureId: string;
+  from: string;
+  kind: "edit" | "problem";
+  reason: ProblemReason | null;
+  note: string | null;
+  changes: Partial<AdventureInput> | null;
+  createdAt: string;
 };
 
 /** Every adventure the viewer can see, with prerequisites, their completion
  *  and the public rating / done counts. */
 export async function getAdventureCatalog(): Promise<AdventureCatalog> {
   const { supabase, user } = await authed();
-  const [advRes, preRes, doneRes, statsRes, profRes] = await Promise.all([
+  const [advRes, preRes, doneRes, statsRes, profRes, condRes, fbRes] = await Promise.all([
     supabase.from("adventures").select(ADV_COLS).order("name"),
     supabase.from("adventure_prerequisites").select("adventure_id, requires_id, kind"),
     supabase.from("adventure_completions").select("adventure_id, completed_on"),
     supabase.rpc("get_adventure_stats"),
     supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
+    supabase.rpc("get_adventure_latest_conditions"),
+    supabase.rpc("get_open_adventure_feedback"), // [] for non-admins
   ]);
+  const condBy = new Map(
+    ((condRes.data ?? []) as Array<{ adventure_id: string; observed_on: string; status: ConditionStatus }>).map(
+      (c) => [c.adventure_id, { on: c.observed_on, status: c.status }]
+    )
+  );
   const rows = (advRes.data ?? []) as AdvRow[];
   const nameById = new Map(rows.map((r) => [r.id, r.name]));
   const prereqsBy = new Map<string, AdventurePrereq[]>();
@@ -154,10 +183,38 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
   );
   return {
     adventures: rows.map((r) =>
-      toAdventure(r, prereqsBy.get(r.id) ?? [], doneBy.get(r.id) ?? null, statsBy.get(r.id))
+      toAdventure(
+        r,
+        prereqsBy.get(r.id) ?? [],
+        doneBy.get(r.id) ?? null,
+        statsBy.get(r.id),
+        condBy.get(r.id) ?? null
+      )
     ),
     isAdmin: Boolean((profRes.data as { is_admin?: boolean } | null)?.is_admin),
     userId: user.id,
+    feedback: (
+      (fbRes.data ?? []) as Array<{
+        id: string;
+        adventure_id: string;
+        username: string | null;
+        display_name: string | null;
+        kind: "edit" | "problem";
+        reason: ProblemReason | null;
+        note: string | null;
+        changes: Partial<AdventureInput> | null;
+        created_at: string;
+      }>
+    ).map((f) => ({
+      id: f.id,
+      adventureId: f.adventure_id,
+      from: f.display_name || (f.username ? `@${f.username}` : "Someone"),
+      kind: f.kind,
+      reason: f.reason,
+      note: f.note,
+      changes: f.changes,
+      createdAt: f.created_at,
+    })),
   };
 }
 
@@ -204,8 +261,7 @@ async function writePrereqs(
   return error ? error.message : null;
 }
 
-function toRow(v: ReturnType<typeof parseAdventureInput> & { ok: true }) {
-  const a = v.value;
+function toRow(a: AdventureInput) {
   return {
     name: a.name,
     description: a.description,
@@ -241,7 +297,7 @@ export async function submitAdventure(
   const { data, error } = await supabase
     .from("adventures")
     .insert({
-      ...toRow(parsed),
+      ...toRow(parsed.value),
       created_by: user.id,
       ...(isAdmin
         ? { status: "approved", reviewed_by: user.id, reviewed_at: new Date().toISOString() }
@@ -265,7 +321,7 @@ export async function updateAdventure(id: string, raw: unknown): Promise<Result>
   if (!parsed.ok) return { error: parsed.error };
   const { data, error } = await supabase
     .from("adventures")
-    .update(toRow(parsed))
+    .update(toRow(parsed.value))
     .eq("id", id)
     .select("id");
   if (error) return { error: error.message };
@@ -303,7 +359,7 @@ export async function reviewAdventureSubmission(
   return { ok: true };
 }
 
-/** Admin: how many submissions are waiting (0 for everyone else — RLS only
+/** Admin: how many submissions, suggested edits and reports are waiting (0 for everyone else — RLS only
  *  shows non-admins their own, which aren't counted). */
 export async function getPendingAdventureCount(): Promise<number> {
   const { supabase, user } = await authed();
@@ -312,7 +368,9 @@ export async function getPendingAdventureCount(): Promise<number> {
     .select("id", { count: "exact", head: true })
     .eq("status", "pending")
     .neq("created_by", user.id);
-  return count ?? 0;
+  // Suggested edits / reported problems — the RPC is empty for non-admins.
+  const { data: feedback } = await supabase.rpc("get_open_adventure_feedback");
+  return (count ?? 0) + ((feedback as unknown[] | null)?.length ?? 0);
 }
 
 /** "I've done this" (or un-mark). */
@@ -385,5 +443,202 @@ export async function deleteMyAdventureReview(adventureId: string): Promise<Resu
     .eq("user_id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/adventures");
+  return { ok: true };
+}
+
+// --- conditions (migration 0098) ----------------------------------------------
+
+export type AdventureCondition = {
+  id: string;
+  userId: string;
+  name: string;
+  observedOn: string;
+  status: ConditionStatus;
+  body: string | null;
+};
+
+export async function getAdventureConditions(adventureId: string): Promise<AdventureCondition[]> {
+  const { supabase } = await authed();
+  const { data } = await supabase.rpc("get_adventure_conditions", { p_adventure_id: adventureId });
+  return (
+    (data ?? []) as Array<{
+      id: string;
+      user_id: string;
+      username: string | null;
+      display_name: string | null;
+      observed_on: string;
+      status: ConditionStatus;
+      body: string | null;
+    }>
+  ).map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    name: r.display_name || (r.username ? `@${r.username}` : "Someone"),
+    observedOn: r.observed_on,
+    status: r.status,
+    body: r.body,
+  }));
+}
+
+/** Report what it was like on a day. Same day again = replaces your report. */
+export async function reportAdventureCondition(
+  adventureId: string,
+  input: { status: string; observedOn: string; body: string }
+): Promise<Result> {
+  const { supabase, user } = await authed();
+  if (!(CONDITION_STATUSES as readonly string[]).includes(input.status))
+    return { error: "Pick how it was." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.observedOn)) return { error: "Pick the day you were there." };
+  const { error } = await supabase.from("adventure_conditions").upsert(
+    {
+      adventure_id: adventureId,
+      user_id: user.id,
+      observed_on: input.observedOn,
+      status: input.status,
+      body: String(input.body ?? "").trim().slice(0, 1000) || null,
+    },
+    { onConflict: "adventure_id,user_id,observed_on" }
+  );
+  if (error) {
+    return {
+      error: error.message.includes("row-level security")
+        ? "The day can't be in the future."
+        : error.message,
+    };
+  }
+  revalidatePath("/adventures");
+  return { ok: true };
+}
+
+export async function deleteAdventureCondition(id: string): Promise<Result> {
+  const { supabase } = await authed();
+  const { error } = await supabase.from("adventure_conditions").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/adventures");
+  return { ok: true };
+}
+
+// --- suggested edits + reported problems (migration 0098) ----------------------
+
+export type MyAdventureFeedback = {
+  id: string;
+  kind: "edit" | "problem";
+  status: "open" | "accepted" | "dismissed";
+};
+
+/** Your latest suggestion / report on this adventure, one per kind. */
+export async function getMyAdventureFeedback(adventureId: string): Promise<MyAdventureFeedback[]> {
+  const { supabase, user } = await authed();
+  const { data } = await supabase
+    .from("adventure_feedback")
+    .select("id, kind, status")
+    .eq("adventure_id", adventureId)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+  const seen = new Set<string>();
+  return ((data ?? []) as MyAdventureFeedback[]).filter((f) => {
+    if (seen.has(f.kind)) return false;
+    seen.add(f.kind);
+    return true;
+  });
+}
+
+async function loadInput(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: string
+): Promise<AdventureInput | null> {
+  const [{ data: row }, { data: pre }] = await Promise.all([
+    supabase.from("adventures").select(ADV_COLS).eq("id", id).maybeSingle(),
+    supabase.from("adventure_prerequisites").select("requires_id, kind").eq("adventure_id", id),
+  ]);
+  if (!row) return null;
+  const prereqs = ((pre ?? []) as Array<{ requires_id: string; kind: "required" | "recommended" }>).map(
+    (p) => ({ id: p.requires_id, name: "", kind: p.kind })
+  );
+  return adventureToInput(toAdventure(row as AdvRow, prereqs, null, undefined));
+}
+
+const feedbackError = (e: { code?: string; message: string }) =>
+  e.code === "23505" ? "You already sent one that's still waiting." : e.message;
+
+/** Suggest changes to an approved adventure; only what differs is stored. */
+export async function suggestAdventureEdit(adventureId: string, raw: unknown): Promise<Result> {
+  const { supabase, user } = await authed();
+  const parsed = parseAdventureInput(raw);
+  if (!parsed.ok) return { error: parsed.error };
+  const current = await loadInput(supabase, adventureId);
+  if (!current) return { error: "That adventure isn't available." };
+  const changes = diffAdventureInput(current, parsed.value);
+  if (Object.keys(changes).length === 0) return { error: "Nothing changed yet." };
+  const { error } = await supabase
+    .from("adventure_feedback")
+    .insert({ adventure_id: adventureId, user_id: user.id, kind: "edit", changes });
+  if (error) return { error: feedbackError(error) };
+  revalidatePath("/adventures");
+  return { ok: true };
+}
+
+export async function reportAdventureProblem(
+  adventureId: string,
+  reason: string,
+  note: string
+): Promise<Result> {
+  const { supabase, user } = await authed();
+  if (!(PROBLEM_REASONS as readonly string[]).includes(reason)) return { error: "Pick what's wrong." };
+  const { error } = await supabase.from("adventure_feedback").insert({
+    adventure_id: adventureId,
+    user_id: user.id,
+    kind: "problem",
+    reason,
+    note: String(note ?? "").trim().slice(0, 1000) || null,
+  });
+  if (error) return { error: feedbackError(error) };
+  revalidatePath("/adventures");
+  return { ok: true };
+}
+
+/** Admin: apply a suggested edit (merged over the CURRENT entry, so changes
+ *  made since it was suggested survive), or close / dismiss an item. */
+export async function resolveAdventureFeedback(
+  feedbackId: string,
+  decision: "accepted" | "dismissed"
+): Promise<Result> {
+  const { supabase } = await authed();
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  if (!isAdmin) return { error: "Only an admin can handle this." };
+  const { data } = await supabase
+    .from("adventure_feedback")
+    .select("adventure_id, kind, changes, status")
+    .eq("id", feedbackId)
+    .maybeSingle();
+  const f = data as {
+    adventure_id: string;
+    kind: "edit" | "problem";
+    changes: Partial<AdventureInput> | null;
+    status: string;
+  } | null;
+  if (!f || f.status !== "open") return { error: "That was already handled." };
+  if (decision === "accepted" && f.kind === "edit" && f.changes) {
+    const current = await loadInput(supabase, f.adventure_id);
+    if (!current) return { error: "That adventure no longer exists." };
+    const merged = parseAdventureInput({ ...current, ...f.changes });
+    if (!merged.ok) return { error: merged.error };
+    const { error } = await supabase
+      .from("adventures")
+      .update(toRow(merged.value))
+      .eq("id", f.adventure_id);
+    if (error) return { error: error.message };
+    if (f.changes.prerequisites) {
+      const perr = await writePrereqs(supabase, f.adventure_id, merged.value.prerequisites);
+      if (perr) return { error: `Prerequisites failed: ${perr}` };
+    }
+  }
+  const { error } = await supabase.rpc("resolve_adventure_feedback", {
+    p_id: feedbackId,
+    p_status: decision,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/adventures");
+  revalidatePath("/notifications");
   return { ok: true };
 }

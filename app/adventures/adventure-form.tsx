@@ -10,7 +10,7 @@
 
 import { useState, useTransition } from "react";
 
-import { submitAdventure, updateAdventure } from "@/app/actions/adventures";
+import { submitAdventure, suggestAdventureEdit, updateAdventure } from "@/app/actions/adventures";
 import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import {
@@ -43,12 +43,15 @@ function splitDuration(min: number | null): { value: string; unit: DurUnit } {
 
 export function AdventureFormModal({
   existing,
+  suggesting = false,
   catalog,
   distUnit,
   onClose,
   onSaved,
 }: {
   existing: Adventure | null;
+  /** Send the changes to the admin as a suggestion instead of saving them. */
+  suggesting?: boolean;
   /** Approved adventures to choose prerequisites from. */
   catalog: Adventure[];
   distUnit: DistUnit;
@@ -166,7 +169,11 @@ export function AdventureFormModal({
       prerequisites: prereqs,
     };
     startTransition(async () => {
-      if (existing) {
+      if (existing && suggesting) {
+        const r = await suggestAdventureEdit(existing.id, payload);
+        if ("error" in r) setError(r.error);
+        else onSaved("Thanks! Your changes were sent for review.");
+      } else if (existing) {
         const r = await updateAdventure(existing.id, payload);
         if ("error" in r) setError(r.error);
         else onSaved(existing.status === "approved" ? "Saved." : "Saved — sent for review.");
@@ -197,7 +204,7 @@ export function AdventureFormModal({
       >
         <div className="flex items-start justify-between gap-2 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <h2 id="adventure-form-title" className="text-xl font-semibold tracking-tight">
-            {existing ? "Edit adventure" : "Submit an adventure"}
+            {suggesting ? "Suggest an edit" : existing ? "Edit adventure" : "Submit an adventure"}
           </h2>
           <button
             type="button"
@@ -539,7 +546,7 @@ export function AdventureFormModal({
             disabled={pending}
             className="flex-1 rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
-            {pending ? "Saving…" : existing ? "Save" : "Submit"}
+            {pending ? "Saving…" : suggesting ? "Send suggestion" : existing ? "Save" : "Submit"}
           </button>
         </div>
       </div>

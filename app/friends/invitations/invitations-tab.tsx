@@ -644,7 +644,10 @@ function InvitationCard({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+    <li
+      id={`inv-${inv.id}`}
+      className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-zinc-200 p-3 target:border-zinc-900 dark:border-zinc-800 dark:target:border-zinc-50"
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{inv.name}</p>

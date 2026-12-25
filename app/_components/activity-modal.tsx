@@ -598,7 +598,7 @@ function EditActivityBody({
           <textarea
             name="notes"
             rows={3}
-            maxLength={500}
+            maxLength={2000}
             defaultValue={instance.overrideNotes ?? activity.notes ?? ""}
             className={`${inputClasses} resize-none`}
           />

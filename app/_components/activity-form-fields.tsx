@@ -434,11 +434,11 @@ export function ActivityFormFields({
       {isCompact ? (
         <textarea
           name="notes"
-          rows={2}
-          maxLength={500}
+          rows={(initialValues.notes ?? "").includes("\n") ? 5 : 2}
+          maxLength={2000}
           defaultValue={initialValues.notes ?? ""}
           placeholder="Notes"
-          className={`${inputClasses} mt-2 resize-none`}
+          className={`${inputClasses} mt-2 shrink-0 resize-none`}
         />
       ) : (
         <label className="mt-4 block">
@@ -446,7 +446,7 @@ export function ActivityFormFields({
           <textarea
             name="notes"
             rows={2}
-            maxLength={500}
+            maxLength={2000}
             defaultValue={initialValues.notes ?? ""}
             placeholder="Notes, links, sub-steps…"
             className={`${inputClasses} resize-none`}

@@ -289,8 +289,8 @@ export default async function NotificationsPage() {
             href="/adventures"
             className="rounded-md border border-zinc-200 px-4 py-3 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
           >
-            {adventuresToReview === 1 ? "1 submission is" : `${adventuresToReview} submissions are`} waiting
-            for approval → Review in Adventures
+            {adventuresToReview === 1 ? "1 submission or report is" : `${adventuresToReview} submissions and reports are`}{" "}
+            waiting for you → Review in Adventures
           </Link>
         </section>
       )}

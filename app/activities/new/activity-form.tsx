@@ -354,7 +354,7 @@ export function ActivityForm({
         <textarea
           name="notes"
           rows={2}
-          maxLength={500}
+          maxLength={2000}
           placeholder="Notes"
           className={`${inputClasses} resize-none`}
         />
@@ -364,7 +364,7 @@ export function ActivityForm({
           <textarea
             name="notes"
             rows={2}
-            maxLength={500}
+            maxLength={2000}
             placeholder="Notes, links, sub-steps…"
             className={`${inputClasses} resize-none`}
           />

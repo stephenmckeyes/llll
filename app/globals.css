@@ -46,6 +46,8 @@ html {
    theme-script in layout.tsx sets this from localStorage (or from
    `prefers-color-scheme` when the user picked "system"). */
 html.dark {
+  /* Native controls (date/time icons, selects, scrollbars) follow the theme. */
+  color-scheme: dark;
   --background: #0a0a0a;
   --foreground: #ededed;
 }
