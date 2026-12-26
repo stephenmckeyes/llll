@@ -25,7 +25,7 @@ Nothing here is built. /levels only lists areas (an older list than this one).
   never called a weak link.
 - Trails: Anchorage / Chugach first, from USGS data, about 30–40, drafts for approval.
 
-## Proposed, waiting for a yes
+## Also agreed (Dec 26, 2026)
 
 - **Number plus meaning**: "Aerobic 52: 9:30 a mile for an hour". Each level is
   defined by a result, so the next level is always a concrete target.
@@ -49,6 +49,49 @@ Nothing here is built. /levels only lists areas (an older list than this one).
 | 50 | Well-trained amateur |
 | 75 | Among the best locally |
 | 99 | World class |
+
+## Running tables (draft)
+
+One rule makes every table: level 99 is the men's world record as of Dec 2026
+(frozen, so a new record never lowers anyone), level 1 is a floor speed, and levels
+in between are even steps of **speed**. Floor as a share of record speed: 200 m 44%,
+400 m 36%, 800 m 28%, mile and up 20%. The floors are judgement calls.
+`level = 1 + 98 × (speed ÷ record speed − floor) ÷ (1 − floor)`
+For odd distances, interpolate record speed between the listed ones (log distance).
+
+| Level | 200 m | 400 m | 800 m | Mile | 5K | 10K | Half | Marathon | 50K | 100K |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0:44 | 2:00 | 6:00 | 18:33 | 1:03 | 2:11 | 4:44 | 9:58 | 13:14 | 30:28 |
+| 25 | 0:33 | 1:23 | 3:41 | 9:22 | 31:48 | 1:06 | 2:24 | 5:02 | 6:41 | 15:23 |
+| 50 | 0:27 | 1:03 | 2:38 | 6:11 | 20:59 | 43:38 | 1:35 | 3:19 | 4:25 | 10:09 |
+| 75 | 0:22 | 0:51 | 2:03 | 4:37 | 15:39 | 32:34 | 1:11 | 2:29 | 3:17 | 7:35 |
+| 99 | 0:19 | 0:43 | 1:41 | 3:43 | 12:35 | 26:11 | 56:51 | 1:59:30 | 2:38:43 | 6:05:35 |
+
+A part's level is the best proven result in it. Easy runs therefore never lower it.
+
+Check: the median race finishers in [35 million results](https://runrepeat.com/how-do-you-masure-up-the-runners-percentile-calculator)
+land at 25 (5K 31:28), 32 (10K 57:15) and 25 (half 2:24:03). 50 and 75 are unchecked.
+Known issue: the women's one-hour record is about level 85 on this scale.
+Records: [Track & Field News](https://trackandfieldnews.com/records/mens-world-records/),
+[half marathon](https://marathonhandbook.com/kejelcha-half-marathon-world-record-ratified/),
+[mile](https://therunningchannel.com/running-records-2026/).
+
+## Hiking & backpacking table (draft, not checked against anyone)
+
+Size of the biggest single day, in effort km: `(km + climb in m ÷ 100) × (1 + pack ÷ body weight)`.
+The first half is the [ITRA rule](https://itra.run/About/DiscoverTrailRunning); the pack
+half is our rough approximation. Between rows, interpolate on log effort.
+
+| Level | Effort km | For example, no pack |
+|---|---|---|
+| 1 | 2 | 2 km flat |
+| 10 | 6 | 5 km, 100 m up |
+| 25 | 13 | 10 km, 300 m up |
+| 50 | 40 | 25 km, 1,500 m up |
+| 75 | 85 | 50 km, 3,500 m up |
+| 99 | 200 | 130 km, 7,000 m up in a day |
+
+Replaces the first hiking ladder. Does not cover technical ground, altitude or cold.
 
 ## Evidence used
 
