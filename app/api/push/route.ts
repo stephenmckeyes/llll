@@ -23,6 +23,8 @@ type Batch = {
     title: string;
     body: string;
     url: string;
+    /** Activity notices: which occurrence and day (migration 0105). */
+    data: { silent?: boolean; ttl?: number; [k: string]: unknown } | null;
     devices: Array<{ id: string; endpoint: string; p256dh: string; auth: string }>;
   }>;
 };
@@ -52,7 +54,9 @@ export async function POST(request: Request) {
         body: item.body,
         url: item.url,
         tag: String(item.id),
+        ...item.data,
       });
+      const ttl = Math.min(Math.max(Number(item.data?.ttl) || 3600, 60), 86_400);
       const results = await Promise.all(
         item.devices.map(async (d) => {
           try {
@@ -60,7 +64,7 @@ export async function POST(request: Request) {
               { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
               payload,
               {
-                TTL: 60 * 60,
+                TTL: ttl,
                 urgency: "high",
                 timeout: 8000,
                 vapidDetails: {

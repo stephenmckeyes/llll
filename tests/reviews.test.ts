@@ -7,7 +7,7 @@ const act = (id: string, x: Partial<ReviewData["activities"][number]> = {}) => (
   id, name: id, rhythm: { type: "daily" } as never, startDate: "2026-01-01", mode: "mark",
   goalTarget: null, goalPeriod: null, goalMetric: null, ...x,
 });
-const base: ReviewData = { activities: [], rows: [], entries: [], skills: [], adventures: [] };
+const base: ReviewData = { activities: [], rows: [], entries: [], adventures: [] };
 const WEEK = periodOf("week", "2026-12-16"); // Dec 14–20
 
 describe("periods", () => {
@@ -101,9 +101,8 @@ describe("buildReview", () => {
     expect(r.weekdays.map((b) => b.done)).toEqual([0, 3, 2, 0, 0, 0, 0]);
   });
 
-  it("only lists real level-ups and handles an empty period", () => {
-    const r = buildReview({ ...base, skills: [{ tag: "a", before: 9, after: 10 }, { tag: "b", before: 1, after: 2 }] }, WEEK, "2026-12-24");
-    expect(r.levels).toEqual([{ tag: "a", from: 1, to: 2 }]);
+  it("handles an empty period", () => {
+    const r = buildReview(base, WEEK, "2026-12-24");
     expect(rateOf(r.total)).toBeNull();
     expect(r.total.prev).toBeNull();
   });

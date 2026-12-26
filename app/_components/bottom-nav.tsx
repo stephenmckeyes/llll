@@ -52,7 +52,7 @@ const ITEMS: NavItem[] = [
     // at "/", Total lives at "/activities"). All three light up the
     // centered chip so the user always knows which top-level surface
     // they're in.
-    match: (p) => p === "/" || p.startsWith("/activities"),
+    match: (p) => p === "/" || p === "/today" || p.startsWith("/activities"),
     icon: <ChecklistIcon />,
     primary: true,
   },

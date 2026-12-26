@@ -120,15 +120,12 @@ function slidesOf(r: Review): Slide[] {
       ),
     });
   }
-  if (r.levels.length > 0 || r.adventures.length > 0) {
+  if (r.adventures.length > 0) {
     out.push({
-      key: "gains",
-      title: r.levels.length === 0 ? "Adventures" : r.adventures.length === 0 ? "Levels gained" : "Levels and adventures",
+      key: "adventures",
+      title: "Adventures",
       body: (
         <Rows>
-          {r.levels.map((l) => (
-            <Row key={`l${l.tag}`} label={l.tag} value={`Level ${l.from} → ${l.to}`} />
-          ))}
           {r.adventures.map((a, i) => (
             <Row key={`a${i}`} label={a.name} value={shortDate(a.date)} />
           ))}

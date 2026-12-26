@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { BottomNav } from "./_components/bottom-nav";
 import { MigrationCheckBanner } from "./_components/migration-check-banner";
+import { TodayNotices } from "./_components/today-notices";
 import { ThemeApplier } from "./_components/theme-applier";
 
 // Lock the viewport: no pinch / double-tap zoom, no accidental rescaling on
@@ -148,6 +149,7 @@ export default async function RootLayout({
         {/* Persistent 5-slot bottom nav. Now an in-flow flex sibling
             (was fixed before the app-shell refactor) so it always sits
             at the bottom of the viewport without needing a spacer. */}
+        {user && <TodayNotices />}
         {user && <BottomNav />}
         {/* Vercel Speed Insights — collects real-user Core Web Vitals
             (load time, interaction latency) from production visitors.

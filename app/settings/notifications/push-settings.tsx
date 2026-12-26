@@ -8,15 +8,25 @@
 
 import { useEffect, useState, useTransition } from "react";
 
+import { formatTime } from "@/lib/ui/format-time";
+import { useTimeFormat } from "@/lib/ui/format-time-client";
 import {
   removePushSubscription,
   savePushSubscription,
   sendTestPush,
   setPushPref,
+  setTodayAt,
+  type PushKind,
   type PushPrefs,
 } from "@/app/actions/push";
 
-const KINDS: Array<[keyof PushPrefs, string]> = [
+// Half-hour steps from 4 AM to noon, then the hour until 10 PM.
+const TODAY_TIMES = [
+  ...Array.from({ length: 17 }, (_, i) => 240 + i * 30),
+  ...Array.from({ length: 10 }, (_, i) => 780 + i * 60),
+].map((m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 ? "30" : "00"}`);
+
+const KINDS: Array<[PushKind, string]> = [
   ["reminders", "Activity reminders"],
   ["messages", "Messages"],
   ["social", "Friend requests and invitations"],
@@ -40,6 +50,7 @@ export function PushSettings({
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const timeFormat = useTimeFormat();
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +187,38 @@ export function PushSettings({
               </label>
             ))}
           </div>
+          {prefs.reminders && (
+            <label className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+              Send the day&rsquo;s activities at
+              <select
+                value={prefs.today_at ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  const before = prefs.today_at;
+                  setPrefs((p) => ({ ...p, today_at: next }));
+                  run(async () => {
+                    const res = await setTodayAt(next);
+                    if ("error" in res) {
+                      setPrefs((p) => ({ ...p, today_at: before }));
+                      throw new Error(res.error);
+                    }
+                  });
+                }}
+                className="min-h-11 rounded-md border border-zinc-300 bg-white px-2 text-base dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
+              >
+                {TODAY_TIMES.map((t) => (
+                  <option key={t} value={t}>
+                    {formatTime(t, timeFormat)}
+                  </option>
+                ))}
+                <option value="">Never, only reminders I set</option>
+              </select>
+              <span className="w-full text-xs text-zinc-500">
+                Each one stays on your phone until it&rsquo;s done. Swipe one away early and it
+                comes back after you next use Mission.
+              </span>
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

@@ -48,29 +48,20 @@ STILL TODO: **skills tie-in** (Levels exist now — map an adventure's skill
 level to a level, tailor length); real group planning beyond invitations.
 Live weather: dropped per user (minor detail).
 
-## Levels (v1 DONE, migration 0099)
+## Levels (being redesigned)
 
-/levels: every tag is a skill. Each completion = 10 XP in the activity's tags;
-an adventure done = 50/100/200/400 XP (by skill level) in its type. Level L
-needs 50·L·(L−1) XP. All CALCULATED on read (`lib/domain/levels.ts`,
-`get_my_skill_totals`) — change the formula freely, nothing is stored. Misses
-never subtract. Tap a skill → what earned it + "Don't count this tag"
-(`tags.counts_as_skill`). STILL TODO: weight XP by effort / duration, merge
-related tags into one skill, guild tracks, show levels to friends, gate
-invitations / adventures by level.
-
-**Foundations** (migration 0104): five baseline skills everyone has (fitness with
-six parts, sleep, nutrition, mind, community; `lib/domain/skill-tree.ts`), each
-with a 0–99 consistency score = active weeks of the last 104. Tags feed them by
-name or by the owner's pick (`tags.skill_key`). Performance levels, XP's future
-and third-party links: see docs/LEVELS.md (waiting on the user's decisions).
+One kind of level only: objective, same for everyone, self-reported, each tied to a
+real activity or adventure. XP, the consistency "+" score and tag skills were
+REMOVED from the app (their DB columns/functions from 0099 + 0104 remain, unused).
+/levels lists the areas and says there is nothing to earn yet. Areas, the draft
+hiking ladder and open decisions: docs/LEVELS.md.
 
 ## Reviews (v1 DONE, migration 0103)
 
 /reviews: weekly (Mon–Sun) / monthly / quarterly / half-year / yearly, picked in
 Settings → Reviews (`profiles.review_cadences`, default weekly + monthly). Each
 is a set of tap-through slides (overall vs last period, trend, weekdays, most
-consistent, needs attention, goals, logged results, tags, levels + adventures);
+consistent, needs attention, goals, logged results, tags, adventures);
 slides with no data are skipped. Nothing is stored: `get_review_data` returns raw
 rows for the period + the one before, `lib/domain/reviews.ts` (pure, tested) does
 the math. A finished one shows on /notifications + badge until opened
@@ -92,8 +83,17 @@ and re-added.
 - Keys + secret + site URL live only in `push_private.config` (no API role can
   read it; NOT in this PUBLIC repo). If the site URL changes, run
   `node scripts/setup-push.mjs https://new-site` (keeps the keys).
+- **Today's activities as notices** (migration 0105): at `push_prefs.today_at`
+  (default 08:00 local; NULL = only set reminders) every activity on for today
+  arrives as its own notice (max 20, then "+N more"; only the first makes a
+  sound). `push_private.today_items` is the one definition of "on for today".
+  Android / desktop: pinned, with a Complete button (`sw.js` → POST /api/today,
+  same path as the app). **iPhone: WebKit supports neither buttons nor pinning**,
+  so a tap opens /today (one tap to complete). `TodayNotices` clears finished ones
+  when the app opens and puts back unfinished ones when you leave it. True
+  hold-to-complete on iPhone needs a native app.
 - STILL TODO: community chat pushes, watched-friend activity pushes, quiet
-  hours, snooze / Complete buttons on the notice (Android only).
+  hours, snooze.
 
 ## Invitations — follow-ups (v1 DONE, migration 0084)
 

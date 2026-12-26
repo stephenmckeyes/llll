@@ -1,101 +1,48 @@
-# Levels: proposal
+# Levels: plan
 
-Status: the baseline tree and the consistency score are built (migration 0104).
-Performance levels are a proposal. Nothing below "To decide" is built.
+## Decided (Dec 25, 2026)
 
-## The idea in one paragraph
+- **One kind of level**, objective and the same for everyone. No age grading.
+- **No XP, no consistency score, no personal (tag) skills** for now. Streaks cover
+  consistency. All three were built and then removed from the app; the columns
+  `tags.counts_as_skill` and `tags.skill_key` and their functions are still in
+  the database, unused.
+- Every level points to a **real activity or adventure you can complete**.
+- **Self-reported.** Mission isn't a large-scale competition.
 
-Every skill has **two numbers**. The **level** says what you can do, proven by a
-result. The **plus** says how reliably you show up. A 70-year-old can be Running
-55, Running+ 99. XP can't tell those two apart, so XP should not decide a level.
+## Proposed areas (not agreed yet)
 
-## 1. Baseline skills (built)
+Test for including something: *could someone watching say whether you did it?*
 
-Everyone has these five, always shown, even at 0:
+| Area | Parts | What proves a level |
+|---|---|---|
+| Fitness | Endurance, strength, speed and power, mobility and balance | Distances, times, lifts, holds |
+| Outdoors | Hiking, navigation, camping, climbing, water, snow | Adventures; climbing and whitewater already have grades |
+| Practical | Cooking, first aid, repair, money | Things made, fixed or certified |
+| Mind | Learning, languages, creating, focus | Works finished, exams, retreats |
+| Community | Hosting, volunteering, leading, teaching | Events run, hours given |
 
-| Area | Parts |
+- **Sleep and nutrition leave Levels.** They are daily habits with nothing to
+  finish; streaks and goals suit them. Cooking takes nutrition's place.
+- **Muscle building** folds into strength: size can't be shown by completing something.
+- **Anaerobic endurance** folds into speed and power.
+
+## Hiking ladder, draft (numbers are starting points, not researched standards)
+
+| Level | You have |
 |---|---|
-| Physical fitness | Aerobic endurance, anaerobic endurance, speed and power (ATP-CP), strength, muscle building, mobility and balance |
-| Sleep and recovery | |
-| Nutrition | |
-| Mind and spirit | |
-| Community and contribution | |
+| 1 | Walked 20 minutes |
+| 10 | Hiked 5 km with 100 m of climbing |
+| 20 | Hiked 10 km with 300 m |
+| 30 | Hiked 15 km with 600 m |
+| 40 | Hiked 20 km with 1,000 m |
+| 50 | Hiked 25 km with 1,500 m in a day |
+| 60 | Done that two days running with a pack |
+| 70+ | Multi-day, high altitude or technical ground |
 
-Changes from the original list: ATP-CP and power are merged (both are efforts of
-about 10 seconds or less, and one test covers both), and mobility and balance is
-added because it matters more with age.
+An adventure with a distance and climb can be placed on this ladder automatically.
 
-Running, rowing, skiing and so on are **disciplines** under a part. Today they are
-simply tags: a tag feeds the part its name fits, and the owner can change that.
-
-## 2. The plus: consistency (built)
-
-Share of the last 104 weeks with at least one completion, scaled to 0–99.
-99 takes two years without an empty week. One bad week costs about a point, so a
-long record isn't wiped out the way a streak is. It ignores age and ability.
-
-Later: count a week only if it met the activity's goal, so one token walk
-doesn't equal three runs.
-
-## 3. The level: what you can do (proposal)
-
-Levels run 1–99 on **absolute** standards, the same for everyone. That keeps a
-level meaningful for adventures: a mountain doesn't adjust for age. An age-graded
-percentage can sit beside it as extra information.
-
-Each ten levels is a tier with a plain sentence. Draft for hiking (numbers are
-starting points to argue about, not researched standards):
-
-| Level | You can |
-|---|---|
-| 1 | Walk 20 minutes on flat ground |
-| 10 | Hike 5 km with 100 m of climbing |
-| 20 | Hike 10 km with 300 m |
-| 30 | Hike 15 km with 600 m |
-| 40 | Hike 20 km with 1,000 m |
-| 50 | Hike 25 km with 1,500 m in a day |
-| 60 | Do that two days running with a pack |
-| 70+ | Multi-day, high altitude, or technical ground |
-
-For running, tiers can be 5K / 10K / half / marathon times. For strength, lifts as
-a multiple of body weight. Sleep, nutrition, mind and community have **no honest
-performance test**, so they would show only the plus.
-
-### What proves a level
-
-1. **A logged result**: a workout or form entry that meets the standard.
-2. **An adventure done**: each adventure carries a minimum level; finishing it
-   proves that level.
-3. **A linked device** (later).
-
-Integrity: show how each level was proven (self-reported, adventure, device).
-A level needs a result from the last 12 months; after that it is marked "last
-proven Mar 2026" instead of dropping.
-
-### How parts feed the whole
-
-- A part's level = your **best** discipline in it. A strong rower has strong
-  aerobic endurance without also running.
-- An area's level = the **average** of its parts, so it rewards being rounded.
-  Untested parts are left out and shown as "3 of 6 tested".
-- The plus counts a week once, however many parts were active (built this way).
-
-## 4. XP
-
-Recommendation: drop XP from baseline skills. Keep it only for personal skills
-with no standard (knitting, charisma) until the owner writes their own tiers.
-Today XP still drives the tag and adventure levels further down /levels.
-
-## 5. Making it engaging without cheapening it
-
-- **Next unlock**: "2 levels until Flattop Mountain." The adventure is the reward.
-- **Skill checks**: a planned test day every 6–8 weeks, as a real activity.
-- **Personal bests** in the reviews.
-- **Adventure gear-up**: pick a target adventure, see which parts are short.
-- Avoid daily-login rewards, random loot, and leaderboards across strangers:
-  they reward opening the app or lying, not getting better.
-
-## 6. Linking other apps (checked Dec 2026; re-check before building)
+## Linking other apps (checked Dec 2026; re-check before building)
 
 | Source | Possible? | Catch |
 |---|---|---|
@@ -116,9 +63,6 @@ Sources: [Strava API agreement](https://www.strava.com/legal/api),
 
 ## To decide
 
-1. Are these the right five areas and six fitness parts?
-2. Absolute levels with age-graded as a side note, or age-graded levels?
-3. Is self-reported proof enough if it is labelled, or must some tiers need more?
-4. Drop XP from baseline skills?
-5. Which discipline gets standards first? Recommendation: hiking, since it links
-   straight to adventures.
+1. The areas above: right five?
+2. Which ladder first? Recommendation: hiking.
+3. Does an area show its best part, or an average of its parts?

@@ -11,6 +11,8 @@ export function SignOutButton() {
       action={async () => {
         try {
           const reg = await navigator.serviceWorker?.getRegistration("/");
+          // Activity names shouldn't stay on the lock screen either.
+          for (const n of (await reg?.getNotifications()) ?? []) n.close();
           const sub = await reg?.pushManager?.getSubscription();
           if (sub) {
             await removePushSubscription(sub.endpoint);

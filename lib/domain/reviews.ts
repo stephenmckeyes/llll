@@ -21,7 +21,6 @@ import {
 
 import { asCompletionEntry, metricValue, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
 import { isPastDuePending } from "@/lib/domain/frequency-period";
-import { XP_PER_COMPLETION, levelFromXp } from "@/lib/domain/levels";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const CADENCES = ["week", "month", "quarter", "half", "year"] as const;
@@ -100,7 +99,6 @@ export type ReviewData = {
   /** [activityId, date, status, tags] */
   rows: Array<[string, string, string, string[] | null]>;
   entries: Array<{ activityId: string; date: string; entry: unknown }>;
-  skills: Array<{ tag: string; before: number; after: number }>;
   adventures: Array<{ name: string; date: string }>;
 };
 
@@ -141,7 +139,6 @@ export type Review = {
   tags: Array<{ name: string; done: number; prev: number }>;
   numbers: NumberLine[];
   goals: Array<{ id: string; name: string; hit: number; of: number; per: "week" | "month" }>;
-  levels: Array<{ tag: string; from: number; to: number }>;
   adventures: Array<{ name: string; date: string }>;
 };
 
@@ -260,15 +257,6 @@ export function buildReview(data: ReviewData, period: Period, today: string): Re
     tags,
     numbers: buildNumbers(data, acts, inPeriod),
     goals: buildGoals(data, period, today),
-    levels: data.skills
-      .map((s) => ({
-        tag: s.tag,
-        from: levelFromXp(s.before * XP_PER_COMPLETION).level,
-        to: levelFromXp(s.after * XP_PER_COMPLETION).level,
-      }))
-      .filter((l) => l.to > l.from)
-      .sort((a, b) => b.to - b.from - (a.to - a.from) || b.to - a.to || a.tag.localeCompare(b.tag))
-      .slice(0, 6),
     adventures: data.adventures.slice(0, 8),
   };
 }

@@ -10,16 +10,22 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 
-export type PushPrefs = {
-  reminders: boolean;
-  messages: boolean;
-  social: boolean;
-  reviews: boolean;
+export type PushKind = "reminders" | "messages" | "social" | "reviews";
+export type PushPrefs = Record<PushKind, boolean> & {
+  /** When the day's activities arrive ("08:00"); null = set reminders only. */
+  today_at: string | null;
 };
 
 type Result = { ok: true } | { error: string };
 
-const DEFAULTS: PushPrefs = { reminders: true, messages: true, social: true, reviews: true };
+const DEFAULTS: PushPrefs = {
+  reminders: true,
+  messages: true,
+  social: true,
+  reviews: true,
+  today_at: "08:00",
+};
+const KINDS: PushKind[] = ["reminders", "messages", "social", "reviews"];
 
 async function requireUser() {
   const supabase = await createClient();
@@ -36,7 +42,7 @@ export async function getPushSettings(): Promise<{ publicKey: string | null; pre
     supabase.rpc("get_push_public_key"),
     supabase
       .from("push_prefs")
-      .select("reminders, messages, social, reviews")
+      .select("reminders, messages, social, reviews, today_at")
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
@@ -69,12 +75,22 @@ export async function removePushSubscription(endpoint: string): Promise<Result> 
   return error ? { error: "Couldn't turn notifications off. Try again." } : { ok: true };
 }
 
-export async function setPushPref(kind: keyof PushPrefs, on: boolean): Promise<Result> {
-  if (!(kind in DEFAULTS)) return { error: "Unknown setting." };
+export async function setPushPref(kind: PushKind, on: boolean): Promise<Result> {
+  if (!KINDS.includes(kind)) return { error: "Unknown setting." };
   const { supabase, user } = await requireUser();
   const { error } = await supabase
     .from("push_prefs")
     .upsert({ user_id: user.id, [kind]: on === true }, { onConflict: "user_id" });
+  return error ? { error: "Couldn't save that. Try again." } : { ok: true };
+}
+
+/** When the day's activities arrive, or null for only the reminders you set. */
+export async function setTodayAt(at: string | null): Promise<Result> {
+  if (at !== null && !/^([01]\d|2[0-3]):(00|30)$/.test(String(at))) return { error: "Unknown time." };
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("push_prefs")
+    .upsert({ user_id: user.id, today_at: at }, { onConflict: "user_id" });
   return error ? { error: "Couldn't save that. Try again." } : { ok: true };
 }
 
