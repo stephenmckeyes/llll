@@ -31,19 +31,22 @@ Nothing here is built. /levels only lists areas (an older list than this one).
   defined by a result, so the next level is always a concrete target.
 - Name the second half **Experience**: for running it is mostly legs used to the
   miles, for skiing mostly technique. Fade speed is set per sport.
-- **Running has four parts, each with its own level, and no overall level**: Sprint
-  (to 200 m, power), Speed endurance (400–800 m, anaerobic), Distance (mile to
-  marathon, aerobic), Ultra (beyond). Favoriting a part is how you pick a target, so
-  nothing is recalculated per goal.
-- **Hiking & backpacking is one skill** with a pack weight field (blank = 0). Running
-  is separate; they share the engine.
-- Only these two skills at first. A skill is split only when its parts need
+- **Running is four separate skills, with no overall running level**: Sprint (to
+  200 m), Middle distance (400 m to a mile), Distance (5K to marathon), Ultra
+  (beyond). A 50 in one is not a 50 in another; they help each other only through the
+  shared abilities. Favoriting one is how you pick a target.
+- **Hiking** is one skill with a pack weight box (blank = 0). Running is separate; they
+  share the engine.
+- Only running and hiking at first. A skill is split only when its parts need
   different training.
 
 ## What the scale means
 
 - **99 is near-impossible but reached by real people**: about the US Olympic Trials
   standard (marathon 2:16), not the world record. Results beyond it still show 99.
+- **A level is a promise to a partner**: "I can take you on this and you won't be dead
+  weight." So the level other people see is the current one, from recent results; an
+  old best is shown separately with its date.
 - **The training partner test** (user's rule): two people at the same level can do
   the same workout, both finish it properly and both benefit, even if one is clearly
   better. In running, about 3 levels apart should still work. It needs similar
@@ -86,29 +89,32 @@ Records: [Track & Field News](https://trackandfieldnews.com/records/mens-world-r
 [half marathon](https://marathonhandbook.com/kejelcha-half-marathon-world-record-ratified/),
 [mile](https://therunningchannel.com/running-records-2026/).
 
-## Hiking & backpacking table (draft 2)
+## Hiking table (draft 3)
 
-Effort km = `(km + climb in m ÷ 100) × (1 + pack ÷ body weight)`. The first half is the
-[ITRA rule](https://itra.run/About/DiscoverTrailRunning); the pack half is a rough
-approximation and probably too kind to very heavy packs. One day out scores twice:
+Your biggest single day (within 24 hours), in effort km:
+`(km + climb in m ÷ 100) × (1 + 0.005 × pack lb, counting at most 60 lb)`
+The first half is the [ITRA rule](https://itra.run/About/DiscoverTrailRunning); the pack
+half is a rough approximation that needs no body weight.
 
-| Level | How far (effort km) | How fast (effort km per hour) |
+| Level | Effort km | For example, no pack |
 |---|---|---|
-| 1 | 2 | 2.5 |
-| 10 | 6 | |
-| 25 | 13 | 5 |
-| 50 | 34 | 7.6 |
-| 75 | 65 | 10 |
-| 99 | 120 | 12.5 |
+| 1 | 2 | 1.2 mi flat |
+| 10 | 6 | 3 mi, 400 ft up |
+| 25 | 13 | 6 mi, 1,000 ft up |
+| 50 | 34 | 15 mi, 3,300 ft up |
+| 75 | 65 | 28 mi, 6,600 ft up |
+| 99 | 120 | 50 mi, 13,000 ft up |
 
-**The level is the lower of the two**, and the page says which one is holding it back.
-Between rows, interpolate on the log. Level 50 is set by the
-[Norwegian foot march](https://www.norway.no/contentassets/97a0b1fe76d244ffa647955676546d3f/nfm-guidelines-2025-v1.7.pdf):
-30 km with 11 kg in 4:30. Check: the [Army 12-mile march](https://www.army.mil/article-amp/54015)
-(35 lb, 3 hours) comes out at the same speed level, 51, and far level 40.
+Between rows, interpolate on the log. The
+[Norwegian foot march](https://www.norway.no/contentassets/97a0b1fe76d244ffa647955676546d3f/nfm-guidelines-2025-v1.7.pdf)
+(30 km, 11 kg) is level 50 and the [Army 12-mile march](https://www.army.mil/article-amp/54015)
+(35 lb) is about 40.
 
-Rules: never suggest running with a pack, and never suggest more weight as the way
-to level up; suggest distance or climb. Does not cover technical ground, altitude or cold.
+- **Speed is never scored**, so nothing rewards running under a load. Usual pace is
+  still shown and used for "about 5 hours for you" on an adventure.
+- **Nothing over 60 lb counts.** Beside the box: "Keep it under 40% of your body weight."
+- Next-level advice is always more distance or climb, never more weight.
+- Does not cover technical ground, altitude or cold.
 
 ## Evidence used
 
