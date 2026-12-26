@@ -40,23 +40,31 @@ Nothing here is built. /levels only lists areas (an older list than this one).
 - Only these two skills at first. A skill is split only when its parts need
   different training.
 
-## Shared anchors (draft; set before any ladder)
+## What the scale means
 
-| Level | Meaning in any skill or ability |
-|---|---|
-| 1 | First time |
-| 25 | Comfortable beginner |
-| 50 | Well-trained amateur |
-| 75 | Among the best locally |
-| 99 | World class |
+- **99 is near-impossible but reached by real people**: about the US Olympic Trials
+  standard (marathon 2:16), not the world record. Results beyond it still show 99.
+- **The training partner test** (user's rule): two people at the same level can do
+  the same workout, both finish it properly and both benefit, even if one is clearly
+  better. In running, about 3 levels apart should still work. It needs similar
+  Experience too: level says how fast, experience says how far.
+- 1 first time, 25 comfortable beginner, 50 well-trained amateur, 75 among the best
+  locally, 99 Olympic Trials.
+- One scale for everyone. The app says nothing about differences between groups.
 
-## Running tables (draft)
+## Running tables (draft 2)
 
-One rule makes every table: level 99 is the men's world record as of Dec 2026
-(frozen, so a new record never lowers anyone), level 1 is a floor speed, and levels
-in between are even steps of **speed**. Floor as a share of record speed: 200 m 44%,
-400 m 36%, 800 m 28%, mile and up 20%. The floors are judgement calls.
-`level = 1 + 98 × (speed ÷ record speed − floor) ÷ (1 − floor)`
+Even steps of **speed** between three fixed points, each a share of the world record
+speed as of Dec 2026 (frozen, so levels never move):
+
+| Distance | Level 1 | Level 50 | Level 99 |
+|---|---|---|---|
+| 200 m | 44% | 72% | 93% |
+| 400 m | 36% | 68% | 93% |
+| 800 m | 28% | 64% | 93% |
+| Mile | 20% | 60% | 90% |
+| 5K and up | 20% | 60% | 88% |
+
 For odd distances, interpolate record speed between the listed ones (log distance).
 
 | Level | 200 m | 400 m | 800 m | Mile | 5K | 10K | Half | Marathon | 50K | 100K |
@@ -64,34 +72,43 @@ For odd distances, interpolate record speed between the listed ones (log distanc
 | 1 | 0:44 | 2:00 | 6:00 | 18:33 | 1:03 | 2:11 | 4:44 | 9:58 | 13:14 | 30:28 |
 | 25 | 0:33 | 1:23 | 3:41 | 9:22 | 31:48 | 1:06 | 2:24 | 5:02 | 6:41 | 15:23 |
 | 50 | 0:27 | 1:03 | 2:38 | 6:11 | 20:59 | 43:38 | 1:35 | 3:19 | 4:25 | 10:09 |
-| 75 | 0:22 | 0:51 | 2:03 | 4:37 | 15:39 | 32:34 | 1:11 | 2:29 | 3:17 | 7:35 |
-| 99 | 0:19 | 0:43 | 1:41 | 3:43 | 12:35 | 26:11 | 56:51 | 1:59:30 | 2:38:43 | 6:05:35 |
+| 75 | 0:23 | 0:53 | 2:08 | 4:56 | 16:57 | 35:15 | 1:17 | 2:41 | 3:34 | 8:12 |
+| 99 | 0:21 | 0:46 | 1:49 | 4:07 | 14:18 | 29:45 | 1:05 | 2:16 | 3:00 | 6:55 |
 
 A part's level is the best proven result in it. Easy runs therefore never lower it.
 
-Check: the median race finishers in [35 million results](https://runrepeat.com/how-do-you-masure-up-the-runners-percentile-calculator)
-land at 25 (5K 31:28), 32 (10K 57:15) and 25 (half 2:24:03). 50 and 75 are unchecked.
-Known issue: the women's one-hour record is about level 85 on this scale.
+Checks: the median finishers in [35 million results](https://runrepeat.com/how-do-you-masure-up-the-runners-percentile-calculator)
+land at 25 (5K 31:28), 32 (10K 57:15) and 25 (half 2:24:03). Level 99 matches the
+[2028 Trials marathon standard](https://usatf.org/news/2025/usa-track-field-announces-standards-for-2028-u-s-o)
+and is close to reported [2024 Trials minimums](https://www.sportskeeda.com/us/olympics/news-us-olympic-trials-2024-track-field-men-s-women-s-qualifying-standards)
+(200 m 20.60, 400 m 46.00, 800 m 1:47.50). The middle is unchecked.
 Records: [Track & Field News](https://trackandfieldnews.com/records/mens-world-records/),
 [half marathon](https://marathonhandbook.com/kejelcha-half-marathon-world-record-ratified/),
 [mile](https://therunningchannel.com/running-records-2026/).
 
-## Hiking & backpacking table (draft, not checked against anyone)
+## Hiking & backpacking table (draft 2)
 
-Size of the biggest single day, in effort km: `(km + climb in m ÷ 100) × (1 + pack ÷ body weight)`.
-The first half is the [ITRA rule](https://itra.run/About/DiscoverTrailRunning); the pack
-half is our rough approximation. Between rows, interpolate on log effort.
+Effort km = `(km + climb in m ÷ 100) × (1 + pack ÷ body weight)`. The first half is the
+[ITRA rule](https://itra.run/About/DiscoverTrailRunning); the pack half is a rough
+approximation and probably too kind to very heavy packs. One day out scores twice:
 
-| Level | Effort km | For example, no pack |
+| Level | How far (effort km) | How fast (effort km per hour) |
 |---|---|---|
-| 1 | 2 | 2 km flat |
-| 10 | 6 | 5 km, 100 m up |
-| 25 | 13 | 10 km, 300 m up |
-| 50 | 40 | 25 km, 1,500 m up |
-| 75 | 85 | 50 km, 3,500 m up |
-| 99 | 200 | 130 km, 7,000 m up in a day |
+| 1 | 2 | 2.5 |
+| 10 | 6 | |
+| 25 | 13 | 5 |
+| 50 | 34 | 7.6 |
+| 75 | 65 | 10 |
+| 99 | 120 | 12.5 |
 
-Replaces the first hiking ladder. Does not cover technical ground, altitude or cold.
+**The level is the lower of the two**, and the page says which one is holding it back.
+Between rows, interpolate on the log. Level 50 is set by the
+[Norwegian foot march](https://www.norway.no/contentassets/97a0b1fe76d244ffa647955676546d3f/nfm-guidelines-2025-v1.7.pdf):
+30 km with 11 kg in 4:30. Check: the [Army 12-mile march](https://www.army.mil/article-amp/54015)
+(35 lb, 3 hours) comes out at the same speed level, 51, and far level 40.
+
+Rules: never suggest running with a pack, and never suggest more weight as the way
+to level up; suggest distance or climb. Does not cover technical ground, altitude or cold.
 
 ## Evidence used
 
