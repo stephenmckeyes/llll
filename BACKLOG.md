@@ -44,17 +44,27 @@ get "Suggest an edit" (the normal form; only changed fields are stored, merged
 over the CURRENT entry on Apply) and "Report a problem"; admins see both in a
 queue on the tab + /notifications + badge, senders see the outcome. "People
 going" lists upcoming invitations to that adventure with joined / needed.
-STILL TODO: **skills tie-in** (Levels exist now — map an adventure's skill
-level to a level, tailor length); real group planning beyond invitations.
+STILL TODO: real group planning beyond invitations.
 Live weather: dropped per user (minor detail).
 
-## Levels (being redesigned)
+## Levels (running + hiking DONE, migration 0106)
 
-One kind of level only: objective, same for everyone, self-reported, each tied to a
-real activity or adventure. XP, the consistency "+" score and tag skills were
-REMOVED from the app (their DB columns/functions from 0099 + 0104 remain, unused).
-/levels lists the areas and says there is nothing to earn yet. The agreed design
-(abilities + skills, engine + experience) and open points: docs/LEVELS.md.
+One kind of level only: 1–99, objective, same for everyone, self-reported. Rules,
+tables and sources: docs/LEVELS.md; code: `lib/domain/levels.ts` (pure, tested).
+Hiking, Sprint, Middle distance, Distance, Ultra. Levels are computed from results on
+read (`get_my_level_results`): runs / hikes logged in a workout, hike / run adventures
+marked done (optional time), and ones entered on /levels (`level_results`).
+- **Workout exercises have a type** (Sets / Run / Hike / walk): `exercise.type` in
+  entries.ts, boxes in `cardio-fields.tsx`. Stored in metric; shown in the plan's unit.
+- **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to
+  the calendar prefills a workout with its distance and climb.
+- Levels are private for now, so there is nothing to mirror in the friend views.
+- STILL TODO, in order: (1) challenges (scrambling, rivers, exposure, snow, altitude) +
+  "Road to ___" paths, design in docs/LEVELS.md; (2) 30–40 Anchorage trails from USGS
+  data as drafts for approval; (3) people curating adventures with a storyline and
+  requirements; then abilities, Experience, "how hard did it feel", showing a level to
+  friends.
+- Unused leftovers in the database from 0099 + 0104 (XP, tag skills).
 
 ## Reviews (v1 DONE, migration 0103)
 

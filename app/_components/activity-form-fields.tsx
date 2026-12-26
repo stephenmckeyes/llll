@@ -43,7 +43,7 @@ import {
   type Rhythm,
 } from "@/lib/validators/rhythm";
 
-import { type EntryKind } from "@/lib/domain/entries";
+import type { EntryKind, WorkoutPlan } from "@/lib/domain/entries";
 import { GoalField } from "./goal-field";
 
 import { EntryBuilder } from "./entry-builder";
@@ -128,6 +128,8 @@ export type ActivityFormInitial = {
   /** Migration 0092 — 'form' | 'workout' | null. The schema is loaded on
    *  demand by the EntryBuilder (needs the activity id). */
   entry_kind?: "form" | "workout" | null;
+  /** New activities only: start on this workout (e.g. an adventure's hike). */
+  entry_workout?: WorkoutPlan;
 };
 
 export function ActivityFormFields({
@@ -1197,6 +1199,7 @@ export function ActivityFormFields({
       {showEntry && (
         <EntryBuilder
           activityId={activityId}
+          initialWorkout={initialValues.entry_workout}
           onSchemaChange={(kind, schema) => setEntryState({ kind, schema })}
         />
       )}

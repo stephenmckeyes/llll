@@ -14,6 +14,14 @@
 
 import { z } from "zod";
 
+import {
+  CARDIO_LIMITS,
+  formatCardio,
+  toDist,
+  type Cardio,
+  type DistUnit,
+} from "./cardio";
+
 export type EntryKind = "form" | "workout";
 
 export function isEntryKind(v: unknown): v is EntryKind {
@@ -113,6 +121,13 @@ const exerciseSchema = z.object({
   /** null = bodyweight / not tracked. */
   weight: z.number().min(0).max(2000).nullable(),
   restSec: z.number().int().min(0).max(900),
+  /** What it is: absent = sets of reps / seconds. A run or hike logs distance,
+   *  time, climb and pack instead, and counts toward levels. */
+  type: z.enum(["run", "hike"]).optional(),
+  /** Planned distance / climb / pack of a run or hike (metric). */
+  distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM).nullable().optional(),
+  climbM: z.number().min(0).max(CARDIO_LIMITS.climbM).nullable().optional(),
+  packKg: z.number().min(0).max(CARDIO_LIMITS.packKg).nullable().optional(),
 });
 export type WorkoutExercise = z.infer<typeof exerciseSchema>;
 
@@ -122,6 +137,8 @@ export const workoutPlanSchema = z.object({
     .min(1, "Add at least one exercise.")
     .max(LIMITS.exercises),
   unit: z.enum(["kg", "lb"]),
+  /** How run / hike distances are shown (stored in metres). */
+  distUnit: z.enum(["km", "mi"]).optional(),
 });
 export type WorkoutPlan = z.infer<typeof workoutPlanSchema>;
 
@@ -132,8 +149,24 @@ const setLogSchema = z.object({
   weight: z.number().min(0).max(2000).nullable(),
   done: z.boolean(),
   at: z.string().max(40).optional(),
+  // Runs and hikes only.
+  distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM).nullable().optional(),
+  timeSec: z.number().int().positive().max(CARDIO_LIMITS.timeSec).nullable().optional(),
+  climbM: z.number().min(0).max(CARDIO_LIMITS.climbM).nullable().optional(),
+  packKg: z.number().min(0).max(CARDIO_LIMITS.packKg).nullable().optional(),
 });
 export type WorkoutSetLog = z.infer<typeof setLogSchema>;
+
+export const planDistUnit = (p: Pick<WorkoutPlan, "distUnit">): DistUnit => p.distUnit ?? "km";
+
+export const cardioOf = (
+  s: Partial<Cardio>
+): Cardio => ({
+  distanceM: s.distanceM ?? null,
+  timeSec: s.timeSec ?? null,
+  climbM: s.climbM ?? null,
+  packKg: s.packKg ?? null,
+});
 
 // ---- What a completion stores ------------------------------------------------
 
@@ -325,7 +358,15 @@ export function formatMinutes(total: number): string {
   return h === 0 ? `${r}m` : r === 0 ? `${h}h` : `${h}h ${String(r).padStart(2, "0")}m`;
 }
 
-export function formatTarget(e: WorkoutExercise, unit: WeightUnit): string {
+export function formatTarget(
+  e: WorkoutExercise,
+  unit: WeightUnit,
+  distUnit: DistUnit = "km"
+): string {
+  if (e.type) {
+    const each = formatCardio(cardioOf(e), distUnit, unit);
+    return e.sets > 1 ? `${e.sets}${each ? ` × ${each}` : "×"}` : each;
+  }
   const each =
     e.target === null ? "" : e.measure === "seconds" ? ` × ${e.target}s` : ` × ${e.target}`;
   const w = e.weight !== null && e.weight > 0 ? ` @ ${trimNum(e.weight)} ${unit}` : "";
@@ -336,6 +377,8 @@ export function trimNum(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 /** Per-exercise summary of a logged session: sets done, best weight,
  *  volume (Σ reps × weight for rep-based sets). */
 export function summarizeWorkout(entry: WorkoutEntry): Array<{
@@ -344,20 +387,24 @@ export function summarizeWorkout(entry: WorkoutEntry): Array<{
   topWeight: number | null;
   volume: number;
   totalValue: number;
+  /** Total distance of a run / hike, in the plan's unit (null otherwise). */
+  distance: number | null;
 }> {
   return entry.plan.exercises.map((exercise) => {
     const done = entry.sets.filter((s) => s.exerciseId === exercise.id && s.done);
     let top: number | null = null;
     let volume = 0;
     let totalValue = 0;
+    let meters = 0;
     for (const s of done) {
       if (s.weight !== null && (top === null || s.weight > top)) top = s.weight;
       if (s.value !== null) totalValue += s.value;
+      if (exercise.type) meters += s.distanceM ?? 0;
       if (exercise.measure === "reps" && s.value !== null && s.weight !== null) {
         volume += s.value * s.weight;
       }
     }
-    return { exercise, setsDone: done.length, topWeight: top, volume, totalValue };
+    return { exercise, setsDone: done.length, topWeight: top, volume, totalValue, distance: meters > 0 ? round2(toDist(meters, planDistUnit(entry.plan))) : null };
   });
 }
 
@@ -426,14 +473,19 @@ export function entryMetrics(kind: EntryKind | null, schema: unknown): EntryMetr
     return p.data.exercises.map((e) => ({
       key: `x:${e.id}`,
       label: e.name || "Exercise",
-      unit: e.measure === "seconds" ? "s" : "reps",
+      unit: e.type ? planDistUnit(p.data) : e.measure === "seconds" ? "s" : "reps",
     }));
   }
   return [];
 }
 
-/** The amount one logged entry contributes to a metric (null = none). */
-export function metricValue(entry: CompletionEntry, key: string): number | null {
+/** The amount one logged entry contributes to a metric (null = none). A run or
+ *  hike adds its distance, in `distUnit` (default: the unit it was logged in). */
+export function metricValue(
+  entry: CompletionEntry,
+  key: string,
+  distUnit?: string
+): number | null {
   const id = key.slice(2);
   if (key.startsWith("f:") && entry.kind === "form") {
     const v = entry.answers[id];
@@ -442,6 +494,13 @@ export function metricValue(entry: CompletionEntry, key: string): number | null 
   if (key.startsWith("x:") && entry.kind === "workout") {
     let sum = 0;
     let any = false;
+    if (entry.plan.exercises.find((e) => e.id === id)?.type) {
+      const meters = entry.sets
+        .filter((s) => s.exerciseId === id && s.done)
+        .reduce((n, s) => n + (s.distanceM ?? 0), 0);
+      const unit = distUnit === "km" || distUnit === "mi" ? distUnit : planDistUnit(entry.plan);
+      return meters > 0 ? toDist(meters, unit) : null;
+    }
     for (const s of entry.sets) {
       if (s.exerciseId === id && s.done && s.value !== null) {
         sum += s.value;

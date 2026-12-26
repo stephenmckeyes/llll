@@ -26,9 +26,11 @@ import {
 } from "@/app/actions/entries";
 import {
   LIMITS,
+  cardioOf,
   formatAnswer,
   formatTarget,
   newEntryId,
+  planDistUnit,
   scaleBounds,
   summarizeWorkout,
   trimNum,
@@ -42,7 +44,18 @@ import {
   type WorkoutPlan,
   type WorkoutSetLog,
 } from "@/lib/domain/entries";
+import {
+  BLANK_CARDIO,
+  cardioToDraft,
+  draftTime,
+  draftToCardio,
+  formatCardio,
+  type CardioDraft,
+  type CardioType,
+} from "@/lib/domain/cardio";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+
+import { CARDIO_NAME, CardioFields } from "./cardio-fields";
 
 type Result = { ok: true } | { error: string };
 
@@ -428,7 +441,14 @@ function FieldInput({
 
 // ---- Workout ---------------------------------------------------------------
 
-type SetDraft = { value: string; weight: string; done: boolean; at?: string };
+type SetDraft = {
+  value: string;
+  weight: string;
+  done: boolean;
+  at?: string;
+  /** Runs and hikes. */
+  cardio?: CardioDraft;
+};
 type Session = {
   startedAt: string;
   sets: Record<string, SetDraft[]>;
@@ -447,6 +467,7 @@ function freshSession(plan: WorkoutPlan): Session {
       value: e.target === null ? "" : String(e.target),
       weight: e.weight === null ? "" : trimNum(e.weight),
       done: false,
+      ...(e.type ? { cardio: cardioToDraft(e, planDistUnit(plan), plan.unit) } : {}),
     }));
   }
   return { startedAt: new Date().toISOString(), sets, extras: [], restEndsAt: null, restTotal: 0 };
@@ -507,7 +528,7 @@ export function WorkoutSessionModal({
   const audioRef = useRef<AudioContext | null>(null);
   const [addingExercise, setAddingExercise] = useState(false);
   const [extraName, setExtraName] = useState("");
-  const [extraMeasure, setExtraMeasure] = useState<"reps" | "seconds">("reps");
+  const [extraMeasure, setExtraMeasure] = useState<"reps" | "seconds" | CardioType>("reps");
 
   // Restore saved progress after mount (localStorage is client-only).
   useEffect(() => {
@@ -633,19 +654,41 @@ export function WorkoutSessionModal({
       const last = list[list.length - 1];
       return {
         ...s,
-        sets: { ...s.sets, [exId]: [...list, { value: last?.value ?? "", weight: last?.weight ?? "", done: false }] },
+        sets: { ...s.sets, [exId]: [
+            ...list,
+            {
+              value: last?.value ?? "",
+              weight: last?.weight ?? "",
+              done: false,
+              ...(last?.cardio ? { cardio: { ...last.cardio, h: "", m: "", s: "" } } : {}),
+            },
+          ] },
       };
     });
   }
 
   function addExercise() {
-    const name = extraName.trim();
+    const cardio = extraMeasure === "run" || extraMeasure === "hike" ? extraMeasure : null;
+    const name = extraName.trim() || (cardio ? CARDIO_NAME[cardio] : "");
     if (!name) return;
     const id = newEntryId("x");
+    if (cardio) {
+      setSession((s) => ({
+        ...s,
+        extras: [
+          ...s.extras,
+          { id, name, sets: 1, target: null, measure: "reps", weight: null, restSec: 0, type: cardio },
+        ],
+        sets: { ...s.sets, [id]: [{ value: "", weight: "", done: false, cardio: BLANK_CARDIO }] },
+      }));
+      setExtraName("");
+      setAddingExercise(false);
+      return;
+    }
     const restSec = exercises[exercises.length - 1]?.restSec ?? 60;
     setSession((s) => ({
       ...s,
-      extras: [...s.extras, { id, name, sets: 3, target: null, measure: extraMeasure, weight: null, restSec }],
+      extras: [...s.extras, { id, name, sets: 3, target: null, measure: extraMeasure === "seconds" ? "seconds" : "reps", weight: null, restSec }],
       sets: { ...s.sets, [id]: Array.from({ length: 3 }, () => ({ value: "", weight: "", done: false })) },
     }));
     setExtraName("");
@@ -668,12 +711,36 @@ export function WorkoutSessionModal({
   }
 
   async function finish() {
-    if (doneCount === 0 && !window.confirm("No sets are checked off yet. Finish anyway?")) return;
+    if (doneCount === 0 && !window.confirm("Nothing is checked off yet. Finish anyway?")) return;
+    const noDistance = exercises.find(
+      (e) =>
+        e.type &&
+        (session.sets[e.id] ?? []).some(
+          (d) => d.done && draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit).distanceM === null
+        )
+    );
+    if (noDistance) {
+      setError(`Add a distance for ${noDistance.name}.`);
+      return;
+    }
     setError(null);
     setSaving(true);
     const sets: WorkoutSetLog[] = [];
     for (const e of exercises) {
       (session.sets[e.id] ?? []).forEach((d, i) => {
+        if (e.type) {
+          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit);
+          sets.push({
+            exerciseId: e.id,
+            set: i + 1,
+            value: null,
+            weight: null,
+            done: d.done && c.distanceM !== null,
+            ...(d.at ? { at: d.at } : {}),
+            ...c,
+          });
+          return;
+        }
         const value = d.value.trim() === "" ? null : Math.max(0, Math.round(Number(d.value)));
         const weight = d.weight.trim() === "" ? null : Math.max(0, Number(d.weight));
         sets.push({
@@ -717,7 +784,7 @@ export function WorkoutSessionModal({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-semibold">{title}</h2>
           <p className="text-xs tabular-nums text-zinc-500">
-            {mmss(elapsed)} · {doneCount}/{allSets.length} sets
+            {mmss(elapsed)} · {doneCount}/{allSets.length} {exercises.some((e) => e.type) ? "done" : "sets"}
           </p>
         </div>
         <button type="button" onClick={onClose} className="min-h-10 rounded-md px-3 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900" title="Your progress is kept until you finish">
@@ -743,10 +810,48 @@ export function WorkoutSessionModal({
                       Remove
                     </button>
                   ) : (
-                    <span className="shrink-0 text-xs text-zinc-500">{formatTarget(e, plan.unit)}</span>
+                    <span className="shrink-0 text-xs text-zinc-500">{formatTarget(e, plan.unit, planDistUnit(plan))}</span>
                   )}
                 </div>
-                {list.map((d, i) => (
+                {list.map((d, i) => e.type ? (
+                  <div
+                    key={i}
+                    className={`flex items-end gap-2 rounded-md border px-2 py-2 ${
+                      d.done
+                        ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
+                        : "border-zinc-200 dark:border-zinc-800"
+                    }`}
+                  >
+                    <CardioFields
+                      type={e.type}
+                      value={d.cardio ?? BLANK_CARDIO}
+                      distUnit={planDistUnit(plan)}
+                      weightUnit={plan.unit}
+                      onChange={(cardio) =>
+                        patchSet(e.id, i, {
+                          cardio,
+                          // Typing in a time means it's done; ✓ still undoes it.
+                          ...(!d.done && !draftTime(d.cardio ?? BLANK_CARDIO) && draftTime(cardio)
+                            ? { done: true, at: new Date().toISOString() }
+                            : {}),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleDone(e.id, i, e.restSec)}
+                      aria-pressed={d.done}
+                      aria-label={d.done ? `Undo ${e.name}` : `${e.name} done`}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-lg font-semibold transition-colors ${
+                        d.done
+                          ? "bg-emerald-600 text-white hover:bg-emerald-500"
+                          : "border border-zinc-300 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                      }`}
+                    >
+                      ✓
+                    </button>
+                  </div>
+                ) : (
                   <div
                     key={i}
                     className={`flex items-center gap-2 rounded-md border px-2 py-1.5 ${
@@ -789,9 +894,9 @@ export function WorkoutSessionModal({
                     </button>
                   </div>
                 ))}
-                {list.length < 40 && (
+                {list.length < 40 && e.type !== "hike" && (
                   <button type="button" onClick={() => addSet(e.id)} className="self-start rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">
-                    + Set
+                    {e.type ? "+ Repeat" : "+ Set"}
                   </button>
                 )}
               </section>
@@ -812,7 +917,7 @@ export function WorkoutSessionModal({
                 className={fieldInput}
               />
               <div className="flex gap-1.5">
-                {(["reps", "seconds"] as const).map((m) => (
+                {(["reps", "seconds", "run", "hike"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -824,7 +929,7 @@ export function WorkoutSessionModal({
                         : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
                     }`}
                   >
-                    {m === "reps" ? "Reps" : "Seconds"}
+                    {m === "reps" ? "Reps" : m === "seconds" ? "Seconds" : CARDIO_NAME[m]}
                   </button>
                 ))}
               </div>
@@ -832,7 +937,7 @@ export function WorkoutSessionModal({
                 <button type="button" onClick={() => setAddingExercise(false)} className={secondaryBtn}>
                   Cancel
                 </button>
-                <button type="button" onClick={addExercise} disabled={!extraName.trim()} className={`${primaryBtn} flex-1`}>
+                <button type="button" onClick={addExercise} disabled={!extraName.trim() && extraMeasure !== "run" && extraMeasure !== "hike"} className={`${primaryBtn} flex-1`}>
                   Add
                 </button>
               </div>
@@ -909,8 +1014,10 @@ export function EntryDetails({ logged }: { logged: LoggedEntry }) {
     );
   }
   const rows = summarizeWorkout(entry);
+  // A run or hike typed in afterwards has its own time; how long this screen
+  // was open would only confuse.
   const dur =
-    entry.startedAt && entry.finishedAt
+    entry.startedAt && entry.finishedAt && !entry.sets.some((s) => s.done && s.timeSec)
       ? (Date.parse(entry.finishedAt) - Date.parse(entry.startedAt)) / 1000
       : null;
   return (
@@ -924,7 +1031,11 @@ export function EntryDetails({ logged }: { logged: LoggedEntry }) {
             <span className="text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
               {setsDone === 0
                 ? "—"
-                : done
+                : exercise.type
+                  ? done
+                      .map((s) => formatCardio(cardioOf(s), planDistUnit(entry.plan), entry.plan.unit))
+                      .join(", ")
+                  : done
                     .map((s) =>
                       [
                         s.value !== null ? `${s.value}${exercise.measure === "seconds" ? "s" : ""}` : "",
@@ -1042,7 +1153,7 @@ function WorkoutEditModal({
   onClose: () => void;
   onSubmit: (sets: WorkoutSetLog[]) => Promise<Result>;
 }) {
-  type Row = { value: string; weight: string; done: boolean; at?: string };
+  type Row = SetDraft;
   const [rows, setRows] = useState<Record<string, Row[]>>(() => {
     const out: Record<string, Row[]> = {};
     for (const e of entry.plan.exercises) {
@@ -1054,6 +1165,7 @@ function WorkoutEditModal({
           weight: x.weight === null ? "" : trimNum(x.weight),
           done: x.done,
           ...(x.at ? { at: x.at } : {}),
+          ...(e.type ? { cardio: cardioToDraft(x, planDistUnit(entry.plan), entry.plan.unit) } : {}),
         }));
     }
     return out;
@@ -1070,6 +1182,19 @@ function WorkoutEditModal({
     const sets: WorkoutSetLog[] = [];
     for (const e of entry.plan.exercises) {
       (rows[e.id] ?? []).forEach((d, i) => {
+        if (e.type) {
+          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(entry.plan), entry.plan.unit);
+          sets.push({
+            exerciseId: e.id,
+            set: i + 1,
+            value: null,
+            weight: null,
+            done: d.done && c.distanceM !== null,
+            ...(d.at ? { at: d.at } : {}),
+            ...c,
+          });
+          return;
+        }
         const value = d.value.trim() === "" ? null : Math.max(0, Math.round(Number(d.value)));
         const weight = d.weight.trim() === "" ? null : Math.max(0, Number(d.weight));
         sets.push({
@@ -1121,7 +1246,16 @@ function WorkoutEditModal({
         {entry.plan.exercises.map((e) => (
           <section key={e.id} className="flex flex-col gap-1.5">
             <h3 className="font-semibold">{e.name}</h3>
-            {(rows[e.id] ?? []).map((d, i) => (
+            {(rows[e.id] ?? []).map((d, i) => e.type ? (
+              <CardioFields
+                key={i}
+                type={e.type}
+                value={d.cardio ?? BLANK_CARDIO}
+                distUnit={planDistUnit(entry.plan)}
+                weightUnit={entry.plan.unit}
+                onChange={(cardio) => patch(e.id, i, { cardio, done: true })}
+              />
+            ) : (
               <div key={i} className="flex items-center gap-2">
                 <span className="w-5 text-center text-xs text-zinc-500">{i + 1}</span>
                 <input
@@ -1157,7 +1291,7 @@ function WorkoutEditModal({
                 </button>
               </div>
             ))}
-            {(rows[e.id] ?? []).length < 40 && (
+            {(rows[e.id] ?? []).length < 40 && e.type !== "hike" && (
               <button
                 type="button"
                 onClick={() =>
@@ -1166,13 +1300,21 @@ function WorkoutEditModal({
                     const last = list[list.length - 1];
                     return {
                       ...r,
-                      [e.id]: [...list, { value: last?.value ?? "", weight: last?.weight ?? "", done: true }],
+                      [e.id]: [
+                        ...list,
+                        {
+                          value: last?.value ?? "",
+                          weight: last?.weight ?? "",
+                          done: true,
+                          ...(e.type ? { cardio: BLANK_CARDIO } : {}),
+                        },
+                      ],
                     };
                   })
                 }
                 className="self-start rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
               >
-                + Set
+                {e.type ? "+ Repeat" : "+ Set"}
               </button>
             )}
           </section>

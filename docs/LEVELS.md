@@ -1,6 +1,10 @@
 # Levels: plan
 
-Nothing here is built. /levels only lists areas (an older list than this one).
+**Built (migration 0106):** running and hiking levels, the starting question, run and
+hike logging, and Ready / Stretch / Not yet on adventures. Rules in
+`lib/domain/levels.ts` (tested); levels are worked out from results on read, never stored.
+**Not built:** abilities, Experience, favorites, other people seeing your level,
+challenges and "Road to" paths.
 
 ## Agreed with the user (Dec 25, 2026)
 
@@ -32,7 +36,7 @@ Nothing here is built. /levels only lists areas (an older list than this one).
 - Name the second half **Experience**: for running it is mostly legs used to the
   miles, for skiing mostly technique. Fade speed is set per sport.
 - **Running is four separate skills, with no overall running level**: Sprint (to
-  200 m), Middle distance (400 m to a mile), Distance (5K to marathon), Ultra
+  200 m), Middle distance (over 200 m to a mile), Distance (over a mile to marathon), Ultra
   (beyond). A 50 in one is not a 50 in another; they help each other only through the
   shared abilities. Favoriting one is how you pick a target.
 - **Hiking** is one skill with a pack weight box (blank = 0). Running is separate; they
@@ -68,7 +72,9 @@ speed as of Dec 2026 (frozen, so levels never move):
 | Mile | 20% | 60% | 90% |
 | 5K and up | 20% | 60% | 88% |
 
-For odd distances, interpolate record speed between the listed ones (log distance).
+For odd distances, interpolate between the listed ones (log distance). Under 200 m the
+200 m shares apply, with records of 6.34 (60 m) and 9.58 (100 m); 60 m is the shortest
+that counts. Anything faster than the record is refused.
 
 | Level | 200 m | 400 m | 800 m | Mile | 5K | 10K | Half | Marathon | 50K | 100K |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -110,27 +116,53 @@ Between rows, interpolate on the log. The
 (30 km, 11 kg) is level 50 and the [Army 12-mile march](https://www.army.mil/article-amp/54015)
 (35 lb) is about 40.
 
-- **Pace can hold a level back but never push it up.** To earn a level the day must
-  average at least 4 effort km/h at level 25 and 5 from level 50 up (even steps
-  between, 2 at level 1; total time, stops included). 5 is a steady walk, about 3.1 mph
-  on the flat, so nothing is gained by running with a pack. No time given: the level
-  counts but is marked "pace unknown".
+- **Pace can hold a level back but never push it up.** A day is expected to average 4
+  effort km/h up to a level 25 day, rising to 5 (about 3.1 mph on the flat) from a level
+  50 day, stops included. Slower than that counts as a proportionally shorter day. This
+  replaced a hard cutoff, which dropped a huge day from the 90s to under 50 for being
+  slightly slow. No time given: the level counts and the page says "pace unknown".
 - **Every run also counts as a hike with no pack.** A hike never sets a running level.
 - **Nothing over 60 lb counts.** Beside the box: "Keep it under 40% of your body weight."
 - Next-level advice is always more distance or climb, never more weight.
 - Does not cover technical ground, altitude or cold.
 
-## Predicting adventures, and starting from nothing (proposed)
+## Predicting adventures, and starting from nothing 
 
 Predicting whether someone can do an adventure is the main job of levels.
 
 - **One question to start**: "What's your biggest hike or walk in the last year?" with
   a few choices or exact numbers, and a skip. It gives an estimated level right away.
-- **Adventures fill in the data.** Each has a known distance and climb, so finishing
-  one asks only for the time and how hard it felt (easy / hard / my limit).
-- **Verdict on each adventure**: Ready (up to 3 levels above yours), Stretch (up to 12),
-  Not yet. Never locked. Beside it, your expected time from your usual pace.
+- **Adventures fill in the data.** A hike or run goes on the calendar as a workout with
+  its distance and climb filled in, so completing it only asks for the time. (How hard it
+  felt is not built.)
+- **Verdict on each hike or run**: Ready (up to 3 levels above yours), Stretch (up to
+  12), Not yet. Never locked. Run adventures are judged on runs only. Expected time comes
+  from your median pace over the past year. Trips over a day are judged per day.
+- **Current means the past 365 days.** Older results show as "Proven 2024" or a past best.
 - **Confidence is always visible**: estimated, proven, or proven a while ago.
+
+## Sorting what gets logged (built)
+
+Each exercise in a workout has a type: Sets, Run, or Hike / walk. The type decides what is
+logged and what it proves; a run's distance then picks its skill, so nobody chooses
+"Middle distance" by hand. Later sports are new types. Results come from workouts,
+adventures marked done, and ones entered on /levels.
+
+## Challenges and "Road to" paths (agreed, not built)
+
+- **Challenges** mark terrain that fitness can't cover, each in three steps:
+  scrambling (hands now and then / sustained / a fall would be serious), river crossing
+  (ankle, calm / knee deep / fast or needs a group), exposure (brief / long / narrow
+  ridge), snow and ice (patches / traction / ice axe), altitude (8,000 / 11,000 /
+  14,000 ft). More can be added: no cap. Wording needs checking by experienced people.
+- Most adventures have none, so having one should stand out. Sort by severity and
+  highlight any step above what the person has done.
+- Marked a few at a time. **An unmarked trail must read as "not checked", never "none".**
+- Doing an adventure proves its steps; "I've done this elsewhere" covers the rest.
+- **"Road to ___"**: a named path of 4–6 adventures to a big goal, with progress. Suggested
+  automatically from challenges and level, or made by hand.
+- **Later**: people curate their own adventures with a storyline and requirements.
+- Always recommendations, never locks.
 
 ## Evidence used
 

@@ -19,7 +19,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import { asCompletionEntry, metricValue, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
+import { asCompletionEntry, metricValue, planDistUnit, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
 import { isPastDuePending } from "@/lib/domain/frequency-period";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -323,7 +323,8 @@ function buildNumbers(
     if (entry.kind === "workout") {
       for (const r of summarizeWorkout(entry)) {
         if (r.setsDone === 0) continue;
-        const weighted = r.topWeight !== null && r.topWeight > 0;
+        if (r.exercise.type && r.distance === null) continue;
+        const weighted = !r.exercise.type && r.topWeight !== null && r.topWeight > 0;
         add(
           e.date,
           {
@@ -331,9 +332,9 @@ function buildNumbers(
             activity,
             title: r.exercise.name || "Exercise",
             kind: weighted ? "best" : "total",
-            unit: weighted ? entry.plan.unit : r.exercise.measure === "seconds" ? "s" : "reps",
+            unit: r.exercise.type ? planDistUnit(entry.plan) : weighted ? entry.plan.unit : r.exercise.measure === "seconds" ? "s" : "reps",
           },
-          weighted ? r.topWeight! : r.totalValue
+          r.distance ?? (weighted ? r.topWeight! : r.totalValue)
         );
       }
     } else {

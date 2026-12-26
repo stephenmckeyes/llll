@@ -23,7 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { getActivityEntryHistory, type LoggedEntry } from "@/app/actions/entries";
 import { EntryDetails } from "@/app/_components/entry-modals";
-import { scaleBounds, summarizeWorkout, trimNum } from "@/lib/domain/entries";
+import { planDistUnit, scaleBounds, summarizeWorkout, trimNum } from "@/lib/domain/entries";
 
 type Point = { date: string; value: number };
 type Series = {
@@ -75,6 +75,17 @@ function buildSeries(history: LoggedEntry[]): { series: Series[]; counts: CountT
     } else {
       for (const row of summarizeWorkout(e.entry)) {
         if (row.setsDone === 0) continue;
+        if (row.exercise.type) {
+          if (row.distance === null) continue;
+          // The unit is part of the key: km and miles never share a line.
+          const unit = planDistUnit(e.entry.plan);
+          const key = `${row.exercise.id}:d:${unit}`;
+          const s = series.get(key) ?? { key, title: "", unit, points: [] };
+          s.title = `${row.exercise.name} · distance`;
+          s.points.push({ date, value: row.distance });
+          series.set(key, s);
+          continue;
+        }
         const useWeight = row.topWeight !== null;
         const key = `${row.exercise.id}:${useWeight ? "w" : "v"}`;
         const s = series.get(key) ?? { key, title: "", unit: "", points: [] };

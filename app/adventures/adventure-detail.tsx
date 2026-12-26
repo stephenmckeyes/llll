@@ -30,6 +30,7 @@ import {
   submitAdventureReview,
   type AdventureReview,
 } from "@/app/actions/adventures";
+import { CARDIO_NAME, TimeBoxes } from "@/app/_components/cardio-fields";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { NewActivityModal } from "@/app/_components/new-activity-modal";
 import {
@@ -43,12 +44,20 @@ import {
   invitationSkill,
   type Adventure,
 } from "@/lib/domain/adventures";
+import {
+  BLANK_CARDIO,
+  draftTime,
+  type CardioDraft,
+} from "@/lib/domain/cardio";
+import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
 import type { InvitationCommunity } from "@/lib/domain/invitations";
+import { outlook, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
 
 import { ConditionsSection, FeedbackSection, GoingSection } from "./adventure-extras";
+import { OutlookSection } from "./outlook";
 
 // Loaded on tap: both live in large modules this page otherwise doesn't need.
 const InvitationFormModal = dynamic(() =>
@@ -63,8 +72,35 @@ const smallBtn =
 const primaryBtn =
   "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
 
+/** Hikes and runs go on the calendar as a workout with the distance and climb
+ *  filled in, so completing one only asks for the time. */
+function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | undefined {
+  if ((a.category !== "hike" && a.category !== "run") || !a.distanceKm) return undefined;
+  if ((a.estDurationMinutes ?? 0) > 1440) return undefined; // one entry per day wouldn't fit
+  return {
+    unit: distUnit === "mi" ? "lb" : "kg",
+    distUnit,
+    exercises: [
+      {
+        id: newEntryId("x"),
+        name: CARDIO_NAME[a.category],
+        sets: 1,
+        target: null,
+        measure: "reps",
+        weight: null,
+        restSec: 0,
+        type: a.category,
+        distanceM: a.distanceKm * 1000,
+        climbM: a.elevationGainM,
+        packKg: null,
+      },
+    ],
+  };
+}
+
 export function AdventureDetail({
   adventure: a,
+  fitness,
   doneIds,
   userId,
   isAdmin,
@@ -79,6 +115,7 @@ export function AdventureDetail({
 }: {
   communities: InvitationCommunity[];
   adventure: Adventure;
+  fitness: Fitness;
   doneIds: ReadonlySet<string>;
   userId: string;
   isAdmin: boolean;
@@ -111,6 +148,10 @@ export function AdventureDetail({
   const isOwner = a.createdBy === userId;
   const canEdit = isAdmin || (isOwner && a.status !== "approved");
   const done = a.doneOn !== null;
+  const onFoot = outlook(a, fitness);
+  const [marking, setMarking] = useState(false);
+  const [doneDate, setDoneDate] = useState(todayStr);
+  const [time, setTime] = useState<Pick<CardioDraft, "h" | "m" | "s">>(BLANK_CARDIO);
 
   useEffect(() => {
     let live = true;
@@ -222,6 +263,7 @@ export function AdventureDetail({
               Reviewer&rsquo;s note: {a.reviewNote}
             </p>
           )}
+          {onFoot && <OutlookSection outlook={onFoot} adventure={a} />}
           {a.description && <p className="whitespace-pre-wrap">{a.description}</p>}
 
           <div className="flex flex-col gap-1.5">
@@ -274,7 +316,7 @@ export function AdventureDetail({
               <ul className="mt-1 flex flex-col gap-1">
                 {a.prerequisites.map((p) => (
                   <li key={p.id} className="flex items-center gap-2">
-                    <span aria-hidden>{doneIds.has(p.id) ? "✅" : p.kind === "required" ? "🔒" : "○"}</span>
+                    <span aria-hidden>{doneIds.has(p.id) ? "✅" : "○"}</span>
                     <button
                       type="button"
                       onClick={() => onOpenOther(p.id)}
@@ -470,6 +512,40 @@ export function AdventureDetail({
               )}
             </p>
           )}
+          {marking && !done && (
+            <section className="flex flex-col gap-3 rounded-md border border-zinc-300 p-3 dark:border-zinc-700">
+              <input
+                type="date"
+                value={doneDate}
+                max={todayStr}
+                onChange={(e) => setDoneDate(e.target.value)}
+                aria-label="Date you did it"
+                className="w-44 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              />
+              <TimeBoxes value={time} onChange={setTime} />
+              <p className="text-xs text-zinc-500">
+                The time is optional. It helps estimate how long other adventures will take you.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending || !doneDate || doneDate > todayStr}
+                  onClick={() =>
+                    run(
+                      () => setAdventureDone(a.id, true, doneDate, draftTime(time)),
+                      () => setMarking(false)
+                    )
+                  }
+                  className={primaryBtn}
+                >
+                  Save
+                </button>
+                <button type="button" onClick={() => setMarking(false)} className={smallBtn}>
+                  Cancel
+                </button>
+              </div>
+            </section>
+          )}
           {error && (
             <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">
               {error}
@@ -525,7 +601,9 @@ export function AdventureDetail({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => run(() => setAdventureDone(a.id, true, todayStr))}
+                onClick={() =>
+                  onFoot ? setMarking(true) : run(() => setAdventureDone(a.id, true, todayStr))
+                }
                 className={smallBtn}
               >
                 ✓ I&rsquo;ve done this
@@ -611,7 +689,7 @@ export function AdventureDetail({
             startDate={todayStr}
             tagMap={tagMap}
             title="Add to my calendar"
-            initial={{ name: a.name.slice(0, 120), notes: adventureCalendarNotes(a), end_date: endDate }}
+            initial={{ name: a.name.slice(0, 120), notes: adventureCalendarNotes(a), end_date: endDate, entry_workout: adventureWorkout(a, distUnit) }}
             hidden={{ adventureId: a.id }}
             onClose={() => setAdding(false)}
           />

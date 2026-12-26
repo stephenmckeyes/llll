@@ -15,6 +15,7 @@ import { EntryDetails } from "@/app/_components/entry-modals";
 import {
   FORM_FIELD_TYPE_LABEL,
   formatTarget,
+  planDistUnit,
   type FormSchema,
   type WorkoutPlan,
 } from "@/lib/domain/entries";
@@ -76,7 +77,11 @@ export function SharedEntries({
               <li key={x.id} className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 break-words font-medium">{x.name}</span>
                 <span className="shrink-0 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-                  {formatTarget(x, (data.schema as WorkoutPlan).unit)}
+                  {formatTarget(
+                    x,
+                    (data.schema as WorkoutPlan).unit,
+                    planDistUnit(data.schema as WorkoutPlan)
+                  )}
                 </span>
               </li>
             ))}

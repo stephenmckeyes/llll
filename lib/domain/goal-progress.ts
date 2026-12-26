@@ -125,6 +125,14 @@ export async function loadGoalProgress(
 
   if (metricIds.length > 0) {
     const sums = new Map<string, number>(metricIds.map((id) => [id, 0]));
+    const units = new Map(
+      metricIds.map((id) => {
+        const row = schemaRows.find((a) => a.id === id);
+        const kind = isEntryKind(row?.entry_kind) ? row.entry_kind : null;
+        const m = entryMetrics(kind, row?.entry_schema).find((x) => x.key === specs.get(id)!.metric);
+        return [id, m?.unit ?? ""] as const;
+      })
+    );
     type Row = {
       activity_instances: { activity_id: string; scheduled_for: string } | null;
       completions: { entry: unknown; deleted_at: string | null } | null;
@@ -135,22 +143,16 @@ export async function loadGoalProgress(
       const s = specs.get(inst.activity_id);
       if (!s?.metric || !inPeriod(inst.scheduled_for, s.period)) continue;
       const entry = asCompletionEntry(r.completions.entry);
-      const v = entry ? metricValue(entry, s.metric) : null;
+      const v = entry ? metricValue(entry, s.metric, units.get(inst.activity_id)) : null;
       if (v !== null) sums.set(inst.activity_id, (sums.get(inst.activity_id) ?? 0) + v);
     }
     for (const id of metricIds) {
       const s = specs.get(id)!;
-      const row = schemaRows.find((a) => a.id === id);
-      const unit = row
-        ? entryMetrics(isEntryKind(row.entry_kind) ? row.entry_kind : null, row.entry_schema).find(
-            (m) => m.key === s.metric
-          )?.unit
-        : undefined;
       out.set(id, {
         completed: Math.round((sums.get(id) ?? 0) * 100) / 100,
         target: s.target,
         period: s.period,
-        unit: unit ?? "",
+        unit: units.get(id) ?? "",
       });
     }
   }

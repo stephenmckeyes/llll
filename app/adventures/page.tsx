@@ -6,8 +6,10 @@
 // ---------------------------------------------------------------------------
 
 import { getAdventureCatalog } from "@/app/actions/adventures";
+import { getMyLevelResults } from "@/app/actions/levels";
 import { getMyInvitationCommunities, getMyInvitationTagMap } from "@/app/actions/invitations";
 import { NotificationBell } from "@/app/_components/notification-bell";
+import { fitnessFrom } from "@/lib/domain/levels";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { AdventuresView } from "./adventures-view";
@@ -27,10 +29,12 @@ export default async function AdventuresPage({
 }) {
   const { open } = await searchParams;
   const { profile } = await requireOnboardedUser();
-  const [catalog, tagMap, communities] = await Promise.all([
+  const todayStr = todayIn((profile as { timezone?: string | null }).timezone ?? "UTC");
+  const [catalog, tagMap, communities, results] = await Promise.all([
     getAdventureCatalog(),
     getMyInvitationTagMap(),
     getMyInvitationCommunities(),
+    getMyLevelResults(),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
@@ -45,10 +49,11 @@ export default async function AdventuresPage({
       </header>
       <AdventuresView
         catalog={catalog}
+        fitness={fitnessFrom(results, todayStr)}
         communities={communities}
         initialOpenId={typeof open === "string" ? open : null}
         tagMap={tagMap}
-        todayStr={todayIn((profile as { timezone?: string | null }).timezone ?? "UTC")}
+        todayStr={todayStr}
       />
     </main>
   );

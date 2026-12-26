@@ -239,3 +239,47 @@ describe("exercises added mid-session", () => {
     expect(planWithExtras(plan, [{ ...extra, name: " " }]).ok).toBe(false);
   });
 });
+
+describe("runs and hikes in a workout", () => {
+  const raw = {
+    unit: "lb",
+    distUnit: "mi",
+    exercises: [
+      { id: "x_ruck", name: "Ruck", sets: 1, target: null, measure: "reps", weight: null, restSec: 0, type: "hike", distanceM: 9656.1, climbM: 243.84, packKg: 15.88 },
+      { id: "x_squat", name: "Squat", sets: 3, target: 5, measure: "reps", weight: 100, restSec: 90 },
+    ],
+  };
+  const parsed = parseEntrySchema("workout", raw);
+  const hikePlan = (parsed.ok ? parsed.value : null) as WorkoutPlan;
+  const log = parseWorkoutLog(hikePlan, {
+    sets: [
+      { exerciseId: "x_ruck", set: 1, value: null, weight: null, done: true, distanceM: 9656.1, timeSec: 7200, climbM: null, packKg: 15.88 },
+      { exerciseId: "x_ruck", set: 2, value: null, weight: null, done: false, distanceM: 5000 },
+      { exerciseId: "x_squat", set: 1, value: 5, weight: 100, done: true },
+    ],
+  });
+  const entry = { kind: "workout", plan: hikePlan, ...(log.ok ? log.value : {}) } as WorkoutEntry;
+
+  it("keeps the type and numbers through validation and a DB round trip", () => {
+    expect(hikePlan.exercises[0]).toMatchObject({ type: "hike", distanceM: 9656.1 });
+    const back = asCompletionEntry(JSON.parse(JSON.stringify(entry))) as WorkoutEntry;
+    expect(back.sets[0]).toMatchObject({ distanceM: 9656.1, timeSec: 7200, packKg: 15.88 });
+    expect(formatTarget(hikePlan.exercises[0], "lb", "mi")).toBe("6 mi · 800 ft up · 35 lb pack");
+  });
+  it("adds up only finished distance, in the goal's unit", () => {
+    expect(entryMetrics("workout", raw)).toEqual([
+      { key: "x:x_ruck", label: "Ruck", unit: "mi" },
+      { key: "x:x_squat", label: "Squat", unit: "reps" },
+    ]);
+    expect(metricValue(entry, "x:x_ruck")).toBeCloseTo(6, 3);
+    expect(metricValue(entry, "x:x_ruck", "km")).toBeCloseTo(9.656, 3);
+    expect(metricValue(entry, "x:x_squat", "reps")).toBe(5);
+    expect(summarizeWorkout(entry).map((r) => r.distance)).toEqual([6, null]);
+  });
+  it("refuses unknown types and impossible numbers", () => {
+    const bad = (p: object) =>
+      parseEntrySchema("workout", { ...raw, exercises: [{ ...raw.exercises[0], ...p }] }).ok;
+    expect(bad({ type: "swim" })).toBe(false);
+    expect(bad({ distanceM: -1 })).toBe(false);
+  });
+});

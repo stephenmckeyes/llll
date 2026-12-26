@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { AdventureCatalog } from "@/app/actions/adventures";
 import { MultiPinMapLazy } from "@/app/_components/multi-pin-map-lazy";
@@ -39,7 +39,9 @@ import {
   type AdventureSkill,
 } from "@/lib/domain/adventures";
 import type { InvitationCommunity } from "@/lib/domain/invitations";
+import { outlook, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
+import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 import {
   clearSavedLocation,
   getRememberLocationPref,
@@ -52,6 +54,7 @@ import {
 import { AdventureDetail } from "./adventure-detail";
 import { FeedbackQueue } from "./adventure-extras";
 import { AdventureFormModal } from "./adventure-form";
+import { VerdictChip } from "./outlook";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
@@ -63,33 +66,9 @@ const selectCls =
 type Sort = "name" | "nearest" | "rating" | "newest";
 type DoneFilter = "all" | "todo" | "done";
 
-// km / mi preference — per browser.
-const UNIT_KEY = "mission-distance-unit";
-const UNIT_EVENT = "mission-distance-unit-changed";
-function readUnit(): "km" | "mi" {
-  try {
-    return localStorage.getItem(UNIT_KEY) === "mi" ? "mi" : "km";
-  } catch {
-    return "km";
-  }
-}
-function subscribeUnit(cb: () => void) {
-  window.addEventListener(UNIT_EVENT, cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    window.removeEventListener(UNIT_EVENT, cb);
-    window.removeEventListener("storage", cb);
-  };
-}
-function writeUnit(u: "km" | "mi") {
-  try {
-    localStorage.setItem(UNIT_KEY, u);
-  } catch {}
-  window.dispatchEvent(new Event(UNIT_EVENT));
-}
-
 export function AdventuresView({
   catalog,
+  fitness,
   communities,
   initialOpenId,
   tagMap,
@@ -100,12 +79,14 @@ export function AdventuresView({
   /** ?open=<id>: open this adventure on arrival (links from invitations). */
   initialOpenId: string | null;
   catalog: AdventureCatalog;
+  /** What the viewer can do on foot, from their own logged results. */
+  fitness: Fitness;
   tagMap: TagMap;
   todayStr: string;
 }) {
   const router = useRouter();
   const { adventures, isAdmin, userId } = catalog;
-  const distUnit = useSyncExternalStore(subscribeUnit, readUnit, () => "km" as const);
+  const distUnit = useDistanceUnit();
 
   const [view, setView] = useState<"list" | "map">("list");
   const [q, setQ] = useState("");
@@ -113,6 +94,7 @@ export function AdventuresView({
   const [skill, setSkill] = useState<AdventureSkill | "">("");
   const [doneFilter, setDoneFilter] = useState<DoneFilter>("all");
   const [readyOnly, setReadyOnly] = useState(false);
+  const [fitOnly, setFitOnly] = useState(false);
   const [maxHours, setMaxHours] = useState<number | null>(null);
   const [maxAwayKm, setMaxAwayKm] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("name");
@@ -188,6 +170,7 @@ export function AdventuresView({
       if (doneFilter === "done" && !a.doneOn) return false;
       if (doneFilter === "todo" && a.doneOn) return false;
       if (readyOnly && unmetPrereqs(a, doneIds).length > 0) return false;
+      if (fitOnly && outlook(a, fitness)?.verdict !== "ready") return false;
       if (maxHours !== null && (a.estDurationMinutes === null || a.estDurationMinutes > maxHours * 60))
         return false;
       if (maxAwayKm !== null && here && haversineKm(here, a) > maxAwayKm) return false;
@@ -203,7 +186,7 @@ export function AdventuresView({
       if (sort === "newest") return y.createdAt.localeCompare(x.createdAt);
       return x.name.localeCompare(y.name);
     });
-  }, [adventures, q, category, skill, doneFilter, readyOnly, maxHours, maxAwayKm, here, sort, doneIds]);
+  }, [adventures, q, category, skill, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds]);
 
   const open = openId ? adventures.find((a) => a.id === openId) ?? null : null;
   const activeFilters =
@@ -211,6 +194,7 @@ export function AdventuresView({
     (skill ? 1 : 0) +
     (doneFilter !== "all" ? 1 : 0) +
     (readyOnly ? 1 : 0) +
+    (fitOnly ? 1 : 0) +
     (maxHours !== null ? 1 : 0) +
     (maxAwayKm !== null ? 1 : 0);
   const awayOptions = distUnit === "mi" ? [5, 10, 25, 50, 100, 250] : [10, 25, 50, 100, 250, 500];
@@ -320,7 +304,7 @@ export function AdventuresView({
           )}
           <button
             type="button"
-            onClick={() => writeUnit(distUnit === "km" ? "mi" : "km")}
+            onClick={() => writeDistanceUnit(distUnit === "km" ? "mi" : "km")}
             className="ml-auto text-xs text-zinc-500 underline-offset-2 hover:underline"
             title="Switch distance units"
           >
@@ -367,6 +351,9 @@ export function AdventuresView({
                   {d === "all" ? "Done or not" : d === "todo" ? "Not done yet" : "✓ Done"}
                 </FilterChip>
               ))}
+              <FilterChip on={fitOnly} onClick={() => setFitOnly((r) => !r)}>
+                Ready at my level
+              </FilterChip>
               <FilterChip on={readyOnly} onClick={() => setReadyOnly((r) => !r)}>
                 Prerequisites met
               </FilterChip>
@@ -408,6 +395,7 @@ export function AdventuresView({
                     setSkill("");
                     setDoneFilter("all");
                     setReadyOnly(false);
+                    setFitOnly(false);
                     setMaxHours(null);
                     setMaxAwayKm(null);
                   }}
@@ -438,6 +426,7 @@ export function AdventuresView({
           {shown.map((a) => {
             const away = awayKm(a);
             const locked = unmetPrereqs(a, doneIds);
+            const verdict = outlook(a, fitness)?.verdict ?? null;
             const meta = [
               formatDuration(a.estDurationMinutes),
               formatDistance(a.distanceKm, distUnit),
@@ -468,6 +457,7 @@ export function AdventuresView({
                   <span className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
+                    {verdict && <VerdictChip verdict={verdict} />}
                     {meta.map((m) => (
                       <span key={m} className="text-zinc-600 dark:text-zinc-400">· {m}</span>
                     ))}
@@ -483,7 +473,7 @@ export function AdventuresView({
                   )}
                   {locked.length > 0 && (
                     <span className="text-xs text-amber-700 dark:text-amber-300">
-                      🔒 Do first: {locked.map((p) => p.name).join(", ")}
+                      Do first: {locked.map((p) => p.name).join(", ")}
                     </span>
                   )}
                 </button>
@@ -497,6 +487,7 @@ export function AdventuresView({
         <AdventureDetail
           key={open.id}
           adventure={open}
+          fitness={fitness}
           doneIds={doneIds}
           userId={userId}
           isAdmin={isAdmin}

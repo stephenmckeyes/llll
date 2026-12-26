@@ -1,0 +1,124 @@
+// ---------------------------------------------------------------------------
+// Runs and hikes: units, formatting and the text-box drafts used wherever one
+// is logged (a workout, /levels, an adventure). Everything is STORED in metric
+// (metres, seconds, kg); the display unit is only a preference.
+// ---------------------------------------------------------------------------
+
+export type DistUnit = "km" | "mi";
+export type CardioType = "run" | "hike";
+
+export const M_PER_MI = 1609.344;
+export const M_PER_FT = 0.3048;
+export const KG_PER_LB = 0.45359237;
+
+export const CARDIO_LIMITS = {
+  distanceM: 1_000_000,
+  timeSec: 30 * 86400,
+  climbM: 20_000,
+  packKg: 150,
+};
+
+export type Cardio = {
+  distanceM: number | null;
+  timeSec: number | null;
+  climbM: number | null;
+  packKg: number | null;
+};
+
+const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
+
+export const toDist = (m: number, u: DistUnit) => (u === "mi" ? m / M_PER_MI : m / 1000);
+export const fromDist = (v: number, u: DistUnit) => (u === "mi" ? v * M_PER_MI : v * 1000);
+
+/** "5.25 mi", "400 m" (short track distances stay in metres). */
+export function formatDist(m: number, u: DistUnit): string {
+  if (m < 1000) return `${Math.round(m)} m`;
+  return `${round(toDist(m, u), 2)} ${u}`;
+}
+
+export function formatClimb(m: number, u: DistUnit): string {
+  return u === "mi"
+    ? `${Math.round(m / M_PER_FT).toLocaleString("en-US")} ft`
+    : `${Math.round(m).toLocaleString("en-US")} m`;
+}
+
+/** 754 → "12:34", 5400 → "1:30:00". */
+export function formatClock(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** "5.25 mi · 42:00 · 8:00/mi · 500 ft up · 20 lb pack" */
+export function formatCardio(c: Cardio, u: DistUnit, weight: "kg" | "lb"): string {
+  const parts: string[] = [];
+  if (c.distanceM) parts.push(formatDist(c.distanceM, u));
+  if (c.timeSec) {
+    parts.push(formatClock(c.timeSec));
+    if (c.distanceM && c.distanceM >= 1000)
+      parts.push(`${formatClock(c.timeSec / toDist(c.distanceM, u))}/${u}`);
+  }
+  if (c.climbM) parts.push(`${formatClimb(c.climbM, u)} up`);
+  if (c.packKg)
+    parts.push(`${round(weight === "lb" ? c.packKg / KG_PER_LB : c.packKg, 1)} ${weight} pack`);
+  return parts.join(" · ");
+}
+
+// ---- Text-box drafts ---------------------------------------------------------
+
+export type CardioDraft = {
+  dist: string;
+  h: string;
+  m: string;
+  s: string;
+  climb: string;
+  pack: string;
+};
+
+export const BLANK_CARDIO: CardioDraft = { dist: "", h: "", m: "", s: "", climb: "", pack: "" };
+
+export function cardioToDraft(
+  c: Partial<Cardio>,
+  u: DistUnit,
+  weight: "kg" | "lb"
+): CardioDraft {
+  const t = c.timeSec ?? null;
+  return {
+    dist: c.distanceM ? String(round(toDist(c.distanceM, u), 2)) : "",
+    h: t === null ? "" : String(Math.floor(t / 3600)),
+    m: t === null ? "" : String(Math.floor((t % 3600) / 60)),
+    s: t === null ? "" : String(t % 60),
+    climb: c.climbM ? String(Math.round(u === "mi" ? c.climbM / M_PER_FT : c.climbM)) : "",
+    pack: c.packKg ? String(round(weight === "lb" ? c.packKg / KG_PER_LB : c.packKg, 1)) : "",
+  };
+}
+
+function num(s: string, max: number): number | null {
+  const n = s.trim() === "" ? NaN : Number(s.trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : null;
+}
+
+export function draftTime(d: Pick<CardioDraft, "h" | "m" | "s">): number | null {
+  const t = (num(d.h, 9999) ?? 0) * 3600 + (num(d.m, 99999) ?? 0) * 60 + (num(d.s, 99999) ?? 0);
+  return t > 0 ? Math.min(Math.round(t), CARDIO_LIMITS.timeSec) : null;
+}
+
+export function draftToCardio(d: CardioDraft, u: DistUnit, weight: "kg" | "lb"): Cardio {
+  const dist = num(d.dist, 1e6);
+  const climb = num(d.climb, 1e6);
+  const pack = num(d.pack, 1e4);
+  return {
+    distanceM: dist === null ? null : Math.min(round(fromDist(dist, u), 1), CARDIO_LIMITS.distanceM),
+    timeSec: draftTime(d),
+    climbM:
+      climb === null
+        ? null
+        : Math.min(round(u === "mi" ? climb * M_PER_FT : climb, 1), CARDIO_LIMITS.climbM),
+    packKg:
+      pack === null
+        ? null
+        : Math.min(round(weight === "lb" ? pack * KG_PER_LB : pack, 2), CARDIO_LIMITS.packKg),
+  };
+}

@@ -33,6 +33,7 @@ import {
   type ConditionStatus,
   type ProblemReason,
 } from "@/lib/domain/adventures";
+import { CARDIO_LIMITS } from "@/lib/domain/cardio";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -377,7 +378,8 @@ export async function getPendingAdventureCount(): Promise<number> {
 export async function setAdventureDone(
   adventureId: string,
   done: boolean,
-  completedOn?: string
+  completedOn?: string,
+  timeSec: number | null = null
 ): Promise<Result> {
   const { supabase, user } = await authed();
   if (!done) {
@@ -395,7 +397,16 @@ export async function setAdventureDone(
     const { error } = await supabase
       .from("adventure_completions")
       .upsert(
-        { user_id: user.id, adventure_id: adventureId, completed_on: day, source: "manual" },
+        {
+          user_id: user.id,
+          adventure_id: adventureId,
+          completed_on: day,
+          source: "manual",
+          time_sec:
+            typeof timeSec === "number" && timeSec > 0 && timeSec <= CARDIO_LIMITS.timeSec
+              ? Math.round(timeSec)
+              : null,
+        },
         { onConflict: "user_id,adventure_id" }
       );
     if (error) return { error: error.message };
