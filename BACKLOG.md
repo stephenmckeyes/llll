@@ -53,8 +53,8 @@ Live weather: dropped per user (minor detail).
 One kind of level only: objective, same for everyone, self-reported, each tied to a
 real activity or adventure. XP, the consistency "+" score and tag skills were
 REMOVED from the app (their DB columns/functions from 0099 + 0104 remain, unused).
-/levels lists the areas and says there is nothing to earn yet. Areas, the draft
-hiking ladder and open decisions: docs/LEVELS.md.
+/levels lists the areas and says there is nothing to earn yet. The agreed design
+(abilities + skills, engine + experience) and open points: docs/LEVELS.md.
 
 ## Reviews (v1 DONE, migration 0103)
 
