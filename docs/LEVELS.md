@@ -110,11 +110,27 @@ Between rows, interpolate on the log. The
 (30 km, 11 kg) is level 50 and the [Army 12-mile march](https://www.army.mil/article-amp/54015)
 (35 lb) is about 40.
 
-- **Speed is never scored**, so nothing rewards running under a load. Usual pace is
-  still shown and used for "about 5 hours for you" on an adventure.
+- **Pace can hold a level back but never push it up.** To earn a level the day must
+  average at least 4 effort km/h at level 25 and 5 from level 50 up (even steps
+  between, 2 at level 1; total time, stops included). 5 is a steady walk, about 3.1 mph
+  on the flat, so nothing is gained by running with a pack. No time given: the level
+  counts but is marked "pace unknown".
+- **Every run also counts as a hike with no pack.** A hike never sets a running level.
 - **Nothing over 60 lb counts.** Beside the box: "Keep it under 40% of your body weight."
 - Next-level advice is always more distance or climb, never more weight.
 - Does not cover technical ground, altitude or cold.
+
+## Predicting adventures, and starting from nothing (proposed)
+
+Predicting whether someone can do an adventure is the main job of levels.
+
+- **One question to start**: "What's your biggest hike or walk in the last year?" with
+  a few choices or exact numbers, and a skip. It gives an estimated level right away.
+- **Adventures fill in the data.** Each has a known distance and climb, so finishing
+  one asks only for the time and how hard it felt (easy / hard / my limit).
+- **Verdict on each adventure**: Ready (up to 3 levels above yours), Stretch (up to 12),
+  Not yet. Never locked. Beside it, your expected time from your usual pace.
+- **Confidence is always visible**: estimated, proven, or proven a while ago.
 
 ## Evidence used
 
