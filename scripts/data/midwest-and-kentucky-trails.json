@@ -1,0 +1,332 @@
+[
+ {
+  "name": "Chicago Lakefront Trail",
+  "place": "Ardmore Avenue, Chicago, Illinois",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 41.987,
+  "lng": -87.6529,
+  "km": 29,
+  "gainM": null,
+  "official": "the Chicago Park District",
+  "note": "Runs from Ardmore Avenue to 71st Street, with a separate path for people on foot. Turn around anywhere for a shorter ride."
+ },
+ {
+  "name": "Garden of the Gods Observation Trail",
+  "place": "Garden of the Gods, Herod, Illinois",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.60452,
+  "lng": -88.38442,
+  "km": 0.66,
+  "gainM": 18,
+  "highFt": 834,
+  "trails": [
+   "OBSERVATION TRAIL GOG"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Indian Point Trail",
+  "place": "Garden of the Gods, Herod, Illinois",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.60105,
+  "lng": -88.38082,
+  "km": 3.02,
+  "gainM": 52,
+  "highFt": 857,
+  "trails": [
+   "INDIAN PT GOG"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Little Grand Canyon Loop",
+  "place": "Pomona, Illinois",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.67997,
+  "lng": -89.39586,
+  "km": 4.6,
+  "gainM": 177,
+  "highFt": 735,
+  "trails": [
+   "LITTLE GRAND CANYON"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Rim Rock National Recreation Trail",
+  "place": "Karbers Ridge, Illinois",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.60262,
+  "lng": -88.27844,
+  "km": 1.36,
+  "gainM": 43,
+  "highFt": 665,
+  "trails": [
+   "RIM ROCK NATIONAL REC TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Waterfall Glen Main Trail",
+  "place": "Waterfall Glen, Northgate Road, Darien, Illinois",
+  "cat": "run",
+  "mode": "loop",
+  "lat": 41.723,
+  "lng": -87.9764,
+  "km": 15.3,
+  "gainM": null,
+  "official": "the Forest Preserve District of DuPage County",
+  "note": "Crushed limestone path. The main entrance is on Northgate Road, just west of Cass Avenue."
+ },
+ {
+  "name": "Wildcat Canyon Loop",
+  "place": "Starved Rock State Park, Utica, Illinois",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 41.319,
+  "lng": -88.9945,
+  "km": 3.2,
+  "gainM": null,
+  "official": "the Illinois Department of Natural Resources",
+  "note": "The pin is at the lodge. LaSalle and Tonti canyons are closed through summer 2027, so check the park's page for detours."
+ },
+ {
+  "name": "Cedar Valley Nature Trail: Hiawatha to Center Point",
+  "place": "Hiawatha, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 42.05057,
+  "lng": -91.67688,
+  "km": 20.55,
+  "gainM": 57,
+  "highFt": 901,
+  "trails": [
+   "Cedar Valley Nature Trail"
+  ],
+  "src": [
+   "Iowa Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "High Trestle Trail: Ankeny to Woodward",
+  "place": "Ankeny, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 41.73304,
+  "lng": -93.61078,
+  "km": 39.72,
+  "gainM": 139,
+  "highFt": 1066,
+  "trails": [
+   "High Trestle Trail"
+  ],
+  "src": [
+   "Iowa Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "High Trestle Trail: Madrid to Woodward",
+  "place": "Madrid, Iowa",
+  "cat": "bike",
+  "mode": "rt",
+  "lat": 41.8742,
+  "lng": -93.81805,
+  "km": 17.45,
+  "gainM": 121,
+  "highFt": 1066,
+  "trails": [
+   "High Trestle Trail"
+  ],
+  "src": [
+   "Iowa Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "Raccoon River Valley Trail: Waukee to Adel",
+  "place": "Waukee, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 41.61245,
+  "lng": -93.88458,
+  "km": 11.78,
+  "gainM": 16,
+  "highFt": 1042,
+  "trails": [
+   "Raccoon River Valley Trail"
+  ],
+  "src": [
+   "Iowa Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "Wabash Trace: Council Bluffs to Mineola",
+  "place": "Iowa School for the Deaf, Council Bluffs, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 41.21656,
+  "lng": -95.81322,
+  "km": 14.85,
+  "gainM": 76,
+  "highFt": 1257,
+  "trails": [
+   "Wabash Trace Nature Trail"
+  ],
+  "src": [
+   "Iowa Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "Auxier Ridge",
+  "place": "Auxier Ridge trailhead, Red River Gorge, Kentucky",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 37.82014,
+  "lng": -83.68102,
+  "km": 6.62,
+  "gainM": 233,
+  "highFt": 1290,
+  "trails": [
+   "AUXIER RIDGE"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Courthouse Rock and Auxier Ridge Loop",
+  "place": "Auxier Ridge trailhead, Red River Gorge, Kentucky",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.82015,
+  "lng": -83.68102,
+  "km": 10.49,
+  "gainM": 378,
+  "highFt": 1290,
+  "trails": [
+   "AUXIER RIDGE",
+   "COURT HOUSE ROCK",
+   "AUXIER BRANCH",
+   "DOUBLE ARCH"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Gray's Arch Loop",
+  "place": "Gray's Arch picnic area, Red River Gorge, Kentucky",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.80818,
+  "lng": -83.65746,
+  "km": 5.75,
+  "gainM": 187,
+  "highFt": 1288,
+  "trails": [
+   "ROUGH",
+   "GRAY'S ARCH"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Natural Bridge Original Trail",
+  "place": "Natural Bridge State Park, Slade, Kentucky",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 37.77551,
+  "lng": -83.67822,
+  "km": 2.1,
+  "gainM": 147,
+  "highFt": 1242,
+  "trails": [
+   "The Original No. 1"
+  ],
+  "src": [
+   "Kentucky's Division of Geographic Information"
+  ]
+ },
+ {
+  "name": "Princess Arch",
+  "place": "Chimney Top Road, Red River Gorge, Kentucky",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 37.82525,
+  "lng": -83.61786,
+  "km": 0.85,
+  "gainM": 28,
+  "highFt": 1214,
+  "trails": [
+   "PRINCESS ARCH"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Elephant Rocks (Braille Trail)",
+  "place": "Elephant Rocks State Park, Belleview, Missouri",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.65312,
+  "lng": -90.68893,
+  "km": 1.45,
+  "gainM": 22,
+  "highFt": 1293,
+  "trails": [
+   "Braille Trail"
+  ],
+  "src": [
+   "Missouri State Parks"
+  ]
+ },
+ {
+  "name": "Katy Trail: Rocheport to McBaine",
+  "place": "Rocheport, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "lat": 38.9779,
+  "lng": -92.56502,
+  "km": 14.08,
+  "gainM": 5,
+  "highFt": 624,
+  "trails": [
+   "Katy Trail"
+  ],
+  "src": [
+   "Missouri Department of Natural Resources"
+  ]
+ },
+ {
+  "name": "Taum Sauk Mountain and Mina Sauk Falls Loop",
+  "place": "Taum Sauk Mountain State Park, Ironton, Missouri",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 37.57296,
+  "lng": -90.72871,
+  "km": 4.65,
+  "gainM": 143,
+  "highFt": 1769,
+  "trails": [
+   "Mina Sauk Falls Trail",
+   "Ozark Trail"
+  ],
+  "src": [
+   "Missouri State Parks"
+  ]
+ }
+]

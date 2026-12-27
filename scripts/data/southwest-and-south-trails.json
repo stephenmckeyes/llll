@@ -1,0 +1,650 @@
+[
+ {
+  "name": "Bear Mountain (Sedona)",
+  "place": "Bear Mountain trailhead, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.89376,
+  "lng": -111.86536,
+  "km": 7.55,
+  "gainM": 629,
+  "highFt": 6471,
+  "trails": [
+   "BEAR MOUNTAIN"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Boynton Canyon",
+  "place": "Boynton Canyon trailhead, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.90766,
+  "lng": -111.84904,
+  "km": 9.4,
+  "gainM": 198,
+  "highFt": 5054,
+  "trails": [
+   "BOYNTON CANYON"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Bright Angel Trail to Havasupai Gardens",
+  "place": "Grand Canyon South Rim, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 36.05726,
+  "lng": -112.1437,
+  "km": 14.8,
+  "gainM": 927,
+  "highFt": 6848,
+  "note": "The climb is on the way back, and it gets very hot below the rim.",
+  "trails": [
+   "Bright Angel"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Cathedral Rock",
+  "place": "Back O' Beyond trailhead, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.82518,
+  "lng": -111.78862,
+  "km": 1.97,
+  "gainM": 191,
+  "highFt": 4664,
+  "trails": [
+   "CATHEDRAL ROCK",
+   "TEMPLETON"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Devil's Bridge",
+  "place": "Devil's Bridge trailhead, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.90278,
+  "lng": -111.8138,
+  "km": 2.56,
+  "gainM": 138,
+  "highFt": 4982,
+  "note": "This trailhead is at the end of a rough dirt road. From the paved Dry Creek Vista lot it is about 5.8 miles round trip.",
+  "trails": [
+   "DEVILS BRIDGE"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Doe Mountain",
+  "place": "Doe Mountain trailhead, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.89319,
+  "lng": -111.8649,
+  "km": 2.13,
+  "gainM": 140,
+  "highFt": 5061,
+  "trails": [
+   "DOE MOUNTAIN"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Fatman's Loop",
+  "place": "Mount Elden trailhead, Flagstaff, Arizona",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 35.23227,
+  "lng": -111.58166,
+  "km": 3.34,
+  "gainM": 156,
+  "highFt": 7462,
+  "trails": [
+   "FATMANS LOOP",
+   "ELDEN LOOKOUT"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Granite Mountain (Prescott)",
+  "place": "Metate trailhead, Prescott, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.61552,
+  "lng": -112.55146,
+  "km": 11.82,
+  "gainM": 465,
+  "highFt": 7004,
+  "trails": [
+   "GRANITE MOUNTAIN"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Heart of Rocks Loop via Echo Canyon",
+  "place": "Echo Canyon, Chiricahua National Monument, Arizona",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 32.01174,
+  "lng": -109.31578,
+  "km": 4.78,
+  "gainM": 184,
+  "highFt": 6782,
+  "trails": [
+   "Echo Canyon",
+   "Hailstone",
+   "Ed Riggs",
+   "Massai-Echo Canyon Spur"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Humphreys Peak",
+  "place": "Arizona Snowbowl, Flagstaff, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.33281,
+  "lng": -111.71058,
+  "km": 15.54,
+  "gainM": 1015,
+  "highFt": 12634,
+  "trails": [
+   "HUMPHREYS"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Kendrick Peak",
+  "place": "Kendrick Mountain trailhead, Flagstaff, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.38681,
+  "lng": -111.86744,
+  "km": 14.73,
+  "gainM": 819,
+  "highFt": 10398,
+  "trails": [
+   "KENDRICK"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Mount Elden Lookout",
+  "place": "Mount Elden trailhead, Flagstaff, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.23051,
+  "lng": -111.57946,
+  "km": 8.4,
+  "gainM": 730,
+  "highFt": 9280,
+  "trails": [
+   "ELDEN LOOKOUT"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Mount Wrightson via Old Baldy",
+  "place": "Madera Canyon, Green Valley, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 31.71265,
+  "lng": -110.87374,
+  "km": 15.25,
+  "gainM": 1212,
+  "highFt": 9415,
+  "trails": [
+   "OLD BALDY",
+   "CREST"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Peralta Trail to Fremont Saddle",
+  "place": "Peralta trailhead, Gold Canyon, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 33.39787,
+  "lng": -111.3477,
+  "km": 8.17,
+  "gainM": 473,
+  "highFt": 3769,
+  "trails": [
+   "PERALTA"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "South Kaibab Trail to Cedar Ridge",
+  "place": "Grand Canyon South Rim, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 36.05302,
+  "lng": -112.08368,
+  "km": 4.57,
+  "gainM": 358,
+  "highFt": 7214,
+  "note": "The climb is on the way back, and there is no water on the trail.",
+  "trails": [
+   "Arizona"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "West Fork of Oak Creek",
+  "place": "Call of the Canyon, Sedona, Arizona",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.99058,
+  "lng": -111.743,
+  "km": 9.67,
+  "gainM": 64,
+  "highFt": 5457,
+  "trails": [
+   "WEST FORK"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Blood Mountain from Neel Gap",
+  "place": "Neel Gap, Blairsville, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.74111,
+  "lng": -83.92298,
+  "km": 6.58,
+  "gainM": 435,
+  "highFt": 4449,
+  "trails": [
+   "APPALACHIAN TRAIL",
+   "BYRON HERBERT REECE"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Kennesaw Mountain",
+  "place": "Kennesaw Mountain visitor center, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 33.98274,
+  "lng": -84.57823,
+  "km": 3.43,
+  "gainM": 203,
+  "highFt": 1805,
+  "trails": [
+   "Kennesaw Mountain Trail",
+   "Kennesaw Mt Summit Parking Overlook"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Mount Yonah",
+  "place": "Mount Yonah trailhead, Cleveland, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.63761,
+  "lng": -83.72558,
+  "km": 6.84,
+  "gainM": 456,
+  "highFt": 3164,
+  "trails": [
+   "MOUNT YONAH"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Panther Creek Falls",
+  "place": "Panther Creek, Turnerville, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.69882,
+  "lng": -83.41942,
+  "km": 12.62,
+  "gainM": 253,
+  "highFt": 1513,
+  "trails": [
+   "PANTHER CREEK TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Rabun Bald from Beegum Gap",
+  "place": "Beegum Gap, Dillard, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.97809,
+  "lng": -83.30003,
+  "km": 5.36,
+  "gainM": 312,
+  "highFt": 4698,
+  "trails": [
+   "BARTRAM",
+   "RABUN BALD"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Raven Cliff Falls",
+  "place": "Raven Cliff trailhead, Helen, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.70984,
+  "lng": -83.78926,
+  "km": 7.73,
+  "gainM": 167,
+  "highFt": 2495,
+  "trails": [
+   "RAVEN CLIFFS"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Springer Mountain from FS 42",
+  "place": "Springer Mountain, Blue Ridge, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.63771,
+  "lng": -84.19521,
+  "km": 3.05,
+  "gainM": 128,
+  "highFt": 3778,
+  "trails": [
+   "APPALACHIAN TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Tray Mountain from Unicoi Gap",
+  "place": "Unicoi Gap, Hiawassee, Georgia",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 34.80166,
+  "lng": -83.74269,
+  "km": 16,
+  "gainM": 1030,
+  "highFt": 4414,
+  "trails": [
+   "APPALACHIAN TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "name": "Abrams Falls",
+  "place": "Cades Cove, Townsend, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.5913,
+  "lng": -83.8528,
+  "km": 7.67,
+  "gainM": 173,
+  "highFt": 1753,
+  "trails": [
+   "Abrams Falls Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Charlies Bunion",
+  "place": "Newfound Gap, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.61115,
+  "lng": -83.42525,
+  "km": 12.84,
+  "gainM": 585,
+  "highFt": 6110,
+  "trails": [
+   "Appalachian Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Chimney Tops",
+  "place": "Chimney Tops trailhead, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.63543,
+  "lng": -83.46975,
+  "km": 6.51,
+  "gainM": 442,
+  "highFt": 4748,
+  "trails": [
+   "Chimney Tops Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ],
+  "note": "The last stretch to the rock spires is closed; the trail ends at a viewpoint just before them."
+ },
+ {
+  "name": "Clingmans Dome (Kuwohi) to Andrews Bald",
+  "place": "Kuwohi parking, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.55676,
+  "lng": -83.49736,
+  "km": 5.05,
+  "gainM": 234,
+  "highFt": 6153,
+  "trails": [
+   "Forney Ridge Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Fiery Gizzard Trail",
+  "place": "Tracy City, Tennessee",
+  "cat": "hike",
+  "mode": "ow",
+  "lat": 35.25177,
+  "lng": -85.74761,
+  "km": 19.06,
+  "gainM": 480,
+  "highFt": 1848,
+  "trails": [
+   "Fiery Gizzard Trail"
+  ],
+  "src": [
+   "State of Tennessee"
+  ]
+ },
+ {
+  "name": "Great Stone Door",
+  "place": "Savage Gulf, Beersheba Springs, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.44584,
+  "lng": -85.65501,
+  "km": 2.6,
+  "gainM": 29,
+  "highFt": 1833,
+  "trails": [
+   "Stone Door Trail"
+  ],
+  "src": [
+   "State of Tennessee"
+  ]
+ },
+ {
+  "name": "Gregory Bald via Gregory Ridge",
+  "place": "Cades Cove, Townsend, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.56258,
+  "lng": -83.84573,
+  "km": 17.8,
+  "gainM": 945,
+  "highFt": 4946,
+  "trails": [
+   "Gregory Ridge Trail",
+   "Gregory Bald Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Grotto Falls",
+  "place": "Roaring Fork, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.68028,
+  "lng": -83.46251,
+  "km": 4.15,
+  "gainM": 166,
+  "highFt": 3703,
+  "trails": [
+   "Trillium Gap Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Mount Cammerer via Low Gap",
+  "place": "Cosby Campground, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.75173,
+  "lng": -83.20551,
+  "km": 16.55,
+  "gainM": 928,
+  "highFt": 5041,
+  "trails": [
+   "Appalachian Trail",
+   "Low Gap Trail",
+   "Mount Cammerer Trail",
+   "Low Gap Trail Access",
+   "Cosby Horse Trail"
+  ],
+  "src": [
+   "National Park Service",
+   "Appalachian Trail Conservancy"
+  ]
+ },
+ {
+  "name": "Mount LeConte via Alum Cave",
+  "place": "Alum Cave trailhead, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.62896,
+  "lng": -83.45094,
+  "km": 15.68,
+  "gainM": 845,
+  "highFt": 6380,
+  "trails": [
+   "Alum Cave Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Porters Creek to Fern Branch Falls",
+  "place": "Greenbrier, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.69679,
+  "lng": -83.3882,
+  "km": 11.54,
+  "gainM": 470,
+  "highFt": 3417,
+  "trails": [
+   "Porters Creek Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Rainbow Falls",
+  "place": "Rainbow Falls trailhead, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.67571,
+  "lng": -83.48566,
+  "km": 8.65,
+  "gainM": 500,
+  "highFt": 4213,
+  "trails": [
+   "Rainbow Falls Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ },
+ {
+  "name": "Ramsey Cascades",
+  "place": "Greenbrier, Gatlinburg, Tennessee",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 35.70262,
+  "lng": -83.35715,
+  "km": 12.5,
+  "gainM": 671,
+  "highFt": 4269,
+  "trails": [
+   "Ramsey Cascades Trail"
+  ],
+  "src": [
+   "National Park Service"
+  ]
+ }
+]

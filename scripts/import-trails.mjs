@@ -1,6 +1,8 @@
 // Adds measured trails (scripts/data/*.json) to Adventures as PENDING drafts for an
 // admin to approve. Safe to run again: a draft or adventure with the same name
 // within ~2 km is skipped.   node scripts/import-trails.mjs scripts/data/x.json [--dry]
+// Files come from scripts/measure-trails.mjs. `note` is an optional extra sentence.
+// `official` marks one taken from a park's own page instead: gainM null = not listed.
 import fs from "fs";
 import postgres from "postgres";
 
@@ -14,14 +16,29 @@ const env = Object.fromEntries(
 const MI = 1.609344;
 const ft = (m) => (Math.round((m * 3.28084) / 50) * 50).toLocaleString("en-US");
 
+// Who mapped the trail, in plain words.
+const CREDIT = [
+  [/OpenStreetMap/i, "OpenStreetMap contributors"],
+  [/Forest Service|USFS/i, "the US Forest Service"],
+  [/National Park Service|NPS/i, "the National Park Service"],
+];
+function credit(src) {
+  const names = src.map((s) => CREDIT.find(([re]) => re.test(s))?.[1] ?? s).filter(Boolean);
+  return [...new Set(names)].join(" and ");
+}
+// Hours: hiking 4.2 effort km/h, running about twice that, cycling 14 km/h.
+const PACE = { bike: (t) => t.km / 14, run: (t) => (t.km + t.gainM / 100) / 8.5 };
+
 export function draft(t) {
   const effort = t.km + t.gainM / 100;
+  // A mile by bike is far less work than one on foot.
+  const hard = t.cat === "bike" ? effort / 3 : effort;
   const upPerKm = t.gainM / (t.mode === "rt" ? t.km / 2 : t.km);
   const skill =
-    upPerKm > 150 || effort > 34 ? "advanced" : upPerKm > 80 || effort > 15 ? "intermediate" : "beginner";
+    upPerKm > 150 || hard > 34 ? "advanced" : upPerKm > 80 || hard > 15 ? "intermediate" : "beginner";
   const minutes = t.days
     ? t.days * 1440
-    : Math.max(30, Math.round(((t.cat === "bike" ? t.km / 14 : effort / 4.2) * 60) / 30) * 30);
+    : Math.max(30, Math.round(((PACE[t.cat]?.(t) ?? effort / 4.2) * 60) / 30) * 30);
   const shape =
     t.mode === "loop" ? "A loop" : t.mode === "ow" ? "One way" : "Out and back";
   return {
@@ -34,12 +51,15 @@ export function draft(t) {
     distance_km: t.km,
     elevation_gain_m: t.gainM,
     est_duration_minutes: minutes,
-    description: `${shape}, ${(t.km / MI).toFixed(1)} miles in total with about ${ft(t.gainM)} ft of climbing.${
+    description: `${shape}, ${(t.km / MI).toFixed(1)} miles in total${
+      t.gainM === null ? "." : ` with about ${ft(t.gainM)} ft of climbing.`
+    }${
       t.highFt ? ` High point about ${t.highFt.toLocaleString("en-US")} ft.` : ""
-    }`,
-    other_info:
-      "Distance and climb were measured from public maps (USGS, trails from " +
-      (t.src.some((s) => /Forest/.test(s)) ? "the US Forest Service" : "Alaska State Parks") +
+    }${t.note ? ` ${t.note}` : ""}`,
+    other_info: t.official
+      ? `The distance is from ${t.official}; the climb isn't listed. The time comes from distance only. Check access and conditions before you go.`
+      : "Distance and climb were measured from public maps (elevation from USGS, trail from " +
+      credit(t.src) +
       "), not walked, so allow about 10% either way. The time comes from size and steepness only. Check access and conditions before you go.",
   };
 }
@@ -47,7 +67,7 @@ export function draft(t) {
 const rows = JSON.parse(fs.readFileSync(file, "utf8")).map(draft);
 if (dry) {
   for (const r of rows)
-    console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
+    console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
 } else {
   const sql = postgres(env.DATABASE_URL || env.DIRECT_URL, { prepare: false, max: 1, ssl: "require" });
   let added = 0;
