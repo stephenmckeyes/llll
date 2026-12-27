@@ -6,6 +6,7 @@
 //     was at least that fast;
 //   - a timed hike is at least as good as covering its effort distance on the
 //     flat in the same time.
+// Strength and muscular endurance come from lifts instead (strength.ts).
 // Pure and computed on read, like levels.ts.
 // ---------------------------------------------------------------------------
 
@@ -19,6 +20,15 @@ import {
   type LevelResult,
   type SkillKey,
 } from "./levels";
+import {
+  TRAIN_ENDURANCE,
+  TRAIN_STRENGTH,
+  enduranceStanding,
+  scoreSets,
+  strength,
+  type BodyWeight,
+  type LiftSet,
+} from "./strength";
 
 export type AbilityKey =
   | "aerobic"
@@ -64,8 +74,8 @@ export const ABILITIES: Ability[] = [
     skills: ["sprint"],
     train: "Short, all-out sprints with full rests, once or twice a week.",
   },
-  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: [], train: null },
-  { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: [], train: null },
+  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: [], train: TRAIN_ENDURANCE },
+  { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: [], train: TRAIN_STRENGTH },
   { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: [], train: null },
   { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: [], train: null },
 ];
@@ -100,8 +110,34 @@ export type AbilityStanding = {
   exact: number;
   /** measured: a direct test. at_least: only a floor. old: nothing in the last year. */
   state: "measured" | "at_least" | "estimated" | "old";
-  from: LevelResult;
+  from: { date: string };
 };
+
+/** Lifts and the body weights entered so far. */
+export type Lifts = { sets: LiftSet[]; weights: BodyWeight[] };
+
+export type Fitness = {
+  all: Array<{ a: Ability; s: AbilityStanding | null }>;
+  weakest: AbilityKey | null;
+  /** What strength still needs before it has a level. */
+  missing: string[];
+};
+
+/** Every ability, from everything logged. */
+export function fitness(results: LevelResult[], lifts: Lifts, today: string): Fitness {
+  const scored = scoreSets(lifts.sets, lifts.weights);
+  const str = strength(scored, today);
+  const all = ABILITIES.map((a) => ({
+    a,
+    s:
+      a.key === "strength"
+        ? str.standing
+        : a.key === "muscular"
+          ? enduranceStanding(scored, today)
+          : abilityStanding(results, a.key, today),
+  }));
+  return { all, weakest: weakLink(all.map(({ a, s }) => [a.key, s])), missing: str.missing };
+}
 
 export function abilityStanding(results: LevelResult[], key: AbilityKey, today: string): AbilityStanding | null {
   const now = Date.parse(`${today}T00:00:00Z`);

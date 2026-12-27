@@ -5,8 +5,10 @@ hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 `lib/domain/levels.ts` (tested); levels are worked out from results on read, never stored.
 **Built (0107, 0109):** challenges and "Road to" paths; favorites and the ability pages.
 **Built (0110):** sleep and nutrition status, reminders to update a level.
+**Built (0115):** the sleep check-in and the weekly food check.
+**Built (0116):** strength and muscular endurance, from lifts.
 **Not built:** Experience, other people seeing your level,
-and anything that measures strength, muscular endurance, mobility or balance.
+and anything that measures mobility or balance.
 
 ## Agreed with the user (Dec 25, 2026)
 
@@ -48,9 +50,9 @@ and anything that measures strength, muscular endurance, mobility or balance.
 
 ## The pages (built)
 
-Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness has no single
-number: it lists the levels under it and the one with most room to grow, since an average
-would hide that. An ability's level comes from the same results
+Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness shows **two
+numbers side by side, Endurance and Strength**, and never one merged number (see below).
+The other abilities are listed under them. An ability's level comes from the same results
 (`lib/domain/abilities.ts`):
 
 | Ability | Tested by | Skills listed |
@@ -58,7 +60,8 @@ would hide that. An ability's level comes from the same results
 | Aerobic endurance | Runs from about a mile up | Distance, Ultra, Middle distance, Hiking |
 | Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint |
 | Power | Runs up to 200 m | Sprint |
-| Muscular endurance | Lifting sets over about 10 reps (with strength) | None yet |
+| Muscular endurance | Lifting sets over 10 reps | Exercises |
+| Strength | Lifting sets of any length | Areas, then exercises |
 
 Muscular endurance is about lifting (user, Dec 27), so hikes and ultras no longer feed it.
 
@@ -69,47 +72,56 @@ between them, then the training that gets you there. How to find a level is said
 skill with no results. "Most room to grow" compares tested abilities only
 and needs a gap of 5.
 
-**Sleep:** nights of 7+ hours out of the last 7
-([AASM and SRS consensus for adults](https://pubmed.ncbi.nlm.nih.gov/25979105/)), the average, and how many
-bedtimes fall in one hour. **Nutrition:** days with 5+ servings (400 g) of fruit and vegetables
-([WHO](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)). Days not logged are left out.
-
-## Strength (agreed Dec 27, not built)
+## Strength (built, migration 0116)
 
 - **Strength → area → exercise → your sets.** Areas: chest, shoulders, back, arms, core, front
-  of legs, back of legs. Same layout as running, one step deeper.
+  of legs, back of legs.
 - **Total weight moved, one standard for everyone** (user's decision). How well you move your
   own body uphill is already covered by hiking and running.
 - **Bodyweight moves become weight moved**: a share of body weight plus anything added. A
-  push-up is about [64%, 49% from the knees](https://pmc.ncbi.nlm.nih.gov/articles/PMC7386139/);
-  a pull-up is counted as all of it. Only weight is needed, never height.
-- **Body weight is asked the first time someone logs one of these**, not by a notice. Skipped =
-  assume a light body, so the level reads "At least" and can only go up. Private, and dated,
-  because it changes.
-- **One lift feeds several areas**, each with a share: bench press = chest fully, shoulders and
-  triceps partly. A partial share only ever sets a floor ("at least"), so bench alone can't
-  claim strong shoulders; an overhead press measures them.
-- **Any rep count works.** A set of 5 becomes an estimated one-rep max. Over about 10 reps the
-  [estimate gets poor](https://arxiv.org/pdf/2603.17495v1.pdf) and the set counts toward muscular
-  endurance instead.
-- **An area's level is its best measured lift; Strength shows the weakest measured area.**
-- **Exercise picker**: search first (other names count: "OHP", "military press"), then recent and
-  favorites, then browse by area. Equipment is part of the name only where it changes the
-  weight (barbell, dumbbell, machine). Dumbbells ask "each hand". Start with about 60; anything
-  missing can still be typed, is logged as usual and gives no level. Machines differ too much
-  between gyms to give a level either.
-- Still needed: the level tables per lift, checked against published standards.
+  push-up is about [64%](https://pmc.ncbi.nlm.nih.gov/articles/PMC7386139/); a pull-up is
+  counted as all of it. Only weight is needed, never height.
+- **Body weight is asked only when someone logs one of these.** Skipped = assume 50 kg, so the
+  level reads "At least" and can only go up. Private, and dated, because it changes.
+- **One lift feeds several areas.** Bench press measures the chest; for shoulders and arms it
+  sets only a floor (60% of its level), so bench alone can't claim strong shoulders.
+- **Any rep count works.** Epley: one-rep max = weight × (1 + reps ÷ 30). Over 10 reps that
+  [estimate gets poor](https://arxiv.org/pdf/2603.17495v1.pdf), so a longer set counts as a set
+  of 10 for strength (a floor) and in full for muscular endurance (up to 100 reps).
+- **An area's level is its best measured lift.** The Strength level is the weakest of push, pull
+  and legs, and appears once all three have a lift. A weak curl or lateral raise never lowers it.
+- **Workouts count by exercise name**, including ones logged before this existed. Names
+  outside the list are logged as usual and give no level. Machines differ too much between gyms
+  to give one either.
+- A set beyond any real record is refused as a typo.
 
-## One Fitness number (proposal, not built)
+**The table.** One-rep max in kg; even steps between the listed levels:
 
-- Shown only when **both aerobic endurance and strength are measured**, as their average. In a
-  study of UK adults, [each predicted mortality separately and people high in both did
-  best](https://pubmed.ncbi.nlm.nih.gov/29594847/), so neither alone can stand for fitness.
-- Until then it says what is missing. Averaging whatever exists would let the number drop when
-  you log something new, which punishes logging.
-- It is called Fitness, not health. Sleep and nutrition stay beside it.
+| Level | Squat | Bench | Deadlift | Overhead press |
+|---|---|---|---|---|
+| 1 | 20 | 15 | 25 | 10 |
+| 25 | 66 | 47 | 80 | 32 |
+| 50 | 152 | 115 | 178 | 73 |
+| 75 | 225 | 174 | 260 | 108 |
+| 99 | 305 | 235 | 355 | 147 |
 
-## Sleep (proposal, not built)
+It was matched to the running table, so the same number should mean about the same amount of
+training. A running level 25 sits at the published beginner average, 50 between intermediate and
+advanced, and 75 just past elite ([running](https://runninglevel.com/running-times)). The strength rows
+sit in the same places against [published lift averages](https://strengthlevel.com/strength-standards).
+Every other exercise (about 50) is a share of one of these four, from the same source: a front
+squat is about 80% of a squat. **Unchecked:** those averages come from people who log lifts online,
+who are probably stronger than most people. Real users' results are the better test.
+
+## Two fitness numbers (built; replaces "one Fitness number")
+
+- **Endurance and Strength, side by side.** They are different kinds of fitness, and an average
+  lets one hide the other. In a study of UK adults, [each predicted mortality separately and
+  people high in both did best](https://pubmed.ncbi.nlm.nih.gov/29594847/).
+- **Lacking one is shown, not averaged away**: a "Most room to grow" tag on the lower one when
+  the gap is 5 or more, and "Add strength for the full picture" when only one is known.
+
+## Sleep (built, migration 0115)
 
 What the evidence says:
 - **Tracking alone helps a little.** Wearables gave
@@ -132,7 +144,7 @@ The design:
 - Our own questions. The best-known short survey, RU-SATED, is
   [copyrighted and needs permission](https://sleep.pitt.edu/sites/default/files/assets/Ru-SATED%20v4.0_2024_06_04.pdf).
 
-## Nutrition (proposal, not built)
+## Nutrition (weekly check built, migration 0115)
 
 What the evidence says:
 - **Logging often goes with losing weight**, but [fewer than half still logged after week 10](https://pubmed.ncbi.nlm.nih.gov/31155473/).
@@ -144,6 +156,7 @@ What the evidence says:
   most when used for weight or shape. Which causes which is unknown.
 
 The design:
+- Built: the weekly check and optional protein. Calories and macros are not built.
 - **Everyone: a weekly one-minute check** of about nine food habits (vegetables, fruit, whole
   grains, beans and nuts, fish, sugary drinks, sweets, processed meat, alcohol), modelled on short
   screeners such as [Mini-EAT](https://pmc.ncbi.nlm.nih.gov/articles/PMC9973598) with our own questions.

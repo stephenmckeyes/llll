@@ -37,6 +37,7 @@ import {
   type CardioType,
   type DistUnit,
 } from "@/lib/domain/cardio";
+import { LIFTS, matchLift } from "@/lib/domain/strength";
 import { readDistanceUnit } from "@/lib/ui/distance-unit-client";
 
 import { CARDIO_NAME, CardioFields } from "./cardio-fields";
@@ -492,6 +493,12 @@ export function EntryBuilder({
                 </button>
               ))}
           </div>
+          {/* Names that count toward strength; anything else can still be typed. */}
+          <datalist id="lift-names">
+            {LIFTS.map((l) => (
+              <option key={l.key} value={l.name} />
+            ))}
+          </datalist>
           {exercises.map((x, i) => (
             <div
               key={x.id}
@@ -503,6 +510,7 @@ export function EntryBuilder({
                   onChange={(e) => patchExercise(i, { name: e.target.value })}
                   placeholder={x.type ? CARDIO_NAME[x.type] : `Exercise ${i + 1} (e.g. Squat)`}
                   maxLength={80}
+                  list={x.type ? undefined : "lift-names"}
                   aria-label={`Exercise ${i + 1} name`}
                   className={input}
                 />
@@ -576,7 +584,7 @@ export function EntryBuilder({
                 </button>
                 {/* Each label stays with its box when the row wraps. */}
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span>@</span>
+                  <span>{matchLift(x.name)?.load === "body" ? "+" : "@"}</span>
                   <input
                     value={x.weight}
                     onChange={(e) => patchExercise(i, { weight: e.target.value })}
@@ -585,7 +593,7 @@ export function EntryBuilder({
                     aria-label="Weight"
                     className={`${smallInput} w-16`}
                   />
-                  <span>{unit}</span>
+                  <span>{matchLift(x.name)?.load === "each" ? `${unit} each` : unit}</span>
                 </span>
                 <span className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span>rest</span>

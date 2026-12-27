@@ -1,16 +1,19 @@
-// Everything under /levels: fitness, sleep, nutrition, an ability or a skill.
-// A skill opened from an ability goes back to it (?from=).
+// Everything under /levels: fitness, sleep, nutrition, an ability, a skill, a
+// strength area or an exercise. A skill opened from an ability goes back to it
+// (?from=), and so does an exercise opened from an area.
 
 import { notFound } from "next/navigation";
 
 import { getHealth } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
+import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { abilityFor } from "@/lib/domain/abilities";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
+import { areaFor, liftFor } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { AbilityView } from "../ability-view";
@@ -18,6 +21,7 @@ import { FitnessView } from "../fitness-view";
 import { NutritionView } from "../nutrition-view";
 import { SkillView } from "../skill-view";
 import { SleepView } from "../sleep-view";
+import { AreaView, EnduranceView, LiftView, StrengthView } from "../strength-view";
 
 export default async function LevelPage({
   params,
@@ -30,7 +34,9 @@ export default async function LevelPage({
   const ability = abilityFor(key);
   const health = healthFor(key);
   const skill = isSkillKey(key) ? key : null;
-  if (!ability && !health && !skill && key !== "fitness") notFound();
+  const area = areaFor(key);
+  const lift = liftFor(key);
+  if (!ability && !health && !skill && !area && !lift && key !== "fitness") notFound();
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
 
@@ -38,6 +44,12 @@ export default async function LevelPage({
   if (ability) back = { href: "/levels/fitness", name: "Fitness" };
   const parent = skill && typeof from === "string" ? abilityFor(from) : null;
   if (parent) back = { href: `/levels/${parent.key}`, name: parent.name };
+
+  if (area) back = { href: "/levels/strength", name: "Strength" };
+  if (lift) {
+    const on = (typeof from === "string" ? areaFor(from) : null) ?? areaFor(lift.main[0])!;
+    back = { href: `/levels/${on.key}`, name: on.name };
+  }
 
   let body: React.ReactNode;
   if (health) {
@@ -53,13 +65,22 @@ export default async function LevelPage({
     body = (
       <SkillView skillKey={skill} results={results} favorite={favorites.includes(skill)} todayStr={todayStr} />
     );
-  } else {
-    const results = await getMyLevelResults();
-    body = ability ? (
-      <AbilityView abilityKey={ability.key} results={results} todayStr={todayStr} />
+  } else if (area || lift || key === "strength" || key === "muscular") {
+    const props = { lifts: await getMyLifts(), todayStr };
+    body = area ? (
+      <AreaView area={area.key} {...props} />
+    ) : lift ? (
+      <LiftView lift={lift} {...props} />
+    ) : key === "strength" ? (
+      <StrengthView {...props} />
     ) : (
-      <FitnessView results={results} todayStr={todayStr} />
+      <EnduranceView {...props} />
     );
+  } else if (ability) {
+    body = <AbilityView abilityKey={ability.key} results={await getMyLevelResults()} todayStr={todayStr} />;
+  } else {
+    const [results, lifts] = await Promise.all([getMyLevelResults(), getMyLifts()]);
+    body = <FitnessView results={results} lifts={lifts} todayStr={todayStr} />;
   }
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">

@@ -74,14 +74,17 @@ marked done (optional time), and ones entered on /levels (`level_results`).
   `/levels/[key]`. Rules in `lib/domain/abilities.ts` + `health.ts` (pure, tested). An ability
   or skill with a level shows the way to the next one; how to FIND a level is said only on a
   skill page with no results. No reviews link on Levels.
-- **Sleep + Nutrition** (0110, `health_logs`, private): a status over the last 7 days, never a
-  level. Sleep = fell asleep / woke up; nutrition = servings of fruit and vegetables.
+- **Sleep + Nutrition** (0110, redesigned in 0115, private): a status, never a level. Sleep = a
+  morning check-in; nutrition = a weekly one-minute food check + optional protein. Each suggests
+  ONE change to try for two weeks, added to the calendar as a normal activity.
+- **Strength** (0116, `lift_results` + `body_weights`, private): `lib/domain/strength.ts` (pure,
+  tested). Total weight, ~50 exercises matched by NAME, so workouts count without setup. Strength
+  = the weakest of push, pull, legs. Fitness shows Endurance and Strength side by side; never merge
+  them into one number.
 - **Sports** have one color + emoji in `SPORTS` (`levels.ts`); running skills say "running".
 - **Levels to update** (0110): no new result for `profiles.level_nudge_days` (default 60; NULL =
   never) → /notifications + badge, and one push that day at 9:00. Dismiss = until a newer
   result goes stale. `push_private.level_last_on` repeats the skill distances of `runSkill`.
-- NEXT: **strength** (agreed: total weight; plan in docs/LEVELS.md), then the Fitness number.
-  Sleep and nutrition redesigns are proposals there, awaiting the user's say.
 - **Workout exercises have a type** (Sets / Run / Hike / walk): `exercise.type` in
   entries.ts, boxes in `cardio-fields.tsx`. Stored in metric; shown in the plan's unit.
 - **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to

@@ -1,17 +1,18 @@
 "use client";
 
 // The first Levels page: starred skills, then Fitness, Sleep and Nutrition.
-// Fitness opens the abilities; it has no single number, because an average
+// Fitness shows endurance and strength, never one merged number: an average
 // would hide what needs work.
 
 import { useState } from "react";
 
-import { ABILITIES, abilityStanding, weakLink } from "@/lib/domain/abilities";
+import { ABILITIES, fitness, type Lifts } from "@/lib/domain/abilities";
 import type { HealthData } from "@/app/actions/health";
 import { HABITS, lastWeek, mondayOf, onTarget, sleepStatus } from "@/lib/domain/health";
 import type { LevelResult, SkillKey } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { HEADLINE } from "./fitness-view";
 import { Row, SkillRow, rowList } from "./level-row";
 import { WeekDots } from "./week-dots";
 
@@ -19,23 +20,24 @@ const ALWAYS_SHOWN = 2;
 
 export function LevelsHome({
   results,
+  lifts,
   favorites,
   health,
   todayStr,
 }: {
   results: LevelResult[];
+  lifts: Lifts;
   favorites: SkillKey[];
   health: HealthData;
   todayStr: string;
 }) {
   const unit = useDistanceUnit();
   const [all, setAll] = useState(false);
-  const abilities = ABILITIES.map((a) => ({ a, s: abilityStanding(results, a.key, todayStr) }));
-  const known = abilities.filter(({ s }) => s);
+  const { all: abilities, weakest } = fitness(results, lifts, todayStr);
+  const headline = HEADLINE.map((h) => ({ ...h, s: abilities.find((x) => x.a.key === h.key)!.s }));
   const sleep = sleepStatus(health.logs, lastWeek(todayStr));
   const loggedToday = health.logs.some((l) => l.day === todayStr && l.asleep);
   const food = health.checks[0];
-  const weakest = weakLink(abilities.map(({ a, s }) => [a.key, s]));
   return (
     <div className="flex flex-col gap-6">
       {favorites.length > 0 && (
@@ -66,18 +68,18 @@ export function LevelsHome({
           detail={
             weakest
               ? `Most room to grow: ${ABILITIES.find((a) => a.key === weakest)!.name.toLowerCase()}`
-              : known.length > 0
-                ? `${known.length} of ${ABILITIES.length} abilities have a level`
-                : "Nothing logged yet"
+              : headline.every((h) => h.s)
+                ? "Endurance and strength"
+                : headline.some((h) => h.s)
+                  ? `Add ${headline.find((h) => !h.s)!.name.toLowerCase()} for the full picture`
+                  : "Nothing logged yet"
           }
           extra={
-            known.length > 0 ? (
+            headline.some((h) => h.s) ? (
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {known.map(({ a, s }) => (
-                  <span key={a.key} className="whitespace-nowrap">
-                    <span aria-hidden>{a.emoji}</span>
-                    <span className="sr-only">{a.name}</span>{" "}
-                    <span className="font-semibold tabular-nums">{s!.level}</span>
+                {headline.map(({ key, name, s }) => (
+                  <span key={key} className="whitespace-nowrap">
+                    {name} <span className="font-semibold tabular-nums">{s?.level ?? "–"}</span>
                   </span>
                 ))}
               </span>

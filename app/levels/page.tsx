@@ -5,6 +5,7 @@
 
 import { getHealth } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
+import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
@@ -14,8 +15,9 @@ import { LevelsHome } from "./levels-home";
 export default async function LevelsPage() {
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
-  const [results, favorites, health] = await Promise.all([
+  const [results, lifts, favorites, health] = await Promise.all([
     getMyLevelResults(),
+    getMyLifts(),
     getFavoriteSkills(),
     getHealth(todayStr),
   ]);
@@ -27,6 +29,7 @@ export default async function LevelsPage() {
       </header>
       <LevelsHome
         results={results}
+        lifts={lifts}
         favorites={favorites}
         health={health}
         todayStr={todayStr}

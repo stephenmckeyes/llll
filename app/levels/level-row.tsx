@@ -47,7 +47,7 @@ export function Row({
   extra,
 }: {
   href: string;
-  emoji: string;
+  emoji?: string;
   name: string;
   detail: string;
   badge?: string;
@@ -64,9 +64,11 @@ export function Row({
           edge ? `border-l-4 ${edge}` : ""
         }`}
       >
-        <span aria-hidden className="w-7 shrink-0 text-center text-2xl">
-          {emoji}
-        </span>
+        {emoji && (
+          <span aria-hidden className="w-7 shrink-0 text-center text-2xl">
+            {emoji}
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
             <span className="font-medium">{name}</span>
