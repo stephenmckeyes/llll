@@ -25,6 +25,11 @@ const credentialsSchema = z.object({
     .min(8, "Password must be at least 8 characters."),
 });
 
+// Logging in takes any password: a minimum here would lock out an older, shorter one.
+const loginSchema = credentialsSchema.extend({
+  password: z.string().min(1, "Enter your password."),
+});
+
 export type AuthState = { error: string } | { success: string } | null;
 
 // ---------------------------------------------------------------------------
@@ -77,7 +82,7 @@ export async function signIn(
   _prev: AuthState,
   formData: FormData
 ): Promise<AuthState> {
-  const parsed = credentialsSchema.safeParse({
+  const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });

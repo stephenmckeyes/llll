@@ -3,13 +3,11 @@
 // timezone, and the password / email change flows.
 //
 //   updateProfile         — write display_name + timezone to the profile row.
-//   updateAuthEmail       — start the email-change flow. Supabase sends a
-//                           confirmation email to the new address; the change
-//                           only takes effect once the user clicks the link.
-//   updateAuthPassword    — change the password immediately. Supabase's
-//                           updateUser({ password }) bypasses any current-
-//                           password check (that's a TODO once we want
-//                           defensive reauthorization).
+//   updateAuthEmail       — change the email. Takes effect at once while Supabase's
+//                           "Confirm email" is off; with it on, a link is sent first.
+//   updateAuthPassword    — change the password at once.
+// Both ask for the current password, so an unlocked phone isn't enough to take over
+// an account.
 //
 // All three actions return a tagged state object so the calling client
 // component can show inline success / error messages without re-routing.
@@ -20,6 +18,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
+import { checkPassword } from "@/lib/supabase/check-password";
 import { createClient } from "@/lib/supabase/server";
 
 // Permissive: matches IANA TZ names ("America/New_York", "Etc/UTC",
@@ -130,14 +129,14 @@ export async function updateAuthEmail(
     return { error: "That's your current email." };
   }
 
-  // Supabase sends a confirmation link to the NEW address. The change
-  // only takes effect after the user clicks that link. We don't
-  // pre-update the profile or anything — Supabase tracks the pending
-  // change on its side. (Future: also a confirm-from-old-address
-  // step for security; toggleable via the email_change_confirm_old
-  // project setting in Supabase.)
-  const { error } = await supabase.auth.updateUser({ email });
+  const wrong = await checkPassword(user.email ?? "", String(formData.get("current") ?? ""));
+  if (wrong) return { error: wrong };
+
+  const { data, error } = await supabase.auth.updateUser({ email });
   if (error) return { error: error.message };
+  if (data.user?.email?.toLowerCase() === email.toLowerCase()) {
+    return { ok: true, message: "Email changed. Use it next time you log in." };
+  }
 
   return {
     ok: true,
@@ -166,19 +165,17 @@ export async function updateAuthPassword(
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
-  // Match Supabase's own default: 6+ chars. The dashboard lets you
-  // raise this; raise the validator here in sync.
-  if (password.length < 6) {
-    return { error: "Password must be at least 6 characters." };
+  // The same minimum as sign-up.
+  if (password.length < 8) {
+    return { error: "Password must be at least 8 characters." };
   }
   if (password !== confirm) {
     return { error: "Passwords don't match." };
   }
 
-  // TODO future: require current-password reauthentication before
-  // allowing a change. Not built into the Supabase SDK; would need a
-  // separate signInWithPassword({ email: user.email, password: current })
-  // round-trip and a rate-limiter to defend against brute force.
+  const wrong = await checkPassword(user.email ?? "", String(formData.get("current") ?? ""));
+  if (wrong) return { error: wrong };
+
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
 

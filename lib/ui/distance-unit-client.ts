@@ -1,6 +1,6 @@
 "use client";
 
-// km / mi preference, per browser. Shared by Adventures, Levels and workouts.
+// km / mi preference, per browser; miles by default where people use them. Shared by Adventures, Levels and workouts.
 
 import { useSyncExternalStore } from "react";
 
@@ -11,7 +11,9 @@ const EVENT = "mission-distance-unit-changed";
 
 export function readDistanceUnit(): DistUnit {
   try {
-    return localStorage.getItem(KEY) === "mi" ? "mi" : "km";
+    const saved = localStorage.getItem(KEY);
+    if (saved === "mi" || saved === "km") return saved;
+    return /-(US|GB|LR)$/i.test(navigator.language) ? "mi" : "km";
   } catch {
     return "km";
   }

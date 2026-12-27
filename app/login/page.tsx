@@ -44,7 +44,6 @@ export default function LoginPage() {
             name="password"
             required
             autoComplete="current-password"
-            minLength={8}
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50"
           />
         </label>

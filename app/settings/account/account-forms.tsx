@@ -112,9 +112,7 @@ function EmailForm({ currentEmail }: { currentEmail: string }) {
   return (
     <FormSection title="Email">
       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-        Currently signed in as <strong>{currentEmail}</strong>. Changing
-        your email sends a confirmation link to the new address — the
-        switch only happens after you click it.
+        Currently signed in as <strong>{currentEmail}</strong>.
       </p>
       <form action={formAction} className="flex flex-col gap-2">
         <label className="block">
@@ -129,10 +127,28 @@ function EmailForm({ currentEmail }: { currentEmail: string }) {
             className={`${inputClasses} mt-1`}
           />
         </label>
+        <CurrentPassword />
         <StateMessage state={state} />
-        <SubmitButton isPending={isPending} label="Send confirmation" />
+        <SubmitButton isPending={isPending} label="Change email" />
       </form>
     </FormSection>
+  );
+}
+
+function CurrentPassword() {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+        Current password
+      </span>
+      <input
+        type="password"
+        name="current"
+        required
+        autoComplete="current-password"
+        className={`${inputClasses} mt-1`}
+      />
+    </label>
   );
 }
 
@@ -145,9 +161,10 @@ function PasswordForm() {
   return (
     <FormSection title="Password">
       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-        Minimum 6 characters. Change applies immediately.
+        Minimum 8 characters.
       </p>
       <form action={formAction} className="flex flex-col gap-2">
+        <CurrentPassword />
         <label className="block">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             New password
@@ -156,7 +173,7 @@ function PasswordForm() {
             type="password"
             name="password"
             required
-            minLength={6}
+            minLength={8}
             autoComplete="new-password"
             className={`${inputClasses} mt-1`}
           />
@@ -169,7 +186,7 @@ function PasswordForm() {
             type="password"
             name="confirm"
             required
-            minLength={6}
+            minLength={8}
             autoComplete="new-password"
             className={`${inputClasses} mt-1`}
           />
