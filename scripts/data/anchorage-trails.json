@@ -1,0 +1,674 @@
+[
+ {
+  "key": "flattop",
+  "name": "Flattop Mountain",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 4.96,
+  "gainM": 386,
+  "trails": [
+   "Blueberry Loop",
+   "Flattop Mountain"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "blueberry",
+  "name": "Blueberry Loop",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "loop",
+  "lat": 61.10034,
+  "lng": -149.67942,
+  "km": 1.56,
+  "gainM": 40,
+  "trails": [
+   "Blueberry Loop"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "omalley",
+  "name": "Little O'Malley Peak",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 6.01,
+  "gainM": 432,
+  "trails": [
+   "Powerline Access",
+   "Powerline",
+   "Middle Fork Loop",
+   "Little O'Malley Peak"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "williwaw",
+  "name": "Williwaw Lakes",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 19.1,
+  "gainM": 362,
+  "trails": [
+   "Powerline Access",
+   "Powerline",
+   "Middle Fork Loop",
+   "Williwaw Lakes"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "hidden",
+  "name": "Hidden Lake",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 15.16,
+  "gainM": 521,
+  "trails": [
+   "Powerline Access",
+   "Powerline",
+   "Hidden Lake"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "powerline",
+  "name": "Powerline Pass",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 19.93,
+  "gainM": 491,
+  "trails": [
+   "Powerline Access",
+   "Powerline"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "shiplake",
+  "name": "Ship Lake Pass",
+  "place": "Glen Alps trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.10303,
+  "lng": -149.68319,
+  "km": 18.17,
+  "gainM": 617,
+  "trails": [
+   "Powerline Access",
+   "Powerline",
+   "Hidden Lake",
+   "Ship Lake Pass"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "rabbit",
+  "name": "Rabbit Lake",
+  "place": "Rabbit Lake trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.07952,
+  "lng": -149.67785,
+  "km": 13.94,
+  "gainM": 415,
+  "trails": [
+   "Rabbit Lake"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "mchugh",
+  "name": "McHugh Lake",
+  "place": "McHugh Creek, Seward Highway",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.02192,
+  "lng": -149.7378,
+  "km": 20.62,
+  "gainM": 925,
+  "trails": [
+   "Mchugh Lake"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "wolverine",
+  "name": "Wolverine Peak",
+  "place": "Prospect Heights trailhead, Anchorage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.13918,
+  "lng": -149.71015,
+  "km": 15.01,
+  "gainM": 1082,
+  "trails": [
+   "Powerline",
+   "Wolverine Bowl",
+   "Lost Cabin Valley",
+   "Near Point",
+   "Wolverine Peak"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "turnagain",
+  "name": "Turnagain Arm Trail, end to end",
+  "place": "Potter trailhead, Seward Highway",
+  "cat": "hike",
+  "mode": "ow",
+  "lat": 61.04807,
+  "lng": -149.79214,
+  "km": 14.68,
+  "gainM": 512,
+  "trails": [
+   "Turnagain Arm"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "birdridge",
+  "name": "Bird Ridge",
+  "place": "Bird Ridge trailhead, Seward Highway",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.97615,
+  "lng": -149.47596,
+  "km": 7.72,
+  "gainM": 987,
+  "trails": [
+   "Bird Ridge"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "rainbow",
+  "name": "Rainbow Peak",
+  "place": "Rainbow trailhead, Seward Highway",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.00562,
+  "lng": -149.65556,
+  "km": 4.96,
+  "gainM": 767,
+  "trails": [
+   "Rainbow Peak"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "falls",
+  "name": "Falls Creek",
+  "place": "Falls Creek trailhead, Seward Highway",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.98435,
+  "lng": -149.57595,
+  "km": 8.1,
+  "gainM": 873,
+  "trails": [
+   "Falls Creek"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "indian",
+  "name": "Indian Creek Pass",
+  "place": "Indian Valley trailhead, Indian",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.00247,
+  "lng": -149.49876,
+  "km": 19.74,
+  "gainM": 669,
+  "trails": [
+   "Indian Creek Pass"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "penguin",
+  "name": "Penguin Peak",
+  "place": "Bird Creek valley, Bird",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.97989,
+  "lng": -149.42396,
+  "km": 5.77,
+  "gainM": 967,
+  "trails": [
+   "Penguin Peak"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "winner",
+  "name": "Winner Creek",
+  "place": "Girdwood",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.9697,
+  "lng": -149.09534,
+  "km": 10.79,
+  "gainM": 300,
+  "trails": [
+   "INHT: WINNER CREEK TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "key": "portage",
+  "name": "Portage Pass",
+  "place": "Whittier",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.77546,
+  "lng": -148.7315,
+  "km": 6.92,
+  "gainM": 440,
+  "trails": [
+   "INHT: PORTAGE PASS TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "key": "blueice",
+  "name": "Trail of Blue Ice, one way",
+  "place": "Portage Valley",
+  "cat": "hike",
+  "mode": "ow",
+  "lat": 60.80323,
+  "lng": -148.92405,
+  "km": 6.09,
+  "gainM": 54,
+  "trails": [
+   "INHT: TRAIL OF BLUE ICE"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "key": "hopepoint",
+  "name": "Hope Point",
+  "place": "Porcupine Campground, Hope",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.9281,
+  "lng": -149.66857,
+  "km": 12.79,
+  "gainM": 1034,
+  "trails": [
+   "HOPE POINT TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "key": "respass",
+  "name": "Resurrection Pass Trail, end to end",
+  "place": "Hope to Cooper Landing",
+  "cat": "hike",
+  "mode": "ow",
+  "lat": 60.86993,
+  "lng": -149.63016,
+  "km": 59.03,
+  "gainM": 940,
+  "trails": [
+   "RESURRECTION PASS TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ],
+  "days": 3
+ },
+ {
+  "key": "eaglesymphony",
+  "name": "Eagle and Symphony Lakes",
+  "place": "South Fork Eagle River trailhead",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.23262,
+  "lng": -149.45602,
+  "km": 15.37,
+  "gainM": 359,
+  "trails": [
+   "South Fork Eagle River",
+   "Symphony Lake"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "hanging",
+  "name": "Hanging Valley",
+  "place": "South Fork Eagle River trailhead",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.23262,
+  "lng": -149.45602,
+  "km": 16.13,
+  "gainM": 539,
+  "trails": [
+   "South Fork Eagle River",
+   "Hanging Valley"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "rendezvous",
+  "name": "Rendezvous Peak",
+  "place": "Arctic Valley",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.24694,
+  "lng": -149.53298,
+  "km": 4.3,
+  "gainM": 262,
+  "trails": [
+   "Rendezvous Peak"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "baldy",
+  "name": "Mount Baldy",
+  "place": "Eagle River",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.33737,
+  "lng": -149.51192,
+  "km": 2.32,
+  "gainM": 331,
+  "trails": [
+   "Mount Baldy"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "blacktail",
+  "name": "Blacktail Rocks via Mount Baldy",
+  "place": "Eagle River",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.33737,
+  "lng": -149.51192,
+  "km": 6.12,
+  "gainM": 449,
+  "trails": [
+   "Mount Baldy",
+   "Blacktail Ptarmigan Rocks"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "ptarmigan",
+  "name": "Ptarmigan Valley",
+  "place": "Birchwood, Chugiak",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.38937,
+  "lng": -149.46789,
+  "km": 16.88,
+  "gainM": 839,
+  "trails": [
+   "Ptarmigan Valley"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "thunderbird",
+  "name": "Thunderbird Falls",
+  "place": "Thunderbird Falls trailhead, Chugiak",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.44908,
+  "lng": -149.37047,
+  "km": 2.43,
+  "gainM": 80,
+  "trails": [
+   "Thunder Bird Falls"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "eklutna",
+  "name": "Eklutna Lakeside Trail",
+  "place": "Eklutna Lake",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.41056,
+  "lng": -149.13714,
+  "km": 41.27,
+  "gainM": 344,
+  "trails": [
+   "Eklutna Lakeside"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "twinpeaks",
+  "name": "Twin Peaks Trail",
+  "place": "Eklutna Lake",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.41041,
+  "lng": -149.13519,
+  "km": 8.06,
+  "gainM": 564,
+  "trails": [
+   "Twin Peaks"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "bold",
+  "name": "Bold Ridge",
+  "place": "Eklutna Lake",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.41056,
+  "lng": -149.13714,
+  "km": 29.69,
+  "gainM": 1243,
+  "trails": [
+   "Eklutna Lakeside",
+   "Bold Ridge"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "eastfork",
+  "name": "East Fork Eklutna River",
+  "place": "Eklutna Lake",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.41056,
+  "lng": -149.13714,
+  "km": 42.3,
+  "gainM": 348,
+  "trails": [
+   "Eklutna Lakeside",
+   "East Fork Eklutna River"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "dewmound",
+  "name": "Dew Mound Trail",
+  "place": "Eagle River Nature Center",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.23031,
+  "lng": -149.27023,
+  "km": 9.63,
+  "gainM": 211,
+  "trails": [
+   "Dew Mound"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "peters",
+  "name": "Peters Creek Valley",
+  "place": "Peters Creek trailhead, Chugiak",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.3974,
+  "lng": -149.41259,
+  "km": 44.27,
+  "gainM": 677,
+  "trails": [
+   "Peters Creek Valley",
+   "Peters Creek"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "bearpoint",
+  "name": "Bear Point",
+  "place": "Peters Creek, Chugiak",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.39755,
+  "lng": -149.40897,
+  "km": 8.8,
+  "gainM": 709,
+  "trails": [
+   "Bear Point"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "mteklutna",
+  "name": "Mount Eklutna",
+  "place": "Peters Creek, Chugiak",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.3974,
+  "lng": -149.41259,
+  "km": 9.73,
+  "gainM": 862,
+  "trails": [
+   "Peters Creek Valley",
+   "Mount Eklutna",
+   "Bear Point"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ },
+ {
+  "key": "spencer",
+  "name": "Spencer Glacier",
+  "place": "Spencer whistle stop, by train from Portage",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 60.70569,
+  "lng": -149.05405,
+  "km": 10.32,
+  "gainM": 54,
+  "trails": [
+   "SPENCER GLACIER TRAIL"
+  ],
+  "src": [
+   "U.S. Forest Service"
+  ]
+ },
+ {
+  "key": "redshirt",
+  "name": "Red Shirt Lake Trail",
+  "place": "Nancy Lake State Recreation Area, Willow",
+  "cat": "hike",
+  "mode": "rt",
+  "lat": 61.66718,
+  "lng": -150.14149,
+  "km": 9.35,
+  "gainM": 114,
+  "trails": [
+   "Red Shirt Lake Summer"
+  ],
+  "src": [
+   "Alaska Department of Natural Resources, Department of Parks and Outdoor Recreation"
+  ]
+ }
+]

@@ -67,7 +67,8 @@ marked done (optional time), and ones entered on /levels (`level_results`).
   highlighted; "I've done this elsewhere" clears it (private).
 - **Trail drafts**: `node scripts/import-trails.mjs <file>` adds measured trails as pending
   drafts ("Approve all" on the tab). Compare elevations with a second source first: the
-  open terrain tiles were badly off near Hope and Portage.
+  open terrain tiles were off near Hope and Portage. Held back until checked: Byron Glacier,
+  Crow Pass, Bird to Gird; also Near Point and Albert Loop (wrong route picked).
 - NEXT (docs/REPORT-2026-12-26.md, awaiting the user's say): avalanche terrain + season, asking
   about terrain right after an outing, "Good next ones" sort, dropping Beginner–Expert, then
   cycling, then climbing; hand-made storyline roads; loading adventures by map area before ~1,000.
