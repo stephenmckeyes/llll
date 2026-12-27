@@ -59,11 +59,18 @@ marked done (optional time), and ones entered on /levels (`level_results`).
 - **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to
   the calendar prefills a workout with its distance and climb.
 - Levels are private for now, so there is nothing to mirror in the friend views.
-- STILL TODO, in order: (1) challenges (scrambling, rivers, exposure, snow, altitude) +
-  "Road to ___" paths, design in docs/LEVELS.md; (2) 30–40 Anchorage trails from USGS
-  data as drafts for approval; (3) people curating adventures with a storyline and
-  requirements; then abilities, Experience, "how hard did it feel", showing a level to
-  friends.
+- ✅ **Terrain + "Road to ___"** DONE (migration 0107): `lib/domain/terrain.ts` (five kinds × 3
+  steps, all must be answered) and `road.ts` (suggested easier outings), both pure + tested.
+  Only people who did an adventure can check its terrain; nobody checked = "Terrain not
+  checked", never "none". Disagreement shows the harder answer and lands in an admin queue;
+  "Set as admin" settles it until a newer check differs. Terrain beyond what you've done is
+  highlighted; "I've done this elsewhere" clears it (private).
+- **Trail drafts**: `node scripts/import-trails.mjs <file>` adds measured trails as pending
+  drafts ("Approve all" on the tab). Compare elevations with a second source first: the
+  open terrain tiles were badly off near Hope and Portage.
+- NEXT (docs/REPORT-2026-12-26.md, awaiting the user's say): avalanche terrain + season, asking
+  about terrain right after an outing, "Good next ones" sort, dropping Beginner–Expert, then
+  cycling, then climbing; hand-made storyline roads; loading adventures by map area before ~1,000.
 - Unused leftovers in the database from 0099 + 0104 (XP, tag skills).
 
 ## Reviews (v1 DONE, migration 0103)

@@ -148,7 +148,7 @@ logged and what it proves; a run's distance then picks its skill, so nobody choo
 "Middle distance" by hand. Later sports are new types. Results come from workouts,
 adventures marked done, and ones entered on /levels.
 
-## Challenges and "Road to" paths (agreed, not built)
+## Challenges and "Road to" paths (built, migration 0107)
 
 - **Challenges** mark terrain that fitness can't cover, each in three steps:
   scrambling (hands now and then / sustained / a fall would be serious), river crossing
@@ -157,6 +157,8 @@ adventures marked done, and ones entered on /levels.
   14,000 ft). More can be added: no cap. Wording needs checking by experienced people.
 - Most adventures have none, so having one should stand out. Sort by severity and
   highlight any step above what the person has done.
+- People who did an outing mark it; the harder answer shows until an admin settles a
+  disagreement.
 - Marked a few at a time. **An unmarked trail must read as "not checked", never "none".**
 - Doing an adventure proves its steps; "I've done this elsewhere" covers the rest.
 - **"Road to ___"**: a named path of 4–6 adventures to a big goal, with progress. Suggested
