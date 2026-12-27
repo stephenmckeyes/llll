@@ -158,7 +158,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
         )}
       </div>
 
-      {!editing && friends.length > 0 && (
+      {!editing && friends.length > 6 && (
         <div className="relative">
           <input
             type="text"
@@ -189,11 +189,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
         </p>
       )}
 
-      {friends.length === 0 ? (
-        <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
-          No friends yet. Find someone above to get started.
-        </p>
-      ) : displayed.length === 0 ? (
+      {displayed.length === 0 ? (
         <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
           No matches for &ldquo;{search}&rdquo;.
         </p>
@@ -239,7 +235,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                     </span>
                   )}
                 </div>
-                {f.otherUsername && (
+                {f.otherDisplayName && f.otherUsername && (
                   <p className="truncate text-xs text-zinc-500">
                     @{f.otherUsername}
                   </p>

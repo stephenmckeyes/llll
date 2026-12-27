@@ -100,12 +100,6 @@ export default async function FriendsPage() {
 
   return (
     <CommunityShell active="friends">
-      <AskForHelpButton
-        friends={friendOptions}
-        activities={myActivities}
-        sharedActivityIdsByFriendId={sharedActivityIdsByFriendId}
-      />
-
       {incomingCount > 0 && (
         <Link
           href="/notifications"
@@ -116,22 +110,28 @@ export default async function FriendsPage() {
         </Link>
       )}
 
+      {friends.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <FriendsList friends={friends} unread={unread} todayTotals={todayTotals} />
+          <AskForHelpButton
+            friends={friendOptions}
+            activities={myActivities}
+            sharedActivityIdsByFriendId={sharedActivityIdsByFriendId}
+          />
+        </section>
+      )}
+
       {/* Find people */}
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           Add a friend
         </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Search by username or email. (Set your own username in Settings →
-          Account so friends can find you.)
-        </p>
         <FriendSearch />
-      </section>
-
-      {/* Friends list — client component so it can host the search
-          field and the Edit-order mode without a round-trip. */}
-      <section className="flex flex-col gap-3">
-        <FriendsList friends={friends} unread={unread} todayTotals={todayTotals} />
+        {!friends.length && (
+          <p className="text-sm text-zinc-500">
+            Friends can find you by your username, set in Settings → Account.
+          </p>
+        )}
       </section>
 
       {/* Sent (pending) requests */}

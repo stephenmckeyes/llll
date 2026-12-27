@@ -37,6 +37,22 @@ export const CATEGORY_LABEL: Record<AdventureCategory, string> = {
   other: "✨ Other",
 };
 
+const STATES = new Set(
+  (
+    "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois," +
+    "Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri," +
+    "Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma," +
+    "Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington," +
+    "West Virginia,Wisconsin,Wyoming"
+  ).split(",")
+);
+
+/** The state an adventure is in, from its place name. The first ones, all near Anchorage, don't say. */
+export function areaOf(a: { locationLabel: string; lat: number; lng: number }): string {
+  const named = a.locationLabel.split(",").map((s) => s.trim()).findLast((s) => STATES.has(s));
+  return named ?? (a.lat > 51 && a.lng < -129 ? "Alaska" : "Elsewhere");
+}
+
 export const ADVENTURE_SKILLS = ["beginner", "intermediate", "advanced", "expert"] as const;
 export type AdventureSkill = (typeof ADVENTURE_SKILLS)[number];
 export const SKILL_LABEL: Record<AdventureSkill, string> = {

@@ -29,6 +29,7 @@ import {
   CATEGORY_LABEL,
   SKILL_LABEL,
   adventureBasics,
+  areaOf,
   daysAgoLabel,
   formatDistance,
   formatDuration,
@@ -69,6 +70,9 @@ const smallBtn =
   "rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 const selectCls =
   "rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900";
+
+const PAGE = 20;
+const AREA_KEY = "mission-adventure-area";
 
 type Sort = "name" | "nearest" | "rating" | "newest";
 type DoneFilter = "all" | "todo" | "done";
@@ -132,6 +136,9 @@ export function AdventuresView({
   const [maxHours, setMaxHours] = useState<number | null>(null);
   const [maxAwayKm, setMaxAwayKm] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("name");
+  // Which state to show ("" = all), remembered in this browser.
+  const [area, setArea] = useState("");
+  const [limit, setLimit] = useState(PAGE);
   const [showFilters, setShowFilters] = useState(false);
 
   const [confirmAll, setConfirmAll] = useState(false);
@@ -184,6 +191,28 @@ export function AdventuresView({
     return () => clearTimeout(t);
   }, []);
 
+  const areas = useMemo(
+    () => [...new Set(adventures.filter((a) => a.status === "approved").map(areaOf))].sort(),
+    [adventures]
+  );
+  function pickArea(next: string) {
+    setArea(next);
+    setLimit(PAGE);
+    try {
+      localStorage.setItem(AREA_KEY, next);
+    } catch {}
+  }
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setArea(localStorage.getItem(AREA_KEY) ?? "");
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  // A remembered state with nothing in it any more shows everything.
+  const inArea = areas.includes(area) ? area : "";
+
   const doneIds = useMemo(
     () => new Set(adventures.filter((a) => a.doneOn).map((a) => a.id)),
     [adventures]
@@ -201,6 +230,7 @@ export function AdventuresView({
     const needle = q.trim().toLowerCase();
     const list = adventures.filter((a) => {
       if (a.status !== "approved") return false;
+      if (inArea && areaOf(a) !== inArea) return false;
       if (category && a.category !== category) return false;
       if (minLevel !== null || maxLevel !== null) {
         const needs = outlook(a, fitness)?.needs;
@@ -225,7 +255,7 @@ export function AdventuresView({
       if (sort === "newest") return y.createdAt.localeCompare(x.createdAt);
       return x.name.localeCompare(y.name);
     });
-  }, [adventures, q, category, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds]);
+  }, [adventures, q, category, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
 
   const candidates = useMemo(
     () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain)),
@@ -390,6 +420,14 @@ export function AdventuresView({
           <button type="button" onClick={() => setShowFilters((s) => !s)} className={smallBtn} aria-expanded={showFilters}>
             Filters{activeFilters > 0 ? ` (${activeFilters})` : ""}
           </button>
+          {areas.length > 1 && (
+            <select value={inArea} onChange={(e) => pickArea(e.target.value)} className={selectCls} aria-label="State">
+              <option value="">All states</option>
+              {areas.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          )}
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={selectCls} aria-label="Sort">
             <option value="name">A–Z</option>
             <option value="nearest" disabled={!here}>Nearest</option>
@@ -630,7 +668,7 @@ export function AdventuresView({
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {shown.map((a) => {
+          {shown.slice(0, limit).map((a) => {
             const away = awayKm(a);
             const locked = unmetPrereqs(a, doneIds);
             const foot = outlook(a, fitness);
@@ -690,6 +728,11 @@ export function AdventuresView({
             );
           })}
         </ul>
+      )}
+      {view === "list" && shown.length > limit && (
+        <button type="button" onClick={() => setLimit(limit + PAGE)} className={`${smallBtn} min-h-11 self-center`}>
+          {shown.length - limit > PAGE ? `Show ${PAGE} more (${shown.length - limit} left)` : `Show ${shown.length - limit} more`}
+        </button>
       )}
 
       {open && (
