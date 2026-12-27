@@ -24,9 +24,10 @@ import {
   type DistUnit,
 } from "@/lib/domain/cardio";
 import {
-  SKILLS,
+  SPORTS,
   heldBackByPace,
   levelMeaning,
+  skillFor,
   standing,
   type LevelResult,
   type SkillKey,
@@ -35,7 +36,7 @@ import {
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { BigLevel, skillState } from "./level-row";
+import { ToNextLevel, skillState } from "./level-row";
 
 const primaryBtn =
   "min-h-11 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
@@ -51,7 +52,7 @@ const START_CHOICES: Array<[miles: number, feet: number]> = [
 ];
 
 const shortDate = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+  new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" });
 
 export function SkillView({
   skillKey,
@@ -71,7 +72,7 @@ export function SkillView({
   const [starred, setStarred] = useState(favorite);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const skill = SKILLS.find((s) => s.key === skillKey)!;
+  const skill = skillFor(skillKey);
   const kind: CardioType = skillKey === "hiking" ? "hike" : "run";
   const s = standing(results, skillKey, todayStr);
 
@@ -90,7 +91,9 @@ export function SkillView({
     <div className="flex flex-col gap-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{skill.name}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            <span aria-hidden>{SPORTS[skill.sport].emoji}</span> {skill.name}
+          </h1>
           <p className="mt-1 text-sm text-zinc-500">{skill.covers}</p>
         </div>
         <button
@@ -109,10 +112,13 @@ export function SkillView({
       </div>
 
       {s && (
-        <BigLevel
+        <ToNextLevel
           level={s.level}
+          exact={s.exact}
           state={skillState(s)}
-          meaning={levelMeaning(skillKey, Math.max(1, s.level), unit)}
+          bar={SPORTS[skill.sport].bar}
+          meaning={(l) => levelMeaning(skillKey, l, unit)}
+          train={skill.train}
         />
       )}
 
@@ -149,7 +155,7 @@ export function SkillView({
       )}
       {!s && skillKey !== "hiking" && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No timed run yet. Level 25: {levelMeaning(skillKey, 25, unit)}.
+          <span className="font-medium text-zinc-900 dark:text-zinc-100">To find your level:</span> {skill.find}
         </p>
       )}
 
@@ -221,12 +227,6 @@ function Results({
   const shown = all ? s.scored : s.scored.slice(0, 5);
   return (
     <div className="flex flex-col gap-3 text-sm">
-      {s.level < 99 && (
-        <p>
-          <span className="font-medium">Level {s.level + 1}:</span>{" "}
-          {levelMeaning(skillKey, s.level + 1, unit)}
-        </p>
-      )}
       {s.state === "old" && (
         <p className="text-zinc-600 dark:text-zinc-400">
           Your last result is over a year old. A new one makes this level current.

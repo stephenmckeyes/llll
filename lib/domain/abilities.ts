@@ -14,7 +14,6 @@ import {
   CURRENT_DAYS,
   effortKm,
   hikeLevel,
-  levelInPlainWords,
   levelMeaning,
   resultLevel,
   runLevel,
@@ -34,11 +33,10 @@ export type AbilityKey =
 export type Ability = {
   key: AbilityKey;
   name: string;
+  emoji: string;
   covers: string;
   /** Skills that draw on it, the best test first. Empty = nothing measures it yet. */
   skills: SkillKey[];
-  /** The result that settles it. */
-  test: string | null;
   train: string | null;
 };
 
@@ -46,38 +44,38 @@ export const ABILITIES: Ability[] = [
   {
     key: "aerobic",
     name: "Aerobic endurance",
+    emoji: "🫁",
     covers: "Keeping a steady effort going",
     skills: ["distance", "ultra", "middle", "hiking"],
-    test: "Time a hard run of a mile or more.",
     train: "Mostly easy running or hiking you can talk through, plus one harder session a week.",
   },
   {
     key: "muscular",
     name: "Muscular endurance",
+    emoji: "🦵",
     covers: "Legs that keep working all day",
     skills: ["hiking", "ultra"],
-    test: "Log your biggest hike or walk.",
     train: "Longer days on your feet, adding distance or climb a little at a time.",
   },
   {
     key: "anaerobic",
     name: "Anaerobic endurance",
+    emoji: "🔥",
     covers: "Hard efforts of about 30 seconds to 2 minutes",
     skills: ["middle", "sprint"],
-    test: "Time an all-out 400 m.",
     train: "Hard repeats of 200 to 400 m with full rests, once a week.",
   },
   {
     key: "power",
     name: "Power",
+    emoji: "⚡",
     covers: "Short, explosive efforts",
     skills: ["sprint"],
-    test: "Time an all-out 100 or 200 m.",
     train: "Short, all-out sprints with full rests, once or twice a week.",
   },
-  { key: "strength", name: "Strength", covers: "Moving heavy things", skills: [], test: null, train: null },
-  { key: "mobility", name: "Mobility", covers: "Moving freely through a full range", skills: [], test: null, train: null },
-  { key: "balance", name: "Balance", covers: "Staying steady on uneven ground", skills: [], test: null, train: null },
+  { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: [], train: null },
+  { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: [], train: null },
+  { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: [], train: null },
 ];
 
 export const abilityFor = (key: string): Ability | null => ABILITIES.find((a) => a.key === key) ?? null;
@@ -109,6 +107,7 @@ function evidence(r: LevelResult, key: AbilityKey): { level: number; direct: boo
 
 export type AbilityStanding = {
   level: number;
+  exact: number;
   /** measured: a direct test. at_least: only a floor. old: nothing in the last year. */
   state: "measured" | "at_least" | "estimated" | "old";
   from: LevelResult;
@@ -128,6 +127,7 @@ export function abilityStanding(results: LevelResult[], key: AbilityKey, today: 
   const top = current ?? all[0];
   return {
     level: Math.floor(top.level + 1e-6),
+    exact: top.level,
     state: !current ? "old" : top.r.estimated ? "estimated" : top.direct ? "measured" : "at_least",
     from: top.r,
   };
@@ -140,18 +140,10 @@ const TESTED_BY: Partial<Record<AbilityKey, SkillKey>> = {
   power: "sprint",
 };
 
-/** "About a 5K in 25:00." */
+/** What a level of this ability looks like: "5K in 25:00". */
 export function abilityMeaning(key: AbilityKey, level: number, u: DistUnit): string | null {
   const skill = TESTED_BY[key];
-  return skill ? levelInPlainWords(skill, Math.max(1, level), u) : null;
-}
-
-/** One thing to do next: test it if it's only a floor, otherwise the next level. */
-export function abilityNext(ability: Ability, s: AbilityStanding | null, u: DistUnit): string | null {
-  if (!ability.test) return null;
-  if (!s || s.state !== "measured") return ability.test;
-  const skill = TESTED_BY[ability.key];
-  return s.level >= 99 || !skill ? null : `Level ${s.level + 1}: ${levelMeaning(skill, s.level + 1, u)}`;
+  return skill ? levelMeaning(skill, Math.max(1, level), u) : null;
 }
 
 /** The measured ability furthest behind the best one. Never one that is only a

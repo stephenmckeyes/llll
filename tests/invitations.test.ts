@@ -23,7 +23,7 @@ describe("invitations", () => {
     for (const [s, l] of [["hiking", "0"], ["hiking", "100"], ["hiking", ""], ["hiking", "3.5"], ["chess", "5"], [null, null]])
       expect(parseMinLevel(s, l)).toBeNull();
     expect(minLevelLabel(null)).toBe("All levels");
-    expect(minLevelLabel({ skill: "distance", level: 40 })).toBe("Distance 40+");
+    expect(minLevelLabel({ skill: "distance", level: 40 })).toBe("Distance running 40+");
   });
 
   it("My level keeps all-level ones and minimums you meet", () => {

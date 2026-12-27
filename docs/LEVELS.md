@@ -4,7 +4,8 @@
 hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 `lib/domain/levels.ts` (tested); levels are worked out from results on read, never stored.
 **Built (0107, 0109):** challenges and "Road to" paths; favorites and the ability pages.
-**Not built:** Experience, sleep and nutrition status, other people seeing your level,
+**Built (0110):** sleep and nutrition status, reminders to update a level.
+**Not built:** Experience, other people seeing your level,
 and anything that measures strength, mobility or balance.
 
 ## Agreed with the user (Dec 25, 2026)
@@ -47,7 +48,9 @@ and anything that measures strength, mobility or balance.
 
 ## The pages (built)
 
-Levels → ability → skill → results. An ability's level comes from the same results
+Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness has no single
+number: it lists the levels under it and the one with most room to grow, since an average
+would hide that. An ability's level comes from the same results
 (`lib/domain/abilities.ts`):
 
 | Ability | Tested by | Skills listed |
@@ -59,9 +62,32 @@ Levels → ability → skill → results. An ability's level comes from the same
 
 With no direct test it shows "At least": a run's average pace was held over some stretch
 of every shorter distance in it, and a timed hike is worth at least its effort distance
-covered on the flat in that time. Each page gives one next step: the test if the level is
-only a floor, otherwise the next level. "Most room to grow" compares tested abilities only
+covered on the flat in that time. Each page shows this level and the next with progress
+between them, then the training that gets you there. How to find a level is said only on a
+skill with no results. "Most room to grow" compares tested abilities only
 and needs a gap of 5.
+
+**Sleep:** nights of 7+ hours out of the last 7
+([AASM and SRS consensus for adults](https://pubmed.ncbi.nlm.nih.gov/25979105/)), the average, and how many
+bedtimes fall in one hour. **Nutrition:** days with 5+ servings (400 g) of fruit and vegetables
+([WHO](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)). Days not logged are left out.
+
+## Strength (proposal, not built)
+
+- **Strength → area → exercise → your sets.** Areas: chest, shoulders, back, arms, core, front
+  of legs, back of legs. Same layout as running, one step deeper.
+- **One lift feeds several areas**, each with a share: bench press = chest fully, shoulders and
+  triceps partly. A partial share only ever sets a floor ("at least"), so bench alone can't
+  claim strong shoulders; an overhead press measures them.
+- **Any rep count works.** A set of 5 becomes an estimated one-rep max. Sets over about 10
+  reps count toward muscular endurance instead, where the estimate gets poor.
+- **Nothing extra to log**: weights and reps in a workout already have what is needed, once an
+  exercise is picked from a list instead of typed freely.
+- **An area's level is its best measured lift; Strength shows the weakest measured area.**
+- **Open question**: total weight lifted, or weight relative to your body? Adventures mostly move
+  your own body, plus a pack, which points to relative. That needs body weight, asked once
+  and kept private.
+- Bodyweight moves (pull-up, push-up) fit the relative option directly.
 
 ## What the scale means
 

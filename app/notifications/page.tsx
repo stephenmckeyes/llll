@@ -24,6 +24,7 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview, type SocialEntry } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getStaleLevels } from "@/app/actions/levels";
 import { getNewReviews } from "@/app/actions/reviews";
 import { getSharedInstancesWithMe, getSharedWithMe } from "@/app/actions/sharing";
 import { getWatches } from "@/app/actions/watches";
@@ -47,6 +48,7 @@ import { FriendActivityNotifications } from "./friend-activity-notifications";
 import { InvitationActivity } from "./invitation-activity";
 import { InvitationChanges } from "./invitation-changes";
 import { NewReviews } from "./new-reviews";
+import { StaleLevels } from "./stale-levels";
 import { RequestActions } from "./request-actions";
 import { SharedNotifications } from "./shared-notifications";
 
@@ -108,6 +110,7 @@ export default async function NotificationsPage() {
     invitationActivity,
     adventuresToReview,
     newReviews,
+    staleLevels,
   ] = await Promise.all([
     getSocialOverview(),
     getSharedWithMe(),
@@ -126,6 +129,7 @@ export default async function NotificationsPage() {
     // Admin-only in effect: non-admins only see their own (excluded).
     getPendingAdventureCount(),
     getNewReviews(),
+    getStaleLevels(),
   ]);
   const incoming = entries.filter(
     (e) => e.status === "pending" && e.direction === "incoming"
@@ -273,6 +277,9 @@ export default async function NotificationsPage() {
 
       {/* 1a. Finished reviews you haven't opened (0103) */}
       <NewReviews reviews={newReviews} />
+
+      {/* 1a. Levels with no new result for a while (0110) */}
+      <StaleLevels levels={staleLevels} />
 
       {/* 1a. Invitations you joined that the host changed / cancelled (0086) */}
       <InvitationChanges notices={invitationNotices} />

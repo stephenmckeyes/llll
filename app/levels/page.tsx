@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
-// /levels — starred skills, then the abilities (docs/LEVELS.md). Tapping goes
-// ability → skill → the results that prove it. Computed on read.
+// /levels — starred skills, then Fitness, Sleep and Nutrition (docs/LEVELS.md).
+// Tapping goes Fitness → ability → skill → the results that prove it.
 // ---------------------------------------------------------------------------
 
+import { getHealthWeek } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -12,7 +13,12 @@ import { LevelsHome } from "./levels-home";
 
 export default async function LevelsPage() {
   const { profile } = await requireOnboardedUser();
-  const [results, favorites] = await Promise.all([getMyLevelResults(), getFavoriteSkills()]);
+  const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
+  const [results, favorites, health] = await Promise.all([
+    getMyLevelResults(),
+    getFavoriteSkills(),
+    getHealthWeek(todayStr),
+  ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <header className="flex items-start justify-between gap-3">
@@ -22,7 +28,8 @@ export default async function LevelsPage() {
       <LevelsHome
         results={results}
         favorites={favorites}
-        todayStr={todayInTimeZone((profile as { timezone?: string | null }).timezone)}
+        health={health}
+        todayStr={todayStr}
       />
     </main>
   );

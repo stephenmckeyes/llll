@@ -1,9 +1,10 @@
-// Shared pieces of the Levels pages: a tappable row with a level and a bar, and
-// the large level at the top of a page.
+// Shared pieces of the Levels pages: a tappable row, and the current level with
+// the way to the next one.
 
 import { PendingLink } from "@/app/_components/pending-link";
 import type { AbilityStanding } from "@/lib/domain/abilities";
-import type { SkillStanding } from "@/lib/domain/levels";
+import { SPORTS, levelMeaning, skillFor, standing, type LevelResult, type SkillKey, type SkillStanding } from "@/lib/domain/levels";
+import type { DistUnit } from "@/lib/domain/cardio";
 
 export const skillState = (s: SkillStanding): string =>
   s.state === "proven"
@@ -17,38 +18,55 @@ export const abilityState = (s: AbilityStanding): string =>
     s.state
   ];
 
-function Bar({ level }: { level: number }) {
+export const PLAIN_BAR = "bg-zinc-900 dark:bg-zinc-100";
+
+function Bar({ share, color }: { share: number; color: string }) {
   return (
-    <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+    <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
       <span
-        className="block h-full rounded-full bg-zinc-900 dark:bg-zinc-100"
-        style={{ width: `${(level / 99) * 100}%` }}
+        className={`block h-full rounded-full ${color}`}
+        // Whole percents: the browser shortens long decimals, which React reports.
+        style={{ width: `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` }}
       />
     </span>
   );
 }
 
-export function LevelRow({
+export const rowList =
+  "flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800";
+
+/** Name, one line of detail and a chevron; `side` is the level, `extra` a strip below. */
+export function Row({
   href,
+  emoji,
   name,
   detail,
-  level,
-  state,
   badge,
+  edge,
+  side,
+  extra,
 }: {
   href: string;
+  emoji: string;
   name: string;
   detail: string;
-  level: number | null;
-  state?: string;
   badge?: string;
+  /** Border color marking the sport. */
+  edge?: string;
+  side?: React.ReactNode;
+  extra?: React.ReactNode;
 }) {
   return (
     <li>
       <PendingLink
         href={href}
-        className="flex w-full items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+        className={`flex w-full items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 ${
+          edge ? `border-l-4 ${edge}` : ""
+        }`}
       >
+        <span aria-hidden className="w-7 shrink-0 text-center text-2xl">
+          {emoji}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
             <span className="font-medium">{name}</span>
@@ -59,12 +77,9 @@ export function LevelRow({
             )}
           </span>
           <span className="block text-sm text-zinc-500">{detail}</span>
-          {level !== null && <Bar level={level} />}
+          {extra && <span className="mt-2 block">{extra}</span>}
         </span>
-        <span className="w-16 shrink-0 text-right">
-          <span className="block text-2xl font-semibold tabular-nums">{level ?? "–"}</span>
-          {level !== null && state && <span className="block text-xs text-zinc-500">{state}</span>}
-        </span>
+        {side}
         <span aria-hidden className="shrink-0 text-zinc-400">
           ›
         </span>
@@ -73,18 +88,104 @@ export function LevelRow({
   );
 }
 
-export const rowList =
-  "flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800";
-
-export function BigLevel({ level, state, meaning }: { level: number; state: string; meaning: string | null }) {
+export function LevelRow({
+  level,
+  state,
+  bar = PLAIN_BAR,
+  ...row
+}: Omit<Parameters<typeof Row>[0], "side" | "extra"> & {
+  level: number | null;
+  state?: string;
+  bar?: string;
+}) {
   return (
-    <div>
+    <Row
+      {...row}
+      extra={level !== null ? <Bar share={level / 99} color={bar} /> : undefined}
+      side={
+        <span className="w-16 shrink-0 text-right">
+          <span className="block text-2xl font-semibold tabular-nums">{level ?? "–"}</span>
+          {level !== null && state && <span className="block text-xs text-zinc-500">{state}</span>}
+        </span>
+      }
+    />
+  );
+}
+
+export function SkillRow({
+  skillKey,
+  results,
+  todayStr,
+  unit,
+  from,
+}: {
+  skillKey: SkillKey;
+  results: LevelResult[];
+  todayStr: string;
+  unit: DistUnit;
+  /** The ability it was opened from, for the way back. */
+  from?: string;
+}) {
+  const skill = skillFor(skillKey);
+  const sport = SPORTS[skill.sport];
+  const s = standing(results, skillKey, todayStr);
+  return (
+    <LevelRow
+      href={`/levels/${skillKey}${from ? `?from=${from}` : ""}`}
+      emoji={sport.emoji}
+      edge={sport.edge}
+      bar={sport.bar}
+      name={skill.name}
+      detail={s ? levelMeaning(skillKey, Math.max(1, s.level), unit) : skill.covers}
+      level={s?.level ?? null}
+      state={s ? skillState(s) : undefined}
+    />
+  );
+}
+
+/** Where you are, where the next level is, and the work that gets you there. */
+export function ToNextLevel({
+  level,
+  exact,
+  state,
+  bar = PLAIN_BAR,
+  meaning,
+  train,
+}: {
+  level: number;
+  exact: number;
+  state: string;
+  bar?: string;
+  meaning: (level: number) => string | null;
+  train: string | null;
+}) {
+  const top = level >= 99;
+  return (
+    <section className="flex flex-col gap-3">
       <p className="flex items-baseline gap-2">
         <span className="text-5xl font-semibold tabular-nums">{level}</span>
         <span className="text-sm text-zinc-500">{state}</span>
       </p>
-      <Bar level={level} />
-      {meaning && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{meaning}</p>}
-    </div>
+      <div>
+        <Bar share={top ? 1 : exact - level} color={bar} />
+        <div className="mt-2 flex justify-between gap-6 text-sm">
+          <p>
+            <span className="block font-medium">Level {level}</span>
+            <span className="text-zinc-600 dark:text-zinc-400">{meaning(Math.max(1, level))}</span>
+          </p>
+          {!top && (
+            <p className="text-right">
+              <span className="block font-medium">Level {level + 1}</span>
+              <span className="text-zinc-600 dark:text-zinc-400">{meaning(level + 1)}</span>
+            </p>
+          )}
+        </div>
+      </div>
+      {!top && train && (
+        <p className="text-sm">
+          <span className="font-medium">To get there:</span> {train}
+        </p>
+      )}
+    </section>
   );
 }

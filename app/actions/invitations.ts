@@ -242,13 +242,12 @@ export async function createInvitationFormAction(
         : (error?.message ?? "Couldn't post it."),
     };
   }
-  // You're going to your own invitation. One posted for a community doesn't say
-  // that. If this fails the invitation still stands, with "+ Add to my calendar".
-  if (!parsed.row.host_community_id) {
-    const r = await copyInvitationToCalendar(supabase, user.id, (posted as { id: string }).id, []);
-    if ("error" in r) console.error("adding own invitation to calendar failed:", r.error);
-    revalidatePath("/");
-  }
+  // Whoever posts it is going, also when a community hosts it; leaving doesn't
+  // affect the invitation. If this fails the invitation still stands, with
+  // "+ Add to my calendar".
+  const r = await copyInvitationToCalendar(supabase, user.id, (posted as { id: string }).id, []);
+  if ("error" in r) console.error("adding own invitation to calendar failed:", r.error);
+  revalidatePath("/");
   revalidatePath("/friends/invitations");
   return { ok: true };
 }

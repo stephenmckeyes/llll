@@ -10,13 +10,66 @@ import { KG_PER_LB, formatClock, formatClimb, type DistUnit, type CardioType } f
 
 export type SkillKey = "hiking" | "sprint" | "middle" | "distance" | "ultra";
 
-export const SKILLS: Array<{ key: SkillKey; name: string; covers: string }> = [
-  { key: "hiking", name: "Hiking", covers: "Your biggest day on foot, with or without a pack" },
-  { key: "sprint", name: "Sprint", covers: "Running, up to 200 m" },
-  { key: "middle", name: "Middle distance", covers: "Running, 400 m to 1 mile" },
-  { key: "distance", name: "Distance", covers: "Running, past a mile up to a marathon" },
-  { key: "ultra", name: "Ultra", covers: "Running, beyond a marathon" },
+/** What a skill's sport looks like everywhere; a new sport adds one entry. */
+export const SPORTS = {
+  hike: { emoji: "🥾", bar: "bg-emerald-600 dark:bg-emerald-500", edge: "border-l-emerald-600 dark:border-l-emerald-500" },
+  run: { emoji: "🏃", bar: "bg-sky-600 dark:bg-sky-500", edge: "border-l-sky-600 dark:border-l-sky-500" },
+} as const;
+
+export type Skill = {
+  key: SkillKey;
+  sport: keyof typeof SPORTS;
+  name: string;
+  covers: string;
+  /** The first result to log. */
+  find: string;
+  /** How to reach the next level. */
+  train: string;
+};
+
+export const SKILLS: Skill[] = [
+  {
+    key: "hiking",
+    sport: "hike",
+    name: "Hiking",
+    covers: "Your biggest day on foot, with or without a pack",
+    find: "Log your biggest hike or walk.",
+    train: "Add a little distance or climb at a time, and time your hikes.",
+  },
+  {
+    key: "sprint",
+    sport: "run",
+    name: "Sprint running",
+    covers: "Up to 200 m",
+    find: "Time an all-out 100 or 200 m.",
+    train: "Short, all-out sprints with full rests, once or twice a week.",
+  },
+  {
+    key: "middle",
+    sport: "run",
+    name: "Middle-distance running",
+    covers: "400 m to 1 mile",
+    find: "Time an all-out 400 m, 800 m or mile.",
+    train: "Hard repeats of 200 to 400 m with full rests once a week, on top of easy running.",
+  },
+  {
+    key: "distance",
+    sport: "run",
+    name: "Distance running",
+    covers: "Past a mile, up to a marathon",
+    find: "Time a hard run, such as a 5K.",
+    train: "Mostly easy runs you can talk through, plus one harder session a week.",
+  },
+  {
+    key: "ultra",
+    sport: "run",
+    name: "Ultra running",
+    covers: "Beyond a marathon",
+    find: "Time a run longer than a marathon.",
+    train: "Build your longest run up slowly, on top of plenty of easy miles.",
+  },
 ];
+export const skillFor = (key: SkillKey): Skill => SKILLS.find((s) => s.key === key)!;
 
 export type LevelResult = {
   id: string;
@@ -180,6 +233,8 @@ export type Scored = { result: LevelResult; level: number };
 export type SkillStanding = {
   /** Whole level, rounded down: it has to be reached. */
   level: number;
+  /** With the fraction, for progress to the next level. */
+  exact: number;
   state: "proven" | "estimated" | "old";
   from: LevelResult;
   /** A higher best from more than a year ago. */
@@ -213,6 +268,7 @@ export function standing(
   return {
     // The tiny nudge keeps "exactly level 50" from flooring to 49.
     level: Math.floor(top.level + 1e-6),
+    exact: top.level,
     state: !current ? "old" : top.result.estimated ? "estimated" : "proven",
     from: top.result,
     pastBest:

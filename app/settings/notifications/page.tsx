@@ -5,17 +5,20 @@
 
 import { SettingsShell } from "../_settings-shell";
 import { getNewInvitationNoticesEnabled } from "@/app/actions/invitations";
+import { getLevelNudgeDays } from "@/app/actions/levels";
 import { getPushSettings } from "@/app/actions/push";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { InvitationNoticesPicker } from "./invitation-notices-picker";
+import { LevelNudgePicker } from "./level-nudge-picker";
 import { PushSettings } from "./push-settings";
 
 export default async function NotificationSettingsPage() {
   await requireOnboardedUser();
-  const [enabled, push] = await Promise.all([
+  const [enabled, push, nudgeDays] = await Promise.all([
     getNewInvitationNoticesEnabled(),
     getPushSettings(),
+    getLevelNudgeDays(),
   ]);
 
   return (
@@ -29,6 +32,13 @@ export default async function NotificationSettingsPage() {
           yours.
         </p>
         <InvitationNoticesPicker initial={enabled} />
+      </section>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium">Levels to update</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          When a level has had no new result for this long.
+        </p>
+        <LevelNudgePicker initial={nudgeDays} />
       </section>
     </SettingsShell>
   );

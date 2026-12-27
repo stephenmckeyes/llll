@@ -1,30 +1,36 @@
 "use client";
 
-// The first Levels page: starred skills, then the abilities everything else
-// sits under. Skills are reached by tapping through an ability.
+// The first Levels page: starred skills, then Fitness, Sleep and Nutrition.
+// Fitness opens the abilities; it has no single number, because an average
+// would hide what needs work.
 
 import { useState } from "react";
 
 import { ABILITIES, abilityStanding, weakLink } from "@/lib/domain/abilities";
-import { SKILLS, levelMeaning, standing, type LevelResult, type SkillKey } from "@/lib/domain/levels";
+import { HEALTH, healthStatus, type HealthLog } from "@/lib/domain/health";
+import type { LevelResult, SkillKey } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { LevelRow, abilityState, rowList, skillState } from "./level-row";
+import { Row, SkillRow, rowList } from "./level-row";
+import { WeekDots } from "./week-dots";
 
 const ALWAYS_SHOWN = 2;
 
 export function LevelsHome({
   results,
   favorites,
+  health,
   todayStr,
 }: {
   results: LevelResult[];
   favorites: SkillKey[];
+  health: HealthLog[];
   todayStr: string;
 }) {
   const unit = useDistanceUnit();
   const [all, setAll] = useState(false);
   const abilities = ABILITIES.map((a) => ({ a, s: abilityStanding(results, a.key, todayStr) }));
+  const known = abilities.filter(({ s }) => s);
   const weakest = weakLink(abilities.map(({ a, s }) => [a.key, s]));
   return (
     <div className="flex flex-col gap-6">
@@ -32,20 +38,9 @@ export function LevelsHome({
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-zinc-500">Favorites</h2>
           <ul className={rowList}>
-            {(all ? favorites : favorites.slice(0, ALWAYS_SHOWN)).map((key) => {
-              const skill = SKILLS.find((s) => s.key === key)!;
-              const s = standing(results, key, todayStr);
-              return (
-                <LevelRow
-                  key={key}
-                  href={`/levels/${key}`}
-                  name={skill.name}
-                  detail={s ? levelMeaning(key, Math.max(1, s.level), unit) : skill.covers}
-                  level={s?.level ?? null}
-                  state={s ? skillState(s) : undefined}
-                />
-              );
-            })}
+            {(all ? favorites : favorites.slice(0, ALWAYS_SHOWN)).map((key) => (
+              <SkillRow key={key} skillKey={key} results={results} todayStr={todayStr} unit={unit} />
+            ))}
           </ul>
           {favorites.length > ALWAYS_SHOWN && (
             <button
@@ -59,22 +54,46 @@ export function LevelsHome({
           )}
         </section>
       )}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">Fitness</h2>
-        <ul className={rowList}>
-          {abilities.map(({ a, s }) => (
-            <LevelRow
-              key={a.key}
-              href={`/levels/${a.key}`}
-              name={a.name}
-              detail={a.covers}
-              level={s?.level ?? null}
-              state={s ? abilityState(s) : undefined}
-              badge={a.key === weakest ? "Most room to grow" : undefined}
+      <ul className={rowList}>
+        <Row
+          href="/levels/fitness"
+          emoji="💪"
+          name="Fitness"
+          detail={
+            weakest
+              ? `Most room to grow: ${ABILITIES.find((a) => a.key === weakest)!.name.toLowerCase()}`
+              : known.length > 0
+                ? `${known.length} of ${ABILITIES.length} abilities have a level`
+                : "Nothing logged yet"
+          }
+          extra={
+            known.length > 0 ? (
+              <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {known.map(({ a, s }) => (
+                  <span key={a.key} className="whitespace-nowrap">
+                    <span aria-hidden>{a.emoji}</span>
+                    <span className="sr-only">{a.name}</span>{" "}
+                    <span className="font-semibold tabular-nums">{s!.level}</span>
+                  </span>
+                ))}
+              </span>
+            ) : undefined
+          }
+        />
+        {HEALTH.map((h) => {
+          const s = healthStatus(h.key, health, todayStr);
+          return (
+            <Row
+              key={h.key}
+              href={`/levels/${h.key}`}
+              emoji={h.emoji}
+              name={h.name}
+              detail={s?.headline ?? "Nothing logged this week"}
+              extra={s ? <WeekDots days={s.days} /> : undefined}
             />
-          ))}
-        </ul>
-      </section>
+          );
+        })}
+      </ul>
     </div>
   );
 }

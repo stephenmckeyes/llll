@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ABILITIES, abilitiesOf, abilityFor, abilityNext, abilityStanding, weakLink, type AbilityKey } from "@/lib/domain/abilities";
+import { ABILITIES, abilitiesOf, abilityMeaning, abilityStanding, weakLink, type AbilityKey } from "@/lib/domain/abilities";
 import { SKILLS, runLevel, type LevelResult } from "@/lib/domain/levels";
 
 const today = "2026-12-25";
@@ -49,11 +49,12 @@ describe("abilities", () => {
     expect(at([guess], "muscular")?.state).toBe("estimated");
     expect(at([guess], "aerobic")).toBeNull();
   });
-  it("suggests a test before the next level, and nothing where nothing is measured", () => {
-    const aerobic = abilityFor("aerobic")!;
-    expect(abilityNext(aerobic, null, "km")).toBe(aerobic.test);
-    expect(abilityNext(aerobic, at([r({})], "aerobic"), "km")).toMatch(/^Level 51: 5K in /);
-    expect(abilityNext(abilityFor("strength")!, null, "km")).toBeNull();
+  it("says what a level means, and keeps the fraction for progress", () => {
+    expect(abilityMeaning("aerobic", 51, "km")).toMatch(/^5K in /);
+    expect(abilityMeaning("strength", 10, "km")).toBeNull();
+    const s = at([r({ timeSec: 1250 })], "aerobic")!;
+    expect(s.exact).toBeGreaterThan(s.level);
+    expect(s.exact).toBeLessThan(s.level + 1);
   });
   it("never calls missing data the weak link", () => {
     const link = (rs: LevelResult[]) => weakLink(ABILITIES.map((a) => [a.key, at(rs, a.key)]));

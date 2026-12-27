@@ -48,8 +48,8 @@ going" lists upcoming invitations to that adventure with joined / needed.
 popup and can be logged any number of times (`adventure_completions` is a log with date,
 time, rating + review; `adventure_reviews` is unused now). Stats count each person once,
 by their latest rating. Invitations take "All levels" or a minimum level in one skill
-(`min_level` + `min_level_skill`; the old `skill_level` column is unused). Posting as
-yourself puts it on your calendar and doesn't use a spot; hosting as a community doesn't.
+(`min_level` + `min_level_skill`; the old `skill_level` column is unused). Posting
+it (as yourself or as a community) puts it on your calendar and doesn't use a spot.
 Adventures show the open invitations you can see (not Nearby-only ones: this tab never
 sends your location). Map: first tap = card, second = page; one dot per trailhead.
 Adventures imported without an owner go back to 'pending' on ANY non-admin update (the
@@ -58,17 +58,25 @@ IDEA: let one adventure be done several ways (hike / run / bike) and pick which 
 STILL TODO: real group planning beyond invitations.
 Live weather: dropped per user (minor detail).
 
-## Levels (running + hiking DONE, migrations 0106 + 0109)
+## Levels (running + hiking DONE, migrations 0106 + 0109 + 0110)
 
 One kind of level only: 1–99, objective, same for everyone, self-reported. Rules,
 tables and sources: docs/LEVELS.md; code: `lib/domain/levels.ts` (pure, tested).
 Hiking, Sprint, Middle distance, Distance, Ultra. Levels are computed from results on
 read (`get_my_level_results`): runs / hikes logged in a workout, hike / run adventures
 marked done (optional time), and ones entered on /levels (`level_results`).
-- **Layout**: /levels = favorites (first 2, then expand; `profiles.favorite_skills`, 0109) +
-  the seven abilities → /levels/<ability> → /levels/<skill> (results, star, log button).
-  Rules in `lib/domain/abilities.ts` (pure, tested). Strength, mobility and balance have
-  no skill under them yet. No reviews link on Levels.
+- **Layout**: /levels = favorites (first 2, then expand; `profiles.favorite_skills`) + Fitness,
+  Sleep, Nutrition. Fitness → ability → skill (results, star, log button), one route
+  `/levels/[key]`. Rules in `lib/domain/abilities.ts` + `health.ts` (pure, tested). An ability
+  or skill with a level shows the way to the next one; how to FIND a level is said only on a
+  skill page with no results. No reviews link on Levels.
+- **Sleep + Nutrition** (0110, `health_logs`, private): a status over the last 7 days, never a
+  level. Sleep = fell asleep / woke up; nutrition = servings of fruit and vegetables.
+- **Sports** have one color + emoji in `SPORTS` (`levels.ts`); running skills say "running".
+- **Levels to update** (0110): no new result for `profiles.level_nudge_days` (default 60; NULL =
+  never) → /notifications + badge, and one push that day at 9:00. Dismiss = until a newer
+  result goes stale. `push_private.level_last_on` repeats the skill distances of `runSkill`.
+- NEXT: **strength**, plan in docs/LEVELS.md ("Strength (proposal)"), awaiting the user's say.
 - **Workout exercises have a type** (Sets / Run / Hike / walk): `exercise.type` in
   entries.ts, boxes in `cardio-fields.tsx`. Stored in metric; shown in the plan's unit.
 - **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to

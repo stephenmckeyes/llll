@@ -71,7 +71,7 @@ import {
   type InvitationSource,
   type MinLevel,
 } from "@/lib/domain/invitations";
-import { SKILLS, levelInPlainWords, type MyLevels, type SkillKey } from "@/lib/domain/levels";
+import { SKILLS, SPORTS, levelInPlainWords, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
@@ -1264,7 +1264,7 @@ export function InvitationFormModal({
             >
               {SKILLS.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.name}
+                  {SPORTS[s.sport].emoji} {s.name}
                 </option>
               ))}
             </select>

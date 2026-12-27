@@ -107,6 +107,42 @@ export async function setSkillFavorite(key: string, on: boolean): Promise<Result
   return { ok: true };
 }
 
+export type StaleLevel = { skill: SkillKey; lastOn: string };
+
+/** Levels with no new result for longer than you chose (migration 0110). */
+export async function getStaleLevels(): Promise<StaleLevel[]> {
+  const { supabase } = await authed();
+  const { data, error } = await supabase.rpc("get_my_stale_levels");
+  if (error) console.error("get_my_stale_levels failed:", error.message);
+  return ((data ?? []) as Array<{ skill: string; last_on: string }>).flatMap((r) =>
+    isSkillKey(r.skill) ? [{ skill: r.skill, lastOn: r.last_on }] : []
+  );
+}
+
+/** Quiet until there's a newer result that goes stale. */
+export async function dismissStaleLevel(skill: string, lastOn: string): Promise<Result> {
+  if (!isSkillKey(skill) || !/^\d{4}-\d{2}-\d{2}$/.test(lastOn)) return { error: "Unknown level." };
+  const { supabase, user } = await authed();
+  const { error } = await supabase
+    .from("level_nudge_seen")
+    .upsert({ user_id: user.id, skill, last_on: lastOn }, { onConflict: "user_id,skill" });
+  return error ? { error: "Couldn't save that. Try again." } : { ok: true };
+}
+
+/** Days before a level counts as stale; null = never remind. */
+export async function getLevelNudgeDays(): Promise<number | null> {
+  const { supabase, user } = await authed();
+  const { data } = await supabase.from("profiles").select("level_nudge_days").eq("id", user.id).maybeSingle();
+  return (data?.level_nudge_days as number | null | undefined) ?? null;
+}
+
+export async function setLevelNudgeDays(days: number | null): Promise<Result> {
+  if (days !== null && ![30, 60, 90, 180].includes(days)) return { error: "Unknown choice." };
+  const { supabase, user } = await authed();
+  const { error } = await supabase.from("profiles").update({ level_nudge_days: days }).eq("id", user.id);
+  return error ? { error: "Couldn't save that. Try again." } : { ok: true };
+}
+
 const inputSchema = z.object({
   kind: z.enum(["run", "hike"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
