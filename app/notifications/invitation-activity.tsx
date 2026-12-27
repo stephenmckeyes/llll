@@ -3,8 +3,8 @@
 // ---------------------------------------------------------------------------
 // InvitationActivity — invitation notices from migration 0088:
 // new ones, people joining / leaving / asking to join yours, answers to your
-// requests, and chat messages. Tapping one opens the invitation.
-// Each is dismissible; "Dismiss all" clears the section.
+// requests, and chat messages. Tapping one opens the invitation and clears it.
+// ✕ clears one without opening; "Dismiss all" clears the section.
 // ---------------------------------------------------------------------------
 
 import { useState, useTransition } from "react";
@@ -13,9 +13,6 @@ import { useRouter } from "next/navigation";
 import { dismissInvitationActivityNotices } from "@/app/actions/invitations";
 import { PendingLink } from "@/app/_components/pending-link";
 import type { InvitationActivityNotice } from "@/lib/domain/invitations";
-
-const btn =
-  "rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 
 function fmtDate(d: string): string {
   return new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, {
@@ -45,7 +42,7 @@ function verb(n: InvitationActivityNotice): string {
 }
 
 /** The whole notice opens the invitation, unless it was cancelled. */
-function NoticeText({ n }: { n: InvitationActivityNotice }) {
+function NoticeText({ n, onOpen }: { n: InvitationActivityNotice; onOpen: () => void }) {
   const text = (
     <>
       <span className="font-medium">{n.actorLabel}</span> {verb(n)}{" "}
@@ -56,6 +53,7 @@ function NoticeText({ n }: { n: InvitationActivityNotice }) {
   return (
     <PendingLink
       href={`/friends/invitations?open=${n.invitationId}`}
+      onClick={onOpen}
       className="block text-sm after:absolute after:inset-0 after:rounded-md"
     >
       {text}
@@ -113,10 +111,10 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
         {visible.map((n) => (
           <li
             key={n.id}
-            className="relative flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950"
+            className="relative flex items-center gap-1 rounded-md border border-zinc-200 bg-white py-3 pl-4 pr-1 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
           >
-            <div className="min-w-0">
-              <NoticeText n={n} />
+            <div className="min-w-0 flex-1">
+              <NoticeText n={n} onOpen={() => void dismissInvitationActivityNotices(n.id)} />
               <p className="truncate text-xs text-zinc-500">
                 {n.cancelled
                   ? "Cancelled"
@@ -126,16 +124,20 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
                   ` · ${n.attendeeCount}${n.capacity ? `/${n.capacity}` : ""} going`}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => dismiss(n.id)}
-                className={`relative z-10 ${btn}`}
-              >
-                {busy === n.id ? "…" : "Dismiss"}
-              </button>
-            </div>
+            {!n.cancelled && (
+              <span aria-hidden className="shrink-0 text-zinc-400">
+                ›
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => dismiss(n.id)}
+              aria-label="Dismiss"
+              className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-800"
+            >
+              {busy === n.id ? "…" : "✕"}
+            </button>
           </li>
         ))}
       </ul>

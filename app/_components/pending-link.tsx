@@ -20,14 +20,16 @@ export function PendingLink({
   className,
   children,
   ariaLabel,
+  onClick,
 }: {
   href: string;
   className?: string;
   children: React.ReactNode;
   ariaLabel?: string;
+  onClick?: () => void;
 }) {
   return (
-    <Link href={href} className={className} aria-label={ariaLabel}>
+    <Link href={href} className={className} aria-label={ariaLabel} onClick={onClick}>
       {children}
       <TabPending />
     </Link>
