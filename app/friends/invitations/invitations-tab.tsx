@@ -30,6 +30,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 
+import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevels } from "@/app/actions/levels";
 import {
   addInvitationToCalendarFormAction,
@@ -67,6 +68,7 @@ import {
 } from "@/lib/domain/invitations";
 import { SKILLS, SPORTS, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
+import { zoneName } from "@/lib/domain/time-zones";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import {
@@ -436,6 +438,7 @@ export function InvitationsTab({
         <InvitationDetails
           key={opened.id}
           inv={opened}
+          viewerId={viewerId}
           tagMap={tagMap}
           myLevels={myLevels}
           onClose={() => setOpenId(null)}
@@ -643,6 +646,163 @@ export function AddToCalendarModal({
 
 // --- create / edit form -----------------------------------------------------
 
+function PlaceSearch({
+  label,
+  placeholder,
+  text,
+  onText,
+  onFind,
+  searching,
+  found = false,
+  results,
+  onPick,
+}: {
+  label: string;
+  placeholder: string;
+  text: string;
+  onText: (v: string) => void;
+  onFind: () => void;
+  searching: boolean;
+  found?: boolean;
+  results: GeocodeResult[] | null;
+  onPick: (r: GeocodeResult) => void;
+}) {
+  return (
+    <>
+      <label className="block">
+        <span className="text-sm font-medium">{label}</span>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            name="locationName"
+            required
+            maxLength={500}
+            value={text}
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                onFind();
+              }
+            }}
+            placeholder={placeholder}
+            className={inputCls}
+          />
+          <button
+            type="button"
+            onClick={onFind}
+            disabled={searching || text.trim().length < 3}
+            className={`${smallBtn} mt-1 shrink-0 self-start`}
+          >
+            {searching ? "Finding…" : found ? "✓ Found" : "Find"}
+          </button>
+        </div>
+      </label>
+      {results && (
+        <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
+          {results.map((r, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => onPick(r)}
+                className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              >
+                {r.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Choose friends to invite; best friends come first, and one tap picks them all. */
+function FriendPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const [friends, setFriends] = useState<Array<{ id: string; name: string; best: boolean }> | null>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    let live = true;
+    void getSocialOverview().then((all) => {
+      if (!live) return;
+      setFriends(
+        all
+          .filter((f) => f.status === "accepted")
+          .map((f) => ({
+            id: f.otherId,
+            name: f.otherDisplayName || (f.otherUsername ? `@${f.otherUsername}` : "Someone"),
+            best: f.best,
+          }))
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!friends) return <p className="text-sm text-zinc-500">Loading friends…</p>;
+  if (friends.length === 0) return <p className="text-sm text-zinc-500">You haven’t added any friends yet.</p>;
+  // Someone who is no longer a friend can't be invited again.
+  const chosen = value.filter((id) => friends.some((f) => f.id === id));
+  const best = friends.filter((f) => f.best).map((f) => f.id);
+  const allBest = best.length > 0 && best.every((id) => chosen.includes(id));
+  const q = query.trim().toLowerCase();
+  const chipCls = (on: boolean) =>
+    `min-h-9 touch-manipulation rounded-full border px-3 text-xs ${
+      on
+        ? "border-zinc-900 bg-zinc-100 font-medium text-zinc-900 dark:border-zinc-50 dark:bg-zinc-800 dark:text-zinc-50"
+        : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+    }`;
+  return (
+    <div className="flex flex-col gap-2">
+      {chosen.map((id) => (
+        <input key={id} type="hidden" name="people" value={id} />
+      ))}
+      {friends.length > 8 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search friends"
+          aria-label="Search friends"
+          className={inputCls}
+        />
+      )}
+      <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto" role="group" aria-label="Friends to invite">
+        {best.length > 1 && !q && (
+          <button
+            type="button"
+            aria-pressed={allBest}
+            onClick={() =>
+              onChange(allBest ? chosen.filter((id) => !best.includes(id)) : [...new Set([...chosen, ...best])])
+            }
+            className={chipCls(allBest)}
+          >
+            {allBest ? "✓ " : ""}★ All best friends
+          </button>
+        )}
+        {friends
+          .filter((f) => f.name.toLowerCase().includes(q))
+          .map((f) => {
+            const on = chosen.includes(f.id);
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange(on ? chosen.filter((x) => x !== f.id) : [...chosen, f.id])}
+                className={chipCls(on)}
+              >
+                {on ? "✓ " : ""}
+                {f.best ? "★ " : ""}
+                {f.name}
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+}
+
 /** Pre-selected host/audience for a NEW invitation (ignored when editing). */
 export type InvitationFormDefaults = {
   hostCommunityId?: string;
@@ -704,18 +864,24 @@ export function InvitationFormModal({
   );
   const [kind, setKind] = useState<LocationKind>(existing?.locationKind ?? "public");
   const onMap = kind === "public";
+  const [details, setDetails] = useState(existing?.details ?? "");
+  const [people, setPeople] = useState<string[]>(existing?.invitedIds ?? []);
+  const [byApproval, setByApproval] = useState(existing?.byApproval ?? false);
   const locationRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<Coords | null>(
     existing?.latitude != null && existing?.longitude != null
       ? { lat: existing.latitude, lng: existing.longitude }
-      : (defaults?.coords ?? null)
+      : (existing?.areaPoint ?? defaults?.coords ?? null)
   );
   const [radiusKm, setRadiusKm] = useState<string>(
     existing?.radiusKm != null ? String(existing.radiusKm) : "10"
   );
   const [locError, setLocError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const [locationText, setLocationText] = useState(existing?.locationName ?? defaults?.locationName ?? "");
+  // A private place from before areas existed has none: start blank.
+  const [locationText, setLocationText] = useState(
+    existing ? (existing.locationKind === "private" && !existing.areaPoint ? "" : existing.locationName) : (defaults?.locationName ?? "")
+  );
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
 
@@ -738,6 +904,8 @@ export function InvitationFormModal({
   function pickResult(r: GeocodeResult) {
     setCoords({ lat: r.lat, lng: r.lng });
     setResults(null);
+    // An area says which one it found ("99501, Anchorage, Alaska").
+    if (kind === "private") return setLocationText(r.label.split(", ").slice(0, 3).join(", "));
     // Keep what the host typed; only fill the name in when it was blank.
     if (!locationText.trim()) setLocationText(r.label.slice(0, 200));
   }
@@ -747,13 +915,14 @@ export function InvitationFormModal({
   const audienceOptions: Array<readonly [InvitationAudience, string]> = (
     [
       ["friends", AUDIENCE_LABEL.friends],
+      ["people", AUDIENCE_LABEL.people],
       ["community", AUDIENCE_LABEL.community],
       ["nearby", AUDIENCE_LABEL.nearby],
       ["public", AUDIENCE_LABEL.public],
     ] as Array<readonly [InvitationAudience, string]>
   ).filter(([v]) => {
-    if (v === "friends") return !hostCommunityId;
-    if (v === "nearby") return onMap; // measured from the pin
+    if (v === "friends" || v === "people") return !hostCommunityId;
+    if (v === "nearby") return kind !== "online"; // measured from the pin or area
     if (v === "community") return Boolean(hostCommunityId) || communities.length > 0;
     return true;
   });
@@ -771,7 +940,9 @@ export function InvitationFormModal({
       setAudiences(["public"]);
       return;
     }
-    const without = effectiveAudiences.filter((x) => x !== "public");
+    // All friends already covers some of them.
+    const other = a === "friends" ? "people" : a === "people" ? "friends" : null;
+    const without = effectiveAudiences.filter((x) => x !== "public" && x !== other);
     const next = without.includes(a) ? without.filter((x) => x !== a) : [...without, a];
     if (next.length === 0) return; // keep at least one
     setAudiences(next);
@@ -795,16 +966,18 @@ export function InvitationFormModal({
     }
   }
 
+  // Edit the host's own times, not the ones moved to this viewer's zone.
+  const was = existing ? (existing.hostSchedule ?? existing) : null;
   const initialValues: ActivityFormInitial = {
     name: existing?.name ?? defaults?.name ?? "",
     notes: existing?.notes ?? defaults?.notes ?? null,
-    rhythm: existing?.rhythm ?? { type: "single" },
+    rhythm: was?.rhythm ?? { type: "single" },
     priority: 2,
-    scheduled_times: existing?.scheduledTimes ?? [defaults?.startTime ?? "18:00"],
-    scheduled_end_times: existing?.scheduledEndTimes ?? [""],
+    scheduled_times: was?.scheduledTimes ?? [defaults?.startTime ?? "18:00"],
+    scheduled_end_times: was?.scheduledEndTimes ?? [""],
     default_skill_tags: existing?.tags ?? [],
-    start_date: existing?.startDate ?? defaults?.startDate ?? todayStr,
-    end_date: existing?.endDate ?? defaults?.endDate ?? null,
+    start_date: was?.startDate ?? defaults?.startDate ?? todayStr,
+    end_date: was?.endDate ?? defaults?.endDate ?? null,
     reminders: [] as unknown as ActivityFormInitial["reminders"],
     track_on_grid: false,
     rollover_missed_days: false,
@@ -819,9 +992,9 @@ export function InvitationFormModal({
       <form
         action={formAction}
         onSubmit={(e) => {
-          if (!onMap || coords) return;
+          if (kind === "online" || coords) return;
           e.preventDefault();
-          setLocError("Pin the place first: tap Find, or tap the map.");
+          setLocError(onMap ? "Pin the place first: tap Find, or tap the map." : "Tap Find first.");
           locationRef.current?.scrollIntoView({ block: "center" });
         }}
         // shrink-0: a column this long squeezes its boxes (Host lost half its
@@ -856,8 +1029,8 @@ export function InvitationFormModal({
             <input type="hidden" name="minLevel" value={min.level} />
           </>
         )}
-        <input type="hidden" name="latitude" value={onMap && coords ? String(coords.lat) : ""} />
-        <input type="hidden" name="longitude" value={onMap && coords ? String(coords.lng) : ""} />
+        <input type="hidden" name="latitude" value={kind !== "online" && coords ? String(coords.lat) : ""} />
+        <input type="hidden" name="longitude" value={kind !== "online" && coords ? String(coords.lng) : ""} />
 
         {!existing && hostable.length > 0 && (
           <select
@@ -887,80 +1060,78 @@ export function InvitationFormModal({
           showGoal={false}
         />
 
+        {existing?.hostSchedule && existing.timeZone && (
+          <p className="text-xs text-zinc-500">These times are in {zoneName(existing.timeZone)}.</p>
+        )}
+
         <input type="hidden" name="locationKind" value={kind} />
         <div ref={locationRef} className="flex flex-col gap-3">
           <Segmented
             options={LOCATION_KINDS.map((k) => [k, `${LOCATION_KIND[k].emoji} ${LOCATION_KIND[k].label}`] as const)}
             value={kind}
             onChange={(v) => {
+              if (v === kind) return;
+              // A place's name and exact pin don't carry over to an area.
+              if (kind !== "online" || v === "private") {
+                setLocationText("");
+                setCoords(null);
+              }
+              setResults(null);
               setKind(v as LocationKind);
               setLocError(null);
             }}
           />
+          {kind === "private" && (
+            <PlaceSearch
+              label="Zip code or city"
+              placeholder="e.g. 99501"
+              text={locationText}
+              onText={(t) => {
+                setLocationText(t);
+                setCoords(null);
+              }}
+              onFind={() => void findPlace()}
+              searching={searching}
+              found={!!coords}
+              results={results}
+              onPick={pickResult}
+            />
+          )}
+          {!onMap && locError && (
+            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+              {locError}
+            </p>
+          )}
           {!onMap && (
             <label className="block">
               <span className="text-sm font-medium">{kind === "online" ? "Link or where to join" : "Where to go"}</span>
               <textarea
-                name="locationName"
+                name="locationDetails"
                 required
                 rows={3}
                 maxLength={500}
-                value={locationText}
-                onChange={(e) => setLocationText(e.target.value)}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
                 placeholder={
-                  kind === "online" ? "e.g. https://… or the server and channel" : "e.g. My place, side door. Text me for the address"
+                  kind === "online" ? "e.g. https://… or the server and channel" : "e.g. 12 Oak St, side door"
                 }
                 className={inputCls}
               />
-              <span className="text-xs text-zinc-500">Everyone who can see this invitation can read this.</span>
+              <span className="text-xs text-zinc-500">Only people who are going see this.</span>
             </label>
           )}
           {onMap && (
             <>
-              <label className="block">
-                <span className="text-sm font-medium">Location</span>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    name="locationName"
-                    required
-                    maxLength={500}
-                    value={locationText}
-                    onChange={(e) => setLocationText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void findPlace();
-                      }
-                    }}
-                    placeholder="e.g. Riverside Park, north entrance"
-                    className={inputCls}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void findPlace()}
-                    disabled={searching || locationText.trim().length < 3}
-                    className={`${smallBtn} mt-1 shrink-0 self-start`}
-                  >
-                    {searching ? "Finding…" : "Find"}
-                  </button>
-                </div>
-              </label>
-              {results && (
-                <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
-                  {results.map((r, i) => (
-                    <li key={i}>
-                      <button
-                        type="button"
-                        onClick={() => pickResult(r)}
-                        className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                      >
-                        {r.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <PlaceSearch
+                label="Location"
+                placeholder="e.g. Riverside Park, north entrance"
+                text={locationText}
+                onText={setLocationText}
+                onFind={() => void findPlace()}
+                searching={searching}
+                results={results}
+                onPick={pickResult}
+              />
               <LocationMapLazy
                 point={coords}
                 radiusKm={hasAudience("nearby") ? Number(radiusKm) || null : null}
@@ -1020,6 +1191,7 @@ export function InvitationFormModal({
             );
           })}
         </div>
+        {hasAudience("people") && <FriendPicker value={people} onChange={setPeople} />}
         {hasAudience("community") && !hostCommunityId && (
           <div className="flex flex-wrap gap-1" role="group" aria-label="Communities to invite">
             {communities.map((c) => {
@@ -1055,9 +1227,19 @@ export function InvitationFormModal({
               onChange={(e) => setRadiusKm(e.target.value)}
               className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             />
-            km of the pinned location
+            km of the {onMap ? "pinned location" : "area"}
           </label>
         )}
+
+        <input type="hidden" name="joinMode" value={byApproval ? "approval" : "open"} />
+        <Segmented
+          options={[
+            ["open", "Anyone invited can join"],
+            ["approval", "I approve who joins"],
+          ]}
+          value={byApproval ? "approval" : "open"}
+          onChange={(v) => setByApproval(v === "approval")}
+        />
 
         <Segmented
           options={[

@@ -29,9 +29,10 @@ export type SocialEntry = {
   status: "pending" | "accepted" | "declined";
   direction: "incoming" | "outgoing";
   createdAt: string;
-  /** User-set order on the Friends list (migration 0027). NULL means
-   *  no explicit order — those rows sort last, by created_at DESC. */
+  /** The caller's own order (friend_prefs, 0113). NULL = none; those sort last. */
   sortOrder: number | null;
+  /** One of the caller's best friends: listed first, and only they know. */
+  best: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -229,7 +230,16 @@ export async function getSocialOverview(): Promise<SocialEntry[]> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data } = await supabase.rpc("social_overview");
+  const [{ data }, { data: prefRows }] = await Promise.all([
+    supabase.rpc("social_overview"),
+    supabase.from("friend_prefs").select("friend_id, best, sort_order"),
+  ]);
+  const prefs = new Map(
+    ((prefRows ?? []) as Array<{ friend_id: string; best: boolean; sort_order: number | null }>).map((p) => [
+      p.friend_id,
+      p,
+    ])
+  );
   const rows = (data ?? []) as Array<{
     friendship_id: string;
     other_id: string;
@@ -238,9 +248,8 @@ export async function getSocialOverview(): Promise<SocialEntry[]> {
     status: string;
     direction: string;
     created_at: string;
-    sort_order: number | null;
   }>;
-  return rows.map((r) => ({
+  const list = rows.map((r) => ({
     friendshipId: r.friendship_id,
     otherId: r.other_id,
     otherUsername: r.other_username,
@@ -248,42 +257,44 @@ export async function getSocialOverview(): Promise<SocialEntry[]> {
     status: r.status as SocialEntry["status"],
     direction: r.direction as SocialEntry["direction"],
     createdAt: r.created_at,
-    sortOrder: r.sort_order ?? null,
+    sortOrder: prefs.get(r.other_id)?.sort_order ?? null,
+    best: prefs.get(r.other_id)?.best ?? false,
   }));
+  // Stable, so people without an order stay newest first.
+  return list.sort(
+    (a, b) => Number(b.best) - Number(a.best) || (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) || 0
+  );
 }
 
 // ---------------------------------------------------------------------------
-// reorderFriends — persist a new sort_order for the friends list.
-//
-// Takes an ARRAY of friendshipIds in the desired final order and writes
-// sort_order = 0..N for each. Simpler + less error-prone than swap-with-
-// neighbor: the UI holds the reordered list in state and posts it in one
-// shot when the user taps Save.
+// The caller's own view of their friends: the order, and who is a best friend.
 // ---------------------------------------------------------------------------
 
-export async function reorderFriends(
-  orderedFriendshipIds: string[]
-): Promise<{ error: string } | { ok: true }> {
+export async function reorderFriends(friendIds: string[]): Promise<{ error: string } | { ok: true }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  if (friendIds.length === 0) return { ok: true };
+  const { error } = await supabase
+    .from("friend_prefs")
+    .upsert(friendIds.map((friend_id, i) => ({ user_id: user.id, friend_id, sort_order: i })));
+  if (error) return { error: error.message };
+  revalidatePath("/friends");
+  return { ok: true };
+}
 
-  if (orderedFriendshipIds.length === 0) return { ok: true };
-
-  // Write each row with its new sort_order. RLS already restricts the
-  // update to rows the caller owns (requester_id OR addressee_id ==
-  // auth.uid()), so foreign friendship ids in the payload silently fail
-  // to update — no need for a WHERE user_id = ... layer here.
-  for (let i = 0; i < orderedFriendshipIds.length; i++) {
-    const { error } = await supabase
-      .from("friendships")
-      .update({ sort_order: i })
-      .eq("id", orderedFriendshipIds[i]);
-    if (error) return { error: error.message };
-  }
-
+export async function setBestFriend(friendId: string, best: boolean): Promise<{ error: string } | { ok: true }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase
+    .from("friend_prefs")
+    .upsert({ user_id: user.id, friend_id: friendId, best: Boolean(best) });
+  if (error) return { error: error.message };
   revalidatePath("/friends");
   return { ok: true };
 }

@@ -6,7 +6,14 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 
-import { cancelInvitation, getInvitationAttendees, leaveInvitation } from "@/app/actions/invitations";
+import {
+  answerInvitationRequest,
+  askToJoinInvitation,
+  cancelInvitation,
+  getInvitationAttendees,
+  getInvitationRequests,
+  leaveInvitation,
+} from "@/app/actions/invitations";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { TagChip } from "@/app/_components/tag-chip";
 import {
@@ -22,11 +29,14 @@ import {
 import { levelInPlainWords, type MyLevels } from "@/lib/domain/levels";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
+import { zoneName } from "@/lib/domain/time-zones";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { mapsLink } from "@/lib/ui/maps-link";
+
+import { InvitationChat } from "./invitation-chat";
 
 function formatDate(d: string): string {
   const dt = new Date(`${d}T00:00:00`);
@@ -63,11 +73,36 @@ function useTimes(inv: Invitation): string {
   return inv.scheduledTimes.map((t, i) => formatTimeRange(t, inv.scheduledEndTimes[i], format)).join(", ");
 }
 
-function GoingBadge() {
-  return (
-    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-      ✓ Going
-    </span>
+const amber = "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200";
+function StatusBadge({ inv }: { inv: Invitation }) {
+  const [text, tone] =
+    inv.requestCount > 0
+      ? [`${inv.requestCount} asking`, amber]
+      : inv.iAmGoing
+        ? ["✓ Going", "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"]
+        : inv.myRequest === "pending"
+          ? ["Asked to join", amber]
+          : [null, ""];
+  if (!text) return null;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>{text}</span>;
+}
+
+/** Text whose web addresses can be tapped. */
+function Linked({ text }: { text: string }) {
+  return linkParts(text).map((p, i) =>
+    p.href ? (
+      <a
+        key={i}
+        href={p.href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="break-all font-medium underline underline-offset-2"
+      >
+        {p.text}
+      </a>
+    ) : (
+      p.text
+    )
   );
 }
 
@@ -86,7 +121,7 @@ export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () =>
         >
           {inv.name}
         </button>
-        {inv.iAmGoing && <GoingBadge />}
+        <StatusBadge inv={inv} />
       </div>
       <p className="truncate">
         🗓 {whenLabel(inv)}
@@ -96,7 +131,12 @@ export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () =>
         <p className="min-w-0 truncate">
           {LOCATION_KIND[inv.locationKind].emoji} {inv.locationName}
         </p>
-        {inv.distanceKm !== null && <span className="shrink-0">{formatDistance(inv.distanceKm)}</span>}
+        {inv.distanceKm !== null && (
+          <span className="shrink-0">
+            {inv.locationKind === "private" ? "~" : ""}
+            {formatDistance(inv.distanceKm)}
+          </span>
+        )}
         {point && (
           <a href={mapsLink(point)} target="_blank" rel="noopener noreferrer" className={link}>
             Open in Maps
@@ -121,11 +161,14 @@ export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () =>
 
 const btn =
   "min-h-11 rounded-md border border-zinc-300 px-4 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const primary =
+  "min-h-11 rounded-md bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
 const chip =
   "rounded-full border border-zinc-300 px-2 py-0.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400";
 
 export function InvitationDetails({
   inv,
+  viewerId,
   tagMap,
   myLevels,
   onClose,
@@ -134,6 +177,7 @@ export function InvitationDetails({
   onChanged,
 }: {
   inv: Invitation;
+  viewerId: string;
   tagMap: TagMap;
   myLevels: MyLevels | null;
   onClose: () => void;
@@ -145,15 +189,19 @@ export function InvitationDetails({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Array<{ userId: string; name: string }> | null>(null);
-  // Whoever runs it sees who is coming.
+  const [requests, setRequests] = useState<Awaited<ReturnType<typeof getInvitationRequests>>>([]);
+  /** The person whose private chat is open (host only). */
+  const [chatWith, setChatWith] = useState<{ id: string; name: string } | null>(null);
+  // Whoever runs it sees who is coming and who is asking.
   useEffect(() => {
     if (!inv.canManage) return;
     let live = true;
     void getInvitationAttendees(inv.id).then((a) => live && setAttendees(a));
+    void getInvitationRequests(inv.id).then((r) => live && setRequests(r));
     return () => {
       live = false;
     };
-  }, [inv.id, inv.canManage, inv.attendeeCount]);
+  }, [inv.id, inv.canManage, inv.attendeeCount, inv.requestCount]);
   const times = useTimes(inv);
   const unit = useDistanceUnit();
   const point = pointOf(inv);
@@ -168,6 +216,15 @@ export function InvitationDetails({
       else onChanged();
     });
   }
+  const answer = (userId: string, accept: boolean) =>
+    run(async () => {
+      const res = await answerInvitationRequest(inv.id, userId, accept);
+      setRequests(await getInvitationRequests(inv.id));
+      return res;
+    });
+  const hostTimes = inv.hostSchedule?.scheduledTimes[0];
+  const format = useTimeFormat();
+  const mustAsk = inv.byApproval && !inv.iAmGoing && !inv.canManage;
 
   return (
     <div
@@ -187,7 +244,7 @@ export function InvitationDetails({
         <div>
           <div className="flex items-start justify-between gap-3">
             <h2 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{inv.name}</h2>
-            {inv.iAmGoing && <GoingBadge />}
+            <StatusBadge inv={inv} />
           </div>
           <p className="mt-1 text-sm text-zinc-500">{hostOf(inv)}</p>
         </div>
@@ -195,33 +252,37 @@ export function InvitationDetails({
         <p className="text-sm">
           🗓 {whenLabel(inv)}
           {times ? ` · ${times}` : ""}
+          {hostTimes && inv.timeZone && (
+            <span className="block text-xs text-zinc-500">
+              Your time. {formatTimeRange(hostTimes, inv.hostSchedule?.scheduledEndTimes[0], format)} in{" "}
+              {zoneName(inv.timeZone)}, where it was posted.
+            </span>
+          )}
         </p>
 
         <div className="flex flex-col gap-2 text-sm">
           <p className="whitespace-pre-wrap break-words">
-            {kind.emoji}{" "}
-            {inv.locationKind === "online"
-              ? linkParts(inv.locationName).map((p, i) =>
-                  p.href ? (
-                    <a
-                      key={i}
-                      href={p.href}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="break-all font-medium underline underline-offset-2"
-                    >
-                      {p.text}
-                    </a>
-                  ) : (
-                    p.text
-                  )
-                )
-              : inv.locationName}
+            {kind.emoji} {inv.locationName}
           </p>
-          <p className="text-xs text-zinc-500">
-            {kind.label}
-            {inv.distanceKm !== null ? ` · ${formatDistance(inv.distanceKm)} away` : ""}
-          </p>
+          {(inv.locationKind !== "online" || inv.distanceKm !== null) && inv.locationName !== kind.label && (
+            <p className="text-xs text-zinc-500">
+              {kind.label}
+              {inv.distanceKm !== null
+                ? ` · ${inv.locationKind === "private" ? "about " : ""}${formatDistance(inv.distanceKm)} away`
+                : ""}
+            </p>
+          )}
+          {inv.details ? (
+            <p className="whitespace-pre-wrap break-words">
+              <Linked text={inv.details} />
+            </p>
+          ) : (
+            inv.locationKind !== "public" && (
+              <p className="text-xs text-zinc-500">
+                {inv.locationKind === "online" ? "The link shows" : "Directions show"} once you’re going.
+              </p>
+            )
+          )}
           {point && (
             <>
               <LocationMapLazy point={point} height={180} />
@@ -251,11 +312,43 @@ export function InvitationDetails({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={chip}>{audienceSummary(inv)}</span>
           <span className={chip}>{minLevelLabel(inv.minLevel)}</span>
+          {inv.byApproval && <span className={chip}>Host approves who joins</span>}
           <span className={chip}>{[`${inv.attendeeCount} going`, spotsLeft(inv)].filter(Boolean).join(" · ")}</span>
           {inv.tags.map((t) => (
             <TagChip key={t} name={t} tags={tagMap} size="xs" />
           ))}
         </div>
+        {requests.length > 0 && (
+          <section>
+            <h3 className="text-sm font-medium">Asking to join</h3>
+            <ul className="mt-1 flex flex-col gap-2 text-sm">
+              {requests.map((r) => (
+                <li key={r.userId} className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 flex-1 basis-full break-words">
+                    {r.name}
+                    {r.declined ? " (declined)" : ""}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isPending || full}
+                    onClick={() => answer(r.userId, true)}
+                    className={primary}
+                  >
+                    {full ? "Full" : "Accept"}
+                  </button>
+                  {!r.declined && (
+                    <button type="button" disabled={isPending} onClick={() => answer(r.userId, false)} className={btn}>
+                      Decline
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setChatWith({ id: r.userId, name: r.name })} className={btn}>
+                    Message
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {attendees && (
           <section>
             <h3 className="text-sm font-medium">Going ({attendees.length})</h3>
@@ -264,9 +357,20 @@ export function InvitationDetails({
             ) : (
               <ul className="mt-1 flex flex-col gap-1 text-sm">
                 {attendees.map((a) => (
-                  <li key={a.userId} className="break-words">
-                    {a.name}
-                    {a.userId === inv.hostUserId ? " (host)" : ""}
+                  <li key={a.userId} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 break-words">
+                      {a.name}
+                      {a.userId === inv.hostUserId ? " (host)" : ""}
+                    </span>
+                    {a.userId !== viewerId && (
+                      <button
+                        type="button"
+                        onClick={() => setChatWith({ id: a.userId, name: a.name })}
+                        className="min-h-11 shrink-0 px-2 text-sm font-medium underline underline-offset-2"
+                      >
+                        Message
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -285,7 +389,42 @@ export function InvitationDetails({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          {inv.iAmGoing && inv.myActivityId ? (
+          {mustAsk ? (
+            inv.myRequest === "declined" ? (
+              <p className="text-sm text-zinc-500">The host didn’t accept your request.</p>
+            ) : inv.myRequest === "pending" ? (
+              <>
+                <p className="text-sm">Waiting for the host’s answer.</p>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => run(() => askToJoinInvitation(inv.id, false))}
+                  className={btn}
+                >
+                  Take it back
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={isPending || full}
+                onClick={() => run(() => askToJoinInvitation(inv.id, true))}
+                className={primary}
+              >
+                {full ? "Full" : "Ask to join"}
+              </button>
+            )
+          ) : !(inv.iAmGoing && inv.myActivityId) ? (
+            <button
+              type="button"
+              disabled={isPending || (full && !inv.iAmGoing)}
+              onClick={onJoin}
+              className={primary}
+            >
+              {full && !inv.iAmGoing ? "Full" : "+ Add to my calendar"}
+            </button>
+          ) : null}
+          {inv.iAmGoing && (
             <button
               type="button"
               disabled={isPending}
@@ -296,15 +435,6 @@ export function InvitationDetails({
               className={btn}
             >
               Leave
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isPending || full}
-              onClick={onJoin}
-              className="min-h-11 rounded-md bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
-              {full ? "Full" : "+ Add to my calendar"}
             </button>
           )}
           {inv.canManage && (
@@ -337,6 +467,8 @@ export function InvitationDetails({
             {error}
           </p>
         )}
+
+        <InvitationChat inv={inv} viewerId={viewerId} openWith={chatWith} />
       </div>
     </div>
   );

@@ -240,6 +240,10 @@ export function InvitationsSection({
               </Link>
               {i.iAmGoing ? (
                 <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">✓ Going</span>
+              ) : i.byApproval && !i.canManage ? (
+                <Link href={`/friends/invitations?open=${i.id}`} className={`${primaryBtn} shrink-0`}>
+                  {i.myRequest ? "View" : "Ask to join"}
+                </Link>
               ) : (
                 <button type="button" onClick={() => onJoin(i)} className={`${primaryBtn} shrink-0`}>
                   Join

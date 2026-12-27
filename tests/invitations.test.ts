@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_INVITATION_FILTERS,
+  changesInViewerZone,
   filterInvitations,
+  inViewerZone,
   linkParts,
   mapInvitationRow,
   minLevelLabel,
@@ -53,11 +55,35 @@ describe("invitations", () => {
     expect(openInvitations(list, "2026-12-26").map((i) => i.id)).toEqual(["weekly", "fullMine", "hostOnly", "later"]);
   });
 
-  it("keeps pins and distance to public places only", () => {
-    const at = { latitude: 61.2, longitude: -149.9, distance_km: 3 };
-    expect(inv({ ...at, location_kind: "public" })).toMatchObject({ latitude: 61.2, distanceKm: 3 });
-    for (const k of ["private", "online", undefined])
-      expect(inv({ ...at, location_kind: k })).toMatchObject({ latitude: null, longitude: null, distanceKm: null });
+  it("pins only public places; a private one gives a rough distance", () => {
+    const at = { latitude: 61.2, longitude: -149.9, distance_km: 3.4 };
+    expect(inv({ ...at, location_kind: "public" })).toMatchObject({ latitude: 61.2, distanceKm: 3.4, areaPoint: null });
+    for (const k of ["private", undefined])
+      expect(inv({ ...at, location_kind: k })).toMatchObject({ latitude: null, longitude: null, distanceKm: 3 });
+    expect(inv({ ...at, distance_km: 0.2, location_kind: "private" }).distanceKm).toBe(1);
+    expect(inv({ ...at, location_kind: "online" })).toMatchObject({ latitude: null, distanceKm: null, areaPoint: null });
+  });
+
+  it("shows an online invitation on the viewer's clock and keeps the host's for editing", () => {
+    const i = inv({ location_kind: "online", time_zone: "America/Anchorage", scheduled_times: ["21:00"], scheduled_end_times: [""] });
+    const v = inViewerZone(i, "America/New_York", "2026-12-27");
+    expect(v).toMatchObject({ startDate: "2027-01-04", scheduledTimes: ["01:00"], hostSchedule: { startDate: "2027-01-03", scheduledTimes: ["21:00"] } });
+    expect(inViewerZone(i, "America/Anchorage", "2026-12-27")).toBe(i);
+    const place = inv({ location_kind: "public", scheduled_times: ["21:00"] });
+    expect(inViewerZone(place, "America/New_York", "2026-12-27")).toBe(place);
+  });
+
+  it("moves change notices to the viewer's clock, with the day if that changes", () => {
+    const now = { rhythm: { type: "single" as const }, startDate: "2027-01-03", endDate: "2027-01-03", scheduledTimes: ["21:00"], scheduledEndTimes: [""], timeZone: "America/Anchorage" };
+    const times = { from: { starts: ["18:00"], ends: [""] }, to: { starts: ["21:00"], ends: [""] } };
+    expect(changesInViewerZone({ times, name: { from: "a", to: "b" } }, now, "America/New_York", "2026-12-27")).toEqual({
+      name: { from: "a", to: "b" },
+      start_date: { from: "2027-01-03", to: "2027-01-04" },
+      end_date: { from: "2027-01-03", to: "2027-01-04" },
+      times: { from: { starts: ["22:00"], ends: [""] }, to: { starts: ["01:00"], ends: [""] } },
+    });
+    // A place: the clock there is the clock.
+    expect(changesInViewerZone({ times }, { ...now, timeZone: null }, "America/New_York", "2026-12-27")).toEqual({ times });
   });
 
   it("links web addresses and nothing else", () => {

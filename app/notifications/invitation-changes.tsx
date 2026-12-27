@@ -69,6 +69,8 @@ function fmtValue(
     }
     case "notes":
       return (value as string | null)?.trim() || "no notes";
+    case "details":
+      return (value as string | null)?.trim() || "none";
     default:
       return String(value ?? "—");
   }

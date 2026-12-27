@@ -21,17 +21,23 @@ import { parseActivityTemplateForm } from "@/lib/domain/activity-template-parse"
 import {
   isAudience,
   isLocationKind,
+  changesInViewerZone,
   invitationCopyNotes,
+  inViewerZone,
   mapInvitationRow,
   parseMinLevel,
+  roughPoint,
   type Invitation,
   type InvitationActivityNotice,
   type InvitationChangeNotice,
   type InvitationCommunity,
+  type LocationKind,
 } from "@/lib/domain/invitations";
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
 import { buildTagMap, type TagMap } from "@/lib/domain/tags";
 import { generateInstances } from "@/lib/domain/rhythms";
+import { moveClock, moveSchedule } from "@/lib/domain/time-zones";
+import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 import { remindersSchema, type Reminder } from "@/lib/validators/reminder";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -49,23 +55,32 @@ async function authed() {
   return { supabase, user };
 }
 
+/** The caller's own clock, which online invitations are shown on. */
+async function myZone(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string> {
+  const { data } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
+  return (data as { timezone: string | null } | null)?.timezone || "UTC";
+}
+
 // --- reads -------------------------------------------------------------------
 
 export async function getAvailableInvitations(
   coords?: { lat: number; lng: number } | null
 ): Promise<Invitation[]> {
-  const { supabase } = await authed();
+  const { supabase, user } = await authed();
   const lat = coords && Number.isFinite(coords.lat) ? coords.lat : null;
   const lng = coords && Number.isFinite(coords.lng) ? coords.lng : null;
-  const { data, error } = await supabase.rpc("get_available_invitations", {
-    p_lat: lat,
-    p_lng: lng,
-  });
+  const [{ data, error }, zone] = await Promise.all([
+    supabase.rpc("get_available_invitations", { p_lat: lat, p_lng: lng }),
+    myZone(supabase, user.id),
+  ]);
   if (error) {
     console.error("get_available_invitations failed", error.message);
     return [];
   }
-  return ((data ?? []) as Array<Record<string, unknown>>).map(mapInvitationRow);
+  const today = todayInTimeZone(zone);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r) =>
+    inViewerZone(mapInvitationRow(r), zone, today)
+  );
 }
 
 export async function getMyInvitationCommunities(): Promise<InvitationCommunity[]> {
@@ -97,11 +112,94 @@ export async function getInvitationAttendees(
   }));
 }
 
+// --- asking to join, and chats (migration 0113) -------------------------------
+
+const plain = (message: string) => message.charAt(0).toUpperCase() + message.slice(1) + ".";
+
+export async function askToJoinInvitation(invitationId: string, ask: boolean): Promise<Result> {
+  const { supabase } = await authed();
+  const { error } = await supabase.rpc("ask_to_join_invitation", { p_id: invitationId, p_ask: ask });
+  return error ? { error: plain(error.message) } : { ok: true };
+}
+
+export async function answerInvitationRequest(
+  invitationId: string,
+  userId: string,
+  accept: boolean
+): Promise<Result> {
+  const { supabase } = await authed();
+  const { error } = await supabase.rpc("answer_invitation_request", {
+    p_id: invitationId,
+    p_user: userId,
+    p_accept: accept,
+  });
+  return error ? { error: plain(error.message) } : { ok: true };
+}
+
+export async function getInvitationRequests(
+  invitationId: string
+): Promise<Array<{ userId: string; name: string; declined: boolean }>> {
+  const { supabase } = await authed();
+  const { data } = await supabase.rpc("get_invitation_requests", { p_id: invitationId });
+  return ((data ?? []) as Array<{ user_id: string; name: string; status: string }>).map((r) => ({
+    userId: r.user_id,
+    name: r.name,
+    declined: r.status === "declined",
+  }));
+}
+
+/** The caller's chats that have messages. threadId null = everyone going; else
+ *  the private one between that person and the host. */
+export async function getInvitationChats(
+  invitationId: string
+): Promise<Array<{ threadId: string | null; name: string; unread: boolean }>> {
+  const { supabase } = await authed();
+  const { data } = await supabase.rpc("get_invitation_chats", { p_id: invitationId });
+  return ((data ?? []) as Array<{ thread_user_id: string | null; name: string; unread: boolean }>).map((r) => ({
+    threadId: r.thread_user_id,
+    name: r.name,
+    unread: r.unread,
+  }));
+}
+
+export type InvitationMessage = { id: string; senderId: string; senderName: string; body: string };
+
+/** Reading a chat also clears its notice. */
+export async function readInvitationMessages(
+  invitationId: string,
+  threadId: string | null
+): Promise<InvitationMessage[]> {
+  const { supabase } = await authed();
+  const { data } = await supabase.rpc("read_invitation_messages", { p_id: invitationId, p_thread: threadId });
+  return ((data ?? []) as Array<{ id: string; sender_id: string; sender_name: string; body: string }>).map((m) => ({
+    id: m.id,
+    senderId: m.sender_id,
+    senderName: m.sender_name,
+    body: m.body,
+  }));
+}
+
+export async function sendInvitationMessage(
+  invitationId: string,
+  threadId: string | null,
+  body: string
+): Promise<Result> {
+  const { supabase } = await authed();
+  const text = String(body ?? "").trim().slice(0, 2000);
+  if (!text) return { error: "Write something first." };
+  const { error } = await supabase.rpc("send_invitation_message", {
+    p_id: invitationId,
+    p_thread: threadId,
+    p_body: text,
+  });
+  return error ? { error: plain(error.message) } : { ok: true };
+}
+
 // --- create / edit -----------------------------------------------------------
 
 function parseInvitationForm(
   formData: FormData
-): { error: string } | { row: Record<string, unknown> } {
+): { error: string } | { row: Record<string, unknown>; details: string | null; people: string[] } {
   const base = parseActivityTemplateForm(formData);
   if ("error" in base) return base;
   if (base.scheduledTimes.length === 0) {
@@ -117,18 +215,28 @@ function parseInvitationForm(
   }
   if (base.rhythm.type === "single" && !endDate) endDate = startDate;
 
-  const locationName = String(formData.get("locationName") ?? "").trim();
-  if (!locationName) return { error: "Add a location." };
-  if (locationName.length > 500) return { error: "Location is too long (max 500)." };
   const locationKind = formData.get("locationKind");
   if (!isLocationKind(locationKind)) return { error: "Pick a public place, online or a private place." };
+  const locationName =
+    locationKind === "online" ? "Online" : String(formData.get("locationName") ?? "").trim();
+  if (!locationName) return { error: locationKind === "private" ? "Add the area." : "Add a location." };
+  if (locationName.length > 500) return { error: "Location is too long (max 500)." };
+  const details =
+    locationKind === "public" ? null : String(formData.get("locationDetails") ?? "").trim() || null;
+  if (details && details.length > 500) return { error: "The link or directions are too long (max 500)." };
+  if (locationKind !== "public" && !details)
+    return { error: locationKind === "online" ? "Add the link or where to join." : "Add where to go." };
+  // A time in another zone can land on another day, and one activity has one
+  // day for all its times.
+  if (locationKind === "online" && base.scheduledTimes.length > 1)
+    return { error: "Online invitations take one time of day. Post another for the other time." };
 
   const latRaw = String(formData.get("latitude") ?? "").trim();
   const lngRaw = String(formData.get("longitude") ?? "").trim();
   const lat = latRaw ? Number(latRaw) : null;
   const lng = lngRaw ? Number(lngRaw) : null;
   const hasCoords =
-    locationKind === "public" &&
+    locationKind !== "online" &&
     lat !== null &&
     lng !== null &&
     Number.isFinite(lat) &&
@@ -136,6 +244,12 @@ function parseInvitationForm(
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180;
   if (locationKind === "public" && !hasCoords) return { error: "Pin the place on the map." };
+  if (locationKind === "private" && !hasCoords) return { error: "Find the zip code or city first." };
+  const point = hasCoords
+    ? locationKind === "private"
+      ? roughPoint(lat as number, lng as number)
+      : { lat: lat as number, lng: lng as number }
+    : null;
 
   // Several audiences may be picked (migration 0090); "Anyone" already
   // includes everyone, so it stands alone.
@@ -143,7 +257,12 @@ function parseInvitationForm(
     new Set(formData.getAll("audiences").map(String).filter(isAudience))
   );
   if (audiences.includes("public")) audiences = ["public"];
+  if (audiences.includes("friends")) audiences = audiences.filter((a) => a !== "people");
   if (audiences.length === 0) return { error: "Pick who to invite." };
+  const people = audiences.includes("people")
+    ? Array.from(new Set(formData.getAll("people").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v))))
+    : [];
+  if (audiences.includes("people") && people.length === 0) return { error: "Pick at least one friend." };
 
   const hostCommunityId =
     String(formData.get("hostCommunityId") ?? "").trim() || null;
@@ -163,14 +282,14 @@ function parseInvitationForm(
       return { error: "Pick at least one community to invite." };
     }
   }
-  if (hostCommunityId && audiences.includes("friends")) {
+  if (hostCommunityId && (audiences.includes("friends") || audiences.includes("people"))) {
     return { error: "A community invitation can't target friends — pick Community, Nearby, or Anyone." };
   }
 
   let radiusKm: number | null = null;
   if (audiences.includes("nearby")) {
     if (!hasCoords) {
-      return { error: "Nearby invitations need a public place." };
+      return { error: "Nearby invitations need a place." };
     }
     const r = Number(String(formData.get("radiusKm") ?? ""));
     if (!Number.isFinite(r) || r <= 0 || r > 1000) {
@@ -203,17 +322,34 @@ function parseInvitationForm(
       default_skill_tags: base.tags,
       location_kind: locationKind,
       location_name: locationName,
-      latitude: hasCoords ? lat : null,
-      longitude: hasCoords ? lng : null,
+      latitude: point?.lat ?? null,
+      longitude: point?.lng ?? null,
       audiences,
       audience_community_ids: audienceCommunityIds,
       radius_km: radiusKm,
       min_level: minLevel?.level ?? null,
       min_level_skill: minLevel?.skill ?? null,
       capacity,
+      join_mode: formData.get("joinMode") === "approval" ? "approval" : "open",
       host_community_id: hostCommunityId,
     },
+    details,
+    people,
   };
+}
+
+/** The hidden link / directions and the chosen friends live off the row. */
+async function saveExtras(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  invitationId: string,
+  parsed: { details: string | null; people: string[] }
+): Promise<string | null> {
+  const { error } = await supabase.rpc("set_invitation_extras", {
+    p_id: invitationId,
+    p_details: parsed.details,
+    p_people: parsed.people,
+  });
+  return error ? plain(error.message) : null;
 }
 
 export async function createInvitationFormAction(
@@ -238,7 +374,12 @@ export async function createInvitationFormAction(
   }
   const { data: posted, error } = await supabase
     .from("invitations")
-    .insert({ ...parsed.row, host_user_id: user.id, adventure_id: adventureId })
+    .insert({
+      ...parsed.row,
+      host_user_id: user.id,
+      adventure_id: adventureId,
+      time_zone: parsed.row.location_kind === "online" ? await myZone(supabase, user.id) : null,
+    })
     .select("id")
     .single();
   if (error || !posted) {
@@ -247,6 +388,12 @@ export async function createInvitationFormAction(
         ? "You don't have permission to post that invitation."
         : (error?.message ?? "Couldn't post it."),
     };
+  }
+  const extras = await saveExtras(supabase, (posted as { id: string }).id, parsed);
+  if (extras) {
+    // Without its link or its friends it's no use to anyone.
+    await supabase.from("invitations").delete().eq("id", (posted as { id: string }).id);
+    return { error: extras };
   }
   // Whoever posts it is going, also when a community hosts it; leaving doesn't
   // affect the invitation. If this fails the invitation still stands, with
@@ -266,23 +413,32 @@ export async function updateInvitationFormAction(
   const { supabase, user } = await authed();
   const parsed = parseInvitationForm(formData);
   if ("error" in parsed) return parsed;
-  const { data: before } = await supabase
-    .from("invitations")
-    .select(COPIED_COLS)
-    .eq("id", invitationId)
-    .maybeSingle();
+  const [{ data: beforeData }, detailsBefore] = await Promise.all([
+    supabase.from("invitations").select(COPIED_COLS).eq("id", invitationId).maybeSingle(),
+    readDetails(supabase, invitationId),
+  ]);
+  const before = beforeData as unknown as CopiedRow | null;
   // The host (person/community) is fixed after creation.
-  const { host_community_id: _ignored, ...row } = parsed.row;
+  const { host_community_id: _ignored, ...edited } = parsed.row;
   void _ignored;
+  // The times stay in the zone they were posted in, whoever edits them.
+  const row: Record<string, unknown> = {
+    ...edited,
+    time_zone:
+      edited.location_kind === "online" ? (before?.time_zone ?? (await myZone(supabase, user.id))) : null,
+  };
   const { error, count } = await supabase
     .from("invitations")
     .update({ ...row, updated_at: new Date().toISOString() }, { count: "exact" })
     .eq("id", invitationId);
   if (error) return { error: error.message };
   if (count === 0) return { error: "You can't edit this invitation." };
+  const extras = await saveExtras(supabase, invitationId, parsed);
+  if (extras) return { error: extras };
   // Attendees are asked before their copy changes; whoever made the edit isn't,
   // so their own copy just follows.
-  const changed = changedFields(before as unknown as CopiedRow | null, row);
+  const changed = changedFields(before, row);
+  if (detailsBefore !== parsed.details) changed.add("details");
   if (changed.size > 0) {
     const r = await syncCopy(supabase, user.id, invitationId, changed);
     if ("error" in r) console.error("updating own copy failed:", r.error);
@@ -366,24 +522,16 @@ async function copyInvitationToCalendar(
   const { data: inv } = await supabase
     .from("invitations")
     .select(
-      "id, name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name, archived_at, adventure_id"
+      `${COPIED_COLS}, archived_at, adventure_id`
     )
     .eq("id", invitationId)
     .maybeSingle();
   if (!inv) return { error: "Invitation not found." };
-  const i = inv as {
-    name: string;
-    notes: string | null;
-    rhythm: { type: string };
-    start_date: string;
-    end_date: string | null;
-    scheduled_times: string[];
-    scheduled_end_times: string[];
-    default_skill_tags: string[];
-    location_name: string;
-    archived_at: string | null;
-    adventure_id: string | null;
-  };
+  const zone = await myZone(supabase, userId);
+  const i = onMyClock(
+    inv as unknown as CopiedRow & { archived_at: string | null; adventure_id: string | null },
+    zone
+  );
   if (i.archived_at) return { error: "This invitation was cancelled." };
 
   // Already going with a live calendar copy → nothing to do.
@@ -406,7 +554,7 @@ async function copyInvitationToCalendar(
   }
 
   const tags = i.default_skill_tags ?? [];
-  const notes = invitationCopyNotes(i.location_name, i.notes);
+  const notes = invitationCopyNotes(i.location_kind, i.location_name, null, i.notes);
 
   const { data: activity, error: aerr } = await supabase
     .from("activities")
@@ -460,8 +608,15 @@ async function copyInvitationToCalendar(
   if (jerr) {
     // Roll back the calendar copy so a full / hidden invitation leaves no trace.
     await supabase.from("activities").delete().eq("id", activityId).eq("user_id", userId);
-    return { error: jerr.message.includes("full") ? "This invitation is full." : jerr.message };
+    return { error: jerr.message.includes("full") ? "This invitation is full." : plain(jerr.message) };
   }
+  // The link or directions can only be read once going.
+  const details = await readDetails(supabase, invitationId);
+  if (details)
+    await supabase
+      .from("activities")
+      .update({ notes: invitationCopyNotes(i.location_kind, i.location_name, details, i.notes) })
+      .eq("id", activityId);
   return { ok: true };
 }
 
@@ -515,7 +670,7 @@ export async function getMyInvitationChangeNotices(): Promise<InvitationChangeNo
   const [{ data: invs }, { data: atts }] = await Promise.all([
     supabase
       .from("invitations")
-      .select("id, name")
+      .select(`id, ${COPIED_COLS}`)
       .in("id", invIds),
     supabase
       .from("invitation_attendees")
@@ -524,8 +679,10 @@ export async function getMyInvitationChangeNotices(): Promise<InvitationChangeNo
       .in("invitation_id", invIds),
   ]);
   const invById = new Map(
-    ((invs ?? []) as Array<{ id: string; name: string }>).map((i) => [i.id, i])
+    ((invs ?? []) as unknown as Array<CopiedRow & { id: string }>).map((i) => [i.id, i])
   );
+  const zone = await myZone(supabase, user.id);
+  const myToday = todayInTimeZone(zone);
   const actByInv = new Map(
     ((atts ?? []) as Array<{ invitation_id: string; activity_id: string | null }>).map(
       (a) => [a.invitation_id, a.activity_id]
@@ -572,7 +729,14 @@ export async function getMyInvitationChangeNotices(): Promise<InvitationChangeNo
       id: r.id,
       invitationId: r.invitation_id,
       kind: r.kind,
-      changes: r.changes ?? {},
+      changes: inv
+        ? changesInViewerZone(
+            r.changes ?? {},
+            { ...scheduleOf(inv), timeZone: inv.time_zone },
+            zone,
+            myToday
+          )
+        : (r.changes ?? {}),
       updatedAt: r.updated_at,
       invitationName: inv?.name ?? "An invitation",
       hostLabel: hostLabelById.get(r.invitation_id) ?? "The host",
@@ -636,7 +800,7 @@ export async function applyInvitationChange(noticeId: string): Promise<Result> {
 }
 
 const COPIED_COLS =
-  "name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name";
+  "name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name, location_kind, time_zone";
 type CopiedRow = {
   name: string;
   notes: string | null;
@@ -647,7 +811,42 @@ type CopiedRow = {
   scheduled_end_times: string[];
   default_skill_tags: string[];
   location_name: string;
+  location_kind: LocationKind;
+  time_zone: string | null;
 };
+
+const scheduleOf = (r: CopiedRow) => ({
+  rhythm: r.rhythm,
+  startDate: r.start_date,
+  endDate: r.end_date,
+  scheduledTimes: r.scheduled_times ?? [],
+  scheduledEndTimes: r.scheduled_end_times ?? [],
+});
+/** An invitation with its schedule on someone's own clock. */
+function onMyClock<T extends CopiedRow>(r: T, zone: string): T {
+  const s = moveSchedule(scheduleOf(r), r.time_zone, zone, todayInTimeZone(zone));
+  return {
+    ...r,
+    rhythm: s.rhythm,
+    start_date: s.startDate,
+    end_date: s.endDate,
+    scheduled_times: s.scheduledTimes,
+    scheduled_end_times: s.scheduledEndTimes,
+  };
+}
+
+/** The link or directions, or null while the caller may not see them. */
+async function readDetails(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  invitationId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from("invitation_details")
+    .select("body")
+    .eq("invitation_id", invitationId)
+    .maybeSingle();
+  return (data as { body: string } | null)?.body ?? null;
+}
 
 /** Which parts of a calendar copy an edit touches, named like the notices'. */
 function changedFields(before: CopiedRow | null, after: Record<string, unknown>): Set<string> {
@@ -663,6 +862,8 @@ function changedFields(before: CopiedRow | null, after: Record<string, unknown>)
     scheduled_end_times: "times",
     default_skill_tags: "tags",
     location_name: "location",
+    location_kind: "location",
+    time_zone: "zone",
   };
   // Postgres reorders jsonb keys, so compare with them sorted.
   const text = (v: unknown) =>
@@ -683,7 +884,7 @@ async function syncCopy(
   invitationId: string,
   changed: ReadonlySet<string>
 ): Promise<Result> {
-  const [{ data: invData }, { data: att }] = await Promise.all([
+  const [{ data: invData }, { data: att }, details, zone] = await Promise.all([
     supabase
       .from("invitations")
       .select(COPIED_COLS)
@@ -695,8 +896,10 @@ async function syncCopy(
       .eq("invitation_id", invitationId)
       .eq("user_id", userId)
       .maybeSingle(),
+    readDetails(supabase, invitationId),
+    myZone(supabase, userId),
   ]);
-  const inv = invData as unknown as CopiedRow | null;
+  const inv = invData ? onMyClock(invData as unknown as CopiedRow, zone) : null;
   const activityId = (att as { activity_id: string | null } | null)?.activity_id ?? null;
   if (!inv) return { error: "Invitation not found." };
   if (!activityId) return { error: "It's no longer on your calendar." };
@@ -717,17 +920,20 @@ async function syncCopy(
 
   const patch: Record<string, unknown> = {};
   if (changed.has("name")) patch.name = inv.name;
-  if (changed.has("notes") || changed.has("location")) {
-    patch.notes = invitationCopyNotes(inv.location_name, inv.notes);
+  if (changed.has("notes") || changed.has("location") || changed.has("details")) {
+    patch.notes = invitationCopyNotes(inv.location_kind, inv.location_name, details, inv.notes);
   }
   if (changed.has("tags")) patch.default_skill_tags = inv.default_skill_tags ?? [];
-  if (changed.has("times")) {
+  // Online, a new time can land on another day, so all of it moves together.
+  const timing = ["rhythm", "start_date", "end_date", "times", "zone"].some((f) => changed.has(f));
+  const together = changed.has("zone") || (inv.time_zone !== null && timing);
+  if (changed.has("times") || together) {
     patch.scheduled_times = inv.scheduled_times ?? [];
     patch.scheduled_end_times = inv.scheduled_end_times ?? [];
   }
   const today = new Date().toISOString().slice(0, 10);
   const scheduleChanged =
-    changed.has("rhythm") || changed.has("start_date") || changed.has("end_date");
+    together || changed.has("rhythm") || changed.has("start_date") || changed.has("end_date");
   let startDate = act.start_date;
   if (scheduleChanged) {
     const isSingle = inv.rhythm.type === "single";
@@ -816,8 +1022,11 @@ export async function removeCancelledInvitation(noticeId: string): Promise<Resul
 // create) and "someone joined / left your invitation" (to the host).
 
 export async function getMyInvitationActivityNotices(): Promise<InvitationActivityNotice[]> {
-  const { supabase } = await authed();
-  const { data, error } = await supabase.rpc("get_invitation_activity_notices");
+  const { supabase, user } = await authed();
+  const [{ data, error }, zone] = await Promise.all([
+    supabase.rpc("get_invitation_activity_notices"),
+    myZone(supabase, user.id),
+  ]);
   // Degrades to empty if 0088 isn't applied.
   if (error || !data) return [];
   return (
@@ -833,6 +1042,9 @@ export async function getMyInvitationActivityNotices(): Promise<InvitationActivi
       attendee_count: number;
       capacity: number | null;
       cancelled: boolean;
+      first_time: string | null;
+      time_zone: string | null;
+      to_group: boolean;
     }>
   ).map((r) => ({
     id: r.id,
@@ -840,7 +1052,11 @@ export async function getMyInvitationActivityNotices(): Promise<InvitationActivi
     kind: r.kind,
     createdAt: r.created_at,
     invitationName: r.invitation_name,
-    startDate: r.start_date,
+    startDate:
+      r.time_zone && r.first_time
+        ? moveClock(r.start_date, r.first_time, r.time_zone, zone).date
+        : r.start_date,
+    toGroup: r.to_group,
     locationName: r.location_name,
     actorLabel: r.actor_label,
     attendeeCount: r.attendee_count ?? 0,

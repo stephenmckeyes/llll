@@ -2,10 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // InvitationActivity — invitation notices from migration 0088:
-//   - "X invited you to Y"      (new invitation posted to your friends /
-//                                 community) → View links to the Invitations tab
-//   - "X is going to Y"          (someone added your invitation)
-//   - "X is no longer going to Y" (someone removed it)
+// new ones, people joining / leaving / asking to join yours, answers to your
+// requests, and chat messages. Tapping one opens the invitation.
 // Each is dismissible; "Dismiss all" clears the section.
 // ---------------------------------------------------------------------------
 
@@ -27,17 +25,30 @@ function fmtDate(d: string): string {
   });
 }
 
-function verb(kind: InvitationActivityNotice["kind"]): string {
-  if (kind === "new") return "invited you to";
-  if (kind === "joined") return "is going to";
-  return "is no longer going to";
+function verb(n: InvitationActivityNotice): string {
+  switch (n.kind) {
+    case "new":
+      return "invited you to";
+    case "joined":
+      return "is going to";
+    case "left":
+      return "is no longer going to";
+    case "requested":
+      return "asked to join";
+    case "accepted":
+      return "accepted you for";
+    case "declined":
+      return "didn’t accept your request for";
+    case "message":
+      return n.toGroup ? "messaged everyone going to" : "sent you a message about";
+  }
 }
 
 /** The whole notice opens the invitation, unless it was cancelled. */
 function NoticeText({ n }: { n: InvitationActivityNotice }) {
   const text = (
     <>
-      <span className="font-medium">{n.actorLabel}</span> {verb(n.kind)}{" "}
+      <span className="font-medium">{n.actorLabel}</span> {verb(n)}{" "}
       <span className="font-medium">“{n.invitationName}”</span>
     </>
   );
@@ -110,7 +121,7 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
                 {n.cancelled
                   ? "Cancelled"
                   : `${fmtDate(n.startDate)} · ${n.locationName}`}
-                {n.kind !== "new" &&
+                {["joined", "left", "requested"].includes(n.kind) &&
                   !n.cancelled &&
                   ` · ${n.attendeeCount}${n.capacity ? `/${n.capacity}` : ""} going`}
               </p>

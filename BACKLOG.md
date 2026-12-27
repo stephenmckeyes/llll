@@ -143,13 +143,27 @@ and re-added.
 
 ## Invitations — follow-ups (v1 DONE, migration 0084)
 
+- ✅ **Joining, chat, hidden details, time zones, chosen friends** DONE (migration 0113):
+  - The online link / private directions live in `invitation_details` (RLS: whoever runs it +
+    people going); `location_name` is what everyone sees. A private place needs a zip code or
+    city, stored as a point rounded to ~1 km, for distance ("~3 km") and Nearby.
+  - Audience 'people' = chosen friends (`invitation_invitees`), exclusive with 'friends'.
+  - `join_mode` 'approval': ask → host accepts / declines → accepted = an attendee row without
+    a calendar copy yet ("+ Add to my calendar"). Declined can't re-ask; the host can still accept.
+  - Messages: one chat for everyone going + a private one per person with the host
+    (`thread_user_id`). One waiting notice per chat. 15 s poll, only while open.
+  - Online times: `time_zone` = the poster's; `lib/domain/time-zones.ts` (pure, tested) moves
+    them to the viewer's profile zone in the list, copies and change notices. One time of day only.
+    TODO: a REPEATING online copy keeps the time it was added with, so it can be an hour off for
+    the weeks when two countries change clocks on different dates.
+  - Best friends + your own friends order: `friend_prefs` (private to each person). The old
+    `friendships.sort_order` is unused.
+  - IDEAS: saved friend groups, removing someone who joined, attendees seeing who's going.
 - ✅ **Compact cards + details, location types** DONE (migration 0111): a card is a few short
   lines; tapping it (anywhere but Open in Maps / View adventure) opens `InvitationDetails`,
   as does `/friends/invitations?open=<id>`. `location_kind`: public (a pin is required),
   online (http links are tappable) or private (text only). Only public ones have a pin,
   distance or the Nearby audience.
-- TODO: times carry no time zone, so an online invitation shows the host's clock time to
-  everyone.
 
 v1: Community → **Invitations** tab (`/friends/invitations`). A person or a
 community (creator needs `can_add_activities`) posts an activity-shaped

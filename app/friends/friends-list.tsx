@@ -12,8 +12,10 @@
 //      new order to reorderFriends; Cancel restores the last-loaded
 //      order.
 //
-// Sorting: rows arrive from getSocialOverview() already sorted by
-// (sort_order ASC NULLS LAST, created_at DESC). We preserve that order
+// ★ marks a best friend; they stay at the top, and only you see it.
+//
+// Sorting: rows arrive from getSocialOverview() already sorted (best friends,
+// then your own order, then newest). We preserve that order
 // while displaying and, in edit mode, mutate a local copy.
 // ---------------------------------------------------------------------------
 
@@ -22,6 +24,7 @@ import { useMemo, useState, useTransition } from "react";
 
 import {
   reorderFriends,
+  setBestFriend,
   type SocialEntry,
 } from "@/app/actions/friends";
 
@@ -54,9 +57,9 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
   // prop changes (fresh page load, reorder save) via a snapshot key.
   const [order, setOrder] = useState<SocialEntry[]>(friends);
   const [snapshotKey, setSnapshotKey] = useState(
-    friends.map((f) => f.friendshipId).join(",")
+    friends.map((f) => f.friendshipId + f.best).join(",")
   );
-  const nextKey = friends.map((f) => f.friendshipId).join(",");
+  const nextKey = friends.map((f) => f.friendshipId + f.best).join(",");
   if (nextKey !== snapshotKey) {
     setSnapshotKey(nextKey);
     setOrder(friends);
@@ -89,12 +92,20 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await reorderFriends(order.map((f) => f.friendshipId));
+      const res = await reorderFriends(order.map((f) => f.otherId));
       if ("error" in res) {
         setError(res.error);
       } else {
         setEditing(false);
       }
+    });
+  }
+
+  function toggleBest(f: SocialEntry) {
+    setError(null);
+    startTransition(async () => {
+      const res = await setBestFriend(f.otherId, !f.best);
+      if ("error" in res) setError(res.error);
     });
   }
 
@@ -191,10 +202,26 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
           {displayed.map((f, i) => (
             <li
               key={f.friendshipId}
-              className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950"
+              className={`flex justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950 ${
+                editing ? "items-center" : "flex-col sm:flex-row sm:items-center"
+              }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
+                  {!editing && (
+                    <button
+                      type="button"
+                      onClick={() => toggleBest(f)}
+                      disabled={isPending}
+                      aria-pressed={f.best}
+                      aria-label={`Best friend: ${nameOf(f)}`}
+                      className={`-my-2 -ml-2 flex h-11 w-9 shrink-0 items-center justify-center text-lg leading-none disabled:opacity-50 ${
+                        f.best ? "text-amber-500" : "text-zinc-400 dark:text-zinc-600"
+                      }`}
+                    >
+                      {f.best ? "★" : "☆"}
+                    </button>
+                  )}
                   <p className="truncate text-sm font-medium">{nameOf(f)}</p>
                   {todayTotals[f.otherId] && (
                     <span
@@ -223,7 +250,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                   <button
                     type="button"
                     onClick={() => move(i, -1)}
-                    disabled={isPending || i === 0}
+                    disabled={isPending || i === 0 || displayed[i - 1].best !== f.best}
                     aria-label="Move up"
                     className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900"
                   >
@@ -232,7 +259,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                   <button
                     type="button"
                     onClick={() => move(i, 1)}
-                    disabled={isPending || i === order.length - 1}
+                    disabled={isPending || i === order.length - 1 || displayed[i + 1].best !== f.best}
                     aria-label="Move down"
                     className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900"
                   >
@@ -240,7 +267,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                   </button>
                 </div>
               ) : (
-                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                   <Link
                     href={`/friends/${f.otherId}/chat`}
                     className="relative inline-flex items-center rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"

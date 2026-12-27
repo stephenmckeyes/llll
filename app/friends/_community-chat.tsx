@@ -171,7 +171,7 @@ export function CommunityChat({
   );
 }
 
-function MessageBubble({
+export function MessageBubble({
   mine,
   sender,
   body,

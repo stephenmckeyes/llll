@@ -5,10 +5,12 @@
 // ---------------------------------------------------------------------------
 
 import { SKILL_NAME, isSkillKey, type MyLevels, type SkillKey } from "@/lib/domain/levels";
+import { moveSchedule, type Schedule } from "@/lib/domain/time-zones";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const INVITATION_AUDIENCES = [
   "friends",
+  "people",
   "community",
   "nearby",
   "public",
@@ -16,13 +18,15 @@ export const INVITATION_AUDIENCES = [
 export type InvitationAudience = (typeof INVITATION_AUDIENCES)[number];
 
 export const AUDIENCE_LABEL: Record<InvitationAudience, string> = {
-  friends: "Friends",
+  friends: "All friends",
+  people: "Some friends",
   community: "Community",
   nearby: "Nearby",
   public: "Anyone",
 };
 
-/** Where it happens (0111). Only a public place has a pin and map links. */
+/** Where it happens (0111). Only a public place has a pin and map links. Online
+ *  links and private directions stay hidden until someone is going (0113). */
 export const LOCATION_KINDS = ["public", "online", "private"] as const;
 export type LocationKind = (typeof LOCATION_KINDS)[number];
 export const LOCATION_KIND: Record<LocationKind, { label: string; emoji: string }> = {
@@ -98,17 +102,30 @@ export type Invitation = {
   scheduledEndTimes: string[];
   tags: string[];
   locationKind: LocationKind;
+  /** What everyone sees: the place, "Online", or a private place's area. */
   locationName: string;
+  /** The link or directions. Null until the viewer is going (or runs it). */
+  details: string | null;
   /** Only for a public place. */
   latitude: number | null;
   longitude: number | null;
+  /** A private place's rough point, only for whoever runs it (to edit). */
+  areaPoint: { lat: number; lng: number } | null;
   /** Every audience it's posted to (migration 0090) — visibility is the union. */
   audiences: InvitationAudience[];
   /** Targeted communities the viewer may know about (ids + names aligned). */
   audienceCommunityIds: string[];
   audienceCommunityNames: string[];
+  /** Chosen friends, only for whoever runs it. */
+  invitedIds: string[];
   radiusKm: number | null;
   minLevel: MinLevel | null;
+  /** The host accepts people one by one. */
+  byApproval: boolean;
+  /** The viewer's own request to join, if any. */
+  myRequest: "pending" | "declined" | null;
+  /** People waiting for an answer, only for whoever runs it. */
+  requestCount: number;
   capacity: number | null;
   /** Everyone going, the person who posted it included. */
   attendeeCount: number;
@@ -119,6 +136,10 @@ export type Invitation = {
   canManage: boolean;
   distanceKm: number | null;
   createdAt: string;
+  /** Online only: the zone the host's times are in. The schedule above is
+   *  already in the viewer's; hostSchedule keeps the original when it differs. */
+  timeZone: string | null;
+  hostSchedule: Schedule | null;
   /** The adventure it was posted from (migration 0097), if any. */
   adventureId?: string | null;
 };
@@ -136,6 +157,9 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     v === null || v === undefined ? null : Number(v);
   const locationKind = isLocationKind(r.location_kind) ? r.location_kind : "private";
   const onMap = locationKind === "public";
+  const lat = num(r.latitude);
+  const lng = num(r.longitude);
+  const km = num(r.distance_km);
   return {
     id: String(r.id),
     hostUserId: String(r.host_user_id),
@@ -152,24 +176,47 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     tags: (r.default_skill_tags as string[] | null) ?? [],
     locationKind,
     locationName: String(r.location_name ?? ""),
-    latitude: onMap ? num(r.latitude) : null,
-    longitude: onMap ? num(r.longitude) : null,
+    details: (r.details as string | null) ?? null,
+    latitude: onMap ? lat : null,
+    longitude: onMap ? lng : null,
+    areaPoint: locationKind === "private" && lat !== null && lng !== null ? { lat, lng } : null,
     audiences: ((r.audiences as unknown[] | null) ?? []).filter(isAudience),
     audienceCommunityIds: (r.audience_community_ids as string[] | null) ?? [],
     audienceCommunityNames: (r.audience_community_names as string[] | null) ?? [],
+    invitedIds: (r.invited_ids as string[] | null) ?? [],
     radiusKm: num(r.radius_km),
     minLevel: parseMinLevel(r.min_level_skill, r.min_level),
+    byApproval: r.join_mode === "approval",
+    myRequest: r.my_request === "pending" || r.my_request === "declined" ? r.my_request : null,
+    requestCount: Number(r.request_count ?? 0),
     capacity: num(r.capacity),
     attendeeCount: Number(r.attendee_count ?? 0),
     guestCount: Number(r.guest_count ?? 0),
     iAmGoing: Boolean(r.i_am_going),
     myActivityId: (r.my_activity_id as string | null) ?? null,
     canManage: Boolean(r.can_manage),
-    distanceKm: onMap ? num(r.distance_km) : null,
+    // An area is only roughly placed, so don't pretend to more.
+    distanceKm: locationKind === "online" || km === null ? null : onMap ? km : Math.max(1, Math.round(km)),
     createdAt: String(r.created_at),
+    timeZone: (r.time_zone as string | null) ?? null,
+    hostSchedule: null,
     adventureId: (r.adventure_id as string | null) ?? null,
   };
 }
+
+/** An online invitation with its times on the viewer's own clock. */
+export function inViewerZone(inv: Invitation, zone: string | null, today: string): Invitation {
+  const moved = moveSchedule(inv, inv.timeZone, zone, today);
+  if (moved === inv) return inv;
+  const { rhythm, startDate, endDate, scheduledTimes, scheduledEndTimes } = inv;
+  return { ...moved, hostSchedule: { rhythm, startDate, endDate, scheduledTimes, scheduledEndTimes } };
+}
+
+/** A private place's rough point: about 1 km, never the exact spot. */
+export const roughPoint = (lat: number, lng: number) => ({
+  lat: Math.round(lat * 100) / 100,
+  lng: Math.round(lng * 100) / 100,
+});
 
 // --- Filtering ---------------------------------------------------------------
 
@@ -246,7 +293,7 @@ export function filterInvitations(
     }
     switch (f.source) {
       case "friends":
-        if (!inv.audiences.includes("friends")) return false;
+        if (!inv.audiences.includes("friends") && !inv.audiences.includes("people")) return false;
         break;
       case "communities":
         if (!inv.audiences.includes("community") && !inv.hostCommunityId) return false;
@@ -290,10 +337,15 @@ export function formatDistance(km: number): string {
   return `${Math.round(km)} km`;
 }
 
-/** Notes for an attendee's calendar copy: the location line, then the
- *  invitation's own notes. */
-export function invitationCopyNotes(locationName: string, notes: string | null): string {
-  return [`📍 ${locationName}`, notes].filter(Boolean).join("\n");
+/** Notes for an attendee's calendar copy: where (with the link or directions,
+ *  once they may see them), then the invitation's own notes. */
+export function invitationCopyNotes(
+  kind: LocationKind,
+  locationName: string,
+  details: string | null,
+  notes: string | null
+): string {
+  return [`${LOCATION_KIND[kind].emoji} ${locationName}`, details, notes].filter(Boolean).join("\n");
 }
 
 // --- change notices (migration 0086) -------------------------------------------
@@ -310,7 +362,44 @@ export type InvitationChanges = Partial<{
   times: { from: InvitationTimesValue; to: InvitationTimesValue };
   tags: { from: string[]; to: string[] };
   location: { from: string; to: string };
+  details: { from: string | null; to: string | null };
+  /** The time zone of an online invitation; never shown, it moves the times. */
+  zone: { from: string | null; to: string | null };
 }>;
+
+/** Schedule changes on the viewer's clock. `now` is the invitation as it stands
+ *  (host's clock); what it was before is `now` with every "from" put back. */
+export function changesInViewerZone(
+  changes: InvitationChanges,
+  now: Schedule & { timeZone: string | null },
+  zone: string | null,
+  today: string
+): InvitationChanges {
+  const { zone: z, start_date, end_date, rhythm, times, ...rest } = changes;
+  if (!z && !now.timeZone) return changes;
+  if (!z && !start_date && !end_date && !rhythm && !times) return changes;
+  const before = moveSchedule<Schedule>(
+    {
+      rhythm: rhythm ? rhythm.from : now.rhythm,
+      startDate: start_date ? start_date.from : now.startDate,
+      endDate: end_date ? end_date.from : now.endDate,
+      scheduledTimes: times ? times.from.starts : now.scheduledTimes,
+      scheduledEndTimes: times ? times.from.ends : now.scheduledEndTimes,
+    },
+    z ? z.from : now.timeZone,
+    zone,
+    today
+  );
+  const after = moveSchedule<Schedule>(now, now.timeZone, zone, today);
+  const out: InvitationChanges = { ...rest };
+  if (before.startDate !== after.startDate) out.start_date = { from: before.startDate, to: after.startDate };
+  if (before.endDate !== after.endDate) out.end_date = { from: before.endDate, to: after.endDate };
+  if (rhythm || JSON.stringify(before.rhythm) !== JSON.stringify(after.rhythm))
+    out.rhythm = { from: before.rhythm, to: after.rhythm };
+  const t = (s: Schedule) => ({ starts: s.scheduledTimes, ends: s.scheduledEndTimes });
+  if (JSON.stringify(t(before)) !== JSON.stringify(t(after))) out.times = { from: t(before), to: t(after) };
+  return out;
+}
 
 export type InvitationChangeNotice = {
   id: string;
@@ -333,6 +422,7 @@ export const CHANGE_FIELD_ORDER: Array<keyof InvitationChanges> = [
   "rhythm",
   "times",
   "location",
+  "details",
   "notes",
   "tags",
 ];
@@ -344,18 +434,23 @@ export const CHANGE_FIELD_LABEL: Record<keyof InvitationChanges, string> = {
   rhythm: "Repeats",
   times: "Time",
   location: "Location",
+  details: "Link or directions",
+  zone: "Time zone",
   notes: "Notes",
   tags: "Tags",
 };
 
 // --- activity notices (migration 0088) -------------------------------------------
 
-/** 'new' = an invitation was posted to you; 'joined' / 'left' = someone
- *  added / removed YOUR invitation. */
+/** 'new' = an invitation was posted to you; 'joined' / 'left' / 'requested' =
+ *  someone did that with YOUR invitation; 'accepted' / 'declined' = the host
+ *  answered your request; 'message' = someone wrote in a chat you're in. */
 export type InvitationActivityNotice = {
   id: string;
   invitationId: string;
-  kind: "new" | "joined" | "left";
+  kind: "new" | "joined" | "left" | "requested" | "accepted" | "declined" | "message";
+  /** For a message: to everyone going, not just between you and them. */
+  toGroup: boolean;
   createdAt: string;
   invitationName: string;
   startDate: string;
