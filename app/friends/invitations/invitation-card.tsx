@@ -4,7 +4,7 @@
 // opened by tapping anywhere on the card except its links.
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { cancelInvitation, getInvitationAttendees, leaveInvitation } from "@/app/actions/invitations";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
@@ -145,6 +145,15 @@ export function InvitationDetails({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Array<{ userId: string; name: string }> | null>(null);
+  // Whoever runs it sees who is coming.
+  useEffect(() => {
+    if (!inv.canManage) return;
+    let live = true;
+    void getInvitationAttendees(inv.id).then((a) => live && setAttendees(a));
+    return () => {
+      live = false;
+    };
+  }, [inv.id, inv.canManage, inv.attendeeCount]);
   const times = useTimes(inv);
   const unit = useDistanceUnit();
   const point = pointOf(inv);
@@ -247,6 +256,23 @@ export function InvitationDetails({
             <TagChip key={t} name={t} tags={tagMap} size="xs" />
           ))}
         </div>
+        {attendees && (
+          <section>
+            <h3 className="text-sm font-medium">Going ({attendees.length})</h3>
+            {attendees.length === 0 ? (
+              <p className="mt-1 text-sm text-zinc-500">No one yet.</p>
+            ) : (
+              <ul className="mt-1 flex flex-col gap-1 text-sm">
+                {attendees.map((a) => (
+                  <li key={a.userId} className="break-words">
+                    {a.name}
+                    {a.userId === inv.hostUserId ? " (host)" : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         {inv.minLevel && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {levelInPlainWords(inv.minLevel.skill, inv.minLevel.level, unit)}
@@ -290,22 +316,6 @@ export function InvitationDetails({
                 type="button"
                 disabled={isPending}
                 onClick={() => {
-                  if (attendees) {
-                    setAttendees(null);
-                    return;
-                  }
-                  startTransition(async () => {
-                    setAttendees(await getInvitationAttendees(inv.id));
-                  });
-                }}
-                className={btn}
-              >
-                {attendees ? "Hide attendees" : "Attendees"}
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => {
                   if (
                     !window.confirm(
                       `Cancel "${inv.name}"? It comes off your calendar, and people who joined are told so they can remove it from theirs.`
@@ -322,11 +332,6 @@ export function InvitationDetails({
           )}
         </div>
 
-        {attendees && (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {attendees.length === 0 ? "No one has joined yet." : attendees.map((a) => a.name).join(", ")}
-          </p>
-        )}
         {error && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {error}

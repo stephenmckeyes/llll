@@ -15,7 +15,6 @@ import {
   effortKm,
   hikeLevel,
   levelMeaning,
-  resultLevel,
   runLevel,
   type LevelResult,
   type SkillKey,
@@ -50,14 +49,6 @@ export const ABILITIES: Ability[] = [
     train: "Mostly easy running or hiking you can talk through, plus one harder session a week.",
   },
   {
-    key: "muscular",
-    name: "Muscular endurance",
-    emoji: "🦵",
-    covers: "Legs that keep working all day",
-    skills: ["hiking", "ultra"],
-    train: "Longer days on your feet, adding distance or climb a little at a time.",
-  },
-  {
     key: "anaerobic",
     name: "Anaerobic endurance",
     emoji: "🔥",
@@ -73,6 +64,7 @@ export const ABILITIES: Ability[] = [
     skills: ["sprint"],
     train: "Short, all-out sprints with full rests, once or twice a week.",
   },
+  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: [], train: null },
   { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: [], train: null },
   { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: [], train: null },
   { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: [], train: null },
@@ -84,8 +76,6 @@ export const abilitiesOf = (skill: SkillKey): Ability[] => ABILITIES.filter((a) 
 /** What a result says about an ability: a direct test, or only a floor. */
 function evidence(r: LevelResult, key: AbilityKey): { level: number; direct: boolean } | null {
   const scored = (level: number | null, direct: boolean) => (level === null ? null : { level, direct });
-  // A run shows the legs last at least that long; a hike or an ultra tests them.
-  if (key === "muscular") return scored(resultLevel(r, "hiking"), r.kind === "hike" || r.distanceM > 43000);
   if (!r.timeSec || r.estimated) return null;
   if (r.kind === "hike") {
     if (key !== "aerobic" || hikeLevel(r) === null) return null;
@@ -135,7 +125,6 @@ export function abilityStanding(results: LevelResult[], key: AbilityKey, today: 
 
 const TESTED_BY: Partial<Record<AbilityKey, SkillKey>> = {
   aerobic: "distance",
-  muscular: "hiking",
   anaerobic: "middle",
   power: "sprint",
 };

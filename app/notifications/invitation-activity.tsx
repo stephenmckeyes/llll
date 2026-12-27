@@ -33,6 +33,25 @@ function verb(kind: InvitationActivityNotice["kind"]): string {
   return "is no longer going to";
 }
 
+/** The whole notice opens the invitation, unless it was cancelled. */
+function NoticeText({ n }: { n: InvitationActivityNotice }) {
+  const text = (
+    <>
+      <span className="font-medium">{n.actorLabel}</span> {verb(n.kind)}{" "}
+      <span className="font-medium">“{n.invitationName}”</span>
+    </>
+  );
+  if (n.cancelled) return <p className="text-sm">{text}</p>;
+  return (
+    <PendingLink
+      href={`/friends/invitations?open=${n.invitationId}`}
+      className="block text-sm after:absolute after:inset-0 after:rounded-md"
+    >
+      {text}
+    </PendingLink>
+  );
+}
+
 export function InvitationActivity({ notices }: { notices: InvitationActivityNotice[] }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -83,13 +102,10 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
         {visible.map((n) => (
           <li
             key={n.id}
-            className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950"
+            className="relative flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950"
           >
             <div className="min-w-0">
-              <p className="text-sm">
-                <span className="font-medium">{n.actorLabel}</span> {verb(n.kind)}{" "}
-                <span className="font-medium">“{n.invitationName}”</span>
-              </p>
+              <NoticeText n={n} />
               <p className="truncate text-xs text-zinc-500">
                 {n.cancelled
                   ? "Cancelled"
@@ -100,16 +116,11 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              {n.kind === "new" && (
-                <PendingLink href={`/friends/invitations?open=${n.invitationId}`} className={btn}>
-                  View
-                </PendingLink>
-              )}
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => dismiss(n.id)}
-                className={btn}
+                className={`relative z-10 ${btn}`}
               >
                 {busy === n.id ? "…" : "Dismiss"}
               </button>

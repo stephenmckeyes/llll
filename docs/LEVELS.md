@@ -6,7 +6,7 @@ hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 **Built (0107, 0109):** challenges and "Road to" paths; favorites and the ability pages.
 **Built (0110):** sleep and nutrition status, reminders to update a level.
 **Not built:** Experience, other people seeing your level,
-and anything that measures strength, mobility or balance.
+and anything that measures strength, muscular endurance, mobility or balance.
 
 ## Agreed with the user (Dec 25, 2026)
 
@@ -56,9 +56,11 @@ would hide that. An ability's level comes from the same results
 | Ability | Tested by | Skills listed |
 |---|---|---|
 | Aerobic endurance | Runs from about a mile up | Distance, Ultra, Middle distance, Hiking |
-| Muscular endurance (legs) | Hikes and ultras | Hiking, Ultra |
 | Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint |
 | Power | Runs up to 200 m | Sprint |
+| Muscular endurance | Lifting sets over about 10 reps (with strength) | None yet |
+
+Muscular endurance is about lifting (user, Dec 27), so hikes and ultras no longer feed it.
 
 With no direct test it shows "At least": a run's average pace was held over some stretch
 of every shorter distance in it, and a timed hike is worth at least its effort distance
@@ -72,22 +74,84 @@ and needs a gap of 5.
 bedtimes fall in one hour. **Nutrition:** days with 5+ servings (400 g) of fruit and vegetables
 ([WHO](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)). Days not logged are left out.
 
-## Strength (proposal, not built)
+## Strength (agreed Dec 27, not built)
 
 - **Strength → area → exercise → your sets.** Areas: chest, shoulders, back, arms, core, front
   of legs, back of legs. Same layout as running, one step deeper.
+- **Total weight moved, one standard for everyone** (user's decision). How well you move your
+  own body uphill is already covered by hiking and running.
+- **Bodyweight moves become weight moved**: a share of body weight plus anything added. A
+  push-up is about [64%, 49% from the knees](https://pmc.ncbi.nlm.nih.gov/articles/PMC7386139/);
+  a pull-up is counted as all of it. Only weight is needed, never height.
+- **Body weight is asked the first time someone logs one of these**, not by a notice. Skipped =
+  assume a light body, so the level reads "At least" and can only go up. Private, and dated,
+  because it changes.
 - **One lift feeds several areas**, each with a share: bench press = chest fully, shoulders and
   triceps partly. A partial share only ever sets a floor ("at least"), so bench alone can't
   claim strong shoulders; an overhead press measures them.
-- **Any rep count works.** A set of 5 becomes an estimated one-rep max. Sets over about 10
-  reps count toward muscular endurance instead, where the estimate gets poor.
-- **Nothing extra to log**: weights and reps in a workout already have what is needed, once an
-  exercise is picked from a list instead of typed freely.
+- **Any rep count works.** A set of 5 becomes an estimated one-rep max. Over about 10 reps the
+  [estimate gets poor](https://arxiv.org/pdf/2603.17495v1.pdf) and the set counts toward muscular
+  endurance instead.
 - **An area's level is its best measured lift; Strength shows the weakest measured area.**
-- **Open question**: total weight lifted, or weight relative to your body? Adventures mostly move
-  your own body, plus a pack, which points to relative. That needs body weight, asked once
-  and kept private.
-- Bodyweight moves (pull-up, push-up) fit the relative option directly.
+- **Exercise picker**: search first (other names count: "OHP", "military press"), then recent and
+  favorites, then browse by area. Equipment is part of the name only where it changes the
+  weight (barbell, dumbbell, machine). Dumbbells ask "each hand". Start with about 60; anything
+  missing can still be typed, is logged as usual and gives no level. Machines differ too much
+  between gyms to give a level either.
+- Still needed: the level tables per lift, checked against published standards.
+
+## One Fitness number (proposal, not built)
+
+- Shown only when **both aerobic endurance and strength are measured**, as their average. In a
+  study of UK adults, [each predicted mortality separately and people high in both did
+  best](https://pubmed.ncbi.nlm.nih.gov/29594847/), so neither alone can stand for fitness.
+- Until then it says what is missing. Averaging whatever exists would let the number drop when
+  you log something new, which punishes logging.
+- It is called Fitness, not health. Sleep and nutrition stay beside it.
+
+## Sleep (proposal, not built)
+
+What the evidence says:
+- **Tracking alone helps a little.** Wearables gave
+  [small gains and no change in insomnia severity](https://www.jmir.org/2026/1/e93496); feedback
+  with guidance [did better](https://pmc.ncbi.nlm.nih.gov/articles/PMC10485571/).
+- **Tip lists don't add much.** Of the parts of insomnia therapy,
+  [limiting time in bed and leaving bed when awake help; sleep hygiene education doesn't, and
+  relaxation may not](https://boris.unibe.ch/191753/8/Furukawa_JAMAPsychiatry_2024.pdf).
+- **Regular hours matter**: they [predicted mortality better than sleep length](https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501)
+  (a link, not proof of cause).
+
+The design:
+- **Morning check-in, three taps**: asleep, awake, how rested (1–5). Times prefilled.
+- **Three measures against the ideal, no level**: enough (7+ h), regular (within an hour), rested.
+- **One change at a time**, chosen from the weakest measure, added to the calendar as a normal
+  activity for two weeks, then shown before / after: same wake-up time every day; bed 30
+  minutes earlier; out of bed if awake about 20 minutes.
+- **Limits**: trouble sleeping 3+ nights a week for months, or loud snoring with gasping, says to
+  see a doctor. The app never tells anyone to cut their time in bed.
+- Our own questions. The best-known short survey, RU-SATED, is
+  [copyrighted and needs permission](https://sleep.pitt.edu/sites/default/files/assets/Ru-SATED%20v4.0_2024_06_04.pdf).
+
+## Nutrition (proposal, not built)
+
+What the evidence says:
+- **Logging often goes with losing weight**, but [fewer than half still logged after week 10](https://pubmed.ncbi.nlm.nih.gov/31155473/).
+- **Simple logging did about as well** in small trials: [high-calorie foods only vs. everything](https://pmc.ncbi.nlm.nih.gov/articles/PMC9469733)
+  (4.0% vs 5.7%, not a clear difference), and [97% vs 49% of days logged](https://formative.jmir.org/2022/12/e42191/PDF)
+  with the same weight change.
+- **Calorie numbers are rough**: individual errors spread [about 20%](https://pubmed.ncbi.nlm.nih.gov/7869932/).
+- **Some risk**: calorie apps are [linked to eating-disorder symptoms](https://pubmed.ncbi.nlm.nih.gov/28214452/),
+  most when used for weight or shape. Which causes which is unknown.
+
+The design:
+- **Everyone: a weekly one-minute check** of about nine food habits (vegetables, fruit, whole
+  grains, beans and nuts, fish, sugary drinks, sweets, processed meat, alcohol), modelled on short
+  screeners such as [Mini-EAT](https://pmc.ncbi.nlm.nih.gov/articles/PMC9973598) with our own questions.
+  Shown as "6 of 9 on target" plus one change to try. Replaces counting servings.
+- **Optional: protein a day**, for people working on strength.
+- **Optional: calories and macros**, off until someone picks a weight goal. Weekly averages, no
+  red numbers, no streaks. Needs a food database.
+- **No micronutrients**: too much logging for the accuracy. The food habits cover most of it.
 
 ## What the scale means
 
@@ -221,6 +285,11 @@ adventures marked done, and ones entered on /levels.
 - 400 m + 800 m + 5 km predicts recreational runners within about 8%: [study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7664951).
 
 ## Linking other apps (checked Dec 2026; re-check before building)
+
+For sleep: **Oura** and **Fitbit / Google** can link to a website; **Apple Health** can't without an
+iPhone app. Fitbit's old connection [shut down on November 2, 2026](https://developers.google.com/health/release-notes);
+the Google Health API replaces it. Oura's own notes [conflict on a 10-user limit](https://cloud.ouraring.com/docs/authentication)
+before approval. An AI helper would read the same numbers, so it comes after them.
 
 | Source | Possible? | Catch |
 |---|---|---|

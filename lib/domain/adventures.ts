@@ -50,14 +50,53 @@ export type AdventureStatus = "pending" | "approved" | "rejected";
 
 // --- conditions + feedback (migration 0098) ----------------------------------
 
-export const CONDITION_STATUSES = ["good", "fair", "poor", "closed"] as const;
-export type ConditionStatus = (typeof CONDITION_STATUSES)[number];
-export const CONDITION_LABEL: Record<ConditionStatus, string> = {
-  good: "🟢 Good",
-  fair: "🟡 Fair",
-  poor: "🟠 Poor",
-  closed: "⛔ Closed",
+/** What was there on a day (0112), most serious first. Lasting terrain such as
+ *  cliffs is a terrain check instead (terrain.ts). */
+export const HAZARDS = [
+  { key: "closed", emoji: "⛔", name: "Closed" },
+  { key: "avalanche", emoji: "🏔️", name: "Avalanche danger" },
+  { key: "wildlife", emoji: "🐻", name: "Dangerous wildlife" },
+  { key: "water", emoji: "🌊", name: "High or fast water" },
+  { key: "rockfall", emoji: "🪨", name: "Falling or loose rock" },
+  { key: "ice", emoji: "🧊", name: "Ice or deep snow" },
+  { key: "blocked", emoji: "🪵", name: "Blocked or washed out" },
+  { key: "lost", emoji: "🧭", name: "Hard to follow" },
+  { key: "other", emoji: "⚠️", name: "Something else" },
+] as const;
+export type Hazard = (typeof HAZARDS)[number]["key"];
+export const hazardLabel = (k: Hazard) => {
+  const h = HAZARDS.find((x) => x.key === k)!;
+  return `${h.emoji} ${h.name}`;
 };
+/** Known hazards only, most serious first, no repeats. */
+export const cleanHazards = (raw: unknown): Hazard[] =>
+  Array.isArray(raw) ? HAZARDS.filter((h) => raw.includes(h.key)).map((h) => h.key) : [];
+
+/** null = not reporting; [] = "no hazards seen", which picking one replaces. */
+export function toggleHazard(now: Hazard[] | null, k: Hazard): Hazard[] | null {
+  const next = now?.includes(k) ? now.filter((x) => x !== k) : [...(now ?? []), k];
+  return next.length ? cleanHazards(next) : null;
+}
+
+export type HazardReport = { on: string; hazards: Hazard[] };
+/** Every hazard reported recently with its latest day. One person seeing nothing
+ *  doesn't cancel what another saw. null = no recent report. */
+export function recentHazards(
+  reports: HazardReport[],
+  today: string
+): { on: string; list: Array<{ hazard: Hazard; on: string }> } | null {
+  const fresh = reports.filter((r) => isFreshCondition(r.on, today));
+  if (fresh.length === 0) return null;
+  const last = (rs: HazardReport[]) => rs.reduce((m, r) => (r.on > m ? r.on : m), "");
+  return {
+    on: last(fresh),
+    list: HAZARDS.flatMap(({ key }) => {
+      const on = last(fresh.filter((r) => r.hazards.includes(key)));
+      return on ? [{ hazard: key, on }] : [];
+    }),
+  };
+}
+
 /** Older reports still show in the detail, but not as "current". */
 export const CONDITION_FRESH_DAYS = 14;
 
@@ -138,8 +177,8 @@ export type Adventure = {
   avgRating: number | null;
   reviewCount: number;
   doneCount: number;
-  /** Most recent condition report (0098), whatever its age. */
-  latestCondition: { on: string; status: ConditionStatus } | null;
+  /** Condition reports from about the last two weeks (0112). */
+  hazardReports: HazardReport[];
 };
 
 // --- validation --------------------------------------------------------------

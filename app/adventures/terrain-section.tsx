@@ -179,6 +179,39 @@ export function TerrainSection({
   );
 }
 
+/** One choice per kind of terrain. "None" has to be picked, never assumed. */
+export function TerrainRows({
+  value,
+  onChange,
+}: {
+  value: Partial<Terrain>;
+  onChange: (v: Partial<Terrain>) => void;
+}) {
+  return TERRAIN.map((d) => (
+    <label key={d.key} className="flex flex-col gap-1 text-sm">
+      <span className="font-medium">{d.name}</span>
+      <select
+        value={value[d.key] ?? ""}
+        onChange={(e) =>
+          onChange({
+            ...value,
+            [d.key]: e.target.value === "" ? undefined : (Number(e.target.value) as Terrain[typeof d.key]),
+          })
+        }
+        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
+      >
+        <option value="">Choose…</option>
+        <option value="0">None</option>
+        {d.steps.map((s, i) => (
+          <option key={s} value={i + 1}>
+            {s}
+          </option>
+        ))}
+      </select>
+    </label>
+  ));
+}
+
 function TerrainForm({
   initial,
   withNote,
@@ -200,29 +233,7 @@ function TerrainForm({
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-      {TERRAIN.map((d) => (
-        <label key={d.key} className="flex flex-col gap-1">
-          <span className="font-medium">{d.name}</span>
-          <select
-            value={t[d.key] ?? ""}
-            onChange={(e) =>
-              setT((p) => ({
-                ...p,
-                [d.key]: e.target.value === "" ? undefined : (Number(e.target.value) as Terrain[typeof d.key]),
-              }))
-            }
-            className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
-          >
-            <option value="">Choose…</option>
-            <option value="0">None</option>
-            {d.steps.map((s, i) => (
-              <option key={s} value={i + 1}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      <TerrainRows value={t} onChange={setT} />
       {withNote && (
         <textarea
           value={note}

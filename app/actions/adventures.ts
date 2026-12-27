@@ -19,7 +19,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
-  CONDITION_STATUSES,
+  cleanHazards,
   PROBLEM_REASONS,
   adventureToInput,
   diffAdventureInput,
@@ -30,7 +30,8 @@ import {
   type AdventurePrereq,
   type AdventureSkill,
   type AdventureStatus,
-  type ConditionStatus,
+  type Hazard,
+  type HazardReport,
   type Outing,
   type ProblemReason,
 } from "@/lib/domain/adventures";
@@ -78,7 +79,7 @@ function toAdventure(
   prereqs: AdventurePrereq[],
   outings: Outing[],
   stats: { avg: number | null; reviews: number; done: number } | undefined,
-  latestCondition: Adventure["latestCondition"] = null
+  hazardReports: HazardReport[] = []
 ): Adventure {
   return {
     id: r.id,
@@ -106,7 +107,7 @@ function toAdventure(
     avgRating: stats?.avg ?? null,
     reviewCount: stats?.reviews ?? 0,
     doneCount: stats?.done ?? 0,
-    latestCondition,
+    hazardReports,
   };
 }
 
@@ -143,14 +144,15 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
       .order("created_at", { ascending: false }),
     supabase.rpc("get_adventure_stats"),
     supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
-    supabase.rpc("get_adventure_latest_conditions"),
+    supabase.rpc("get_recent_adventure_hazards"),
     supabase.rpc("get_open_adventure_feedback"), // [] for non-admins
   ]);
-  const condBy = new Map(
-    ((condRes.data ?? []) as Array<{ adventure_id: string; observed_on: string; status: ConditionStatus }>).map(
-      (c) => [c.adventure_id, { on: c.observed_on, status: c.status }]
-    )
-  );
+  const condBy = new Map<string, HazardReport[]>();
+  for (const c of (condRes.data ?? []) as Array<{ adventure_id: string; observed_on: string; hazards: unknown }>)
+    condBy.set(c.adventure_id, [
+      ...(condBy.get(c.adventure_id) ?? []),
+      { on: c.observed_on, hazards: cleanHazards(c.hazards) },
+    ]);
   const rows = (advRes.data ?? []) as AdvRow[];
   const nameById = new Map(rows.map((r) => [r.id, r.name]));
   const prereqsBy = new Map<string, AdventurePrereq[]>();
@@ -202,7 +204,7 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
         prereqsBy.get(r.id) ?? [],
         outingsBy.get(r.id) ?? [],
         statsBy.get(r.id),
-        condBy.get(r.id) ?? null
+        condBy.get(r.id)
       )
     ),
     isAdmin: Boolean((profRes.data as { is_admin?: boolean } | null)?.is_admin),
@@ -397,7 +399,7 @@ export type OutingInput = {
   timeSec: number | null;
   rating: number | null;
   review: string;
-  condition: { status: string; body: string } | null;
+  condition: { hazards: string[]; body: string } | null;
   /** Editing: the condition report this replaces (its day or answer changed). */
   dropConditionId?: string | null;
 };
@@ -430,7 +432,7 @@ export async function saveOuting(
   // Conditions first: they replace that day's report, so trying again is safe.
   if (input.condition) {
     const r = await reportAdventureCondition(adventureId, {
-      status: input.condition.status,
+      hazards: input.condition.hazards,
       observedOn: input.on,
       body: input.condition.body,
     });
@@ -480,7 +482,8 @@ export type AdventureCondition = {
   userId: string;
   name: string;
   observedOn: string;
-  status: ConditionStatus;
+  /** Empty = no hazards seen. */
+  hazards: Hazard[];
   body: string | null;
 };
 
@@ -494,7 +497,7 @@ export async function getAdventureConditions(adventureId: string): Promise<Adven
       username: string | null;
       display_name: string | null;
       observed_on: string;
-      status: ConditionStatus;
+      hazards: unknown;
       body: string | null;
     }>
   ).map((r) => ({
@@ -502,7 +505,7 @@ export async function getAdventureConditions(adventureId: string): Promise<Adven
     userId: r.user_id,
     name: r.display_name || (r.username ? `@${r.username}` : "Someone"),
     observedOn: r.observed_on,
-    status: r.status,
+    hazards: cleanHazards(r.hazards),
     body: r.body,
   }));
 }
@@ -510,19 +513,23 @@ export async function getAdventureConditions(adventureId: string): Promise<Adven
 /** Report what it was like on a day. Same day again = replaces your report. */
 export async function reportAdventureCondition(
   adventureId: string,
-  input: { status: string; observedOn: string; body: string }
+  input: { hazards: string[]; observedOn: string; body: string }
 ): Promise<Result> {
   const { supabase, user } = await authed();
-  if (!(CONDITION_STATUSES as readonly string[]).includes(input.status))
-    return { error: "Pick how it was." };
+  const hazards = cleanHazards(input.hazards);
+  const body = String(input.body ?? "").trim().slice(0, 1000) || null;
+  // An answer we don't know must not turn into "no hazards seen".
+  if (!Array.isArray(input.hazards) || hazards.length !== new Set(input.hazards).size)
+    return { error: "Pick what was there." };
+  if (hazards.includes("other") && !body) return { error: "Say what the other hazard was." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.observedOn)) return { error: "Pick the day you were there." };
   const { error } = await supabase.from("adventure_conditions").upsert(
     {
       adventure_id: adventureId,
       user_id: user.id,
       observed_on: input.observedOn,
-      status: input.status,
-      body: String(input.body ?? "").trim().slice(0, 1000) || null,
+      hazards,
+      body,
     },
     { onConflict: "adventure_id,user_id,observed_on" }
   );

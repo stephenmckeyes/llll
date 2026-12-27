@@ -24,18 +24,18 @@ import {
   type MyAdventureFeedback,
 } from "@/app/actions/adventures";
 import {
-  CONDITION_LABEL,
-  CONDITION_STATUSES,
   PROBLEM_LABEL,
   PROBLEM_REASONS,
   adventureToInput,
   daysAgoLabel,
   describeAdventureChanges,
+  hazardLabel,
   isFreshCondition,
   type Adventure,
-  type ConditionStatus,
+  type Hazard,
   type ProblemReason,
 } from "@/lib/domain/adventures";
+import { HazardPicker } from "./hazard-picker";
 import { minLevelLabel, type Invitation } from "@/lib/domain/invitations";
 
 const smallBtn =
@@ -69,7 +69,7 @@ export function ConditionsSection({
   const [reports, setReports] = useState<AdventureCondition[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [status, setStatus] = useState<ConditionStatus | null>(null);
+  const [hazards, setHazards] = useState<Hazard[] | null>(null);
   const [day, setDay] = useState(todayStr);
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -113,13 +113,7 @@ export function ConditionsSection({
 
       {adding && (
         <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-          <div className="flex flex-wrap gap-1.5">
-            {CONDITION_STATUSES.map((s) => (
-              <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={chip(status === s)}>
-                {CONDITION_LABEL[s]}
-              </button>
-            ))}
-          </div>
+          <HazardPicker value={hazards} onChange={setHazards} note={body} onNote={setBody} />
           <input
             type="date"
             value={day}
@@ -128,24 +122,16 @@ export function ConditionsSection({
             aria-label="Day you were there"
             className={inputCls}
           />
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={1000}
-            rows={2}
-            placeholder="Snow, mud, water levels, crowds, closures…"
-            className={inputCls}
-          />
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={pending || !status || !day}
+              disabled={pending || !hazards || !day}
               onClick={() =>
                 run(
-                  () => reportAdventureCondition(adventureId, { status: status!, observedOn: day, body }),
+                  () => reportAdventureCondition(adventureId, { hazards: hazards!, observedOn: day, body }),
                   () => {
                     setAdding(false);
-                    setStatus(null);
+                    setHazards(null);
                     setBody("");
                     setDay(todayStr);
                   }
@@ -177,8 +163,10 @@ export function ConditionsSection({
               }`}
             >
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium">{CONDITION_LABEL[r.status]}</span>
-                <span className="text-zinc-500">
+                <span className="font-medium">
+                  {r.hazards.length ? r.hazards.map(hazardLabel).join(" · ") : "✓ No hazards seen"}
+                </span>
+                <span className="shrink-0 text-right text-zinc-500">
                   {daysAgoLabel(r.observedOn, todayStr)} · {r.userId === userId ? "You" : r.name}
                   {(r.userId === userId || isAdmin) && (
                     <button

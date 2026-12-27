@@ -33,9 +33,9 @@ describe("abilities", () => {
     expect(at([s], "anaerobic")).toBeNull();
     expect(at([s], "power")?.state).toBe("measured");
   });
-  it("hikes measure muscular endurance, and put a floor under aerobic only when timed", () => {
+  it("hikes put a floor under aerobic only when timed, and say nothing about lifting", () => {
     const h = r({ kind: "hike", distanceM: 24000, climbM: 1000, timeSec: 6.5 * 3600 });
-    expect(at([h], "muscular")).toMatchObject({ level: 50, state: "measured" });
+    expect(at([h], "muscular")).toBeNull();
     expect(at([h], "aerobic")?.state).toBe("at_least");
     expect(at([{ ...h, timeSec: null }], "aerobic")).toBeNull();
     expect(at([h], "power")).toBeNull();
@@ -46,7 +46,6 @@ describe("abilities", () => {
   it("marks old results and starting answers for what they are", () => {
     expect(at([r({ date: "2024-01-01" })], "aerobic")?.state).toBe("old");
     const guess = r({ kind: "hike", estimated: true, timeSec: null });
-    expect(at([guess], "muscular")?.state).toBe("estimated");
     expect(at([guess], "aerobic")).toBeNull();
   });
   it("says what a level means, and keeps the fraction for progress", () => {

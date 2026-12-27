@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 // Outings: each time you did an adventure (0108). OutingModal is the popup to
-// log or edit one (date, time, rating + review, the day's conditions);
+// log or edit one (date, time, rating + review, that day's hazards, terrain);
 // MyOutings lists yours on the adventure.
 // ---------------------------------------------------------------------------
 
@@ -15,15 +15,14 @@ import {
   saveOuting,
   type AdventureCondition,
 } from "@/app/actions/adventures";
+import { checkTerrain } from "@/app/actions/terrain";
 import { TimeBoxes } from "@/app/_components/cardio-fields";
-import {
-  CONDITION_LABEL,
-  CONDITION_STATUSES,
-  type Adventure,
-  type ConditionStatus,
-  type Outing,
-} from "@/lib/domain/adventures";
+import type { Adventure, Hazard, Outing } from "@/lib/domain/adventures";
 import { cardioToDraft, draftTime, formatClock } from "@/lib/domain/cardio";
+import { TERRAIN_KEYS, terrainSchema, type Terrain } from "@/lib/domain/terrain";
+
+import { HazardPicker } from "./hazard-picker";
+import { TerrainRows, hasTerrain } from "./terrain-section";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
@@ -48,6 +47,7 @@ export function Stars({ rating }: { rating: number }) {
 export function OutingModal({
   adventure: a,
   outing,
+  myTerrain,
   userId,
   todayStr,
   onClose,
@@ -56,6 +56,8 @@ export function OutingModal({
   adventure: Adventure;
   /** Null = log a new one. */
   outing: Outing | null;
+  /** The viewer's earlier terrain check, if any. */
+  myTerrain: Terrain | null;
   userId: string;
   todayStr: string;
   onClose: () => void;
@@ -69,8 +71,10 @@ export function OutingModal({
   });
   const [rating, setRating] = useState<number | null>(outing?.rating ?? null);
   const [review, setReview] = useState(outing?.review ?? "");
-  const [status, setStatus] = useState<ConditionStatus | null>(null);
+  const [hazards, setHazards] = useState<Hazard[] | null>(null);
   const [note, setNote] = useState("");
+  const [terrainOpen, setTerrainOpen] = useState(false);
+  const [terrain, setTerrain] = useState<Partial<Terrain>>(myTerrain ?? {});
   // Editing: the report already made for that day, so it can be changed here.
   const [had, setHad] = useState<AdventureCondition | null>(null);
   const [loading, setLoading] = useState(outing !== null);
@@ -84,7 +88,7 @@ export function OutingModal({
       if (!live) return;
       const r = rs.find((x) => x.userId === userId && x.observedOn === outing.on) ?? null;
       setHad(r);
-      setStatus(r?.status ?? null);
+      setHazards(r?.hazards ?? null);
       setNote(r?.body ?? "");
       setLoading(false);
     });
@@ -105,16 +109,26 @@ export function OutingModal({
 
   function save() {
     setError(null);
+    if (hazards?.includes("other") && !note.trim()) return setError("Say what the other hazard was.");
+    const answered = terrainOpen && TERRAIN_KEYS.some((k) => terrain[k] !== undefined);
+    const full = terrainSchema.safeParse(terrain);
+    if (answered && !full.success) return setError("Answer every terrain row, or close it.");
+    const changed = answered && full.success && TERRAIN_KEYS.some((k) => full.data[k] !== myTerrain?.[k]);
     start(async () => {
       const r = await saveOuting(a.id, outing?.id ?? null, {
         on: day,
         timeSec: draftTime(time),
         rating,
         review,
-        condition: status ? { status, body: note } : null,
-        dropConditionId: had && (status === null || had.observedOn !== day) ? had.id : null,
+        condition: hazards ? { hazards, body: note } : null,
+        dropConditionId: had && (hazards === null || had.observedOn !== day) ? had.id : null,
       });
       if ("error" in r) return setError(r.error);
+      // After the outing: only people who did it can check its terrain.
+      if (changed) {
+        const t = await checkTerrain(a.id, full.data, "", false).catch(() => ({ error: "" }));
+        if ("error" in t) window.alert("Your outing is saved, but the terrain isn't. You can add it on the adventure.");
+      }
       router.refresh();
       onSaved();
     });
@@ -189,38 +203,24 @@ export function OutingModal({
           </fieldset>
 
           <fieldset className="flex flex-col gap-2" disabled={loading}>
-            <legend className={legendCls}>Conditions that day</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {CONDITION_STATUSES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={status === s}
-                  onClick={() => setStatus(status === s ? null : s)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
-                    status === s
-                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-                  }`}
-                >
-                  {CONDITION_LABEL[s]}
-                </button>
-              ))}
-            </div>
-            {status && (
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={1000}
-                rows={2}
-                aria-label="About the conditions"
-                placeholder="Snow, mud, water levels, crowds, closures…"
-                className={inputCls}
-              />
-            )}
+            <legend className={legendCls}>Hazards that day</legend>
+            <HazardPicker value={hazards} onChange={setHazards} note={note} onNote={setNote} />
           </fieldset>
+          {hasTerrain(a.category) && (
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                aria-expanded={terrainOpen}
+                onClick={() => setTerrainOpen((o) => !o)}
+                className={`${smallBtn} text-left`}
+              >
+                {terrainOpen ? "− Terrain" : "+ Terrain: climbing, cliffs, rivers, snow, altitude"}
+              </button>
+              {terrainOpen && <TerrainRows value={terrain} onChange={setTerrain} />}
+            </div>
+          )}
           <p className="text-xs text-zinc-500">
-            Only the date is needed. Reviews and conditions are shown to everyone; your time stays private.
+            Only the date is needed. Reviews, hazards and terrain are shown to everyone; your time stays private.
           </p>
         </div>
 

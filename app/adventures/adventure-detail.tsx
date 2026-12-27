@@ -602,6 +602,7 @@ export function AdventureDetail({
           <OutingModal
             adventure={a}
             outing={logging === "new" ? null : logging}
+            myTerrain={terrain.byAdventure[a.id]?.mine ?? null}
             userId={userId}
             todayStr={todayStr}
             onClose={closeOuting}

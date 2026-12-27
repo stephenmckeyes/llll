@@ -44,6 +44,10 @@ get "Suggest an edit" (the normal form; only changed fields are stored, merged
 over the CURRENT entry on Apply) and "Report a problem"; admins see both in a
 queue on the tab + /notifications + badge, senders see the outcome. "People
 going" lists upcoming invitations to that adventure with joined / needed.
+✅ **Hazards** DONE (migration 0112): reports list what was there that day (`HAZARDS`: closed,
+wildlife, avalanche…) or "No hazards seen", replacing good / fair / poor. The list shows every
+hazard from the last 14 days; a newer clean report never hides one. Lasting terrain (climbing,
+cliffs…) stays a terrain check, now also in the outing popup.
 ✅ **Outings, minimum levels, map cards** DONE (migration 0108): "I've done this" is a
 popup and can be logged any number of times (`adventure_completions` is a log with date,
 time, rating + review; `adventure_reviews` is unused now). Stats count each person once,
@@ -76,7 +80,8 @@ marked done (optional time), and ones entered on /levels (`level_results`).
 - **Levels to update** (0110): no new result for `profiles.level_nudge_days` (default 60; NULL =
   never) → /notifications + badge, and one push that day at 9:00. Dismiss = until a newer
   result goes stale. `push_private.level_last_on` repeats the skill distances of `runSkill`.
-- NEXT: **strength**, plan in docs/LEVELS.md ("Strength (proposal)"), awaiting the user's say.
+- NEXT: **strength** (agreed: total weight; plan in docs/LEVELS.md), then the Fitness number.
+  Sleep and nutrition redesigns are proposals there, awaiting the user's say.
 - **Workout exercises have a type** (Sets / Run / Hike / walk): `exercise.type` in
   entries.ts, boxes in `cardio-fields.tsx`. Stored in metric; shown in the plan's unit.
 - **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to

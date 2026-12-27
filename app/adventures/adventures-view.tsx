@@ -27,7 +27,6 @@ import {
 import {
   ADVENTURE_CATEGORIES,
   CATEGORY_LABEL,
-  CONDITION_LABEL,
   SKILL_LABEL,
   adventureBasics,
   daysAgoLabel,
@@ -35,9 +34,11 @@ import {
   formatDuration,
   groupByPlace,
   haversineKm,
-  isFreshCondition,
+  hazardLabel,
+  recentHazards,
   unmetPrereqs,
   type Adventure,
+  type HazardReport,
   type AdventureCategory,
 } from "@/lib/domain/adventures";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
@@ -675,12 +676,7 @@ export function AdventuresView({
                   </span>
                   <InvitationsLine invitations={invitesBy.get(a.id) ?? []} todayStr={todayStr} />
                   {hasTerrain(a.category) && <TerrainLine state={terrain.byAdventure[a.id]} done={terrain.done} />}
-                  {a.latestCondition && isFreshCondition(a.latestCondition.on, todayStr) && (
-                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {CONDITION_LABEL[a.latestCondition.status]} conditions{" "}
-                      {daysAgoLabel(a.latestCondition.on, todayStr)}
-                    </span>
-                  )}
+                  <HazardLine reports={a.hazardReports} todayStr={todayStr} />
                   {a.equipment.length > 0 && (
                     <span className="truncate text-xs text-zinc-500">Gear: {a.equipment.join(", ")}</span>
                   )}
@@ -787,5 +783,29 @@ function FilterChip({
     >
       {children}
     </button>
+  );
+}
+
+/** Recent hazards on a card, or that people went and saw none. */
+function HazardLine({ reports, todayStr }: { reports: HazardReport[]; todayStr: string }) {
+  const recent = recentHazards(reports, todayStr);
+  if (!recent) return null;
+  if (recent.list.length === 0)
+    return (
+      <span className="text-xs text-zinc-600 dark:text-zinc-400">
+        ✓ No hazards seen {daysAgoLabel(recent.on, todayStr)}
+      </span>
+    );
+  return (
+    <span className="flex flex-wrap gap-1 text-xs">
+      {recent.list.map((h) => (
+        <span
+          key={h.hazard}
+          className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
+          {hazardLabel(h.hazard)} {daysAgoLabel(h.on, todayStr)}
+        </span>
+      ))}
+    </span>
   );
 }

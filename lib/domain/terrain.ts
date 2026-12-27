@@ -9,12 +9,12 @@ import { z } from "zod";
 export const TERRAIN = [
   {
     key: "scramble",
-    name: "Scrambling",
+    name: "Climbing",
     steps: ["Hands now and then", "Hands most of the way", "A fall would be serious"],
   },
   {
     key: "exposure",
-    name: "Steep drops",
+    name: "Cliffs and steep drops",
     steps: ["A short stretch", "Long stretches", "Narrow ridge, drops on both sides"],
   },
   {

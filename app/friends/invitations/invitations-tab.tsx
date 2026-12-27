@@ -410,6 +410,12 @@ export function InvitationsTab({
         )}
       </div>
 
+      {openId && !opened && (
+        <p role="status" className="rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+          That invitation isn&rsquo;t open anymore.
+        </p>
+      )}
+
       {shown.length === 0 ? (
         <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
           {invitations.length === 0
