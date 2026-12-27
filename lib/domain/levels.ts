@@ -275,6 +275,12 @@ export function fitnessFrom(results: LevelResult[], today: string): Fitness {
   };
 }
 
+/** The biggest day on foot in the last year, as effort km. */
+export function biggestDay(results: LevelResult[], today: string): number | null {
+  const recent = results.filter((r) => dayNumber(today) - dayNumber(r.date) <= CURRENT_DAYS).map(countedEffort);
+  return recent.length ? Math.max(...recent) : null;
+}
+
 export type Verdict = "ready" | "stretch" | "not_yet";
 export const VERDICT_LABEL: Record<Verdict, string> = {
   ready: "Ready",

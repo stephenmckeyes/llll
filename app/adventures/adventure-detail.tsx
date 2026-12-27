@@ -57,7 +57,11 @@ import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
 
 import { ConditionsSection, FeedbackSection, GoingSection } from "./adventure-extras";
+import type { TerrainBundle } from "@/app/actions/terrain";
+import type { Road } from "@/lib/domain/road";
 import { OutlookSection } from "./outlook";
+import { RoadSection } from "./road";
+import { hasTerrain, TerrainSection } from "./terrain-section";
 
 // Loaded on tap: both live in large modules this page otherwise doesn't need.
 const InvitationFormModal = dynamic(() =>
@@ -101,6 +105,9 @@ function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | un
 export function AdventureDetail({
   adventure: a,
   fitness,
+  terrain,
+  road,
+  adventures,
   doneIds,
   userId,
   isAdmin,
@@ -116,6 +123,10 @@ export function AdventureDetail({
   communities: InvitationCommunity[];
   adventure: Adventure;
   fitness: Fitness;
+  terrain: TerrainBundle;
+  /** The suggested way up to this one. */
+  road: Road;
+  adventures: Adventure[];
   doneIds: ReadonlySet<string>;
   userId: string;
   isAdmin: boolean;
@@ -264,6 +275,15 @@ export function AdventureDetail({
             </p>
           )}
           {onFoot && <OutlookSection outlook={onFoot} adventure={a} />}
+          {a.status === "approved" && hasTerrain(a.category) && (
+            <TerrainSection
+              adventureId={a.id}
+              state={terrain.byAdventure[a.id]}
+              done={terrain.done}
+              didIt={done}
+              isAdmin={isAdmin}
+            />
+          )}
           {a.description && <p className="whitespace-pre-wrap">{a.description}</p>}
 
           <div className="flex flex-col gap-1.5">
@@ -331,6 +351,16 @@ export function AdventureDetail({
                 ))}
               </ul>
             </section>
+          )}
+
+          {a.status === "approved" && (
+            <RoadSection
+              goal={a}
+              suggested={road}
+              started={terrain.roads.find((r) => r.adventureId === a.id) ?? null}
+              adventures={adventures}
+              onOpen={onOpenOther}
+            />
           )}
 
           {a.otherInfo && (

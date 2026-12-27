@@ -368,7 +368,8 @@ export async function getPendingAdventureCount(): Promise<number> {
     .from("adventures")
     .select("id", { count: "exact", head: true })
     .eq("status", "pending")
-    .neq("created_by", user.id);
+    // Drafts added in bulk have no submitter; plain neq() would skip them.
+    .or(`created_by.is.null,created_by.neq.${user.id}`);
   // Suggested edits / reported problems — the RPC is empty for non-admins.
   const { data: feedback } = await supabase.rpc("get_open_adventure_feedback");
   return (count ?? 0) + ((feedback as unknown[] | null)?.length ?? 0);

@@ -13,9 +13,9 @@
 // ---------------------------------------------------------------------------
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
-import type { AdventureCatalog } from "@/app/actions/adventures";
+import { reviewAdventureSubmission, type AdventureCatalog } from "@/app/actions/adventures";
 import { MultiPinMapLazy } from "@/app/_components/multi-pin-map-lazy";
 import {
   NearPointPicker,
@@ -39,7 +39,11 @@ import {
   type AdventureSkill,
 } from "@/lib/domain/adventures";
 import type { InvitationCommunity } from "@/lib/domain/invitations";
-import { outlook, type Fitness } from "@/lib/domain/levels";
+import { effortKm, outlook, type Fitness } from "@/lib/domain/levels";
+import { roadTo, type RoadCandidate } from "@/lib/domain/road";
+import { type TerrainBundle } from "@/app/actions/terrain";
+import { MyRoads } from "./road";
+import { hasTerrain, TerrainLine } from "./terrain-section";
 import type { TagMap } from "@/lib/domain/tags";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 import {
@@ -66,9 +70,27 @@ const selectCls =
 type Sort = "name" | "nearest" | "rating" | "newest";
 type DoneFilter = "all" | "todo" | "done";
 
+function roadCandidate(a: Adventure, t: TerrainBundle): RoadCandidate {
+  const onFoot = (a.category === "hike" || a.category === "run") && a.distanceKm;
+  const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));
+  return {
+    id: a.id,
+    lat: a.lat,
+    lng: a.lng,
+    effort: onFoot
+      ? effortKm({ distanceM: a.distanceKm! * 1000, climbM: a.elevationGainM, packKg: null }) / days
+      : null,
+    terrain: t.byAdventure[a.id]?.terrain ?? null,
+    done: !!a.doneOn,
+    prerequisites: a.prerequisites.map((p) => p.id),
+  };
+}
+
 export function AdventuresView({
   catalog,
   fitness,
+  biggestDay,
+  terrain,
   communities,
   initialOpenId,
   tagMap,
@@ -81,6 +103,9 @@ export function AdventuresView({
   catalog: AdventureCatalog;
   /** What the viewer can do on foot, from their own logged results. */
   fitness: Fitness;
+  /** Their biggest day on foot this past year (effort km). */
+  biggestDay: number | null;
+  terrain: TerrainBundle;
   tagMap: TagMap;
   todayStr: string;
 }) {
@@ -100,6 +125,8 @@ export function AdventuresView({
   const [sort, setSort] = useState<Sort>("name");
   const [showFilters, setShowFilters] = useState(false);
 
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [approving, startApprove] = useTransition();
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [editing, setEditing] = useState<Adventure | "new" | null>(null);
   const [suggesting, setSuggesting] = useState<Adventure | null>(null);
@@ -188,6 +215,27 @@ export function AdventuresView({
     });
   }, [adventures, q, category, skill, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds]);
 
+  const candidates = useMemo(
+    () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain)),
+    [adventures, terrain]
+  );
+  const disputed = isAdmin
+    ? adventures.filter((a) => (terrain.byAdventure[a.id]?.disputed.length ?? 0) > 0)
+    : [];
+  function approveAll() {
+    startApprove(async () => {
+      const ids = toReview.map((a) => a.id);
+      let failed = 0;
+      for (let i = 0; i < ids.length; i += 5) {
+        const rs = await Promise.all(ids.slice(i, i + 5).map((id) => reviewAdventureSubmission(id, "approved")));
+        failed += rs.filter((r) => "error" in r).length;
+      }
+      setFlash(failed ? `${failed} couldn't be approved.` : `Approved ${ids.length}.`);
+      setConfirmAll(false);
+      router.refresh();
+    });
+  }
+
   const open = openId ? adventures.find((a) => a.id === openId) ?? null : null;
   const activeFilters =
     (category ? 1 : 0) +
@@ -213,7 +261,7 @@ export function AdventuresView({
           <h2 className="text-sm font-semibold text-amber-800 dark:text-amber-300">
             Waiting for your approval ({toReview.length})
           </h2>
-          <ul className="mt-2 flex flex-col gap-1">
+          <ul className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
             {toReview.map((a) => (
               <li key={a.id}>
                 <button type="button" onClick={() => setOpenId(a.id)} className="text-sm underline-offset-2 hover:underline">
@@ -222,8 +270,44 @@ export function AdventuresView({
               </li>
             ))}
           </ul>
+          {toReview.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => (confirmAll ? approveAll() : setConfirmAll(true))}
+                className={smallBtn}
+              >
+                {approving ? "Approving…" : confirmAll ? `Yes, publish all ${toReview.length}` : "Approve all"}
+              </button>
+              {confirmAll && !approving && (
+                <button type="button" onClick={() => setConfirmAll(false)} className={smallBtn}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          )}
         </section>
       )}
+
+      {disputed.length > 0 && (
+        <section className="rounded-md border border-amber-300 p-3 dark:border-amber-800">
+          <h2 className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+            People disagree about the terrain ({disputed.length})
+          </h2>
+          <ul className="mt-2 flex flex-col gap-1">
+            {disputed.map((a) => (
+              <li key={a.id}>
+                <button type="button" onClick={() => setOpenId(a.id)} className="text-sm underline-offset-2 hover:underline">
+                  {a.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <MyRoads roads={terrain.roads} adventures={adventures} onOpen={setOpenId} />
 
       <FeedbackQueue feedback={catalog.feedback} adventures={adventures} onOpen={setOpenId} />
 
@@ -462,6 +546,7 @@ export function AdventuresView({
                       <span key={m} className="text-zinc-600 dark:text-zinc-400">· {m}</span>
                     ))}
                   </span>
+                  {hasTerrain(a.category) && <TerrainLine state={terrain.byAdventure[a.id]} done={terrain.done} />}
                   {a.latestCondition && isFreshCondition(a.latestCondition.on, todayStr) && (
                     <span className="text-xs text-zinc-600 dark:text-zinc-400">
                       {CONDITION_LABEL[a.latestCondition.status]} conditions{" "}
@@ -488,6 +573,9 @@ export function AdventuresView({
           key={open.id}
           adventure={open}
           fitness={fitness}
+          terrain={terrain}
+          road={roadTo(roadCandidate(open, terrain), candidates, { effort: biggestDay, terrain: terrain.done })}
+          adventures={adventures}
           doneIds={doneIds}
           userId={userId}
           isAdmin={isAdmin}
