@@ -19,7 +19,12 @@ import { buildTagMap } from "@/lib/domain/tags";
 import { CommunityShell } from "../_community-shell";
 import { InvitationsTab } from "./invitations-tab";
 
-export default async function InvitationsPage() {
+export default async function InvitationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ open?: string | string[] }>;
+}) {
+  const { open } = await searchParams;
   const { supabase, user } = await requireOnboardedUser();
 
   const [invitations, communities, { data: tagRows }] = await Promise.all([
@@ -39,6 +44,7 @@ export default async function InvitationsPage() {
         initialInvitations={invitations}
         communities={communities}
         tagMap={tagMap}
+        initialOpenId={typeof open === "string" ? open : null}
       />
     </CommunityShell>
   );

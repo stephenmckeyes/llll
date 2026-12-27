@@ -16,6 +16,7 @@
 // - "+ New invitation" opens the shared ActivityFormFields plus the
 //   invitation-only fields (host, audience, location, radius, minimum level,
 //   spots). Your own goes straight onto your calendar.
+// - A card is short; tapping it opens the details (invitation-card.tsx).
 // - "Add to my calendar" copies it onto the viewer's calendar with their
 //   reminders (RSVP); "Leave" undoes that.
 // ---------------------------------------------------------------------------
@@ -24,20 +25,16 @@ import {
   useActionState,
   useEffect,
   useMemo,
+  useRef,
   useState,
-  useTransition,
 } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { getMyLevels } from "@/app/actions/levels";
 import {
   addInvitationToCalendarFormAction,
-  cancelInvitation,
   createInvitationFormAction,
   getAvailableInvitations,
-  getInvitationAttendees,
-  leaveInvitation,
   updateInvitationFormAction,
 } from "@/app/actions/invitations";
 import {
@@ -54,29 +51,24 @@ import {
 } from "@/app/_components/near-point";
 import { RemindersField } from "@/app/_components/reminders-field";
 import { Segmented } from "@/app/_components/segmented";
-import { TagChip } from "@/app/_components/tag-chip";
 import {
-  audienceSummary,
   AUDIENCE_LABEL,
   DEFAULT_INVITATION_FILTERS,
   filterInvitations,
-  formatDistance,
-  isFull,
-  meetsMinLevel,
-  minLevelLabel,
+  LOCATION_KIND,
+  LOCATION_KINDS,
   type Invitation,
   type InvitationAudience,
   type InvitationCommunity,
   type InvitationFilters,
   type InvitationSource,
+  type LocationKind,
   type MinLevel,
 } from "@/lib/domain/invitations";
-import { SKILLS, SPORTS, levelInPlainWords, type MyLevels, type SkillKey } from "@/lib/domain/levels";
-import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
+import { SKILLS, SPORTS, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
-import { mapsLink } from "@/lib/ui/maps-link";
 import {
   getRememberLocationPref,
   getSavedLocation,
@@ -85,10 +77,9 @@ import {
   setRememberLocationPref,
   type SavedLocation,
 } from "@/lib/ui/saved-location-client";
-import { formatTimeRange } from "@/lib/ui/format-time";
-import { useTimeFormat } from "@/lib/ui/format-time-client";
 import type { Reminder } from "@/lib/validators/reminder";
 
+import { InvitationCard, InvitationDetails, whenLabel } from "./invitation-card";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
@@ -111,12 +102,15 @@ export function InvitationsTab({
   communities,
   tagMap,
   scope,
+  initialOpenId = null,
 }: {
   viewerId: string;
   initialInvitations: Invitation[];
   communities: InvitationCommunity[];
   tagMap: TagMap;
   scope?: InvitationScope;
+  /** Open this one's details on arrival (?open=). */
+  initialOpenId?: string | null;
 }) {
   const router = useRouter();
   const [coords, setCoords] = useState<Coords | null>(null);
@@ -145,6 +139,7 @@ export function InvitationsTab({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Invitation | null>(null);
   const [joining, setJoining] = useState<Invitation | null>(null);
+  const [openId, setOpenId] = useState(initialOpenId);
 
   // Server data is the source of truth; when location is on, the located
   // re-query (which includes distance + in-range Nearby invitations) wins.
@@ -152,6 +147,7 @@ export function InvitationsTab({
   // list (the community page loads it client-side).
   const [refetched, setRefetched] = useState<Invitation[] | null>(null);
   const invitations = located ?? refetched ?? initialInvitations;
+  const opened = openId ? invitations.find((i) => i.id === openId) : undefined;
 
   function describe(p: SavedLocation, restored: boolean): string {
     if (p.label) return `Near ${p.label.split(",")[0]}`;
@@ -425,17 +421,22 @@ export function InvitationsTab({
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((inv) => (
-            <InvitationCard
-              key={inv.id}
-              inv={inv}
-              tagMap={tagMap}
-              myLevels={myLevels}
-              onJoin={() => setJoining(inv)}
-              onEdit={() => setEditing(inv)}
-              onChanged={() => void refreshAll()}
-            />
+            <InvitationCard key={inv.id} inv={inv} onOpen={() => setOpenId(inv.id)} />
           ))}
         </ul>
+      )}
+
+      {opened && !editing && !joining && (
+        <InvitationDetails
+          key={opened.id}
+          inv={opened}
+          tagMap={tagMap}
+          myLevels={myLevels}
+          onClose={() => setOpenId(null)}
+          onJoin={() => setJoining(opened)}
+          onEdit={() => setEditing(opened)}
+          onChanged={() => void refreshAll()}
+        />
       )}
 
       {(creating || editing) && (
@@ -585,243 +586,6 @@ function FiltersPanel({
   );
 }
 
-// --- card --------------------------------------------------------------------
-
-function formatDate(d: string): string {
-  const dt = new Date(`${d}T00:00:00`);
-  return dt.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function whenLabel(inv: Invitation): string {
-  if (inv.rhythm.type === "single") {
-    if (inv.endDate && inv.endDate > inv.startDate) {
-      return `${formatDate(inv.startDate)} – ${formatDate(inv.endDate)}`;
-    }
-    return formatDate(inv.startDate);
-  }
-  const rhythm = summarizeRhythm(inv.rhythm, []);
-  const until = inv.endDate ? ` until ${formatDate(inv.endDate)}` : "";
-  return `${rhythm} · from ${formatDate(inv.startDate)}${until}`;
-}
-
-function InvitationCard({
-  inv,
-  tagMap,
-  myLevels,
-  onJoin,
-  onEdit,
-  onChanged,
-}: {
-  inv: Invitation;
-  tagMap: TagMap;
-  myLevels: MyLevels | null;
-  onJoin: () => void;
-  onEdit: () => void;
-  onChanged: () => void;
-}) {
-  const timeFormat = useTimeFormat();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [attendees, setAttendees] = useState<Array<{ userId: string; name: string }> | null>(null);
-  const [showMap, setShowMap] = useState(false);
-  const point =
-    inv.latitude !== null && inv.longitude !== null
-      ? { lat: inv.latitude, lng: inv.longitude }
-      : null;
-  const full = isFull(inv);
-  const unit = useDistanceUnit();
-
-  const times = inv.scheduledTimes
-    .map((t, i) => formatTimeRange(t, inv.scheduledEndTimes[i], timeFormat))
-    .join(", ");
-  const host = inv.hostCommunityName ?? inv.hostName ?? "Someone";
-  const audience = audienceSummary(inv);
-
-  function run(fn: () => Promise<{ error: string } | { ok: true }>) {
-    setError(null);
-    startTransition(async () => {
-      const res = await fn();
-      if ("error" in res) setError(res.error);
-      else onChanged();
-    });
-  }
-
-  return (
-    <li
-      id={`inv-${inv.id}`}
-      className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-zinc-200 p-3 target:border-zinc-900 dark:border-zinc-800 dark:target:border-zinc-50"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{inv.name}</p>
-          <p className="text-xs text-zinc-500">
-            {inv.hostCommunityName ? "Hosted by " : "From "}
-            {host}
-          </p>
-        </div>
-        {inv.iAmGoing && (
-          <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            ✓ Going
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-0.5 text-xs text-zinc-700 dark:text-zinc-300">
-        <p>
-          🗓 {whenLabel(inv)}
-          {times ? ` · ${times}` : ""}
-        </p>
-        <p>
-          📍 {inv.locationName}
-          {inv.distanceKm !== null ? ` · ${formatDistance(inv.distanceKm)} away` : ""}
-          {point && (
-            <>
-              {" · "}
-              <button
-                type="button"
-                onClick={() => setShowMap((s) => !s)}
-                aria-expanded={showMap}
-                className="underline-offset-2 hover:underline"
-              >
-                {showMap ? "Hide map" : "Map"}
-              </button>
-              {" · "}
-              <a
-                href={mapsLink(point)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline-offset-2 hover:underline"
-              >
-                Open in Maps
-              </a>
-            </>
-          )}
-        </p>
-      </div>
-      {point && showMap && <LocationMapLazy point={point} height={160} />}
-
-      {inv.adventureId && (
-        <Link
-          href={`/adventures?open=${inv.adventureId}`}
-          className="self-start text-xs font-medium underline underline-offset-2"
-        >
-          View adventure
-        </Link>
-      )}
-
-      {inv.notes && (
-        <p className="whitespace-pre-wrap text-xs text-zinc-600 dark:text-zinc-400">
-          {inv.notes}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          {audience}
-        </span>
-        <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          {minLevelLabel(inv.minLevel)}
-        </span>
-        <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          {inv.attendeeCount} going
-          {inv.capacity !== null ? ` · ${Math.max(inv.capacity - inv.guestCount, 0)} spots left` : ""}
-        </span>
-        {inv.tags.map((t) => (
-          <TagChip key={t} name={t} tags={tagMap} size="xs" />
-        ))}
-      </div>
-      {inv.minLevel && (
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          {levelInPlainWords(inv.minLevel.skill, inv.minLevel.level, unit)}
-          {myLevels && !inv.iAmGoing && !meetsMinLevel(inv.minLevel, myLevels)
-            ? myLevels[inv.minLevel.skill] === null
-              ? " You don’t have a level for this yet."
-              : ` You’re ${myLevels[inv.minLevel.skill]}.`
-            : ""}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {inv.iAmGoing && inv.myActivityId ? (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => {
-              if (!window.confirm(`Leave "${inv.name}"? It'll be archived from your calendar.`))
-                return;
-              run(() => leaveInvitation(inv.id));
-            }}
-            className={smallBtn}
-          >
-            Leave
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={isPending || full}
-            onClick={onJoin}
-            className={primaryBtn}
-          >
-            {full ? "Full" : "+ Add to my calendar"}
-          </button>
-        )}
-        {inv.canManage && (
-          <>
-            <button type="button" onClick={onEdit} className={smallBtn}>
-              Edit
-            </button>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => {
-                if (attendees) {
-                  setAttendees(null);
-                  return;
-                }
-                startTransition(async () => {
-                  setAttendees(await getInvitationAttendees(inv.id));
-                });
-              }}
-              className={smallBtn}
-            >
-              {attendees ? "Hide attendees" : "Attendees"}
-            </button>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => {
-                if (!window.confirm(`Cancel "${inv.name}"? It comes off your calendar, and people who joined are told so they can remove it from theirs.`))
-                  return;
-                run(() => cancelInvitation(inv.id));
-              }}
-              className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
-            >
-              Cancel invitation
-            </button>
-          </>
-        )}
-      </div>
-
-      {attendees && (
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          {attendees.length === 0
-            ? "No one has joined yet."
-            : attendees.map((a) => a.name).join(", ")}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
-    </li>
-  );
-}
-
 // --- add to calendar (reminders) --------------------------------------------
 
 export function AddToCalendarModal({
@@ -849,8 +613,8 @@ export function AddToCalendarModal({
         className="flex max-h-[90svh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-xl bg-white p-5 sm:rounded-xl dark:bg-zinc-950 [&>*]:shrink-0"
       >
         <h2 className="text-lg font-semibold tracking-tight">Add “{inv.name}” to your calendar</h2>
-        <p className="text-xs text-zinc-500">
-          📍 {inv.locationName} · {whenLabel(inv)}
+        <p className="break-words text-xs text-zinc-500">
+          {LOCATION_KIND[inv.locationKind].emoji} {inv.locationName} · {whenLabel(inv)}
         </p>
         <RemindersField reminders={reminders} setReminders={setReminders} />
         {state && "error" in state && (
@@ -932,6 +696,9 @@ export function InvitationFormModal({
   const [min, setMin] = useState<MinLevel>(
     existing?.minLevel ?? defaults?.minLevel ?? { skill: "hiking", level: 25 }
   );
+  const [kind, setKind] = useState<LocationKind>(existing?.locationKind ?? "public");
+  const onMap = kind === "public";
+  const locationRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<Coords | null>(
     existing?.latitude != null && existing?.longitude != null
       ? { lat: existing.latitude, lng: existing.longitude }
@@ -980,6 +747,7 @@ export function InvitationFormModal({
     ] as Array<readonly [InvitationAudience, string]>
   ).filter(([v]) => {
     if (v === "friends") return !hostCommunityId;
+    if (v === "nearby") return onMap; // measured from the pin
     if (v === "community") return Boolean(hostCommunityId) || communities.length > 0;
     return true;
   });
@@ -1044,6 +812,12 @@ export function InvitationFormModal({
     <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-zinc-950">
       <form
         action={formAction}
+        onSubmit={(e) => {
+          if (!onMap || coords) return;
+          e.preventDefault();
+          setLocError("Pin the place first: tap Find, or tap the map.");
+          locationRef.current?.scrollIntoView({ block: "center" });
+        }}
         // shrink-0: a column this long squeezes its boxes (Host lost half its
         // height on phones) unless they're told not to.
         className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto p-6 [&>*]:shrink-0"
@@ -1076,8 +850,8 @@ export function InvitationFormModal({
             <input type="hidden" name="minLevel" value={min.level} />
           </>
         )}
-        <input type="hidden" name="latitude" value={coords ? String(coords.lat) : ""} />
-        <input type="hidden" name="longitude" value={coords ? String(coords.lng) : ""} />
+        <input type="hidden" name="latitude" value={onMap && coords ? String(coords.lat) : ""} />
+        <input type="hidden" name="longitude" value={onMap && coords ? String(coords.lng) : ""} />
 
         {!existing && hostable.length > 0 && (
           <select
@@ -1107,84 +881,117 @@ export function InvitationFormModal({
           showGoal={false}
         />
 
-        <label className="block">
-          <span className="text-sm font-medium">Location</span>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              name="locationName"
-              required
-              maxLength={200}
-              value={locationText}
-              onChange={(e) => setLocationText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void findPlace();
+        <input type="hidden" name="locationKind" value={kind} />
+        <div ref={locationRef} className="flex flex-col gap-3">
+          <Segmented
+            options={LOCATION_KINDS.map((k) => [k, `${LOCATION_KIND[k].emoji} ${LOCATION_KIND[k].label}`] as const)}
+            value={kind}
+            onChange={(v) => {
+              setKind(v as LocationKind);
+              setLocError(null);
+            }}
+          />
+          {!onMap && (
+            <label className="block">
+              <span className="text-sm font-medium">{kind === "online" ? "Link or where to join" : "Where to go"}</span>
+              <textarea
+                name="locationName"
+                required
+                rows={3}
+                maxLength={500}
+                value={locationText}
+                onChange={(e) => setLocationText(e.target.value)}
+                placeholder={
+                  kind === "online" ? "e.g. https://… or the server and channel" : "e.g. My place, side door. Text me for the address"
                 }
-              }}
-              placeholder="e.g. Riverside Park, north entrance"
-              className={inputCls}
-            />
-            <button
-              type="button"
-              onClick={() => void findPlace()}
-              disabled={searching || locationText.trim().length < 3}
-              className={`${smallBtn} mt-1 shrink-0 self-start`}
-            >
-              {searching ? "Finding…" : "Find"}
-            </button>
-          </div>
-        </label>
-        {results && (
-          <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
-            {results.map((r, i) => (
-              <li key={i}>
+                className={inputCls}
+              />
+              <span className="text-xs text-zinc-500">Everyone who can see this invitation can read this.</span>
+            </label>
+          )}
+          {onMap && (
+            <>
+              <label className="block">
+                <span className="text-sm font-medium">Location</span>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    name="locationName"
+                    required
+                    maxLength={500}
+                    value={locationText}
+                    onChange={(e) => setLocationText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void findPlace();
+                      }
+                    }}
+                    placeholder="e.g. Riverside Park, north entrance"
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void findPlace()}
+                    disabled={searching || locationText.trim().length < 3}
+                    className={`${smallBtn} mt-1 shrink-0 self-start`}
+                  >
+                    {searching ? "Finding…" : "Find"}
+                  </button>
+                </div>
+              </label>
+              {results && (
+                <ul className="flex flex-col overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-800">
+                  {results.map((r, i) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        onClick={() => pickResult(r)}
+                        className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                      >
+                        {r.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <LocationMapLazy
+                point={coords}
+                radiusKm={hasAudience("nearby") ? Number(radiusKm) || null : null}
+                onPick={(p) => setCoords(p)}
+              />
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button
                   type="button"
-                  onClick={() => pickResult(r)}
-                  className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                  onClick={() => void locate()}
+                  disabled={locating}
+                  className={smallBtn}
                 >
-                  {r.label}
+                  {locating ? "Locating…" : coords ? "📍 Update to my current location" : "📍 Use my current location"}
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <LocationMapLazy
-          point={coords}
-          radiusKm={hasAudience("nearby") ? Number(radiusKm) || null : null}
-          onPick={(p) => setCoords(p)}
-        />
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => void locate()}
-            disabled={locating}
-            className={smallBtn}
-          >
-            {locating ? "Locating…" : coords ? "📍 Update to my current location" : "📍 Use my current location"}
-          </button>
-          {coords && (
-            <>
-              <span className="text-zinc-500">
-                Pinned at {coords.lat.toFixed(3)}, {coords.lng.toFixed(3)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCoords(null)}
-                className="text-zinc-500 underline-offset-2 hover:underline"
-              >
-                Clear
-              </button>
+                {coords && (
+                  <>
+                    <span className="text-zinc-500">
+                      Pinned at {coords.lat.toFixed(3)}, {coords.lng.toFixed(3)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCoords(null)}
+                      className="text-zinc-500 underline-offset-2 hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </>
+                )}
+              </div>
+              {locError && (
+                <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                  {locError}
+                </p>
+              )}
             </>
           )}
         </div>
-        {locError && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-            {locError}
-          </p>
-        )}
 
         <div className="flex flex-wrap gap-1" role="group" aria-label="Who to invite">
           {audienceOptions.map(([v, label]) => {

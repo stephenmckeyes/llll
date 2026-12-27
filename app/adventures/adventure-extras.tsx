@@ -235,7 +235,7 @@ export function InvitationsSection({
               key={i.id}
               className="flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900"
             >
-              <Link href={`/friends/invitations#inv-${i.id}`} className="min-w-0 underline-offset-2 hover:underline">
+              <Link href={`/friends/invitations?open=${i.id}`} className="min-w-0 underline-offset-2 hover:underline">
                 <span className="block truncate font-medium">
                   {invitationDay(i.startDate)} with {i.hostCommunityName ?? i.hostName ?? "someone"}
                 </span>

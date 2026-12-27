@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseActivityTemplateForm } from "@/lib/domain/activity-template-parse";
 import {
   isAudience,
+  isLocationKind,
   invitationCopyNotes,
   mapInvitationRow,
   parseMinLevel,
@@ -118,19 +119,23 @@ function parseInvitationForm(
 
   const locationName = String(formData.get("locationName") ?? "").trim();
   if (!locationName) return { error: "Add a location." };
-  if (locationName.length > 200) return { error: "Location is too long (max 200)." };
+  if (locationName.length > 500) return { error: "Location is too long (max 500)." };
+  const locationKind = formData.get("locationKind");
+  if (!isLocationKind(locationKind)) return { error: "Pick a public place, online or a private place." };
 
   const latRaw = String(formData.get("latitude") ?? "").trim();
   const lngRaw = String(formData.get("longitude") ?? "").trim();
   const lat = latRaw ? Number(latRaw) : null;
   const lng = lngRaw ? Number(lngRaw) : null;
   const hasCoords =
+    locationKind === "public" &&
     lat !== null &&
     lng !== null &&
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180;
+  if (locationKind === "public" && !hasCoords) return { error: "Pin the place on the map." };
 
   // Several audiences may be picked (migration 0090); "Anyone" already
   // includes everyone, so it stands alone.
@@ -165,7 +170,7 @@ function parseInvitationForm(
   let radiusKm: number | null = null;
   if (audiences.includes("nearby")) {
     if (!hasCoords) {
-      return { error: "Nearby invitations need coordinates — tap “Use my current location”." };
+      return { error: "Nearby invitations need a public place." };
     }
     const r = Number(String(formData.get("radiusKm") ?? ""));
     if (!Number.isFinite(r) || r <= 0 || r > 1000) {
@@ -196,6 +201,7 @@ function parseInvitationForm(
       scheduled_times: base.scheduledTimes,
       scheduled_end_times: base.scheduledEndTimes,
       default_skill_tags: base.tags,
+      location_kind: locationKind,
       location_name: locationName,
       latitude: hasCoords ? lat : null,
       longitude: hasCoords ? lng : null,

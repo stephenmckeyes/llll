@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_INVITATION_FILTERS,
   filterInvitations,
+  linkParts,
   mapInvitationRow,
   minLevelLabel,
   openInvitations,
@@ -50,6 +51,23 @@ describe("invitations", () => {
       inv({ id: "weekly", start_date: "2026-11-01", rhythm: { type: "weekdays", days: [1] } }),
     ];
     expect(openInvitations(list, "2026-12-26").map((i) => i.id)).toEqual(["weekly", "fullMine", "hostOnly", "later"]);
+  });
+
+  it("keeps pins and distance to public places only", () => {
+    const at = { latitude: 61.2, longitude: -149.9, distance_km: 3 };
+    expect(inv({ ...at, location_kind: "public" })).toMatchObject({ latitude: 61.2, distanceKm: 3 });
+    for (const k of ["private", "online", undefined])
+      expect(inv({ ...at, location_kind: k })).toMatchObject({ latitude: null, longitude: null, distanceKm: null });
+  });
+
+  it("links web addresses and nothing else", () => {
+    expect(linkParts("Join https://zoom.us/j/1?pwd=a.b, then wait.")).toEqual([
+      { text: "Join " },
+      { text: "https://zoom.us/j/1?pwd=a.b", href: "https://zoom.us/j/1?pwd=a.b" },
+      { text: ", then wait." },
+    ]);
+    for (const t of ["javascript:alert(1)", "data:text/html,x", "Discord, #runs", "https://"])
+      expect(linkParts(t).every((p) => !p.href)).toBe(true);
   });
 
   it("says a level in plain words, and gives each skill its own", () => {

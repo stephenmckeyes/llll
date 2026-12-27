@@ -101,7 +101,7 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {n.kind === "new" && (
-                <PendingLink href="/friends/invitations" className={btn}>
+                <PendingLink href={`/friends/invitations?open=${n.invitationId}`} className={btn}>
                   View
                 </PendingLink>
               )}

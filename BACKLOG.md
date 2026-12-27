@@ -138,6 +138,14 @@ and re-added.
 
 ## Invitations — follow-ups (v1 DONE, migration 0084)
 
+- ✅ **Compact cards + details, location types** DONE (migration 0111): a card is a few short
+  lines; tapping it (anywhere but Open in Maps / View adventure) opens `InvitationDetails`,
+  as does `/friends/invitations?open=<id>`. `location_kind`: public (a pin is required),
+  online (http links are tappable) or private (text only). Only public ones have a pin,
+  distance or the Nearby audience.
+- TODO: times carry no time zone, so an online invitation shows the host's clock time to
+  everyone.
+
 v1: Community → **Invitations** tab (`/friends/invitations`). A person or a
 community (creator needs `can_add_activities`) posts an activity-shaped
 invitation (shared ActivityFormFields; time + location REQUIRED) targeting

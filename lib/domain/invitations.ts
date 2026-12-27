@@ -22,6 +22,25 @@ export const AUDIENCE_LABEL: Record<InvitationAudience, string> = {
   public: "Anyone",
 };
 
+/** Where it happens (0111). Only a public place has a pin and map links. */
+export const LOCATION_KINDS = ["public", "online", "private"] as const;
+export type LocationKind = (typeof LOCATION_KINDS)[number];
+export const LOCATION_KIND: Record<LocationKind, { label: string; emoji: string }> = {
+  public: { label: "Public place", emoji: "📍" },
+  online: { label: "Online", emoji: "💻" },
+  private: { label: "Private place", emoji: "🔒" },
+};
+export const isLocationKind = (v: unknown): v is LocationKind =>
+  (LOCATION_KINDS as readonly unknown[]).includes(v);
+
+/** Split text so its web addresses can be tapped. Only http(s) ever links. */
+export function linkParts(text: string): Array<{ text: string; href?: string }> {
+  return text
+    .split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/i)
+    .map((t, i) => (i % 2 ? { text: t, href: t } : { text: t })) // odd = the captured address
+    .filter((p) => p.text);
+}
+
 /** The level an invitation asks for (0108). Null = all levels. A recommendation
  *  to viewers, never a lock. */
 export type MinLevel = { skill: SkillKey; level: number };
@@ -78,7 +97,9 @@ export type Invitation = {
   scheduledTimes: string[];
   scheduledEndTimes: string[];
   tags: string[];
+  locationKind: LocationKind;
   locationName: string;
+  /** Only for a public place. */
   latitude: number | null;
   longitude: number | null;
   /** Every audience it's posted to (migration 0090) — visibility is the union. */
@@ -113,6 +134,8 @@ export type InvitationCommunity = {
 export function mapInvitationRow(r: Record<string, unknown>): Invitation {
   const num = (v: unknown) =>
     v === null || v === undefined ? null : Number(v);
+  const locationKind = isLocationKind(r.location_kind) ? r.location_kind : "private";
+  const onMap = locationKind === "public";
   return {
     id: String(r.id),
     hostUserId: String(r.host_user_id),
@@ -127,9 +150,10 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     scheduledTimes: (r.scheduled_times as string[] | null) ?? [],
     scheduledEndTimes: (r.scheduled_end_times as string[] | null) ?? [],
     tags: (r.default_skill_tags as string[] | null) ?? [],
+    locationKind,
     locationName: String(r.location_name ?? ""),
-    latitude: num(r.latitude),
-    longitude: num(r.longitude),
+    latitude: onMap ? num(r.latitude) : null,
+    longitude: onMap ? num(r.longitude) : null,
     audiences: ((r.audiences as unknown[] | null) ?? []).filter(isAudience),
     audienceCommunityIds: (r.audience_community_ids as string[] | null) ?? [],
     audienceCommunityNames: (r.audience_community_names as string[] | null) ?? [],
@@ -141,7 +165,7 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     iAmGoing: Boolean(r.i_am_going),
     myActivityId: (r.my_activity_id as string | null) ?? null,
     canManage: Boolean(r.can_manage),
-    distanceKm: num(r.distance_km),
+    distanceKm: onMap ? num(r.distance_km) : null,
     createdAt: String(r.created_at),
     adventureId: (r.adventure_id as string | null) ?? null,
   };
