@@ -3,7 +3,7 @@
 
 import { notFound } from "next/navigation";
 
-import { getHealthWeek } from "@/app/actions/health";
+import { getHealth } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
@@ -15,8 +15,9 @@ import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { AbilityView } from "../ability-view";
 import { FitnessView } from "../fitness-view";
-import { HealthView } from "../health-view";
+import { NutritionView } from "../nutrition-view";
 import { SkillView } from "../skill-view";
+import { SleepView } from "../sleep-view";
 
 export default async function LevelPage({
   params,
@@ -40,7 +41,13 @@ export default async function LevelPage({
 
   let body: React.ReactNode;
   if (health) {
-    body = <HealthView healthKey={health.key} logs={await getHealthWeek(todayStr)} todayStr={todayStr} />;
+    const data = await getHealth(todayStr);
+    body =
+      health.key === "sleep" ? (
+        <SleepView data={data} todayStr={todayStr} />
+      ) : (
+        <NutritionView data={data} todayStr={todayStr} />
+      );
   } else if (skill) {
     const [results, favorites] = await Promise.all([getMyLevelResults(), getFavoriteSkills()]);
     body = (

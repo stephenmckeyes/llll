@@ -3,7 +3,7 @@
 // Tapping goes Fitness → ability → skill → the results that prove it.
 // ---------------------------------------------------------------------------
 
-import { getHealthWeek } from "@/app/actions/health";
+import { getHealth } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -17,7 +17,7 @@ export default async function LevelsPage() {
   const [results, favorites, health] = await Promise.all([
     getMyLevelResults(),
     getFavoriteSkills(),
-    getHealthWeek(todayStr),
+    getHealth(todayStr),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">

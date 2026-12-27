@@ -7,7 +7,8 @@
 import { useState } from "react";
 
 import { ABILITIES, abilityStanding, weakLink } from "@/lib/domain/abilities";
-import { HEALTH, healthStatus, type HealthLog } from "@/lib/domain/health";
+import type { HealthData } from "@/app/actions/health";
+import { HABITS, lastWeek, mondayOf, onTarget, sleepStatus } from "@/lib/domain/health";
 import type { LevelResult, SkillKey } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
@@ -24,13 +25,16 @@ export function LevelsHome({
 }: {
   results: LevelResult[];
   favorites: SkillKey[];
-  health: HealthLog[];
+  health: HealthData;
   todayStr: string;
 }) {
   const unit = useDistanceUnit();
   const [all, setAll] = useState(false);
   const abilities = ABILITIES.map((a) => ({ a, s: abilityStanding(results, a.key, todayStr) }));
   const known = abilities.filter(({ s }) => s);
+  const sleep = sleepStatus(health.logs, lastWeek(todayStr));
+  const loggedToday = health.logs.some((l) => l.day === todayStr && l.asleep);
+  const food = health.checks[0];
   const weakest = weakLink(abilities.map(({ a, s }) => [a.key, s]));
   return (
     <div className="flex flex-col gap-6">
@@ -80,19 +84,25 @@ export function LevelsHome({
             ) : undefined
           }
         />
-        {HEALTH.map((h) => {
-          const s = healthStatus(h.key, health, todayStr);
-          return (
-            <Row
-              key={h.key}
-              href={`/levels/${h.key}`}
-              emoji={h.emoji}
-              name={h.name}
-              detail={s?.headline ?? "Nothing logged this week"}
-              extra={s ? <WeekDots days={s.days} /> : undefined}
-            />
-          );
-        })}
+        <Row
+          href="/levels/sleep"
+          emoji="😴"
+          name="Sleep"
+          badge={sleep && !loggedToday ? "Log last night" : undefined}
+          detail={
+            sleep
+              ? sleep.measures.map((m) => `${m.name} ${m.met ? "✓" : "○"}`).join("   ")
+              : "Nothing logged this week"
+          }
+          extra={sleep ? <WeekDots days={sleep.days} /> : undefined}
+        />
+        <Row
+          href="/levels/nutrition"
+          emoji="🥦"
+          name="Nutrition"
+          badge={food && food.week !== mondayOf(todayStr) ? "Weekly check" : undefined}
+          detail={food ? `${onTarget(food.answers)} of ${HABITS.length} food habits on target` : "One-minute check, once a week"}
+        />
       </ul>
     </div>
   );
