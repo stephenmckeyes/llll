@@ -361,7 +361,7 @@ function PlanActivityFormModal({
     <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-zinc-950">
       <form
         action={formAction}
-        className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto p-6"
+        className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto [&>*]:shrink-0 p-6"
       >
         <button
           type="button"

@@ -44,16 +44,31 @@ get "Suggest an edit" (the normal form; only changed fields are stored, merged
 over the CURRENT entry on Apply) and "Report a problem"; admins see both in a
 queue on the tab + /notifications + badge, senders see the outcome. "People
 going" lists upcoming invitations to that adventure with joined / needed.
+✅ **Outings, minimum levels, map cards** DONE (migration 0108): "I've done this" is a
+popup and can be logged any number of times (`adventure_completions` is a log with date,
+time, rating + review; `adventure_reviews` is unused now). Stats count each person once,
+by their latest rating. Invitations take "All levels" or a minimum level in one skill
+(`min_level` + `min_level_skill`; the old `skill_level` column is unused). Posting as
+yourself puts it on your calendar and doesn't use a spot; hosting as a community doesn't.
+Adventures show the open invitations you can see (not Nearby-only ones: this tab never
+sends your location). Map: first tap = card, second = page; one dot per trailhead.
+Adventures imported without an owner go back to 'pending' on ANY non-admin update (the
+guard trigger), including maintenance scripts.
+IDEA: let one adventure be done several ways (hike / run / bike) and pick which when logging.
 STILL TODO: real group planning beyond invitations.
 Live weather: dropped per user (minor detail).
 
-## Levels (running + hiking DONE, migration 0106)
+## Levels (running + hiking DONE, migrations 0106 + 0109)
 
 One kind of level only: 1–99, objective, same for everyone, self-reported. Rules,
 tables and sources: docs/LEVELS.md; code: `lib/domain/levels.ts` (pure, tested).
 Hiking, Sprint, Middle distance, Distance, Ultra. Levels are computed from results on
 read (`get_my_level_results`): runs / hikes logged in a workout, hike / run adventures
 marked done (optional time), and ones entered on /levels (`level_results`).
+- **Layout**: /levels = favorites (first 2, then expand; `profiles.favorite_skills`, 0109) +
+  the seven abilities → /levels/<ability> → /levels/<skill> (results, star, log button).
+  Rules in `lib/domain/abilities.ts` (pure, tested). Strength, mobility and balance have
+  no skill under them yet. No reviews link on Levels.
 - **Workout exercises have a type** (Sets / Run / Hike / walk): `exercise.type` in
   entries.ts, boxes in `cardio-fields.tsx`. Stored in metric; shown in the plan's unit.
 - **Adventures** say Ready / Stretch / Not yet (`outlook.tsx`) + a filter; adding one to

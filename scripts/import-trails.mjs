@@ -40,7 +40,7 @@ export function draft(t) {
     other_info:
       "Distance and climb were measured from public maps (USGS, trails from " +
       (t.src.some((s) => /Forest/.test(s)) ? "the US Forest Service" : "Alaska State Parks") +
-      "), not walked, so allow about 10% either way. The skill rating and time come from size and steepness only. Check access and conditions before you go.",
+      "), not walked, so allow about 10% either way. The time comes from size and steepness only. Check access and conditions before you go.",
   };
 }
 

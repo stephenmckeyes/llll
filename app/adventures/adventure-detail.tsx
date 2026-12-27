@@ -11,8 +11,8 @@
 // so whoever then does it gets the adventure marked done.
 //
 // Actions: "+ Add to my calendar" (the normal add form, prefilled and linked
-// — completing it marks the adventure done), "I've done this" / undo,
-// a review once done, and for the submitter / admin: Edit / Delete; admins
+// — completing it logs an outing), "I've done this" (a popup to log an outing:
+// date, time, review, conditions; as many as you like), and for the submitter / admin: Edit / Delete; admins
 // also Approve / Reject pending submissions.
 // ---------------------------------------------------------------------------
 
@@ -23,14 +23,11 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 
 import {
   deleteAdventure,
-  deleteMyAdventureReview,
   getAdventureReviews,
   reviewAdventureSubmission,
-  setAdventureDone,
-  submitAdventureReview,
   type AdventureReview,
 } from "@/app/actions/adventures";
-import { CARDIO_NAME, TimeBoxes } from "@/app/_components/cardio-fields";
+import { CARDIO_NAME } from "@/app/_components/cardio-fields";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { NewActivityModal } from "@/app/_components/new-activity-modal";
 import {
@@ -41,22 +38,18 @@ import {
   adventureInvitationNotes,
   formatDistance,
   formatDuration,
-  invitationSkill,
   type Adventure,
+  type Outing,
 } from "@/lib/domain/adventures";
-import {
-  BLANK_CARDIO,
-  draftTime,
-  type CardioDraft,
-} from "@/lib/domain/cardio";
 import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
-import type { InvitationCommunity } from "@/lib/domain/invitations";
-import { outlook, type Fitness } from "@/lib/domain/levels";
+import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
+import { onFootKind, outlook, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
 
-import { ConditionsSection, FeedbackSection, GoingSection } from "./adventure-extras";
+import { ConditionsSection, FeedbackSection, InvitationsSection } from "./adventure-extras";
+import { MyOutings, OutingModal, Stars, outingDate } from "./outings";
 import type { TerrainBundle } from "@/app/actions/terrain";
 import type { Road } from "@/lib/domain/road";
 import { OutlookSection } from "./outlook";
@@ -66,6 +59,9 @@ import { hasTerrain, TerrainSection } from "./terrain-section";
 // Loaded on tap: both live in large modules this page otherwise doesn't need.
 const InvitationFormModal = dynamic(() =>
   import("@/app/friends/invitations/invitations-tab").then((m) => m.InvitationFormModal)
+);
+const AddToCalendarModal = dynamic(() =>
+  import("@/app/friends/invitations/invitations-tab").then((m) => m.AddToCalendarModal)
 );
 const CommunityActivityFormModal = dynamic(() =>
   import("@/app/friends/_community-calendar").then((m) => m.ActivityFormModal)
@@ -115,12 +111,15 @@ export function AdventureDetail({
   todayStr,
   tagMap,
   communities,
+  invitations,
   onClose,
   onEdit,
   onSuggestEdit,
   onOpenOther,
 }: {
   communities: InvitationCommunity[];
+  /** Open invitations to this one that the viewer can see, soonest first. */
+  invitations: Invitation[];
   adventure: Adventure;
   fitness: Fitness;
   terrain: TerrainBundle;
@@ -148,37 +147,40 @@ export function AdventureDetail({
   const addable = communities.filter((c) => c.canHost);
   const [communityId, setCommunityId] = useState(addable[0]?.id ?? "");
   const endDate = adventureEndDate(todayStr, a.estDurationMinutes);
-  const nested = adding || sharing !== null;
+  // The outing popup: a new one, or one being edited.
+  const [logging, setLogging] = useState<"new" | Outing | null>(null);
+  const [joining, setJoining] = useState<Invitation | null>(null);
+  // Bumped after a save, so the sections that load their own data reload.
+  const [version, setVersion] = useState(0);
+  const nested = adding || sharing !== null || logging !== null || joining !== null;
   const [reviews, setReviews] = useState<AdventureReview[] | null>(null);
-  const [rating, setRating] = useState(0);
-  const [body, setBody] = useState("");
   const [rejectNote, setRejectNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
 
-  const mine = reviews?.find((r) => r.userId === userId) ?? null;
   const isOwner = a.createdBy === userId;
   const canEdit = isAdmin || (isOwner && a.status !== "approved");
   const done = a.doneOn !== null;
   const onFoot = outlook(a, fitness);
-  const [marking, setMarking] = useState(false);
-  const [doneDate, setDoneDate] = useState(todayStr);
-  const [time, setTime] = useState<Pick<CardioDraft, "h" | "m" | "s">>(BLANK_CARDIO);
+  const onOutingSaved = useCallback(() => {
+    setLogging(null);
+    setVersion((v) => v + 1);
+  }, []);
+  const closeOuting = useCallback(() => setLogging(null), []);
+  const onJoined = useCallback(() => {
+    setJoining(null);
+    router.refresh();
+  }, [router, setJoining]);
 
   useEffect(() => {
     let live = true;
     void getAdventureReviews(a.id).then((rs) => {
       if (!live) return;
       setReviews(rs);
-      const m = rs.find((r) => r.userId === userId);
-      if (m) {
-        setRating(m.rating);
-        setBody(m.body ?? "");
-      }
     });
     return () => {
       live = false;
     };
-  }, [a.id, userId]);
+  }, [a.id, version]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -204,7 +206,8 @@ export function AdventureDetail({
   const onShared = useCallback(() => {
     setShared(sharing);
     setSharing(null);
-  }, [sharing]);
+    router.refresh();
+  }, [sharing, router]);
 
   const facts: Array<[string, string]> = [];
   const dur = formatDuration(a.estDurationMinutes);
@@ -239,7 +242,9 @@ export function AdventureDetail({
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-              <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
+              {!onFootKind(a.category) && (
+                <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
+              )}
               {a.status !== "approved" && (
                 <span
                   className={`rounded px-1.5 py-0.5 font-medium ${
@@ -253,7 +258,8 @@ export function AdventureDetail({
               )}
               {done && (
                 <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  ✓ Done {a.doneOn}
+                  {a.outings.length > 1 ? `✓ Done ${a.outings.length} times, last ` : "✓ Done "}
+                  {outingDate(a.doneOn!)}
                 </span>
               )}
             </div>
@@ -274,6 +280,8 @@ export function AdventureDetail({
               Reviewer&rsquo;s note: {a.reviewNote}
             </p>
           )}
+          <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
+          <InvitationsSection invitations={invitations} minPeople={a.minPeople} onJoin={setJoining} />
           {onFoot && <OutlookSection outlook={onFoot} adventure={a} />}
           {a.status === "approved" && hasTerrain(a.category) && (
             <TerrainSection
@@ -372,13 +380,7 @@ export function AdventureDetail({
 
           {a.status === "approved" && (
             <>
-              <ConditionsSection adventureId={a.id} userId={userId} isAdmin={isAdmin} todayStr={todayStr} />
-              <GoingSection
-                key={shared ?? "none"}
-                adventureId={a.id}
-                minPeople={a.minPeople}
-                todayStr={todayStr}
-              />
+              <ConditionsSection key={version} adventureId={a.id} userId={userId} isAdmin={isAdmin} todayStr={todayStr} />
             </>
           )}
 
@@ -388,89 +390,24 @@ export function AdventureDetail({
                 Reviews{a.avgRating !== null ? ` · ★ ${a.avgRating} (${a.reviewCount})` : ""}
                 {a.doneCount > 0 ? ` · ${a.doneCount} done it` : ""}
               </h3>
-              {done ? (
-                <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-                  <div className="flex gap-1" role="radiogroup" aria-label="Your rating">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        role="radio"
-                        aria-checked={rating === n}
-                        aria-label={`${n} star${n === 1 ? "" : "s"}`}
-                        onClick={() => setRating(n)}
-                        className={`text-2xl leading-none ${n <= rating ? "text-amber-500" : "text-zinc-300 dark:text-zinc-700"}`}
-                      >
-                        ★
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    maxLength={2000}
-                    rows={2}
-                    placeholder="How was it? Tips for others?"
-                    className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      disabled={pending || rating === 0}
-                      onClick={() =>
-                        run(
-                          () => submitAdventureReview(a.id, rating, body),
-                          () => void getAdventureReviews(a.id).then(setReviews)
-                        )
-                      }
-                      className={primaryBtn}
-                    >
-                      {mine ? "Update review" : "Post review"}
-                    </button>
-                    {mine && (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() =>
-                          run(
-                            () => deleteMyAdventureReview(a.id),
-                            () => {
-                              setRating(0);
-                              setBody("");
-                              void getAdventureReviews(a.id).then(setReviews);
-                            }
-                          )
-                        }
-                        className={smallBtn}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-zinc-500">Reviews are from people who&rsquo;ve done it.</p>
-              )}
               {reviews === null ? (
                 <p className="text-xs text-zinc-500">Loading…</p>
-              ) : reviews.filter((r) => r.userId !== userId).length === 0 ? (
-                !mine && <p className="text-xs text-zinc-500">No reviews yet.</p>
+              ) : reviews.length === 0 ? (
+                <p className="text-xs text-zinc-500">No reviews yet.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {reviews
-                    .filter((r) => r.userId !== userId)
-                    .map((r) => (
-                      <li key={r.userId} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-medium">{r.name}</span>
-                          <span className="text-amber-500" aria-label={`${r.rating} of 5`}>
-                            {"★".repeat(r.rating)}
-                            <span className="text-zinc-300 dark:text-zinc-700">{"★".repeat(5 - r.rating)}</span>
-                          </span>
-                        </div>
-                        {r.body && <p className="mt-1 whitespace-pre-wrap">{r.body}</p>}
-                      </li>
-                    ))}
+                  {reviews.map((r) => (
+                    <li key={r.id} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span>
+                          <span className="font-medium">{r.userId === userId ? "You" : r.name}</span>
+                          <span className="text-zinc-500"> · {outingDate(r.on)}</span>
+                        </span>
+                        <Stars rating={r.rating} />
+                      </div>
+                      {r.body && <p className="mt-1 whitespace-pre-wrap break-words">{r.body}</p>}
+                    </li>
+                  ))}
                 </ul>
               )}
             </section>
@@ -529,7 +466,7 @@ export function AdventureDetail({
             >
               {shared === "invite" ? (
                 <>
-                  Invitation posted.{" "}
+                  Invitation posted and on your calendar.{" "}
                   <Link href="/friends/invitations" className="underline underline-offset-2">
                     See it in Invitations
                   </Link>
@@ -541,40 +478,6 @@ export function AdventureDetail({
                 </>
               )}
             </p>
-          )}
-          {marking && !done && (
-            <section className="flex flex-col gap-3 rounded-md border border-zinc-300 p-3 dark:border-zinc-700">
-              <input
-                type="date"
-                value={doneDate}
-                max={todayStr}
-                onChange={(e) => setDoneDate(e.target.value)}
-                aria-label="Date you did it"
-                className="w-44 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-              />
-              <TimeBoxes value={time} onChange={setTime} />
-              <p className="text-xs text-zinc-500">
-                The time is optional. It helps estimate how long other adventures will take you.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={pending || !doneDate || doneDate > todayStr}
-                  onClick={() =>
-                    run(
-                      () => setAdventureDone(a.id, true, doneDate, draftTime(time)),
-                      () => setMarking(false)
-                    )
-                  }
-                  className={primaryBtn}
-                >
-                  Save
-                </button>
-                <button type="button" onClick={() => setMarking(false)} className={smallBtn}>
-                  Cancel
-                </button>
-              </div>
-            </section>
           )}
           {error && (
             <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -615,30 +518,11 @@ export function AdventureDetail({
               Add to a community
             </button>
           )}
-          {a.status === "approved" &&
-            (done ? (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  if (window.confirm("Unmark this adventure as done?")) run(() => setAdventureDone(a.id, false));
-                }}
-                className={smallBtn}
-              >
-                Undo done
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  onFoot ? setMarking(true) : run(() => setAdventureDone(a.id, true, todayStr))
-                }
-                className={smallBtn}
-              >
-                ✓ I&rsquo;ve done this
-              </button>
-            ))}
+          {a.status === "approved" && (
+            <button type="button" disabled={pending} onClick={() => setLogging("new")} className={smallBtn}>
+              {done ? "+ Log it again" : "✓ I’ve done this"}
+            </button>
+          )}
           {canEdit && (
             <button type="button" onClick={onEdit} disabled={pending} className={smallBtn}>
               Edit
@@ -671,7 +555,7 @@ export function AdventureDetail({
                 notes: adventureInvitationNotes(a),
                 locationName: a.locationLabel,
                 coords: { lat: a.lat, lng: a.lng },
-                skill: invitationSkill(a.skillLevel),
+                minLevel: onFoot ? { skill: "hiking", level: onFoot.needs } : undefined,
                 startDate: todayStr,
                 endDate,
                 startTime: "09:00",
@@ -710,6 +594,25 @@ export function AdventureDetail({
               onSaved={onShared}
             />
           )}
+        </div>
+      )}
+
+      {logging && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <OutingModal
+            adventure={a}
+            outing={logging === "new" ? null : logging}
+            userId={userId}
+            todayStr={todayStr}
+            onClose={closeOuting}
+            onSaved={onOutingSaved}
+          />
+        </div>
+      )}
+
+      {joining && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <AddToCalendarModal inv={joining} onClose={() => setJoining(null)} onDone={onJoined} />
         </div>
       )}
 

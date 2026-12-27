@@ -25,12 +25,14 @@ function Labeled({ label, children }: { label: string; children: React.ReactNode
 export function TimeBoxes({
   value,
   onChange,
+  label = "Time",
 }: {
+  label?: string;
   value: Pick<CardioDraft, "h" | "m" | "s">;
   onChange: (v: Pick<CardioDraft, "h" | "m" | "s">) => void;
 }) {
   return (
-    <Labeled label="Time">
+    <Labeled label={label}>
       {(["h", "m", "s"] as const).map((k) => (
         <span key={k} className="inline-flex items-center gap-0.5">
           <input

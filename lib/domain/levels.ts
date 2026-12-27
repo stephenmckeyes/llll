@@ -243,7 +243,27 @@ export function levelMeaning(key: SkillKey, level: number, u: DistUnit): string 
   return `${Math.ceil(dist * 10) / 10} ${u} with ${formatClimb(Math.ceil(climb / step) * step, u)} of climbing`;
 }
 
+export const SKILL_NAME = Object.fromEntries(SKILLS.map((s) => [s.key, s.name])) as Record<SkillKey, string>;
+export const isSkillKey = (v: unknown): v is SkillKey => SKILLS.some((s) => s.key === v);
+
+/** "About 9.2 mi with 2,100 ft of climbing in a day." / "About a 5K in 25:00." */
+export function levelInPlainWords(key: SkillKey, level: number, u: DistUnit): string {
+  const m = levelMeaning(key, level, u);
+  return key === "hiking" ? `About ${m} in a day.` : `About a ${m.charAt(0).toLowerCase()}${m.slice(1)}.`;
+}
+
+/** The viewer's whole level per skill; null where nothing counts yet. */
+export type MyLevels = Record<SkillKey, number | null>;
+export function levelsFrom(results: LevelResult[], today: string): MyLevels {
+  return Object.fromEntries(
+    SKILLS.map((s) => [s.key, standing(results, s.key, today)?.level ?? null])
+  ) as MyLevels;
+}
+
 // ---- Predicting an adventure -------------------------------------------------------
+
+/** Kinds of outing that have a level so far. */
+export const onFootKind = (c: string): c is CardioType => c === "hike" || c === "run";
 
 export type OnFoot = { level: number | null; effortPerHour: number | null };
 /** What the viewer can do on foot; runs are kept apart for run adventures. */
@@ -308,7 +328,7 @@ export function outlook(
   },
   fitness: Fitness
 ): Outlook | null {
-  if ((a.category !== "hike" && a.category !== "run") || !a.distanceKm) return null;
+  if (!onFootKind(a.category) || !a.distanceKm) return null;
   const me = fitness[a.category];
   const total = effortKm({ distanceM: a.distanceKm * 1000, climbM: a.elevationGainM, packKg: null });
   const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));

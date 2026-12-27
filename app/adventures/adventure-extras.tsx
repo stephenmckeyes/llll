@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // Pieces of the adventure detail + tab added after v1 (migration 0098):
 //   ConditionsSection — dated "what it was like" reports, newest first
-//   GoingSection      — upcoming invitations to this adventure you can see
+//   InvitationsSection / InvitationsLine — open invitations you can join
 //   FeedbackSection   — suggest an edit / report a problem, and its outcome
 //   FeedbackQueue     — admin: those suggestions + reports, Apply / Dismiss
 // ---------------------------------------------------------------------------
@@ -23,7 +23,6 @@ import {
   type AdventureFeedback,
   type MyAdventureFeedback,
 } from "@/app/actions/adventures";
-import { getAdventureInvitations } from "@/app/actions/invitations";
 import {
   CONDITION_LABEL,
   CONDITION_STATUSES,
@@ -37,7 +36,7 @@ import {
   type ConditionStatus,
   type ProblemReason,
 } from "@/lib/domain/adventures";
-import type { Invitation } from "@/lib/domain/invitations";
+import { minLevelLabel, type Invitation } from "@/lib/domain/invitations";
 
 const smallBtn =
   "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
@@ -213,62 +212,77 @@ export function ConditionsSection({
   );
 }
 
-/** Upcoming invitations to this adventure that the viewer can see, with how
- *  many have joined and how many it needs. Renders nothing when there are none. */
-export function GoingSection({
-  adventureId,
+/** Open invitations to this adventure that the viewer can join, or already
+ *  has. Renders nothing when there are none. */
+export function InvitationsSection({
+  invitations,
   minPeople,
-  todayStr,
+  onJoin,
 }: {
-  adventureId: string;
+  invitations: Invitation[];
   minPeople: number;
-  todayStr: string;
+  onJoin: (i: Invitation) => void;
 }) {
-  const [invs, setInvs] = useState<Invitation[]>([]);
-  useEffect(() => {
-    let live = true;
-    void getAdventureInvitations(adventureId).then((r) => live && setInvs(r));
-    return () => {
-      live = false;
-    };
-  }, [adventureId]);
-  const upcoming = invs.filter(
-    (i) => (i.endDate ?? (i.rhythm.type === "single" ? i.startDate : todayStr)) >= todayStr
-  );
-  if (upcoming.length === 0) return null;
+  if (invitations.length === 0) return null;
   return (
     <section>
-      <h3 className={headCls}>People going</h3>
+      <h3 className={headCls}>Open invitations</h3>
       <ul className="mt-1 flex flex-col gap-1">
-        {upcoming.map((i) => {
+        {invitations.map((i) => {
+          const spots = i.capacity === null ? null : Math.max(0, i.capacity - i.guestCount);
           return (
-            <li key={i.id}>
-              <Link
-                href={`/friends/invitations#inv-${i.id}`}
-                className="flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-3 py-2 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">
-                    {new Date(`${i.startDate}T00:00:00`).toLocaleDateString(undefined, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}{" "}
-                    with {i.hostCommunityName ?? i.hostName ?? "someone"}
-                  </span>
-                  <span className="block text-xs text-zinc-500">
-                    {i.attendeeCount} joined
-                    {minPeople > 1 ? ` · ${minPeople}+ needed` : ""}
-                    {i.capacity !== null && i.attendeeCount >= i.capacity ? " · full" : ""}
-                  </span>
+            <li
+              key={i.id}
+              className="flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900"
+            >
+              <Link href={`/friends/invitations#inv-${i.id}`} className="min-w-0 underline-offset-2 hover:underline">
+                <span className="block truncate font-medium">
+                  {invitationDay(i.startDate)} with {i.hostCommunityName ?? i.hostName ?? "someone"}
                 </span>
-                <span className="shrink-0 text-xs font-medium">{i.iAmGoing ? "✓ Going" : "View →"}</span>
+                <span className="block text-xs text-zinc-500">
+                  {[
+                    `${i.attendeeCount} going`,
+                    minPeople > 1 ? `${minPeople}+ needed` : null,
+                    spots === null ? null : `${spots} spot${spots === 1 ? "" : "s"} left`,
+                    minLevelLabel(i.minLevel),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </Link>
+              {i.iAmGoing ? (
+                <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">✓ Going</span>
+              ) : (
+                <button type="button" onClick={() => onJoin(i)} className={`${primaryBtn} shrink-0`}>
+                  Join
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+export const invitationDay = (d: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+/** One line for a list or map card: "2 open invitations, next Sat, Jan 3". */
+export function InvitationsLine({ invitations, todayStr }: { invitations: Invitation[]; todayStr: string }) {
+  if (invitations.length === 0) return null;
+  const going = invitations.find((i) => i.iAmGoing);
+  // A repeating one may have started already; its next day isn't its start.
+  const next = invitations.find((i) => i.startDate >= todayStr);
+  const n = invitations.length;
+  return (
+    <span className="text-xs font-medium text-violet-700 dark:text-violet-300">
+      👥{" "}
+      {n === 1 && going
+        ? "You’re going"
+        : `${n} open invitation${n === 1 ? "" : "s"}`}
+      {next ? `${n > 1 ? ", next" : ","} ${invitationDay(next.startDate)}` : ""}
+    </span>
   );
 }
 

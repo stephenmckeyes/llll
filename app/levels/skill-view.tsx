@@ -1,14 +1,14 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// LevelsView — each skill's level, what it means, the next level's target and
-// the results behind it. New people answer one question to get started.
+// SkillView — the bottom of the Levels tree: one skill's level, the next one,
+// and the results that prove it. Logging for that skill happens here.
 // ---------------------------------------------------------------------------
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useTransition } from "react";
 
-import { deleteLevelResult, logLevelResult } from "@/app/actions/levels";
+import { deleteLevelResult, logLevelResult, setSkillFavorite } from "@/app/actions/levels";
 import { CardioFields } from "@/app/_components/cardio-fields";
 import {
   BLANK_CARDIO,
@@ -35,24 +35,12 @@ import {
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { BigLevel, skillState } from "./level-row";
+
 const primaryBtn =
   "min-h-11 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
 const secondaryBtn =
   "min-h-11 rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
-
-const SKIP_KEY = "mission-levels-start-skipped";
-const SKIP_EVENT = "mission-levels-start-skipped-changed";
-const readSkipped = () => {
-  try {
-    return localStorage.getItem(SKIP_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-function subscribeSkipped(cb: () => void) {
-  window.addEventListener(SKIP_EVENT, cb);
-  return () => window.removeEventListener(SKIP_EVENT, cb);
-}
 
 const START_CHOICES: Array<[miles: number, feet: number]> = [
   [2, 0],
@@ -65,81 +53,109 @@ const START_CHOICES: Array<[miles: number, feet: number]> = [
 const shortDate = (d: string) =>
   new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
 
-export function LevelsView({ results, todayStr }: { results: LevelResult[]; todayStr: string }) {
+export function SkillView({
+  skillKey,
+  results,
+  favorite,
+  todayStr,
+}: {
+  skillKey: SkillKey;
+  results: LevelResult[];
+  favorite: boolean;
+  todayStr: string;
+}) {
   const router = useRouter();
   const unit = useDistanceUnit();
   const weight = unit === "mi" ? ("lb" as const) : ("kg" as const);
-  const skipped = useSyncExternalStore(subscribeSkipped, readSkipped, () => true);
-  const [logging, setLogging] = useState<CardioType | null>(null);
-  const [openKey, setOpenKey] = useState<SkillKey | null>(null);
+  const [logging, setLogging] = useState(false);
+  const [starred, setStarred] = useState(favorite);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const skill = SKILLS.find((s) => s.key === skillKey)!;
+  const kind: CardioType = skillKey === "hiking" ? "hike" : "run";
+  const s = standing(results, skillKey, todayStr);
 
-  function run(fn: () => Promise<{ ok: true } | { error: string }>) {
+  function run(fn: () => Promise<{ ok: true } | { error: string }>, undo?: () => void) {
     setError(null);
     startTransition(async () => {
       const r = await fn();
-      if ("error" in r) setError(r.error);
-      else router.refresh();
+      if ("error" in r) {
+        setError(r.error);
+        undo?.();
+      } else router.refresh();
     });
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {results.length === 0 && !skipped && (
-        <section className="flex flex-col gap-3 rounded-md border border-zinc-300 p-4 dark:border-zinc-700">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold tracking-tight">{skill.name}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{skill.covers}</p>
+        </div>
+        <button
+          type="button"
+          aria-pressed={starred}
+          aria-label={starred ? "Remove from favorites" : "Add to favorites"}
+          onClick={() => {
+            const next = !starred;
+            setStarred(next);
+            run(() => setSkillFavorite(skillKey, next), () => setStarred(!next));
+          }}
+          className={`min-h-11 min-w-11 shrink-0 text-2xl ${starred ? "text-amber-500" : "text-zinc-400"}`}
+        >
+          {starred ? "★" : "☆"}
+        </button>
+      </div>
+
+      {s && (
+        <BigLevel
+          level={s.level}
+          state={skillState(s)}
+          meaning={levelMeaning(skillKey, Math.max(1, s.level), unit)}
+        />
+      )}
+
+      {!s && skillKey === "hiking" && (
+        <section className="flex flex-col gap-2 rounded-md border border-zinc-300 p-4 dark:border-zinc-700">
           <h2 className="font-medium">What&rsquo;s your biggest hike or walk in the last year?</h2>
-          <div className="flex flex-col gap-2">
-            {START_CHOICES.map(([mi, ft]) => (
-              <button
-                key={mi}
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  run(() =>
-                    logLevelResult({
-                      kind: "hike",
-                      date: todayStr,
-                      distanceM: mi * M_PER_MI,
-                      timeSec: null,
-                      climbM: ft * M_PER_FT,
-                      packKg: null,
-                      estimated: true,
-                    })
-                  )
-                }
-                className={`${secondaryBtn} text-left`}
-              >
-                About {unit === "mi" ? `${mi} mi` : `${Math.round((mi * M_PER_MI) / 1000)} km`},{" "}
-                {ft === 0
-                  ? "mostly flat"
-                  : `${unit === "mi" ? formatClimb(ft * M_PER_FT, "mi") : `${Math.round((ft * M_PER_FT) / 50) * 50} m`} up`}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setLogging("hike")} className={secondaryBtn}>
-              Enter it exactly
-            </button>
+          {START_CHOICES.map(([mi, ft]) => (
             <button
+              key={mi}
               type="button"
-              onClick={() => {
-                try {
-                  localStorage.setItem(SKIP_KEY, "1");
-                } catch {}
-                window.dispatchEvent(new Event(SKIP_EVENT));
-              }}
-              className="min-h-11 px-3 text-sm text-zinc-500 underline-offset-2 hover:underline"
+              disabled={pending}
+              onClick={() =>
+                run(() =>
+                  logLevelResult({
+                    kind: "hike",
+                    date: todayStr,
+                    distanceM: mi * M_PER_MI,
+                    timeSec: null,
+                    climbM: ft * M_PER_FT,
+                    packKg: null,
+                    estimated: true,
+                  })
+                )
+              }
+              className={`${secondaryBtn} text-left`}
             >
-              Skip
+              About {unit === "mi" ? `${mi} mi` : `${Math.round((mi * M_PER_MI) / 1000)} km`},{" "}
+              {ft === 0
+                ? "mostly flat"
+                : `${unit === "mi" ? formatClimb(ft * M_PER_FT, "mi") : `${Math.round((ft * M_PER_FT) / 50) * 50} m`} up`}
             </button>
-          </div>
+          ))}
         </section>
+      )}
+      {!s && skillKey !== "hiking" && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          No timed run yet. Level 25: {levelMeaning(skillKey, 25, unit)}.
+        </p>
       )}
 
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setLogging("run")} className={primaryBtn}>
-          + Log a run or hike
+        <button type="button" onClick={() => setLogging(true)} className={primaryBtn}>
+          {kind === "run" ? "+ Log a run" : "+ Log a hike"}
         </button>
         <button
           type="button"
@@ -155,64 +171,28 @@ export function LevelsView({ results, todayStr }: { results: LevelResult[]; toda
         </p>
       )}
 
-      <ul className="flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-        {SKILLS.map((skill) => {
-          const s = standing(results, skill.key, todayStr);
-          const open = openKey === skill.key;
-          return (
-            <li key={skill.key}>
-              <button
-                type="button"
-                onClick={() => setOpenKey(open ? null : skill.key)}
-                aria-expanded={open}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{skill.name}</span>
-                  <span className="block text-sm text-zinc-500">
-                    {s ? levelMeaning(skill.key, Math.max(1, s.level), unit) : skill.covers}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block text-2xl font-semibold tabular-nums">{s ? s.level : "–"}</span>
-                  {s && (
-                    <span className="block text-xs text-zinc-500">
-                      {s.state === "proven"
-                        ? "Proven"
-                        : s.state === "estimated"
-                          ? "Estimated"
-                          : `Proven ${s.from.date.slice(0, 4)}`}
-                    </span>
-                  )}
-                </span>
-              </button>
-              {open && (
-                <SkillPanel
-                  skillKey={skill.key}
-                  covers={skill.covers}
-                  s={s}
-                  unit={unit}
-                  weight={weight}
-                  pending={pending}
-                  onRemove={(id) => {
-                    if (window.confirm("Remove this result?")) run(() => deleteLevelResult(id));
-                  }}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {s && (
+        <Results
+          skillKey={skillKey}
+          s={s}
+          unit={unit}
+          weight={weight}
+          pending={pending}
+          onRemove={(id) => {
+            if (window.confirm("Remove this result?")) run(() => deleteLevelResult(id));
+          }}
+        />
+      )}
 
       {logging && (
         <LogModal
-          initialKind={logging}
+          kind={kind}
           unit={unit}
           weight={weight}
           todayStr={todayStr}
-          onClose={() => setLogging(null)}
+          onClose={() => setLogging(false)}
           onSaved={() => {
-            setLogging(null);
+            setLogging(false);
             router.refresh();
           }}
         />
@@ -221,9 +201,8 @@ export function LevelsView({ results, todayStr }: { results: LevelResult[]; toda
   );
 }
 
-function SkillPanel({
+function Results({
   skillKey,
-  covers,
   s,
   unit,
   weight,
@@ -231,28 +210,17 @@ function SkillPanel({
   onRemove,
 }: {
   skillKey: SkillKey;
-  covers: string;
-  s: SkillStanding | null;
+  s: SkillStanding;
   unit: DistUnit;
   weight: "kg" | "lb";
   pending: boolean;
   onRemove: (id: string) => void;
 }) {
   const [all, setAll] = useState(false);
-  if (!s) {
-    return (
-      <div className="px-4 pb-4 text-sm text-zinc-600 dark:text-zinc-400">
-        {skillKey === "hiking"
-          ? "Log a hike, walk or run to get a level."
-          : `No timed run yet. Level 25 is a ${levelMeaning(skillKey, 25, unit)}.`}
-      </div>
-    );
-  }
   const held = skillKey === "hiking" ? heldBackByPace(s.from) : null;
   const shown = all ? s.scored : s.scored.slice(0, 5);
   return (
-    <div className="flex flex-col gap-3 px-4 pb-4 text-sm">
-      <p className="text-zinc-500">{covers}</p>
+    <div className="flex flex-col gap-3 text-sm">
       {s.level < 99 && (
         <p>
           <span className="font-medium">Level {s.level + 1}:</span>{" "}
@@ -324,14 +292,14 @@ function SkillPanel({
 }
 
 function LogModal({
-  initialKind,
+  kind,
   unit,
   weight,
   todayStr,
   onClose,
   onSaved,
 }: {
-  initialKind: CardioType;
+  kind: CardioType;
   unit: DistUnit;
   weight: "kg" | "lb";
   todayStr: string;
@@ -339,7 +307,7 @@ function LogModal({
   onSaved: () => void;
 }) {
   useBodyScrollLock();
-  const [kind, setKind] = useState<CardioType>(initialKind);
+  const title = kind === "run" ? "Log a run" : "Log a hike";
   const [date, setDate] = useState(todayStr);
   const [draft, setDraft] = useState<CardioDraft>(BLANK_CARDIO);
   const [error, setError] = useState<string | null>(null);
@@ -360,7 +328,7 @@ function LogModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Log a run or hike"
+      aria-label={title}
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
@@ -371,24 +339,7 @@ function LogModal({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[92svh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-zinc-950 sm:rounded-2xl"
       >
-        <h2 className="text-lg font-semibold">Log a run or hike</h2>
-        <div className="flex gap-1">
-          {(["run", "hike"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={kind === k}
-              onClick={() => setKind(k)}
-              className={`min-h-11 flex-1 rounded-md border text-sm font-medium ${
-                kind === k
-                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                  : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-              }`}
-            >
-              {k === "run" ? "Run" : "Hike / walk"}
-            </button>
-          ))}
-        </div>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <CardioFields
           type={kind}
           value={draft}

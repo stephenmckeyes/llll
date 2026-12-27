@@ -1,0 +1,313 @@
+"use client";
+
+// ---------------------------------------------------------------------------
+// Outings: each time you did an adventure (0108). OutingModal is the popup to
+// log or edit one (date, time, rating + review, the day's conditions);
+// MyOutings lists yours on the adventure.
+// ---------------------------------------------------------------------------
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+
+import {
+  deleteOuting,
+  getAdventureConditions,
+  saveOuting,
+  type AdventureCondition,
+} from "@/app/actions/adventures";
+import { TimeBoxes } from "@/app/_components/cardio-fields";
+import {
+  CONDITION_LABEL,
+  CONDITION_STATUSES,
+  type Adventure,
+  type ConditionStatus,
+  type Outing,
+} from "@/lib/domain/adventures";
+import { cardioToDraft, draftTime, formatClock } from "@/lib/domain/cardio";
+
+const inputCls =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+const smallBtn =
+  "rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const primaryBtn =
+  "rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
+const legendCls = "text-sm font-medium";
+
+export const outingDate = (d: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+export function Stars({ rating }: { rating: number }) {
+  return (
+    <span className="text-amber-500" aria-label={`${rating} of 5 stars`}>
+      {"★".repeat(rating)}
+      <span className="text-zinc-300 dark:text-zinc-700">{"★".repeat(5 - rating)}</span>
+    </span>
+  );
+}
+
+export function OutingModal({
+  adventure: a,
+  outing,
+  userId,
+  todayStr,
+  onClose,
+  onSaved,
+}: {
+  adventure: Adventure;
+  /** Null = log a new one. */
+  outing: Outing | null;
+  userId: string;
+  todayStr: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const router = useRouter();
+  const [day, setDay] = useState(outing?.on ?? todayStr);
+  const [time, setTime] = useState(() => {
+    const { h, m, s } = cardioToDraft({ timeSec: outing?.timeSec ?? null }, "km", "kg");
+    return { h, m, s };
+  });
+  const [rating, setRating] = useState<number | null>(outing?.rating ?? null);
+  const [review, setReview] = useState(outing?.review ?? "");
+  const [status, setStatus] = useState<ConditionStatus | null>(null);
+  const [note, setNote] = useState("");
+  // Editing: the report already made for that day, so it can be changed here.
+  const [had, setHad] = useState<AdventureCondition | null>(null);
+  const [loading, setLoading] = useState(outing !== null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    if (!outing) return;
+    let live = true;
+    void getAdventureConditions(a.id).then((rs) => {
+      if (!live) return;
+      const r = rs.find((x) => x.userId === userId && x.observedOn === outing.on) ?? null;
+      setHad(r);
+      setStatus(r?.status ?? null);
+      setNote(r?.body ?? "");
+      setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [a.id, outing, userId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const sameDay = a.outings.some((o) => o.on === day && o.id !== outing?.id);
+
+  function save() {
+    setError(null);
+    start(async () => {
+      const r = await saveOuting(a.id, outing?.id ?? null, {
+        on: day,
+        timeSec: draftTime(time),
+        rating,
+        review,
+        condition: status ? { status, body: note } : null,
+        dropConditionId: had && (status === null || had.observedOn !== day) ? had.id : null,
+      });
+      if ("error" in r) return setError(r.error);
+      router.refresh();
+      onSaved();
+    });
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="outing-title"
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92svh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl dark:bg-zinc-950 sm:rounded-2xl"
+      >
+        <div className="shrink-0 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+          <h2 id="outing-title" className="text-lg font-semibold tracking-tight">
+            {outing ? "Edit your outing" : "Log your outing"}
+          </h2>
+          <p className="truncate text-sm text-zinc-500">{a.name}</p>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+            <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
+              Date
+              <input
+                type="date"
+                value={day}
+                max={todayStr}
+                onChange={(e) => setDay(e.target.value)}
+                className={`${inputCls} !w-40 text-zinc-900 dark:text-zinc-50`}
+              />
+            </label>
+            <TimeBoxes value={time} onChange={setTime} label="Time it took" />
+          </div>
+          {sameDay && (
+            <p className="-mt-3 text-xs text-amber-700 dark:text-amber-300">
+              You already logged this day. Saving adds a second one.
+            </p>
+          )}
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className={legendCls}>Rating and review</legend>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={rating === n}
+                  aria-label={`${n} star${n === 1 ? "" : "s"}`}
+                  onClick={() => setRating(rating === n ? null : n)}
+                  className={`px-1 text-3xl leading-none ${
+                    rating !== null && n <= rating ? "text-amber-500" : "text-zinc-300 dark:text-zinc-700"
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={review}
+              onChange={(e) => setReview(e.target.value)}
+              maxLength={2000}
+              rows={3}
+              aria-label="Review"
+              placeholder="How was it? Tips for others?"
+              className={inputCls}
+            />
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-2" disabled={loading}>
+            <legend className={legendCls}>Conditions that day</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {CONDITION_STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={status === s}
+                  onClick={() => setStatus(status === s ? null : s)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                    status === s
+                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  {CONDITION_LABEL[s]}
+                </button>
+              ))}
+            </div>
+            {status && (
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={1000}
+                rows={2}
+                aria-label="About the conditions"
+                placeholder="Snow, mud, water levels, crowds, closures…"
+                className={inputCls}
+              />
+            )}
+          </fieldset>
+          <p className="text-xs text-zinc-500">
+            Only the date is needed. Reviews and conditions are shown to everyone; your time stays private.
+          </p>
+        </div>
+
+        <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
+          {error && (
+            <p role="alert" className="mb-2 text-sm text-red-700 dark:text-red-400">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} disabled={pending} className={smallBtn}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={pending || loading || !day || day > todayStr}
+              className={primaryBtn}
+            >
+              {pending ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MyOutings({
+  outings,
+  onEdit,
+  onDeleted,
+}: {
+  outings: Outing[];
+  onEdit: (o: Outing) => void;
+  onDeleted: () => void;
+}) {
+  const router = useRouter();
+  const [all, setAll] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (outings.length === 0) return null;
+  const link = "py-1 underline-offset-2 hover:underline disabled:opacity-50";
+  return (
+    <section>
+      <h3 className="text-xs uppercase tracking-wide text-zinc-500">Your outings</h3>
+      <ul className="mt-1 flex flex-col gap-1">
+        {(all ? outings : outings.slice(0, 3)).map((o) => (
+          <li key={o.id} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <span className="font-medium">{outingDate(o.on)}</span>
+              {o.timeSec !== null && <span className="tabular-nums text-zinc-500">{formatClock(o.timeSec)}</span>}
+              {o.rating !== null && <Stars rating={o.rating} />}
+              <span className="ml-auto flex gap-3 text-xs text-zinc-500">
+                <button type="button" disabled={pending} onClick={() => onEdit(o)} className={link}>
+                  {o.rating === null ? "Add details" : "Edit"}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    if (!window.confirm(`Delete your outing on ${outingDate(o.on)}${o.rating ? " and its review" : ""}?`))
+                      return;
+                    setError(null);
+                    start(async () => {
+                      const r = await deleteOuting(o.id);
+                      if ("error" in r) return setError(r.error);
+                      onDeleted();
+                      router.refresh();
+                    });
+                  }}
+                  className={link}
+                >
+                  Delete
+                </button>
+              </span>
+            </div>
+            {o.review && <p className="mt-0.5 whitespace-pre-wrap break-words">{o.review}</p>}
+          </li>
+        ))}
+      </ul>
+      {outings.length > 3 && (
+        <button type="button" onClick={() => setAll((s) => !s)} className="py-1 text-xs font-medium underline underline-offset-2">
+          {all ? "Show fewer" : `Show all ${outings.length}`}
+        </button>
+      )}
+      {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
+    </section>
+  );
+}

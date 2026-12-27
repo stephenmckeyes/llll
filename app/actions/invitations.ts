@@ -20,9 +20,9 @@ import { createClient } from "@/lib/supabase/server";
 import { parseActivityTemplateForm } from "@/lib/domain/activity-template-parse";
 import {
   isAudience,
-  isSkillLevel,
   invitationCopyNotes,
   mapInvitationRow,
+  parseMinLevel,
   type Invitation,
   type InvitationActivityNotice,
   type InvitationChangeNotice,
@@ -64,28 +64,7 @@ export async function getAvailableInvitations(
     console.error("get_available_invitations failed", error.message);
     return [];
   }
-  const list = ((data ?? []) as Array<Record<string, unknown>>).map(mapInvitationRow);
-  if (list.length === 0) return list;
-  // Which ones came from an adventure (0097) — own query, so the listing
-  // still works if it fails; rows the SELECT policy hides just lose the link.
-  const { data: links } = await supabase
-    .from("invitations")
-    .select("id, adventure_id")
-    .in("id", list.map((i) => i.id))
-    .not("adventure_id", "is", null);
-  const advById = new Map(
-    ((links ?? []) as Array<{ id: string; adventure_id: string }>).map((l) => [l.id, l.adventure_id])
-  );
-  return list.map((i) => ({ ...i, adventureId: advById.get(i.id) ?? null }));
-}
-
-/** Invitations to one adventure (0097) that the viewer can see. "Nearby"-only
- *  ones need a location, so they aren't included here. */
-export async function getAdventureInvitations(adventureId: string): Promise<Invitation[]> {
-  const all = await getAvailableInvitations(null);
-  return all
-    .filter((i) => i.adventureId === adventureId)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  return ((data ?? []) as Array<Record<string, unknown>>).map(mapInvitationRow);
 }
 
 export async function getMyInvitationCommunities(): Promise<InvitationCommunity[]> {
@@ -195,8 +174,7 @@ function parseInvitationForm(
     radiusKm = r;
   }
 
-  const skillRaw = String(formData.get("skillLevel") ?? "all");
-  const skillLevel = isSkillLevel(skillRaw) ? skillRaw : "all";
+  const minLevel = parseMinLevel(formData.get("minLevelSkill"), formData.get("minLevel"));
 
   const capRaw = String(formData.get("capacity") ?? "").trim();
   let capacity: number | null = null;
@@ -224,7 +202,8 @@ function parseInvitationForm(
       audiences,
       audience_community_ids: audienceCommunityIds,
       radius_km: radiusKm,
-      skill_level: skillLevel,
+      min_level: minLevel?.level ?? null,
+      min_level_skill: minLevel?.skill ?? null,
       capacity,
       host_community_id: hostCommunityId,
     },
@@ -251,15 +230,24 @@ export async function createInvitationFormAction(
     if (!adv) return { error: "That adventure isn't available to share." };
     adventureId = rawAdv;
   }
-  const { error } = await supabase
+  const { data: posted, error } = await supabase
     .from("invitations")
-    .insert({ ...parsed.row, host_user_id: user.id, adventure_id: adventureId });
-  if (error) {
+    .insert({ ...parsed.row, host_user_id: user.id, adventure_id: adventureId })
+    .select("id")
+    .single();
+  if (error || !posted) {
     return {
-      error: error.message.includes("row-level security")
+      error: error?.message.includes("row-level security")
         ? "You don't have permission to post that invitation."
-        : error.message,
+        : (error?.message ?? "Couldn't post it."),
     };
+  }
+  // You're going to your own invitation. One posted for a community doesn't say
+  // that. If this fails the invitation still stands, with "+ Add to my calendar".
+  if (!parsed.row.host_community_id) {
+    const r = await copyInvitationToCalendar(supabase, user.id, (posted as { id: string }).id, []);
+    if ("error" in r) console.error("adding own invitation to calendar failed:", r.error);
+    revalidatePath("/");
   }
   revalidatePath("/friends/invitations");
   return { ok: true };
@@ -270,9 +258,14 @@ export async function updateInvitationFormAction(
   _prev: Result | null,
   formData: FormData
 ): Promise<Result> {
-  const { supabase } = await authed();
+  const { supabase, user } = await authed();
   const parsed = parseInvitationForm(formData);
   if ("error" in parsed) return parsed;
+  const { data: before } = await supabase
+    .from("invitations")
+    .select(COPIED_COLS)
+    .eq("id", invitationId)
+    .maybeSingle();
   // The host (person/community) is fixed after creation.
   const { host_community_id: _ignored, ...row } = parsed.row;
   void _ignored;
@@ -282,18 +275,38 @@ export async function updateInvitationFormAction(
     .eq("id", invitationId);
   if (error) return { error: error.message };
   if (count === 0) return { error: "You can't edit this invitation." };
+  // Attendees are asked before their copy changes; whoever made the edit isn't,
+  // so their own copy just follows.
+  const changed = changedFields(before as unknown as CopiedRow | null, row);
+  if (changed.size > 0) {
+    const r = await syncCopy(supabase, user.id, invitationId, changed);
+    if ("error" in r) console.error("updating own copy failed:", r.error);
+    revalidatePath("/");
+  }
   revalidatePath("/friends/invitations");
   return { ok: true };
 }
 
 export async function cancelInvitation(invitationId: string): Promise<Result> {
-  const { supabase } = await authed();
+  const { supabase, user } = await authed();
   const { error, count } = await supabase
     .from("invitations")
     .update({ archived_at: new Date().toISOString() }, { count: "exact" })
     .eq("id", invitationId);
   if (error) return { error: error.message };
   if (count === 0) return { error: "You can't cancel this invitation." };
+  // Off the canceller's own calendar too; everyone else gets a notice.
+  const { data: att } = await supabase
+    .from("invitation_attendees")
+    .select("activity_id")
+    .eq("invitation_id", invitationId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const mine = (att as { activity_id: string | null } | null)?.activity_id;
+  if (mine) {
+    await archiveActivity(mine);
+    revalidatePath("/");
+  }
   revalidatePath("/friends/invitations");
   return { ok: true };
 }
@@ -329,9 +342,22 @@ export async function addInvitationToCalendarFormAction(
 ): Promise<Result> {
   const { supabase, user } = await authed();
 
-  const remindersParsed = remindersSchema.safeParse(parseReminders(formData));
-  if (!remindersParsed.success) return { error: "Invalid reminders." };
+  const reminders = remindersSchema.safeParse(parseReminders(formData));
+  if (!reminders.success) return { error: "Invalid reminders." };
+  const r = await copyInvitationToCalendar(supabase, user.id, invitationId, reminders.data);
+  if ("error" in r) return r;
+  revalidatePath("/friends/invitations");
+  revalidatePath("/adventures");
+  revalidatePath("/");
+  return { ok: true };
+}
 
+async function copyInvitationToCalendar(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  invitationId: string,
+  reminders: Reminder[]
+): Promise<Result> {
   const { data: inv } = await supabase
     .from("invitations")
     .select(
@@ -360,7 +386,7 @@ export async function addInvitationToCalendarFormAction(
     .from("invitation_attendees")
     .select("activity_id")
     .eq("invitation_id", invitationId)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
   if ((existing as { activity_id: string | null } | null)?.activity_id) {
     return { ok: true };
@@ -380,7 +406,7 @@ export async function addInvitationToCalendarFormAction(
   const { data: activity, error: aerr } = await supabase
     .from("activities")
     .insert({
-      user_id: user.id,
+      user_id: userId,
       name: i.name,
       notes,
       rhythm: i.rhythm,
@@ -389,7 +415,7 @@ export async function addInvitationToCalendarFormAction(
       default_skill_tags: tags,
       scheduled_times: i.scheduled_times ?? [],
       scheduled_end_times: i.scheduled_end_times ?? [],
-      reminders: remindersParsed.data,
+      reminders,
       auto_archive: isSingle,
       // Completing this copy marks the adventure done for the attendee.
       adventure_id: i.adventure_id,
@@ -428,12 +454,9 @@ export async function addInvitationToCalendarFormAction(
   });
   if (jerr) {
     // Roll back the calendar copy so a full / hidden invitation leaves no trace.
-    await supabase.from("activities").delete().eq("id", activityId).eq("user_id", user.id);
+    await supabase.from("activities").delete().eq("id", activityId).eq("user_id", userId);
     return { error: jerr.message.includes("full") ? "This invitation is full." : jerr.message };
   }
-
-  revalidatePath("/friends/invitations");
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -594,33 +617,81 @@ export async function applyInvitationChange(noticeId: string): Promise<Result> {
   const notice = await loadPendingNotice(supabase, noticeId);
   if (!notice) return { error: "This update was already handled." };
   if (notice.kind !== "updated") return { error: "Nothing to apply." };
+  const r = await syncCopy(
+    supabase,
+    user.id,
+    notice.invitation_id,
+    new Set(Object.keys(notice.changes ?? {}))
+  );
+  if ("error" in r) return r;
+  await resolveNotice(supabase, noticeId, "applied");
+  revalidatePath("/notifications");
+  revalidatePath("/");
+  return { ok: true };
+}
 
+const COPIED_COLS =
+  "name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name";
+type CopiedRow = {
+  name: string;
+  notes: string | null;
+  rhythm: Rhythm;
+  start_date: string;
+  end_date: string | null;
+  scheduled_times: string[];
+  scheduled_end_times: string[];
+  default_skill_tags: string[];
+  location_name: string;
+};
+
+/** Which parts of a calendar copy an edit touches, named like the notices'. */
+function changedFields(before: CopiedRow | null, after: Record<string, unknown>): Set<string> {
+  const out = new Set<string>();
+  if (!before) return out;
+  const names: Record<keyof CopiedRow, string> = {
+    name: "name",
+    notes: "notes",
+    rhythm: "rhythm",
+    start_date: "start_date",
+    end_date: "end_date",
+    scheduled_times: "times",
+    scheduled_end_times: "times",
+    default_skill_tags: "tags",
+    location_name: "location",
+  };
+  // Postgres reorders jsonb keys, so compare with them sorted.
+  const text = (v: unknown) =>
+    JSON.stringify(v ?? null, (_k, x: unknown) =>
+      x && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+        : x
+    );
+  for (const [col, field] of Object.entries(names))
+    if (text(before[col as keyof CopiedRow]) !== text(after[col])) out.add(field);
+  return out;
+}
+
+/** Bring the changed fields of an invitation onto someone's own calendar copy. */
+async function syncCopy(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  invitationId: string,
+  changed: ReadonlySet<string>
+): Promise<Result> {
   const [{ data: invData }, { data: att }] = await Promise.all([
     supabase
       .from("invitations")
-      .select(
-        "name, notes, rhythm, start_date, end_date, scheduled_times, scheduled_end_times, default_skill_tags, location_name"
-      )
-      .eq("id", notice.invitation_id)
+      .select(COPIED_COLS)
+      .eq("id", invitationId)
       .maybeSingle(),
     supabase
       .from("invitation_attendees")
       .select("activity_id")
-      .eq("invitation_id", notice.invitation_id)
-      .eq("user_id", user.id)
+      .eq("invitation_id", invitationId)
+      .eq("user_id", userId)
       .maybeSingle(),
   ]);
-  const inv = invData as {
-    name: string;
-    notes: string | null;
-    rhythm: Rhythm;
-    start_date: string;
-    end_date: string | null;
-    scheduled_times: string[];
-    scheduled_end_times: string[];
-    default_skill_tags: string[];
-    location_name: string;
-  } | null;
+  const inv = invData as unknown as CopiedRow | null;
   const activityId = (att as { activity_id: string | null } | null)?.activity_id ?? null;
   if (!inv) return { error: "Invitation not found." };
   if (!activityId) return { error: "It's no longer on your calendar." };
@@ -629,7 +700,7 @@ export async function applyInvitationChange(noticeId: string): Promise<Result> {
     .from("activities")
     .select("id, start_date, default_skill_tags, archived_at")
     .eq("id", activityId)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
   const act = actData as {
     id: string;
@@ -639,7 +710,6 @@ export async function applyInvitationChange(noticeId: string): Promise<Result> {
   } | null;
   if (!act || act.archived_at) return { error: "It's no longer on your calendar." };
 
-  const changed = new Set(Object.keys(notice.changes ?? {}));
   const patch: Record<string, unknown> = {};
   if (changed.has("name")) patch.name = inv.name;
   if (changed.has("notes") || changed.has("location")) {
@@ -709,12 +779,8 @@ export async function applyInvitationChange(noticeId: string): Promise<Result> {
         tags,
       }));
     if (rows.length > 0) await supabase.from("activity_instances").insert(rows);
-    invalidateBackfillCache(user.id);
+    invalidateBackfillCache(userId);
   }
-
-  await resolveNotice(supabase, noticeId, "applied");
-  revalidatePath("/notifications");
-  revalidatePath("/");
   return { ok: true };
 }
 

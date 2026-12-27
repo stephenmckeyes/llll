@@ -14,7 +14,8 @@
 //   device and re-used on later visits until they change it — see
 //   lib/ui/saved-location-client. Never stored server-side.
 // - "+ New invitation" opens the shared ActivityFormFields plus the
-//   invitation-only fields (host, audience, location, radius, skill, spots).
+//   invitation-only fields (host, audience, location, radius, minimum level,
+//   spots). Your own goes straight onto your calendar.
 // - "Add to my calendar" copies it onto the viewer's calendar with their
 //   reminders (RSVP); "Leave" undoes that.
 // ---------------------------------------------------------------------------
@@ -29,6 +30,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { getMyLevels } from "@/app/actions/levels";
 import {
   addInvitationToCalendarFormAction,
   cancelInvitation,
@@ -43,6 +45,7 @@ import {
   type ActivityFormInitial,
 } from "@/app/_components/activity-form-fields";
 import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
+import { LevelSlider } from "@/app/_components/level-slider";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import {
   NearPointPicker,
@@ -56,20 +59,23 @@ import {
   audienceSummary,
   AUDIENCE_LABEL,
   DEFAULT_INVITATION_FILTERS,
-  SKILL_LABEL,
-  SKILL_LEVELS,
   filterInvitations,
   formatDistance,
+  isFull,
+  meetsMinLevel,
+  minLevelLabel,
   type Invitation,
   type InvitationAudience,
   type InvitationCommunity,
   type InvitationFilters,
   type InvitationSource,
-  type SkillLevel,
+  type MinLevel,
 } from "@/lib/domain/invitations";
+import { SKILLS, levelInPlainWords, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import { mapsLink } from "@/lib/ui/maps-link";
 import {
   getRememberLocationPref,
@@ -128,6 +134,14 @@ export function InvitationsTab({
   );
   const [sort, setSort] = useState<SortKey>("soonest");
   const [showFilters, setShowFilters] = useState(false);
+  const [myLevels, setMyLevels] = useState<MyLevels | null>(null);
+  useEffect(() => {
+    let live = true;
+    void getMyLevels().then((l) => live && setMyLevels(l));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Invitation | null>(null);
   const [joining, setJoining] = useState<Invitation | null>(null);
@@ -209,7 +223,7 @@ export function InvitationsTab({
   );
 
   const shown = useMemo(() => {
-    const list = filterInvitations(invitations, filters, viewerId);
+    const list = filterInvitations(invitations, filters, viewerId, myLevels);
     const sorted = [...list];
     if (sort === "nearest") {
       sorted.sort(
@@ -225,11 +239,11 @@ export function InvitationsTab({
       );
     }
     return sorted;
-  }, [invitations, filters, sort, viewerId]);
+  }, [invitations, filters, sort, viewerId, myLevels]);
 
   const activeFilterCount =
     (filters.communityId && !scope ? 1 : 0) +
-    (filters.skill !== "any" ? 1 : 0) +
+    (filters.myLevel ? 1 : 0) +
     (filters.tag ? 1 : 0) +
     (filters.from ? 1 : 0) +
     (filters.to ? 1 : 0) +
@@ -415,6 +429,7 @@ export function InvitationsTab({
               key={inv.id}
               inv={inv}
               tagMap={tagMap}
+              myLevels={myLevels}
               onJoin={() => setJoining(inv)}
               onEdit={() => setEditing(inv)}
               onChanged={() => void refreshAll()}
@@ -493,20 +508,14 @@ function FiltersPanel({
         </label>
       )}
       <label className="flex flex-col gap-1 text-xs text-zinc-500">
-        Skill level
+        Level
         <select
-          value={filters.skill}
-          onChange={(e) =>
-            setFilters((f) => ({ ...f, skill: e.target.value as SkillLevel | "any" }))
-          }
+          value={filters.myLevel ? "mine" : ""}
+          onChange={(e) => setFilters((f) => ({ ...f, myLevel: e.target.value === "mine" }))}
           className={selCls}
         >
-          <option value="any">Any</option>
-          {SKILL_LEVELS.filter((s) => s !== "all").map((s) => (
-            <option key={s} value={s}>
-              {SKILL_LABEL[s]}
-            </option>
-          ))}
+          <option value="">Any</option>
+          <option value="mine">My level</option>
         </select>
       </label>
       <label className="flex flex-col gap-1 text-xs text-zinc-500">
@@ -602,12 +611,14 @@ function whenLabel(inv: Invitation): string {
 function InvitationCard({
   inv,
   tagMap,
+  myLevels,
   onJoin,
   onEdit,
   onChanged,
 }: {
   inv: Invitation;
   tagMap: TagMap;
+  myLevels: MyLevels | null;
   onJoin: () => void;
   onEdit: () => void;
   onChanged: () => void;
@@ -621,7 +632,8 @@ function InvitationCard({
     inv.latitude !== null && inv.longitude !== null
       ? { lat: inv.latitude, lng: inv.longitude }
       : null;
-  const full = inv.capacity !== null && inv.attendeeCount >= inv.capacity;
+  const full = isFull(inv);
+  const unit = useDistanceUnit();
 
   const times = inv.scheduledTimes
     .map((t, i) => formatTimeRange(t, inv.scheduledEndTimes[i], timeFormat))
@@ -712,16 +724,26 @@ function InvitationCard({
           {audience}
         </span>
         <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          {SKILL_LABEL[inv.skillLevel]}
+          {minLevelLabel(inv.minLevel)}
         </span>
         <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
           {inv.attendeeCount} going
-          {inv.capacity !== null ? ` · ${Math.max(inv.capacity - inv.attendeeCount, 0)} spots left` : ""}
+          {inv.capacity !== null ? ` · ${Math.max(inv.capacity - inv.guestCount, 0)} spots left` : ""}
         </span>
         {inv.tags.map((t) => (
           <TagChip key={t} name={t} tags={tagMap} size="xs" />
         ))}
       </div>
+      {inv.minLevel && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {levelInPlainWords(inv.minLevel.skill, inv.minLevel.level, unit)}
+          {myLevels && !inv.iAmGoing && !meetsMinLevel(inv.minLevel, myLevels)
+            ? myLevels[inv.minLevel.skill] === null
+              ? " You don’t have a level for this yet."
+              : ` You’re ${myLevels[inv.minLevel.skill]}.`
+            : ""}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5">
         {inv.iAmGoing && inv.myActivityId ? (
@@ -772,7 +794,7 @@ function InvitationCard({
               type="button"
               disabled={isPending}
               onClick={() => {
-                if (!window.confirm(`Cancel "${inv.name}"? People who joined will be notified and can remove it from their calendars.`))
+                if (!window.confirm(`Cancel "${inv.name}"? It comes off your calendar, and people who joined are told so they can remove it from theirs.`))
                   return;
                 run(() => cancelInvitation(inv.id));
               }}
@@ -802,7 +824,7 @@ function InvitationCard({
 
 // --- add to calendar (reminders) --------------------------------------------
 
-function AddToCalendarModal({
+export function AddToCalendarModal({
   inv,
   onClose,
   onDone,
@@ -824,7 +846,7 @@ function AddToCalendarModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">
       <form
         action={formAction}
-        className="flex max-h-[90svh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-xl bg-white p-5 sm:rounded-xl dark:bg-zinc-950"
+        className="flex max-h-[90svh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-xl bg-white p-5 sm:rounded-xl dark:bg-zinc-950 [&>*]:shrink-0"
       >
         <h2 className="text-lg font-semibold tracking-tight">Add “{inv.name}” to your calendar</h2>
         <p className="text-xs text-zinc-500">
@@ -862,7 +884,8 @@ export type InvitationFormDefaults = {
   notes?: string;
   locationName?: string;
   coords?: Coords;
-  skill?: SkillLevel;
+  /** Suggested if they choose a minimum; new invitations start at all levels. */
+  minLevel?: MinLevel;
   startDate?: string;
   endDate?: string | null;
   startTime?: string;
@@ -904,7 +927,11 @@ export function InvitationFormModal({
   const [communityIds, setCommunityIds] = useState<string[]>(
     existing?.audienceCommunityIds ?? defaults?.audienceCommunityIds ?? []
   );
-  const [skill, setSkill] = useState<SkillLevel>(existing?.skillLevel ?? defaults?.skill ?? "all");
+  const unit = useDistanceUnit();
+  const [hasMin, setHasMin] = useState(!!existing?.minLevel);
+  const [min, setMin] = useState<MinLevel>(
+    existing?.minLevel ?? defaults?.minLevel ?? { skill: "hiking", level: 25 }
+  );
   const [coords, setCoords] = useState<Coords | null>(
     existing?.latitude != null && existing?.longitude != null
       ? { lat: existing.latitude, lng: existing.longitude }
@@ -1017,7 +1044,9 @@ export function InvitationFormModal({
     <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-zinc-950">
       <form
         action={formAction}
-        className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto p-6"
+        // shrink-0: a column this long squeezes its boxes (Host lost half its
+        // height on phones) unless they're told not to.
+        className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto p-6 [&>*]:shrink-0"
       >
         <button
           type="button"
@@ -1041,7 +1070,12 @@ export function InvitationFormModal({
           (hostCommunityId ? [hostCommunityId] : communityIds).map((id) => (
             <input key={id} type="hidden" name="audienceCommunityIds" value={id} />
           ))}
-        <input type="hidden" name="skillLevel" value={skill} />
+        {hasMin && (
+          <>
+            <input type="hidden" name="minLevelSkill" value={min.skill} />
+            <input type="hidden" name="minLevel" value={min.level} />
+          </>
+        )}
         <input type="hidden" name="latitude" value={coords ? String(coords.lat) : ""} />
         <input type="hidden" name="longitude" value={coords ? String(coords.lng) : ""} />
 
@@ -1049,7 +1083,7 @@ export function InvitationFormModal({
           <select
             value={hostCommunityId}
             onChange={(e) => setHostCommunityId(e.target.value)}
-            className={inputCls}
+            className={`${inputCls} min-h-11`}
             aria-label="Host"
           >
             <option value="">Host: me</option>
@@ -1213,10 +1247,36 @@ export function InvitationFormModal({
         )}
 
         <Segmented
-          options={SKILL_LEVELS.map((s) => [s, SKILL_LABEL[s]] as const)}
-          value={skill}
-          onChange={(v) => setSkill(v as SkillLevel)}
+          options={[
+            ["all", "All levels"],
+            ["min", "Minimum level"],
+          ]}
+          value={hasMin ? "min" : "all"}
+          onChange={(v) => setHasMin(v === "min")}
         />
+        {hasMin && (
+          <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <select
+              value={min.skill}
+              onChange={(e) => setMin((m) => ({ ...m, skill: e.target.value as SkillKey }))}
+              aria-label="Skill"
+              className={inputCls}
+            >
+              {SKILLS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <LevelSlider
+              label="Minimum"
+              skill={min.skill}
+              value={min.level}
+              onChange={(level) => setMin((m) => ({ ...m, level }))}
+              unit={unit}
+            />
+          </div>
+        )}
 
         <label className="flex items-center gap-2 text-sm">
           Spots

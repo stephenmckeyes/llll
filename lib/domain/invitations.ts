@@ -4,6 +4,7 @@
 // "use server" file (which may only export async functions).
 // ---------------------------------------------------------------------------
 
+import { SKILL_NAME, isSkillKey, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const INVITATION_AUDIENCES = [
@@ -21,20 +22,22 @@ export const AUDIENCE_LABEL: Record<InvitationAudience, string> = {
   public: "Anyone",
 };
 
-export const SKILL_LEVELS = [
-  "all",
-  "beginner",
-  "intermediate",
-  "advanced",
-] as const;
-export type SkillLevel = (typeof SKILL_LEVELS)[number];
+/** The level an invitation asks for (0108). Null = all levels. A recommendation
+ *  to viewers, never a lock. */
+export type MinLevel = { skill: SkillKey; level: number };
 
-export const SKILL_LABEL: Record<SkillLevel, string> = {
-  all: "All levels",
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
+/** "All levels", "Hiking 35+". */
+export function minLevelLabel(m: MinLevel | null): string {
+  return m ? `${SKILL_NAME[m.skill]} ${m.level}+` : "All levels";
+}
+export function meetsMinLevel(m: MinLevel | null, mine: MyLevels): boolean {
+  return m === null || (mine[m.skill] ?? 0) >= m.level;
+}
+/** Read a stored or submitted pair; anything else means all levels. */
+export function parseMinLevel(skill: unknown, level: unknown): MinLevel | null {
+  const n = Number(level);
+  return isSkillKey(skill) && Number.isInteger(n) && n >= 1 && n <= 99 ? { skill, level: n } : null;
+}
 
 /** Human label for who an invitation is posted to, e.g. "Friends · Run Club ·
  *  Nearby (10 km)". Community names the viewer can't see collapse to
@@ -60,9 +63,6 @@ export function audienceSummary(
 export function isAudience(v: unknown): v is InvitationAudience {
   return (INVITATION_AUDIENCES as readonly string[]).includes(String(v));
 }
-export function isSkillLevel(v: unknown): v is SkillLevel {
-  return (SKILL_LEVELS as readonly string[]).includes(String(v));
-}
 
 export type Invitation = {
   id: string;
@@ -87,9 +87,12 @@ export type Invitation = {
   audienceCommunityIds: string[];
   audienceCommunityNames: string[];
   radiusKm: number | null;
-  skillLevel: SkillLevel;
+  minLevel: MinLevel | null;
   capacity: number | null;
+  /** Everyone going, the person who posted it included. */
   attendeeCount: number;
+  /** Everyone but the person who posted it: these use up the spots. */
+  guestCount: number;
   iAmGoing: boolean;
   myActivityId: string | null;
   canManage: boolean;
@@ -131,14 +134,16 @@ export function mapInvitationRow(r: Record<string, unknown>): Invitation {
     audienceCommunityIds: (r.audience_community_ids as string[] | null) ?? [],
     audienceCommunityNames: (r.audience_community_names as string[] | null) ?? [],
     radiusKm: num(r.radius_km),
-    skillLevel: isSkillLevel(r.skill_level) ? r.skill_level : "all",
+    minLevel: parseMinLevel(r.min_level_skill, r.min_level),
     capacity: num(r.capacity),
     attendeeCount: Number(r.attendee_count ?? 0),
+    guestCount: Number(r.guest_count ?? 0),
     iAmGoing: Boolean(r.i_am_going),
     myActivityId: (r.my_activity_id as string | null) ?? null,
     canManage: Boolean(r.can_manage),
     distanceKm: num(r.distance_km),
     createdAt: String(r.created_at),
+    adventureId: (r.adventure_id as string | null) ?? null,
   };
 }
 
@@ -151,7 +156,8 @@ export type InvitationFilters = {
   source: InvitationSource;
   /** '' = any. */
   communityId: string;
-  skill: SkillLevel | "any";
+  /** Only ones asking for no more than the viewer's level. */
+  myLevel: boolean;
   tag: string;
   /** YYYY-MM-DD or '' — invitation must have activity on/after this date. */
   from: string;
@@ -165,7 +171,7 @@ export const DEFAULT_INVITATION_FILTERS: InvitationFilters = {
   query: "",
   source: "all",
   communityId: "",
-  skill: "any",
+  myLevel: false,
   tag: "",
   from: "",
   to: "",
@@ -179,10 +185,25 @@ export function invitationLastDate(inv: Pick<Invitation, "rhythm" | "startDate" 
   return null;
 }
 
+export const isFull = (i: Pick<Invitation, "capacity" | "guestCount">) =>
+  i.capacity !== null && i.guestCount >= i.capacity;
+
+/** Invitations still worth showing on an adventure: not over, and either
+ *  joinable or already joined. Soonest first. */
+export function openInvitations(list: Invitation[], today: string): Invitation[] {
+  return list
+    .filter((i) => {
+      const last = invitationLastDate(i);
+      return (last === null || last >= today) && (i.iAmGoing || !isFull(i));
+    })
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
 export function filterInvitations(
   list: Invitation[],
   f: InvitationFilters,
-  viewerId: string
+  viewerId: string,
+  myLevels: MyLevels | null = null
 ): Invitation[] {
   const q = f.query.trim().toLowerCase();
   return list.filter((inv) => {
@@ -225,9 +246,7 @@ export function filterInvitations(
       inv.hostCommunityId !== f.communityId
     )
       return false;
-    // "All levels" invitations match every skill filter.
-    if (f.skill !== "any" && inv.skillLevel !== f.skill && inv.skillLevel !== "all")
-      return false;
+    if (f.myLevel && myLevels && !meetsMinLevel(inv.minLevel, myLevels)) return false;
     if (f.tag && !inv.tags.includes(f.tag)) return false;
     if (f.from) {
       const last = invitationLastDate(inv);

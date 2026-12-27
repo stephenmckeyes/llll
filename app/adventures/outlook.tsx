@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { SKILL_LABEL, type Adventure } from "@/lib/domain/adventures";
+import type { Adventure } from "@/lib/domain/adventures";
 import { VERDICT_LABEL, type Outlook, type Verdict } from "@/lib/domain/levels";
 
 const TONE: Record<Verdict, string> = {
@@ -26,11 +26,11 @@ function about(sec: number): string {
 }
 
 export function OutlookSection({ outlook: o, adventure: a }: { outlook: Outlook; adventure: Adventure }) {
-  const technical = a.skillLevel !== "beginner" || !!a.skillNotes;
   return (
     <section className="flex flex-col gap-1 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {o.verdict && (
+        {/* Once done, whether you're ready is settled. */}
+        {o.verdict && !a.doneOn && (
           <span className="text-xs">
             <VerdictChip verdict={o.verdict} />
           </span>
@@ -49,14 +49,13 @@ export function OutlookSection({ outlook: o, adventure: a }: { outlook: Outlook;
         </p>
       )}
       {o.mine === null && (
-        <Link href="/levels" className="self-start underline underline-offset-2">
+        <Link href={o.kind === "hike" ? "/levels/hiking" : "/levels/distance"} className="self-start underline underline-offset-2">
           {o.kind === "hike" ? "Find your level" : "Log a run to compare"}
         </Link>
       )}
-      {technical && (
+      {a.skillNotes && (
         <p className="text-zinc-600 dark:text-zinc-400">
-          That&rsquo;s fitness only. Terrain here is rated {SKILL_LABEL[a.skillLevel].toLowerCase()}
-          {a.skillNotes ? "; see the skills needed below" : ""}.
+          That&rsquo;s fitness only; see the skills needed below.
         </p>
       )}
     </section>

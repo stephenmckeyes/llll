@@ -2,12 +2,12 @@
 
 // ---------------------------------------------------------------------------
 // Adventures (migration 0096) — catalog reads, submit / edit / delete, admin
-// review, "I've done this", and reviews. RLS does the gating:
+// review, and outings (each time you did one, with its review). RLS does the gating:
 //   - everyone sees approved adventures; submitters see their own pending /
 //     rejected ones; admins see everything;
 //   - submitters edit/delete only while pending or rejected (an edit resubmits
 //     — the adventures_guard trigger forces status back to 'pending');
-//   - completions are your own; reviews need a completion.
+//   - outings are your own; only their reviews are public (0108).
 // "Add to my calendar" goes through the normal createActivity form with a
 // hidden adventureId (see NewActivityModal), so a calendar copy is a regular
 // activity that marks the adventure done when completed (DB trigger).
@@ -31,6 +31,7 @@ import {
   type AdventureSkill,
   type AdventureStatus,
   type ConditionStatus,
+  type Outing,
   type ProblemReason,
 } from "@/lib/domain/adventures";
 import { CARDIO_LIMITS } from "@/lib/domain/cardio";
@@ -75,7 +76,7 @@ type AdvRow = {
 function toAdventure(
   r: AdvRow,
   prereqs: AdventurePrereq[],
-  doneOn: string | null,
+  outings: Outing[],
   stats: { avg: number | null; reviews: number; done: number } | undefined,
   latestCondition: Adventure["latestCondition"] = null
 ): Adventure {
@@ -100,7 +101,8 @@ function toAdventure(
     reviewNote: r.review_note,
     createdAt: r.created_at,
     prerequisites: prereqs,
-    doneOn,
+    outings,
+    doneOn: outings[0]?.on ?? null,
     avgRating: stats?.avg ?? null,
     reviewCount: stats?.reviews ?? 0,
     doneCount: stats?.done ?? 0,
@@ -134,7 +136,11 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
   const [advRes, preRes, doneRes, statsRes, profRes, condRes, fbRes] = await Promise.all([
     supabase.from("adventures").select(ADV_COLS).order("name"),
     supabase.from("adventure_prerequisites").select("adventure_id, requires_id, kind"),
-    supabase.from("adventure_completions").select("adventure_id, completed_on"),
+    supabase
+      .from("adventure_completions")
+      .select("id, adventure_id, completed_on, time_sec, rating, review")
+      .order("completed_on", { ascending: false })
+      .order("created_at", { ascending: false }),
     supabase.rpc("get_adventure_stats"),
     supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
     supabase.rpc("get_adventure_latest_conditions"),
@@ -159,12 +165,19 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
     list.push({ id: p.requires_id, name, kind: p.kind });
     prereqsBy.set(p.adventure_id, list);
   }
-  const doneBy = new Map(
-    ((doneRes.data ?? []) as Array<{ adventure_id: string; completed_on: string }>).map((d) => [
-      d.adventure_id,
-      d.completed_on,
-    ])
-  );
+  const outingsBy = new Map<string, Outing[]>();
+  for (const d of (doneRes.data ?? []) as Array<{
+    id: string;
+    adventure_id: string;
+    completed_on: string;
+    time_sec: number | null;
+    rating: number | null;
+    review: string | null;
+  }>) {
+    const list = outingsBy.get(d.adventure_id) ?? [];
+    list.push({ id: d.id, on: d.completed_on, timeSec: d.time_sec, rating: d.rating, review: d.review });
+    outingsBy.set(d.adventure_id, list);
+  }
   const statsBy = new Map(
     (
       (statsRes.data ?? []) as Array<{
@@ -187,7 +200,7 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
       toAdventure(
         r,
         prereqsBy.get(r.id) ?? [],
-        doneBy.get(r.id) ?? null,
+        outingsBy.get(r.id) ?? [],
         statsBy.get(r.id),
         condBy.get(r.id) ?? null
       )
@@ -220,11 +233,13 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
 }
 
 export type AdventureReview = {
+  id: string;
   userId: string;
   name: string;
   rating: number;
   body: string | null;
-  updatedAt: string;
+  /** The day they did it. */
+  on: string;
 };
 
 export async function getAdventureReviews(adventureId: string): Promise<AdventureReview[]> {
@@ -232,19 +247,21 @@ export async function getAdventureReviews(adventureId: string): Promise<Adventur
   const { data } = await supabase.rpc("get_adventure_reviews", { p_adventure_id: adventureId });
   return (
     (data ?? []) as Array<{
+      id: string;
       user_id: string;
       username: string | null;
       display_name: string | null;
       rating: number;
       body: string | null;
-      updated_at: string;
+      completed_on: string;
     }>
   ).map((r) => ({
+    id: r.id,
     userId: r.user_id,
     name: r.display_name || (r.username ? `@${r.username}` : "Someone"),
     rating: r.rating,
     body: r.body,
-    updatedAt: r.updated_at,
+    on: r.completed_on,
   }));
 }
 
@@ -375,83 +392,81 @@ export async function getPendingAdventureCount(): Promise<number> {
   return (count ?? 0) + ((feedback as unknown[] | null)?.length ?? 0);
 }
 
-/** "I've done this" (or un-mark). */
-export async function setAdventureDone(
+export type OutingInput = {
+  on: string;
+  timeSec: number | null;
+  rating: number | null;
+  review: string;
+  condition: { status: string; body: string } | null;
+  /** Editing: the condition report this replaces (its day or answer changed). */
+  dropConditionId?: string | null;
+};
+
+/** Log one time you did an adventure, or edit one (outingId). The same popup
+ *  can report the day's conditions. */
+export async function saveOuting(
   adventureId: string,
-  done: boolean,
-  completedOn?: string,
-  timeSec: number | null = null
+  outingId: string | null,
+  input: OutingInput
 ): Promise<Result> {
   const { supabase, user } = await authed();
-  if (!done) {
-    const { error } = await supabase
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.on)) return { error: "Pick the day you did it." };
+  // A day of slack: "today" depends on where they are.
+  if (input.on > new Date(Date.now() + 86400000).toISOString().slice(0, 10))
+    return { error: "That date is in the future." };
+  const review = String(input.review ?? "").trim().slice(0, 2000) || null;
+  const rating = input.rating === null ? null : Math.round(Number(input.rating));
+  if (rating !== null && !(rating >= 1 && rating <= 5)) return { error: "Pick 1–5 stars." };
+  if (review && rating === null) return { error: "Add a star rating to post your review." };
+  const t = input.timeSec;
+  const row = {
+    completed_on: input.on,
+    time_sec: typeof t === "number" && t > 0 && t <= CARDIO_LIMITS.timeSec ? Math.round(t) : null,
+    rating,
+    review,
+    updated_at: new Date().toISOString(),
+  };
+
+  // Conditions first: they replace that day's report, so trying again is safe.
+  if (input.condition) {
+    const r = await reportAdventureCondition(adventureId, {
+      status: input.condition.status,
+      observedOn: input.on,
+      body: input.condition.body,
+    });
+    if ("error" in r) return r;
+  }
+  if (input.dropConditionId) {
+    const r = await deleteAdventureCondition(input.dropConditionId);
+    if ("error" in r) return r;
+  }
+
+  if (outingId) {
+    const { data, error } = await supabase
       .from("adventure_completions")
-      .delete()
-      .eq("adventure_id", adventureId)
-      .eq("user_id", user.id);
+      .update(row)
+      .eq("id", outingId)
+      .eq("user_id", user.id)
+      .select("id");
     if (error) return { error: error.message };
+    if (!data?.length) return { error: "That outing isn't there anymore." };
   } else {
-    const day =
-      completedOn && /^\d{4}-\d{2}-\d{2}$/.test(completedOn)
-        ? completedOn
-        : new Date().toISOString().slice(0, 10);
     const { error } = await supabase
       .from("adventure_completions")
-      .upsert(
-        {
-          user_id: user.id,
-          adventure_id: adventureId,
-          completed_on: day,
-          source: "manual",
-          time_sec:
-            typeof timeSec === "number" && timeSec > 0 && timeSec <= CARDIO_LIMITS.timeSec
-              ? Math.round(timeSec)
-              : null,
-        },
-        { onConflict: "user_id,adventure_id" }
-      );
+      .insert({ ...row, user_id: user.id, adventure_id: adventureId, source: "manual" });
     if (error) return { error: error.message };
   }
   revalidatePath("/adventures");
   return { ok: true };
 }
 
-export async function submitAdventureReview(
-  adventureId: string,
-  rating: number,
-  body: string
-): Promise<Result> {
-  const { supabase, user } = await authed();
-  const r = Math.round(Number(rating));
-  if (!(r >= 1 && r <= 5)) return { error: "Pick 1–5 stars." };
-  const text = String(body ?? "").trim().slice(0, 2000);
-  const { error } = await supabase.from("adventure_reviews").upsert(
-    {
-      adventure_id: adventureId,
-      user_id: user.id,
-      rating: r,
-      body: text || null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "adventure_id,user_id" }
-  );
-  if (error) {
-    return {
-      error: error.message.includes("row-level security")
-        ? "Mark it done first — reviews are from people who've done it."
-        : error.message,
-    };
-  }
-  revalidatePath("/adventures");
-  return { ok: true };
-}
-
-export async function deleteMyAdventureReview(adventureId: string): Promise<Result> {
+/** Remove one outing, with its rating and review. */
+export async function deleteOuting(id: string): Promise<Result> {
   const { supabase, user } = await authed();
   const { error } = await supabase
-    .from("adventure_reviews")
+    .from("adventure_completions")
     .delete()
-    .eq("adventure_id", adventureId)
+    .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/adventures");
@@ -567,7 +582,7 @@ async function loadInput(
   const prereqs = ((pre ?? []) as Array<{ requires_id: string; kind: "required" | "recommended" }>).map(
     (p) => ({ id: p.requires_id, name: "", kind: p.kind })
   );
-  return adventureToInput(toAdventure(row as AdvRow, prereqs, null, undefined));
+  return adventureToInput(toAdventure(row as AdvRow, prereqs, [], undefined));
 }
 
 const feedbackError = (e: { code?: string; message: string }) =>

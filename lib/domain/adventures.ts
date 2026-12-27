@@ -6,6 +6,8 @@
 
 import { z } from "zod";
 
+import { formatClimb } from "./cardio";
+
 export const ADVENTURE_CATEGORIES = [
   "hike",
   "climb",
@@ -97,6 +99,16 @@ export type AdventurePrereq = {
   kind: "required" | "recommended";
 };
 
+/** One time the viewer did an adventure. */
+export type Outing = {
+  id: string;
+  /** YYYY-MM-DD */
+  on: string;
+  timeSec: number | null;
+  rating: number | null;
+  review: string | null;
+};
+
 export type Adventure = {
   id: string;
   createdBy: string | null;
@@ -119,6 +131,9 @@ export type Adventure = {
   createdAt: string;
   prerequisites: AdventurePrereq[];
   /** Viewer-specific / aggregate (filled by the loaders). */
+  /** Every time the viewer did it, newest first. */
+  outings: Outing[];
+  /** The latest of them. */
   doneOn: string | null;
   avgRating: number | null;
   reviewCount: number;
@@ -388,9 +403,28 @@ export function adventureInvitationNotes(a: Pick<Adventure, "description" | "equ
   return parts.join("\n\n").slice(0, 2000);
 }
 
-/** Invitations have no "expert" tier; the closest is advanced. */
-export function invitationSkill(s: AdventureSkill): "beginner" | "intermediate" | "advanced" {
-  return s === "expert" ? "advanced" : s;
+/** The few numbers that say what you're in for: "3.1 mi · 1,266 ft up". */
+export function adventureBasics(
+  a: Pick<Adventure, "distanceKm" | "elevationGainM" | "estDurationMinutes">,
+  unit: "km" | "mi"
+): string {
+  const parts = [
+    formatDistance(a.distanceKm, unit),
+    a.elevationGainM ? `${formatClimb(a.elevationGainM, unit)} up` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : (formatDuration(a.estDurationMinutes) ?? "");
+}
+
+/** Group things that start at the same place (one trailhead, many outings), so
+ *  the map draws one dot that can reach all of them. */
+export function groupByPlace<T extends { lat: number; lng: number }>(items: T[], withinKm = 0.15): T[][] {
+  const groups: T[][] = [];
+  for (const it of items) {
+    const g = groups.find((x) => haversineKm(x[0], it) <= withinKm);
+    if (g) g.push(it);
+    else groups.push([it]);
+  }
+  return groups;
 }
 
 /** Last day of an outing that starts on `start` (YYYY-MM-DD): null when it

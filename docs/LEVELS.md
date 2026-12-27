@@ -3,8 +3,9 @@
 **Built (migration 0106):** running and hiking levels, the starting question, run and
 hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 `lib/domain/levels.ts` (tested); levels are worked out from results on read, never stored.
-**Not built:** abilities, Experience, favorites, other people seeing your level,
-challenges and "Road to" paths.
+**Built (0107, 0109):** challenges and "Road to" paths; favorites and the ability pages.
+**Not built:** Experience, sleep and nutrition status, other people seeing your level,
+and anything that measures strength, mobility or balance.
 
 ## Agreed with the user (Dec 25, 2026)
 
@@ -43,6 +44,24 @@ challenges and "Road to" paths.
   share the engine.
 - Only running and hiking at first. A skill is split only when its parts need
   different training.
+
+## The pages (built)
+
+Levels → ability → skill → results. An ability's level comes from the same results
+(`lib/domain/abilities.ts`):
+
+| Ability | Tested by | Skills listed |
+|---|---|---|
+| Aerobic endurance | Runs from about a mile up | Distance, Ultra, Middle distance, Hiking |
+| Muscular endurance (legs) | Hikes and ultras | Hiking, Ultra |
+| Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint |
+| Power | Runs up to 200 m | Sprint |
+
+With no direct test it shows "At least": a run's average pace was held over some stretch
+of every shorter distance in it, and a timed hike is worth at least its effort distance
+covered on the flat in that time. Each page gives one next step: the test if the level is
+only a floor, otherwise the next level. "Most room to grow" compares tested abilities only
+and needs a gap of 5.
 
 ## What the scale means
 

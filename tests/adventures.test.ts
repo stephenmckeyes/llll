@@ -11,7 +11,8 @@ import {
   formatDuration,
   haversineKm,
   isFreshCondition,
-  invitationSkill,
+  adventureBasics,
+  groupByPlace,
   parseAdventureInput,
   unmetPrereqs,
 } from "@/lib/domain/adventures";
@@ -25,9 +26,17 @@ describe("adventures", () => {
     expect(adventureEndDate("2026-12-24", 1441)).toBe("2026-12-25");
   });
 
-  it("maps expert onto the invitation levels and keeps the rest", () => {
-    expect(invitationSkill("expert")).toBe("advanced");
-    expect(invitationSkill("beginner")).toBe("beginner");
+  it("sums an outing up as distance and climb, else its length", () => {
+    const a = { distanceKm: 5, elevationGainM: 386, estDurationMinutes: 180 };
+    expect(adventureBasics(a, "mi")).toBe("3.1 mi · 1,266 ft up");
+    expect(adventureBasics({ ...a, elevationGainM: 0 }, "km")).toBe("5 km");
+    expect(adventureBasics({ ...a, distanceKm: null, elevationGainM: null }, "km")).toBe("3 h");
+  });
+
+  it("puts outings from one trailhead on one dot", () => {
+    const at = (id: string, lat: number, lng: number) => ({ id, lat, lng });
+    const g = groupByPlace([at("a", 61.103, -149.683), at("b", 61.2, -149.5), at("c", 61.1035, -149.6835)]);
+    expect(g.map((x) => x.map((p) => p.id))).toEqual([["a", "c"], ["b"]]);
   });
 
   it("invitation notes list gear then description", () => {

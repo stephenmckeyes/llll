@@ -8,8 +8,13 @@
 import { getAdventureCatalog } from "@/app/actions/adventures";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getTerrainBundle } from "@/app/actions/terrain";
-import { getMyInvitationCommunities, getMyInvitationTagMap } from "@/app/actions/invitations";
+import {
+  getAvailableInvitations,
+  getMyInvitationCommunities,
+  getMyInvitationTagMap,
+} from "@/app/actions/invitations";
 import { NotificationBell } from "@/app/_components/notification-bell";
+import { openInvitations } from "@/lib/domain/invitations";
 import { biggestDay, fitnessFrom } from "@/lib/domain/levels";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
@@ -31,12 +36,14 @@ export default async function AdventuresPage({
   const { open } = await searchParams;
   const { profile } = await requireOnboardedUser();
   const todayStr = todayIn((profile as { timezone?: string | null }).timezone ?? "UTC");
-  const [catalog, tagMap, communities, results, terrain] = await Promise.all([
+  const [catalog, tagMap, communities, results, terrain, invitations] = await Promise.all([
     getAdventureCatalog(),
     getMyInvitationTagMap(),
     getMyInvitationCommunities(),
     getMyLevelResults(),
     getTerrainBundle(),
+    // "Nearby"-only ones need a location, which this tab never sends.
+    getAvailableInvitations(null),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
@@ -55,6 +62,7 @@ export default async function AdventuresPage({
         biggestDay={biggestDay(results, todayStr)}
         terrain={terrain}
         communities={communities}
+        invitations={openInvitations(invitations, todayStr)}
         initialOpenId={typeof open === "string" ? open : null}
         tagMap={tagMap}
         todayStr={todayStr}

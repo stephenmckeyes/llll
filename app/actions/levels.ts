@@ -12,7 +12,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { CARDIO_LIMITS } from "@/lib/domain/cardio";
-import { MIN_RUN_M, fasterThanRecord, type LevelResult } from "@/lib/domain/levels";
+import {
+  MIN_RUN_M,
+  fasterThanRecord,
+  isSkillKey,
+  levelsFrom,
+  type LevelResult,
+  type MyLevels,
+  type SkillKey,
+} from "@/lib/domain/levels";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -58,8 +66,45 @@ export async function getMyLevelResults(): Promise<LevelResult[]> {
   }
   // An adventure logged through its calendar copy is the same outing twice;
   // keep the logged one, which has the real numbers.
-  const logged = new Set(all.filter((r) => r.source === "workout").map((r) => r.adventureId));
-  return all.filter((r) => r.source !== "adventure" || !logged.has(r.adventureId));
+  const key = (r: LevelResult) => `${r.adventureId}|${r.date}`;
+  const logged = new Set(all.filter((r) => r.source === "workout").map(key));
+  return all.filter((r) => r.source !== "adventure" || !logged.has(key(r)));
+}
+
+export async function getMyLevels(): Promise<MyLevels> {
+  return levelsFrom(await getMyLevelResults(), new Date().toISOString().slice(0, 10));
+}
+
+/** Starred skills, oldest star first (migration 0109). */
+export async function getFavoriteSkills(): Promise<SkillKey[]> {
+  const { supabase, user } = await authed();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("favorite_skills")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error) console.error("favorite_skills failed:", error.message);
+  const raw: unknown = data?.favorite_skills;
+  return Array.isArray(raw) ? raw.filter(isSkillKey) : [];
+}
+
+export async function setSkillFavorite(key: string, on: boolean): Promise<Result> {
+  if (!isSkillKey(key)) return { error: "That skill doesn't exist." };
+  const { supabase, user } = await authed();
+  const { data, error: readError } = await supabase
+    .from("profiles")
+    .select("favorite_skills")
+    .eq("id", user.id)
+    .single();
+  if (readError) return { error: "Couldn't save that. Try again." };
+  const rest = ((data.favorite_skills ?? []) as string[]).filter((k) => k !== key);
+  const { error } = await supabase
+    .from("profiles")
+    .update({ favorite_skills: on ? [...rest, key] : rest })
+    .eq("id", user.id);
+  if (error) return { error: "Couldn't save that. Try again." };
+  revalidatePath("/levels");
+  return { ok: true };
 }
 
 const inputSchema = z.object({

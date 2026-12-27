@@ -22,6 +22,7 @@ import {
   type AdventureCategory,
   type AdventureSkill,
 } from "@/lib/domain/adventures";
+import { onFootKind } from "@/lib/domain/levels";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 const inputCls =
@@ -307,7 +308,8 @@ export function AdventureFormModal({
           </div>
 
           <div className="flex flex-col gap-1">
-            <div className="grid grid-cols-4 gap-1">
+            {/* Hikes and runs get a level from their distance and climb. */}
+            <div className={`grid grid-cols-4 gap-1 ${onFootKind(category) ? "hidden" : ""}`}>
               {ADVENTURE_SKILLS.map((s) => (
                 <button
                   key={s}
