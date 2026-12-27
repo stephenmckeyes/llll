@@ -485,7 +485,7 @@ export function InstanceRow({
             <p
               className={`mt-0.5 text-xs font-medium uppercase tracking-wide ${
                 hint.tone === "danger"
-                  ? "text-red-600 dark:text-red-400"
+                  ? "text-amber-700 dark:text-amber-400"
                   : "text-zinc-500"
               }`}
             >

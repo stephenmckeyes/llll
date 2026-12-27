@@ -322,7 +322,7 @@ export default async function NotificationsPage() {
         {overdue.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Not marked yet ({overdue.length})
+              Unlabeled ({overdue.length})
             </h2>
             <ul className="flex flex-col gap-2">
               {overdue.map((o) => (

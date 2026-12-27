@@ -201,6 +201,7 @@ export function DayList({
   onUnlabeledJump,
   density = "compact",
   chipsSlot,
+  topSlot,
   timelineMode = false,
   acknowledgedPairKeys = [],
   untimedOpenDefault = false,
@@ -220,6 +221,8 @@ export function DayList({
    *  the Calendar's Timeline + Filters chips here so they sit next to
    *  the Today button per user spec. */
   chipsSlot?: React.ReactNode;
+  /** Shown between the date controls and the list. */
+  topSlot?: React.ReactNode;
   /** When true, each DaySection swaps its middle render: timed
    *  pending instances plot into an hour grid, untimed pending render
    *  as regular InstanceRow rows below the grid. Completed/Missed
@@ -584,7 +587,9 @@ export function DayList({
       // That's the LAST section whose top has reached/passed the viewport top
       // (greatest `top` among those <= a small threshold). Before the first
       // section reaches the top, fall back to the topmost (nearest) section.
-      const THRESHOLD = 8; // px: next day becomes active as its header nears the top
+      // px: a day becomes active as its header nears the top. More than the 8 px a day
+      // settles at after a jump, or rounding could leave yesterday's date showing.
+      const THRESHOLD = 12;
       let activeDate: string | null = null;
       let activeTop = Number.NEGATIVE_INFINITY;
       let firstDate: string | null = null;
@@ -734,6 +739,8 @@ export function DayList({
           {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
         </div>
       </div>
+
+      {topSlot}
 
       {/* Scrollable list.
           `h-[60vh]` (with vh, not svh) is intentional: iOS Safari before

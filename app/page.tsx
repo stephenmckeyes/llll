@@ -83,6 +83,7 @@ import { YearList } from "./_components/year-list";
 import type { MonthBannersByDate, YearCountsByDate } from "./actions/calendar-fetch";
 import { readTimelinePref } from "./actions/timeline-pref";
 import { SectionTabs } from "./_components/section-tabs";
+import { StarterCard } from "./_components/starter-card";
 import { WeekBoard } from "./_components/week-board";
 import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
 import { TabPending } from "./_components/tab-pending";
@@ -1184,7 +1185,9 @@ async function DayView({
           historyByActivity.get(inst.activity.id) ?? [],
           todayStr
         );
-        inst.streakDisplay = formatStreakDisplay(cfg.mode, value, cfg.goal);
+        // A zero says nothing useful on the day you're about to start again.
+        inst.streakDisplay =
+          value === 0 && cfg.mode !== "countdown" ? null : formatStreakDisplay(cfg.mode, value, cfg.goal);
       }
     }
   }
@@ -1205,6 +1208,15 @@ async function DayView({
         inst.goalProgress = goalById.get(inst.activity.id) ?? null;
       }
     }
+  }
+
+  // An empty calendar might be a brand-new account: point at a first step.
+  let isNew = false;
+  if (instances.length === 0 && hiddenTags.size === 0) {
+    const { count, error } = await supabase
+      .from("activities")
+      .select("id", { count: "exact", head: true });
+    isNew = !error && count === 0;
   }
 
   // Only fetch the ack set when timeline is on; wasted round-trip
@@ -1232,6 +1244,7 @@ async function DayView({
       tagMap={tagMap}
       density={density}
       chipsSlot={chipsNode}
+      topSlot={true ? <StarterCard /> : null}
       timelineMode={timelineMode}
       untimedOpenDefault={untimedOpenDefault}
       acknowledgedPairKeys={acknowledgedPairKeys}
