@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  AVERAGE_DIET,
+  averageDay,
+  calorieRange,
+  emptyDays,
+  emptyPlan,
+  levelFollowed,
+  parsePlan,
+  richestIn,
+  scorePlan,
+  searchFoods,
+  type Amounts,
+  type Food,
+  type NutritionPlan,
+} from "@/lib/domain/nutrition";
+import { parsePlanText, planToText } from "@/lib/domain/plan-text";
+
+const food = (key: string, name: string, n: Partial<Amounts>, portions = [{ label: "cup", g: 200 }]): Food => ({
+  key, name, grams: 100, n, portions,
+});
+const oats = food("oats", "Oatmeal, cooked", { kcal: 70, fiber: 2 }, [{ label: "cup", g: 234 }]);
+const egg = food("egg", "Egg, whole", { kcal: 155, protein: 12.6, choline: 294 }, [{ label: "egg", g: 50 }]);
+const beans = food("beans", "Black beans, cooked", { kcal: 132, fiber: 8.7 }, [{ label: "cup", g: 172 }, { label: "half cup", g: 86 }]);
+const salmon = food("salmon", "Salmon, cooked", { d: 13 }, [{ label: "fillet", g: 178 }]);
+const foods = [oats, egg, beans, salmon];
+const map = new Map(foods.map((f) => [f.key, f]));
+
+const ALL = [0, 1, 2, 3, 4, 5, 6];
+const plan = (over: Partial<NutritionPlan>): NutritionPlan => ({ ...emptyPlan(), ...over });
+/** A whole day as one food "from the label". */
+const daily = (n: Partial<Amounts>, body: NutritionPlan["body"] = null) =>
+  plan({
+    custom: [{ key: "c_day", name: "Day", n }],
+    meals: [{ id: "m", name: "Day", time: null, days: ALL, foods: [{ food: "c_day", qty: 1, unit: "serving" }] }],
+    body,
+  });
+const IDEAL: Amounts = {
+  kcal: 2200, protein: 110, carbs: 285, fat: 69, fiber: 38, satfat: 15, sugar: 20, sodium: 1900, a: 1100, c: 140, d: 21, e: 17,
+  k: 220, b1: 1.8, b2: 2.2, b3: 26, b6: 2.6, folate: 620, b12: 6, choline: 560, calcium: 1350, iron: 20, magnesium: 480,
+  potassium: 4800, zinc: 14,
+};
+// What US adults average (docs/LEVELS.md lists the sources).
+const AVERAGE: Amounts = {
+  kcal: 2100, protein: 82, carbs: 245, fat: 87, fiber: 16.5, satfat: 28.5, sugar: 66, sodium: 3460, a: 650, c: 75, d: 4.7, e: 9.1,
+  k: 130, b1: 1.5, b2: 2.1, b3: 26, b6: 2.2, folate: 500, b12: 4.8, choline: 340, calcium: 960, iron: 14, magnesium: 300,
+  potassium: 2570, zinc: 11,
+};
+
+describe("plans", () => {
+  it("averages a week, with weights by portion, gram and day", () => {
+    const p = plan({
+      meals: [
+        { id: "a", name: "Breakfast", time: "07:30", days: ALL, foods: [{ food: "oats", qty: 1, unit: "cup" }] },
+        { id: "b", name: "Eggs", time: null, days: [5], foods: [{ food: "egg", qty: 100, unit: "g" }] },
+      ],
+    });
+    expect(averageDay(p, map).kcal).toBeCloseTo(70 * 2.34 + 155 / 7, 5);
+    expect(emptyDays(p)).toEqual([]);
+    expect(emptyDays({ ...p, meals: p.meals.slice(1) })).toEqual([0, 1, 2, 3, 4, 6]);
+  });
+  it("skips foods and portions that no longer exist", () => {
+    const p = plan({ meals: [{ id: "a", name: "x", time: null, days: ALL, foods: [{ food: "gone", qty: 1, unit: "cup" }, { food: "egg", qty: 1, unit: "dozen" }] }] });
+    expect(averageDay(p, map).kcal).toBe(0);
+    expect(scorePlan(p, map, 2026)).toBeNull();
+  });
+  it("only accepts a well-formed plan", () => {
+    expect(parsePlan(daily(IDEAL))).not.toBeNull();
+    expect(parsePlan(null)).toBeNull();
+    expect(parsePlan({ meals: [{ id: "a", name: "x", time: "25:00", days: [0], foods: [] }], custom: [], body: null })).toBeNull();
+    expect(parsePlan(plan({ meals: [{ id: "a", name: "x", time: null, days: ALL, foods: [{ food: "egg", qty: -1, unit: "egg" }] }] }))).toBeNull();
+  });
+});
+
+describe("the level", () => {
+  const year = 2026;
+  it("puts an average US diet near 50 and a plan that covers everything at 99", () => {
+    expect(Math.abs(scorePlan(daily(AVERAGE), map, year)!.level - AVERAGE_DIET)).toBeLessThanOrEqual(3);
+    expect(scorePlan(daily(IDEAL), map, year)!.level).toBe(99);
+    expect(scorePlan(daily(IDEAL), map, year)!.fixes).toEqual([]);
+  });
+  it("doesn't reward eating next to nothing plus vitamins", () => {
+    const s = scorePlan(daily({ ...IDEAL, kcal: 600, protein: 40, carbs: 75, fat: 16 }), map, year)!;
+    expect(s.level).toBeLessThan(20);
+    expect(s.fixes[0]).toMatchObject({ key: "kcal", move: "more" });
+  });
+  it("is low for soda and chips", () => {
+    expect(scorePlan(daily({ kcal: 2100, protein: 20, carbs: 330, fat: 75, satfat: 24, sugar: 180, sodium: 3000, fiber: 6 }), map, year)!.level).toBeLessThan(15);
+  });
+  it("counts calories only when it knows your size, and never under 18", () => {
+    const body = { kg: 80, cm: 180, born: 1990, activity: 1 };
+    // 10·80 + 6.25·180 − 5·36 − 78 = 1667, × 1.4 = 2334.
+    expect(calorieRange(body, year)).toEqual({ low: 1850, high: 2700 });
+    expect(calorieRange({ ...body, born: 2010 }, year)).toBeNull();
+    expect(calorieRange(null, year)).toBeNull();
+    expect(scorePlan(daily(IDEAL), map, year)!.energy).toBeNull();
+    const half = Object.fromEntries(Object.entries(IDEAL).map(([k, v]) => [k, v / 2])) as Amounts;
+    const s = scorePlan(daily(half, body), map, year)!;
+    expect(s.energy).toMatchObject({ move: "more" });
+    expect(s.level).toBeLessThan(scorePlan(daily(IDEAL, body), map, year)!.level);
+  });
+  it("never suggests a range under 1,200 calories", () => {
+    expect(calorieRange({ kg: 40, cm: 145, born: 1945, activity: 0 }, year)!.low).toBe(1200);
+  });
+  it("names what would raise it most", () => {
+    const s = scorePlan(daily({ ...IDEAL, sodium: 4600, d: 10 }), map, year)!;
+    expect(s.fixes.map((f) => [f.key, f.move])).toEqual([["sodium", "less"], ["d", "more"]]);
+  });
+  it("uses days followed once three are marked", () => {
+    expect(levelFollowed(80, 0, 0)).toBe(80);
+    expect(levelFollowed(80, 0, 2)).toBe(80);
+    expect(levelFollowed(80, 7, 14)).toBe(65);
+    expect(levelFollowed(80, 14, 14)).toBe(80);
+    // A plan worse than average isn't improved by skipping it.
+    expect(levelFollowed(30, 0, 7)).toBe(30);
+  });
+});
+
+describe("finding foods", () => {
+  it("matches the start of every word, plurals too", () => {
+    expect(searchFoods(foods, "bean").map((f) => f.key)).toEqual(["beans"]);
+    expect(searchFoods(foods, "eggs").map((f) => f.key)).toEqual(["egg"]);
+    expect(searchFoods(foods, "cooked sal").map((f) => f.key)).toEqual(["salmon"]);
+    expect(searchFoods(foods, "  ")).toEqual([]);
+  });
+  it("lists the best sources per usual portion", () => {
+    expect(richestIn("fiber", foods, 2)).toEqual(["black beans", "oatmeal"]);
+  });
+});
+
+describe("plans as text", () => {
+  let n = 0;
+  const id = () => `m${n++}`;
+  it("reads what an assistant would write back", () => {
+    const { meals, missed } = parsePlanText(
+      "**Breakfast**, 7:30 am, every day\n- 1 cup Oatmeal, cooked\n- 2 eggs\n\nDinner (6 pm), Mon-Fri:\n* 150 g of salmon, cooked\n* 1/2 cup black beans\n* 1 unicorn steak",
+      foods,
+      id
+    );
+    expect(meals.map(({ name, time, days }) => ({ name, time, days }))).toEqual([
+      { name: "Breakfast", time: "07:30", days: ALL },
+      { name: "Dinner", time: "18:00", days: [0, 1, 2, 3, 4] },
+    ]);
+    expect(meals[0].foods).toEqual([{ food: "oats", qty: 1, unit: "cup" }, { food: "egg", qty: 2, unit: "egg" }]);
+    expect(meals[1].foods).toEqual([{ food: "salmon", qty: 150, unit: "g" }, { food: "beans", qty: 0.5, unit: "cup" }]);
+    expect(missed).toEqual(["1 unicorn steak"]);
+  });
+  it("round-trips", () => {
+    const text = "Lunch, 12:30, Mon Wed\n2 half cup Black beans, cooked\n80 g Egg, whole";
+    expect(planToText(parsePlanText(text, foods, id).meals, map)).toBe(text);
+  });
+});

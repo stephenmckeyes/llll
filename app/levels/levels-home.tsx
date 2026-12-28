@@ -8,13 +8,14 @@ import { useState } from "react";
 
 import { ABILITIES, fitness, type AbilityKey, type Lifts } from "@/lib/domain/abilities";
 import type { HealthData } from "@/app/actions/health";
-import { HABITS, lastWeek, mondayOf, onTarget, sleepStatus } from "@/lib/domain/health";
+import type { PlanResult } from "@/lib/data/foods";
 import type { LevelResult } from "@/lib/domain/levels";
+import { sleepStatus } from "@/lib/domain/sleep";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { DayDots } from "./day-dots";
 import { FavoriteRow } from "./favorite-row";
-import { Row, rowList } from "./level-row";
-import { WeekDots } from "./week-dots";
+import { LevelRow, Row, rowList } from "./level-row";
 
 const ALWAYS_SHOWN = 2;
 const HEADLINE: Array<{ key: AbilityKey; name: string }> = [
@@ -27,21 +28,22 @@ export function LevelsHome({
   lifts,
   favorites,
   health,
+  nutrition,
   todayStr,
 }: {
   results: LevelResult[];
   lifts: Lifts;
   favorites: string[];
   health: HealthData;
+  nutrition: PlanResult | null;
   todayStr: string;
 }) {
   const unit = useDistanceUnit();
   const [all, setAll] = useState(false);
   const { all: abilities, weakest } = fitness(results, lifts, todayStr);
   const headline = HEADLINE.map((h) => ({ ...h, s: abilities.find((x) => x.a.key === h.key)!.s }));
-  const sleep = sleepStatus(health.logs, lastWeek(todayStr));
+  const sleep = sleepStatus(health.logs, health.target, todayStr);
   const loggedToday = health.logs.some((l) => l.day === todayStr && l.asleep);
-  const food = health.checks[0];
   return (
     <div className="flex flex-col gap-6">
       {favorites.length > 0 && (
@@ -94,21 +96,31 @@ export function LevelsHome({
           href="/levels/sleep"
           emoji="😴"
           name="Sleep"
-          badge={sleep && !loggedToday ? "Log last night" : undefined}
+          badge={health.target && !loggedToday ? "Log last night" : undefined}
           detail={
-            sleep
-              ? sleep.measures.map((m) => `${m.name} ${m.met ? "✓" : "○"}`).join("   ")
-              : "Nothing logged this week"
+            !health.target
+              ? "Set a bedtime and wake time"
+              : sleep
+                ? `${sleep.onTarget} of ${sleep.nights} night${sleep.nights === 1 ? "" : "s"} on target`
+                : "Nothing logged yet"
           }
-          extra={sleep ? <WeekDots days={sleep.days} /> : undefined}
+          extra={sleep ? <DayDots days={sleep.days} /> : undefined}
         />
-        <Row
-          href="/levels/nutrition"
-          emoji="🥦"
-          name="Nutrition"
-          badge={food && food.week !== mondayOf(todayStr) ? "Weekly check" : undefined}
-          detail={food ? `${onTarget(food.answers)} of ${HABITS.length} food habits on target` : "One-minute check, once a week"}
-        />
+        {nutrition ? (
+          <LevelRow
+            href="/levels/nutrition"
+            emoji="🥦"
+            name="Nutrition"
+            detail={
+              nutrition.fixes[0]
+                ? `${nutrition.fixes[0].move === "less" ? "Less" : "More"} ${nutrition.fixes[0].name.charAt(0).toLowerCase()}${nutrition.fixes[0].name.slice(1)} would raise it most`
+                : "Your food plan covers it all"
+            }
+            level={nutrition.now}
+          />
+        ) : (
+          <Row href="/levels/nutrition" emoji="🥦" name="Nutrition" detail="Put in a week of meals to get a level" />
+        )}
       </ul>
     </div>
   );

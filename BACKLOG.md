@@ -9,12 +9,10 @@ startup.
 docs/REPORT-2026-12-27.md: research on motivation, what works against people, a cut list, a
 testing plan, security to-dos. **Its advice: no new features until 5 friends have used it for two
 weeks.** Each new feature names who asked for it and what it replaces.
-- **Decided by the user (Dec 27):** Coaches stay (levels link to them); Guilds are back as a tab,
-  same page as Groups / Clubs; "Unlabeled" keeps its name; the 50 sample coaches are deleted (0118).
-- **Awaiting the user's say:** merging Groups + Clubs + Guilds, what replaces the weekly food check
-  (the user dislikes the survey), the new sleep design (set bedtime + wake time, wind-down, minutes to
-  fall asleep), hiding custom ranks, deleting old share / template / XP leftovers,
-  docs/SKILL-BASELINES.md (cycling, swimming, XC skiing, climbing), cheers, one streak repair a month,
+- **Decided by the user:** Coaches stay (levels link to them); "Unlabeled" keeps its name; Groups,
+  Clubs and Guilds are ONE thing, a group that is private or public (0119, old links redirect).
+- **Awaiting the user's say:** hiding custom ranks, deleting old share / template / XP leftovers
+  (plus the unused food survey + protein columns), cheers, one streak repair a month,
   friend nudges on "done" only.
 - **Coach specialties** (0117): coaches pick from six; "Find a coach" on every level page opens
   `/friends/coaches/find?level=<key>`. A new specialty goes in coach-specialties.ts AND the constraint.
@@ -98,9 +96,11 @@ marked done (optional time), and ones entered on /levels (`level_results`).
   `/levels/[key]`. Rules in `lib/domain/abilities.ts` + `health.ts` (pure, tested). An ability
   or skill with a level shows the way to the next one; how to FIND a level is said only on a
   skill page with no results. No reviews link on Levels.
-- **Sleep + Nutrition** (0110, redesigned in 0115, private): a status, never a level. Sleep = a
-  morning check-in; nutrition = a weekly one-minute food check + optional protein. Each suggests
-  ONE change to try for two weeks, added to the calendar as a normal activity.
+- **Sleep + Nutrition** (redesigned in 0120, private). Sleep = a set bedtime + wake time and "nights on
+  target", never a level (`sleep.ts`). Nutrition = one written week of meals scored 1–99 against FDA
+  Daily Values (`nutrition.ts`; `plan-text.ts` = paste a plan / let any AI write it). Foods:
+  `scripts/data/foods.txt` → `build-foods.mjs` → `lib/data/foods.json` (USDA). Both put normal activities
+  on the calendar via `health_changes`; the food-plan ones feed the level.
 - **Strength** (0116, `lift_results` + `body_weights`, private): `lib/domain/strength.ts` (pure,
   tested). Total weight, ~50 exercises matched by NAME, so workouts count without setup. Strength
   = the weakest of push, pull, legs. Fitness lists every ability in one column; never merge them into

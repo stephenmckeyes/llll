@@ -1,0 +1,323 @@
+// ---------------------------------------------------------------------------
+// Nutrition: a week's food plan stacked up against published targets, as one
+// 1–99 level (docs/LEVELS.md). The level is what the plan would give someone who
+// follows it; once days are marked followed or not, days off the plan count as an
+// average US diet. Vitamin and mineral targets are the FDA Daily Values, the same
+// for everyone and the same as on a food label. Only calories and protein depend
+// on the person. Pure + tested.
+// ---------------------------------------------------------------------------
+
+import { z } from "zod";
+
+import type { HealthActivity } from "./health";
+
+// ---- Nutrients ---------------------------------------------------------------
+
+/** Order matters: foods.json stores amounts per 100 g in this order. */
+export const NUTRIENTS = [
+  { key: "kcal", name: "Calories", unit: "" },
+  { key: "protein", name: "Protein", unit: "g" },
+  { key: "carbs", name: "Carbs", unit: "g" },
+  { key: "fat", name: "Fat", unit: "g" },
+  { key: "fiber", name: "Fiber", unit: "g", dv: 28 },
+  { key: "satfat", name: "Saturated fat", unit: "g" },
+  { key: "sugar", name: "Added sugar", unit: "g" },
+  { key: "sodium", name: "Sodium", unit: "mg" },
+  { key: "a", name: "Vitamin A", unit: "mcg", dv: 900 },
+  { key: "c", name: "Vitamin C", unit: "mg", dv: 90 },
+  { key: "d", name: "Vitamin D", unit: "mcg", dv: 20 },
+  { key: "e", name: "Vitamin E", unit: "mg", dv: 15 },
+  { key: "k", name: "Vitamin K", unit: "mcg", dv: 120 },
+  { key: "b1", name: "Thiamin (B1)", unit: "mg", dv: 1.2 },
+  { key: "b2", name: "Riboflavin (B2)", unit: "mg", dv: 1.3 },
+  { key: "b3", name: "Niacin (B3)", unit: "mg", dv: 16 },
+  { key: "b6", name: "Vitamin B6", unit: "mg", dv: 1.7 },
+  { key: "folate", name: "Folate", unit: "mcg", dv: 400 },
+  { key: "b12", name: "Vitamin B12", unit: "mcg", dv: 2.4 },
+  { key: "choline", name: "Choline", unit: "mg", dv: 550 },
+  { key: "calcium", name: "Calcium", unit: "mg", dv: 1300 },
+  { key: "iron", name: "Iron", unit: "mg", dv: 18 },
+  { key: "magnesium", name: "Magnesium", unit: "mg", dv: 420 },
+  { key: "potassium", name: "Potassium", unit: "mg", dv: 4700 },
+  { key: "zinc", name: "Zinc", unit: "mg", dv: 11 },
+] as const;
+export type Nutrient = (typeof NUTRIENTS)[number]["key"];
+export type Amounts = Record<Nutrient, number>;
+/** The 17 vitamins and minerals. */
+export const MICROS = NUTRIENTS.slice(8) as ReadonlyArray<{ key: Nutrient; name: string; unit: string; dv: number }>;
+const zero = () => Object.fromEntries(NUTRIENTS.map((n) => [n.key, 0])) as Amounts;
+
+// ---- Foods -------------------------------------------------------------------
+
+export type Food = {
+  key: string;
+  name: string;
+  /** What the amounts below are for. */
+  grams: number;
+  n: Partial<Amounts>;
+  /** First = the usual one. Weights in grams. */
+  portions: Array<{ label: string; g: number }>;
+};
+/** [key, name, amounts per 100 g, [label, grams, label, grams…]] */
+export type FoodRow = [string, string, number[], Array<string | number>];
+
+export const foodFromRow = ([key, name, per100, p]: FoodRow): Food => ({
+  key,
+  name,
+  grams: 100,
+  n: Object.fromEntries(NUTRIENTS.map((x, i) => [x.key, per100[i] ?? 0])),
+  portions: Array.from({ length: p.length / 2 }, (_, i) => ({ label: String(p[i * 2]), g: Number(p[i * 2 + 1]) })),
+});
+
+/** Every word has to start a word of the name; names that start with it come first. */
+export function searchFoods<T extends { name: string }>(foods: T[], query: string, max = 12): T[] {
+  const words = query.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const scored = foods.flatMap((f) => {
+    const parts = f.name.toLowerCase().split(/[^a-z0-9%]+/);
+    const hit = words.map((w) => parts.findIndex((p) => p.startsWith(w) || (w.endsWith("s") && p === w.slice(0, -1))));
+    return hit.some((i) => i < 0) ? [] : [{ f, s: hit[0] * 10 + parts.length }];
+  });
+  return scored.sort((a, b) => a.s - b.s).slice(0, max).map((x) => x.f);
+}
+
+// ---- The plan ------------------------------------------------------------------
+
+export const PLAN_LIMITS = { meals: 40, foods: 30, custom: 60 };
+const amount = z.number().min(0).max(100000);
+const foodRef = z.string().regex(/^[a-z0-9_-]{1,40}$/);
+
+const customFoodSchema = z.object({
+  key: foodRef,
+  name: z.string().trim().min(1).max(80),
+  /** Per serving, as on the label. */
+  n: z.partialRecord(z.enum(NUTRIENTS.map((x) => x.key) as [Nutrient, ...Nutrient[]]), amount),
+});
+const planSchema = z.object({
+  meals: z
+    .array(
+      z.object({
+        id: foodRef,
+        name: z.string().trim().min(1).max(60),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+        /** 0 = Monday. */
+        days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+        foods: z
+          .array(
+            z.object({
+              food: foodRef,
+              qty: z.number().positive().max(10000),
+              /** The portion's label ("cup"), or "g". */
+              unit: z.string().min(1).max(40),
+            })
+          )
+          .max(PLAN_LIMITS.foods),
+      })
+    )
+    .max(PLAN_LIMITS.meals),
+  custom: z.array(customFoodSchema).max(PLAN_LIMITS.custom),
+  /** For the calorie range. Null = skipped. */
+  body: z
+    .object({
+      kg: z.number().min(25).max(400),
+      cm: z.number().min(100).max(250),
+      born: z.number().int().min(1900).max(2100),
+      activity: z.number().int().min(0).max(3),
+    })
+    .nullable(),
+});
+export type NutritionPlan = z.infer<typeof planSchema>;
+export type Meal = NutritionPlan["meals"][number];
+export type PlanFood = Meal["foods"][number];
+export type CustomFood = NutritionPlan["custom"][number];
+export type Body = NonNullable<NutritionPlan["body"]>;
+
+export const emptyPlan = (): NutritionPlan => ({ meals: [], custom: [], body: null });
+export function parsePlan(v: unknown): NutritionPlan | null {
+  const r = planSchema.safeParse(v);
+  return r.success ? { ...r.data, meals: r.data.meals.map((m) => ({ ...m, days: [...new Set(m.days)].sort() })) } : null;
+}
+export const hasFood = (p: NutritionPlan) => p.meals.some((m) => m.foods.length > 0);
+
+const customFood = (c: CustomFood): Food => ({ key: c.key, name: c.name, grams: 1, n: c.n, portions: [{ label: "serving", g: 1 }] });
+export const planFoods = (plan: NutritionPlan, foods: Map<string, Food>): Map<string, Food> =>
+  new Map([...foods, ...plan.custom.map((c) => [c.key, customFood(c)] as const)]);
+
+/** One line of a meal in nutrients; null when the food or portion is gone. */
+export function amountsOf(line: PlanFood, foods: Map<string, Food>): Partial<Amounts> | null {
+  const f = foods.get(line.food);
+  const g = line.unit === "g" && f?.grams === 100 ? 1 : f?.portions.find((p) => p.label === line.unit)?.g;
+  if (!f || !g) return null;
+  const x = (line.qty * g) / f.grams;
+  return Object.fromEntries(Object.entries(f.n).map(([k, v]) => [k, v * x]));
+}
+
+/** An average day of the week. */
+export function averageDay(plan: NutritionPlan, foods: Map<string, Food>): Amounts {
+  const all = planFoods(plan, foods);
+  const sum = zero();
+  for (const m of plan.meals)
+    for (const line of m.foods)
+      for (const [k, v] of Object.entries(amountsOf(line, all) ?? {})) sum[k as Nutrient] += ((v ?? 0) * m.days.length) / 7;
+  return sum;
+}
+
+/** Days of the week with nothing planned (0 = Monday). */
+export const emptyDays = (plan: NutritionPlan): number[] =>
+  [0, 1, 2, 3, 4, 5, 6].filter((d) => !plan.meals.some((m) => m.foods.length > 0 && m.days.includes(d)));
+
+// ---- Targets --------------------------------------------------------------------
+
+export const ACTIVITY = [
+  { name: "Mostly sitting", factor: 1.2 },
+  { name: "On my feet, or light exercise", factor: 1.4 },
+  { name: "Exercise most days", factor: 1.6 },
+  { name: "Hard training or physical work daily", factor: 1.8 },
+];
+export const MIN_AGE_FOR_CALORIES = 18;
+
+/** Calories a day, wide enough for losing or gaining on purpose. Null under 18:
+ *  growing bodies need a doctor or dietitian, not this formula. */
+export function calorieRange(b: Body | null, year: number): { low: number; high: number } | null {
+  if (!b || year - b.born < MIN_AGE_FOR_CALORIES) return null;
+  // Mifflin–St Jeor, halfway between its two constants (83 kcal either way).
+  const rest = 10 * b.kg + 6.25 * b.cm - 5 * (year - b.born) - 78;
+  const steady = Math.max(rest, 800) * ACTIVITY[b.activity].factor;
+  const r = (x: number) => Math.round(x / 50) * 50;
+  return { low: Math.max(r(steady * 0.8), TOO_FEW_CALORIES), high: r(steady * 1.15) };
+}
+
+export type Line = {
+  key: Nutrient;
+  name: string;
+  yours: number;
+  unit: string;
+  /** What's asked for, e.g. "1,900–2,700" or "under 2,300 mg". */
+  target: string;
+  /** 0–1. */
+  score: number;
+  /** Which way to go when it's short of 1. */
+  move: "more" | "less" | null;
+};
+
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+/** 1 inside the range, falling evenly to 0 at half the low end or 1.5 times the high end. */
+function inRange(v: number, low: number, high: number): Pick<Line, "score" | "move"> {
+  if (v < low) return { score: Math.max(0, 1 - (low - v) / (low / 2)), move: "more" };
+  if (v > high) return { score: Math.max(0, 1 - (v - high) / (high / 2)), move: "less" };
+  return { score: 1, move: null };
+}
+const atLeast = (v: number, goal: number): Pick<Line, "score" | "move"> =>
+  v >= goal * 0.995 ? { score: 1, move: null } : { score: Math.max(0, v / goal), move: "more" };
+/** 1 up to the limit, 0 at double. */
+const atMost = (v: number, limit: number): Pick<Line, "score" | "move"> =>
+  v <= limit ? { score: 1, move: null } : { score: Math.max(0, 2 - v / limit), move: "less" };
+
+export type PlanScore = {
+  /** 1–99, as if the plan is followed exactly. */
+  level: number;
+  day: Amounts;
+  energy: Line | null;
+  macros: Line[];
+  limits: Line[];
+  micros: Line[];
+  /** What would raise the level most, biggest first. */
+  fixes: Line[];
+};
+
+const WEIGHT = { energy: 10, macros: 20, limits: 20, micros: 40 };
+/** An average US diet meets about 80% of this, which should read as 50 (docs/LEVELS.md). */
+const CURVE = 3;
+/** Less than this a day is too little for almost any adult, whatever's in it. */
+export const TOO_FEW_CALORIES = 1200;
+export const AVERAGE_DIET = 50;
+
+export function scorePlan(plan: NutritionPlan, foods: Map<string, Food>, year: number): PlanScore | null {
+  if (!hasFood(plan)) return null;
+  const day = averageDay(plan, foods);
+  if (day.kcal <= 0) return null;
+  const make = (key: Nutrient, target: string, s: Pick<Line, "score" | "move">): Line => {
+    const x = NUTRIENTS.find((n) => n.key === key)!;
+    return { key, name: x.name, unit: x.unit, yours: day[key], target, ...s };
+  };
+  const range = calorieRange(plan.body, year);
+  const starving = day.kcal < TOO_FEW_CALORIES;
+  const energy = range
+    ? make("kcal", `${fmt(range.low)}–${fmt(range.high)}`, inRange(day.kcal, range.low, range.high))
+    : starving
+      ? make("kcal", `${fmt(TOO_FEW_CALORIES)} or more`, atLeast(day.kcal, TOO_FEW_CALORIES))
+      : null;
+  // Shares of the calories, from the macros themselves so they add up to 100%.
+  const kcal = day.protein * 4 + day.carbs * 4 + day.fat * 9 || day.kcal;
+  const share = (g: number, per: number) => (g * per) / kcal;
+  const grams = (low: number, high: number, per: number) => `${fmt((low * kcal) / per)}–${fmt((high * kcal) / per)} g`;
+  // Enough for body weight comes first: a small share of a big plan can still be plenty.
+  const proteinFloor = plan.body ? plan.body.kg * 0.8 : 50;
+  const proteinLow = Math.max(proteinFloor, (0.1 * kcal) / 4);
+  const macros = [
+    make("protein", `${fmt(proteinLow)}–${fmt(Math.max((0.35 * kcal) / 4, proteinLow))} g`,
+      inRange(day.protein, proteinLow, Math.max((0.35 * kcal) / 4, proteinLow))),
+    make("carbs", grams(0.45, 0.65, 4), inRange(share(day.carbs, 4), 0.45, 0.65)),
+    make("fat", grams(0.2, 0.35, 9), inRange(share(day.fat, 9), 0.2, 0.35)),
+    make("fiber", "28 g or more", atLeast(day.fiber, 28)),
+  ];
+  const limits = [
+    make("satfat", `under ${fmt((0.1 * kcal) / 9)} g`, atMost(share(day.satfat, 9), 0.1)),
+    make("sugar", `under ${fmt((0.1 * kcal) / 4)} g`, atMost(share(day.sugar, 4), 0.1)),
+    make("sodium", "under 2,300 mg", atMost(day.sodium, 2300)),
+  ];
+  const micros = MICROS.map((m) => make(m.key, `${fmtDv(m.dv)} ${m.unit}`, atLeast(day[m.key], m.dv)));
+
+  const parts: Array<[number, Line[]]> = [
+    ...(energy ? [[WEIGHT.energy, [energy]] as [number, Line[]]] : []),
+    [WEIGHT.macros, macros],
+    [WEIGHT.limits, limits],
+    [WEIGHT.micros, micros],
+  ];
+  const total = parts.reduce((a, [w]) => a + w, 0);
+  const enough = Math.min(1, day.kcal / TOO_FEW_CALORIES);
+  const met = enough * parts.reduce((a, [w, ls]) => a + (w * ls.reduce((x, l) => x + l.score, 0)) / ls.length, 0) / total;
+  const fixes = parts
+    .flatMap(([w, ls]) => ls.map((l) => ({ l, cost: starving && l.key === "kcal" ? Infinity : ((1 - l.score) * w) / ls.length })))
+    .filter((x) => x.l.score < 0.98)
+    .sort((a, b) => b.cost - a.cost)
+    .map((x) => x.l);
+  return { level: Math.max(1, Math.min(99, Math.round(1 + 98 * met ** CURVE))), day, energy, macros, limits, micros, fixes };
+}
+const fmtDv = (n: number) => (n % 1 ? String(n) : n.toLocaleString("en-US"));
+
+/** Needed before followed / not followed changes the level. */
+export const MIN_MARKED_DAYS = 3;
+/** Days off the plan count as an average diet, or as the plan if that's lower. */
+export function levelFollowed(planLevel: number, followed: number, marked: number): number {
+  if (marked < MIN_MARKED_DAYS) return planLevel;
+  const s = Math.min(followed / marked, 1);
+  return Math.round(planLevel * s + Math.min(planLevel, AVERAGE_DIET) * (1 - s));
+}
+
+/** Foods with the most of something in a usual portion. */
+export function richestIn(key: Nutrient, foods: Iterable<Food>, count = 4): string[] {
+  const per = (f: Food) => ((f.n[key] ?? 0) * (f.portions[0]?.g ?? 0)) / f.grams;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const f of [...foods].sort((a, b) => per(b) - per(a))) {
+    // "Salmon, canned" and "Salmon, cooked" are one idea.
+    const word = f.name.split(/[ ,(]/)[0].toLowerCase();
+    if (seen.has(word)) continue;
+    seen.add(word);
+    out.push(f.name.split(/[,(]/)[0].trim().toLowerCase());
+    if (out.length === count) break;
+  }
+  return out;
+}
+
+/** What goes on the calendar from a plan. */
+export const FOLLOW_DAILY = "follow_plan";
+export const FOLLOW_WEEKLY = "check_plan";
+/** The weekly check-in's one question (a Form activity). */
+export const DAYS_FOLLOWED_FIELD = "days_followed";
+
+export const nutritionActivities = (): HealthActivity[] => [
+  { kind: FOLLOW_DAILY, name: "Follow my food plan", why: "One tap a day.", time: null },
+  { kind: FOLLOW_WEEKLY, name: "Food plan check-in", why: "Sundays: how many days you followed it.", time: null, weekly: true },
+];

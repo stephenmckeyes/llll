@@ -1,11 +1,9 @@
-// The last 7 days, oldest first: filled = met the mark, ring = logged but short,
-// faint = nothing logged.
+// Days, oldest first: filled = met the mark, ring = logged but short, faint =
+// nothing logged.
 
-import type { SleepStatus } from "@/lib/domain/health";
-
-export function WeekDots({ days }: { days: SleepStatus["days"] }) {
+export function DayDots({ days }: { days: Array<{ day: string; met: boolean | null }> }) {
   return (
-    <span aria-hidden className="flex gap-1.5">
+    <span aria-hidden className="flex flex-wrap gap-1.5">
       {days.map((d) => (
         <span
           key={d.day}

@@ -8,6 +8,7 @@ import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { planResult } from "@/lib/data/foods";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { LevelsHome } from "./levels-home";
@@ -32,6 +33,7 @@ export default async function LevelsPage() {
         lifts={lifts}
         favorites={favorites}
         health={health}
+        nutrition={planResult(health.plan, health.followed, todayStr)}
         todayStr={todayStr}
       />
     </main>

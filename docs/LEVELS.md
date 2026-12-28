@@ -5,7 +5,8 @@ hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 `lib/domain/levels.ts` (tested); levels are worked out from results on read, never stored.
 **Built (0107, 0109):** challenges and "Road to" paths; favorites and the ability pages.
 **Built (0110):** sleep and nutrition status, reminders to update a level.
-**Built (0115):** the sleep check-in and the weekly food check.
+**Built (0120):** a set bedtime with nights on target, and a level from your own food plan. They
+replaced the 0115 check-in and weekly food survey.
 **Built (0116):** strength and muscular endurance, from lifts.
 **Not built:** Experience, other people seeing your level,
 and anything that measures mobility or balance.
@@ -24,7 +25,8 @@ and anything that measures mobility or balance.
   paths: ability → skill → the entries that prove it.
 - **Abilities**: strength, muscular endurance, power, aerobic endurance, anaerobic
   endurance, mobility, balance. Hypertrophy is a training goal, not an ability.
-- **Sleep and nutrition** are health basics: shown as a status, never a level.
+- **Sleep and nutrition** are health basics. Sleep is a status (nights on target), never a level.
+  Nutrition is a level (user's decision, Dec 28), worked out from the person's own food plan.
 - **Every skill has an engine and a sport-specific half.** The engine comes from the
   abilities and carries over between sports; the other half is earned only by doing
   that sport. Each fades on its own clock.
@@ -122,7 +124,7 @@ who are probably stronger than most people. Real users' results are the better t
 - **Lacking one is shown, not averaged away**: a "Most room to grow" tag on the lower one when
   the gap is 5 or more, and "Add strength for the full picture" when only one is known.
 
-## Sleep (built, migration 0115)
+## Sleep (built, migration 0120)
 
 What the evidence says:
 - **Tracking alone helps a little.** Wearables gave
@@ -135,17 +137,21 @@ What the evidence says:
   (a link, not proof of cause).
 
 The design:
-- **Morning check-in, three taps**: asleep, awake, how rested (1–5). Times prefilled.
-- **Three measures against the ideal, no level**: enough (7+ h), regular (within an hour), rested.
-- **One change at a time**, chosen from the weakest measure, added to the calendar as a normal
-  activity for two weeks, then shown before / after: same wake-up time every day; bed 30
-  minutes earlier; out of bed if awake about 20 minutes.
+- **A bedtime and wake time to aim for.** Everything else is timed from them.
+- **Morning check-in**: went to bed, got up (both prefilled from the target), minutes to fall
+  asleep in four rough choices. An on-time night is one tap.
+- **Nights on target** out of those logged in the last 14 days: in bed and up within 30 minutes of
+  the target. Nights not logged are left out, not failed.
+- **Facts, not advice**: on time how often, hours asleep (7+ h), later on weekends, how long it
+  takes to fall asleep ([10–20 minutes is usual](https://www.sleepfoundation.org/how-sleep-works/sleep-latency)).
+- **On the calendar in one tap**: dim the lights, wind down, lights out, same wake-up time. They
+  move when the target moves.
 - **Limits**: trouble sleeping 3+ nights a week for months, or loud snoring with gasping, says to
   see a doctor. The app never tells anyone to cut their time in bed.
 - Our own questions. The best-known short survey, RU-SATED, is
   [copyrighted and needs permission](https://sleep.pitt.edu/sites/default/files/assets/Ru-SATED%20v4.0_2024_06_04.pdf).
 
-## Nutrition (weekly check built, migration 0115)
+## Nutrition (built, migration 0120)
 
 What the evidence says:
 - **Logging often goes with losing weight**, but [fewer than half still logged after week 10](https://pubmed.ncbi.nlm.nih.gov/31155473/).
@@ -156,16 +162,36 @@ What the evidence says:
 - **Some risk**: calorie apps are [linked to eating-disorder symptoms](https://pubmed.ncbi.nlm.nih.gov/28214452/),
   most when used for weight or shape. Which causes which is unknown.
 
-The design:
-- Built: the weekly check and optional protein. Calories and macros are not built.
-- **Everyone: a weekly one-minute check** of about nine food habits (vegetables, fruit, whole
-  grains, beans and nuts, fish, sugary drinks, sweets, processed meat, alcohol), modelled on short
-  screeners such as [Mini-EAT](https://pmc.ncbi.nlm.nih.gov/articles/PMC9973598) with our own questions.
-  Shown as "6 of 9 on target" plus one change to try. Replaces counting servings.
-- **Optional: protein a day**, for people working on strength.
-- **Optional: calories and macros**, off until someone picks a weight goal. Weekly averages, no
-  red numbers, no streaks. Needs a food database.
-- **No micronutrients**: too much logging for the accuracy. The food habits cover most of it.
+The design (the user's idea, Dec 28): **write one normal week of eating, once.** No daily log.
+- **The plan**: meals with a time, days, foods and amounts. Foods and amounts per 100 g come from
+  USDA FoodData Central (public domain): `scripts/data/foods.txt` picks them, `build-foods.mjs`
+  writes `lib/data/foods.json`. Raw and cooked are separate foods. Anything else goes in from its label.
+- **Plan as text** (`plan-text.ts`): paste one in, or copy instructions for any AI assistant, tell it
+  what you eat, and paste its answer. Nothing about the person is in the instructions.
+- **The level** (`nutrition.ts`): share of the targets met, weighted, then cubed.
+
+| Part | Weight | Target |
+|---|---|---|
+| 17 vitamins and minerals | 40 | [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels), as on food labels; the same for everyone |
+| Protein, carbs, fat, fiber | 20 | 10–35% (at least 0.8 g per kg), 45–65%, 20–35% of calories; 28 g |
+| Saturated fat, added sugar, sodium | 20 | under 10%, under 10%, under 2,300 mg ([guidelines](https://aafp.org/afp/2026/0700/practice-guidelines-dietary-guidelines)) |
+| Calories | 10 | 80–115% of what holds weight steady (Mifflin–St Jeor); only if height and weight are given |
+
+- **What 50 means**: about an average US diet. Sodium is [CDC's 3,463 mg](https://www.cdc.gov/nchs/data/hestat/hestat124.htm);
+  [choline](https://ods.od.nih.gov/factsheets/Choline-healthProfessional/),
+  [B12](https://ods.od.nih.gov/factsheets/VitaminB12-HealthProfessional/),
+  [K](https://ods.od.nih.gov/factsheets/vitaminK-HealthProfessional/),
+  [D](https://ods.od.nih.gov/factsheets/VITAMIND-HealthProfessional/) and
+  [E](https://ods.od.nih.gov/factsheets/VitaminE-HealthProfessional/) are NIH's. **To check:** the rest of
+  the average in `tests/nutrition.test.ts` is approximate; compare with USDA's
+  [Table 1](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/1720/Table_1_NIN_MaleFemale_1720.pdf).
+- **Followed or not**: two optional calendar activities, a daily tap or a Sunday check-in. From three
+  marked days on, days off the plan count as an average diet (50). Unmarked = as if followed.
+- **Care**: wide calorie range that covers losing or gaining on purpose, none under 18, never below
+  1,200; a plan under 1,200 scores low and says so; no streaks or red numbers; a dietitian for
+  pregnancy, health conditions and past eating disorders.
+- **Limits to be honest about**: a plan isn't what's eaten; portions are guesses; cooking and brands
+  shift the numbers. It ranks plans well, it isn't a lab test.
 
 ## What the scale means
 

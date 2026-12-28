@@ -11,6 +11,7 @@ import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { abilityFor } from "@/lib/domain/abilities";
+import { planResult } from "@/lib/data/foods";
 import { canFavorite } from "@/lib/domain/coach-specialties";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
@@ -61,7 +62,7 @@ export default async function LevelPage({
       health.key === "sleep" ? (
         <SleepView data={data} todayStr={todayStr} />
       ) : (
-        <NutritionView data={data} todayStr={todayStr} />
+        <NutritionView data={data} result={planResult(data.plan, data.followed, todayStr)} todayStr={todayStr} />
       );
   } else if (skill) {
     body = <SkillView skillKey={skill} results={await getMyLevelResults()} todayStr={todayStr} />;
