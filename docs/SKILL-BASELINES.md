@@ -8,7 +8,7 @@ amateur, 75 = among the best locally, 99 = about the US Olympic Trials.
 
 | | Skill | Measured by | Confidence | Why this order |
 |---|---|---|---|---|
-| 1 | **Cycling** | Biggest ride: distance + climb | Medium | Seven bike paths are waiting in Adventures; reuses the hiking rules |
+| 1 | **Cycling** | Biggest ride: distance + climb | Medium | Eight bike paths are waiting in Adventures; reuses the hiking rules |
 | 2 | **Swimming** | Pace over a distance | High | Best data, simple to log |
 | 3 | **Cross-country skiing** | Pace over a distance | Medium | Good race data, but snow changes times |
 | 4 | **Climbing** | Hardest grade climbed cleanly | Low | Data comes from climbers who log online |

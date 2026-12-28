@@ -4,6 +4,25 @@ Captured ideas and follow-ups for future sessions. Not in priority order.
 Imported by `CLAUDE.md` so every new Claude Code session sees this on
 startup.
 
+## Where things stand (2026-12-27) — read this first
+
+docs/REPORT-2026-12-27.md: research on motivation, what works against people, a cut list, a
+testing plan, security to-dos. **Its advice: no new features until 5 friends have used it for two
+weeks.** Each new feature names who asked for it and what it replaces.
+- **Awaiting the user's say:** the cut list (hide Coaches, Guilds, custom ranks; merge Groups + Clubs;
+  delete old share / template / XP leftovers), removing the 50 `seedcoachN` sample coaches,
+  docs/SKILL-BASELINES.md (cycling, swimming, XC skiing, climbing), renaming "Unlabeled", cheers,
+  one streak repair a month, friend nudges on "done" only.
+- **Trails:** 85 pending drafts in nine states (AZ GA IA IL KY MO NY TN VA). Specs live in
+  `scripts/data/specs`; `scripts/measure-trails.mjs` measures them on official maps (USGS, Forest
+  Service, Smokies, Shenandoah) and drops any that disagree with published figures. Specs with
+  `"osm": true` are still unmeasured. The volunteer OpenStreetMap server blocked us for a second for
+  retrying too fast: one request at a time, and stop when it says busy.
+- **Security** (migration 0114): column-level guards on profiles, friendships and messages.
+- **Finishing something** turns the row green, moves its goal bar, or says "3 this week"
+  (`completeInstance` returns the count). Rows keep their height so fast taps don't miss.
+- **Small controls** use the `tap` class (globals.css): bigger touch area, same look.
+
 ## Adventures (v1 DONE, migration 0096)
 
 A shared catalog of SPECIFIC outings ("Climb X", "Run Z trail", "Sunset at X",
@@ -1205,10 +1224,9 @@ Future additions:
 - **2FA enrollment** — Supabase exposes MFA APIs (`auth.mfa.enroll
   / challenge / verify`) but the enrollment flow + recovery-code
   display need their own UI. Listed as a stub on /settings/account.
-- **Current-password reauthentication** before password change.
-  Today supabase.auth.updateUser({ password }) lets the user
-  change without re-verifying — fine for v1, not great if the
-  user shares a device.
+- ✅ **Current password** is asked before changing the email or password
+  (`lib/supabase/check-password.ts`). STILL TODO: "forgot password" (needs an email
+  sender set up in Supabase first).
 - **12h vs 24h time format toggle** — see item below.
 - **Default activity visibility / notification preferences** —
   later, after reminders ship.

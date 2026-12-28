@@ -281,7 +281,7 @@ export function DayList({
   // "I just resolved this" map: instanceId → "completed" | "missed".
   //
   // We DON'T remove resolved rows from the list — we mark them in place
-  // (dimmed, with a status pill). Removing them caused the list to
+  // (with a status pill). Removing them caused the list to
   // reflow under the user's finger during rapid down-the-list tapping:
   // tap row A, A vanishes, B jumps into A's spot, the next tap lands on
   // B instead of where the user aimed. Keeping the row's slot stable

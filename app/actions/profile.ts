@@ -173,10 +173,12 @@ export async function updateAuthPassword(
     return { error: "Passwords don't match." };
   }
 
-  const wrong = await checkPassword(user.email ?? "", String(formData.get("current") ?? ""));
+  const current = String(formData.get("current") ?? "");
+  const wrong = await checkPassword(user.email ?? "", current);
   if (wrong) return { error: wrong };
 
-  const { error } = await supabase.auth.updateUser({ password });
+  // Sent along so Supabase's own "Require current password" setting can be on.
+  const { error } = await supabase.auth.updateUser({ password, current_password: current });
   if (error) return { error: error.message };
 
   return { ok: true, message: "Password updated." };

@@ -12,6 +12,7 @@
 
 import { StructuredCompleteModal } from "@/app/_components/entry-modals";
 import { GoalBar } from "@/app/_components/goal-bar";
+import { inGoalPeriod } from "@/lib/domain/goal-progress";
 import { useRef, useState, useTransition } from "react";
 
 import {
@@ -96,7 +97,7 @@ export function InstanceRow({
   /**
    * Mark-in-place callback. Fires when the user completes or misses
    * this occurrence. The parent (DayList) records the resolution and
-   * keeps the row in its SLOT (dimmed, with a status pill) rather than
+   * keeps the row in its SLOT (with a status pill) rather than
    * removing it — so rapid down-the-list tapping doesn't reflow the
    * list out from under the user's finger. Resolved rows clear on the
    * next real navigation/refresh.
@@ -247,6 +248,13 @@ export function InstanceRow({
   // the guided session; the row resolves once that's saved.
   const entryKind = activity.entry_kind ?? null;
   const [entryOpen, setEntryOpen] = useState(false);
+  const [doneThisWeek, setDoneThisWeek] = useState<number | null>(null);
+
+  // A finished row keeps the height it had, so the next row's buttons don't move
+  // under a fast thumb.
+  const rowRef = useRef<HTMLLIElement>(null);
+  const [heldHeight, setHeldHeight] = useState<number>();
+  const holdHeight = () => setHeldHeight(rowRef.current?.offsetHeight);
 
   function handleComplete() {
     if (confirmFuture && instance.scheduled_for > todayStr) {
@@ -261,14 +269,15 @@ export function InstanceRow({
     }
     applyCompletedOptimistic();
     startTransition(async () => {
-      await completeInstance(instance.id);
+      const r = await completeInstance(instance.id);
+      setDoneThisWeek(r?.doneThisWeek ?? null);
     });
   }
 
   function applyCompletedOptimistic() {
     // Optimistic feedback fires INSTANTLY, before the server call:
     //   - Non-accumulating: one click = done → mark the row resolved
-    //     in place (it stays in its slot, dimmed, so the list doesn't
+    //     in place (it stays in its slot, so the list doesn't
     //     reflow under rapid tapping).
     //   - Accumulating, last +1 (reaching target): mark resolved.
     //   - Accumulating, mid-progress +1: bump the local count so the
@@ -277,6 +286,7 @@ export function InstanceRow({
       !isAccumulating ||
       accumulatingProgress + 1 >= accumulatingTarget;
     if (willFinish) {
+      holdHeight();
       onResolve(instance.id, "completed");
       // Drop the Unlabeled chip immediately when an actually-unlabeled
       // instance gets resolved. Skipped for mid-accumulation +1s and
@@ -308,6 +318,7 @@ export function InstanceRow({
     // just-resolved row (completed ones included) off the day. The "✗ Missed"
     // row stays in its slot so there's time to Unlabel / Comment; the
     // reschedule surfaces on the next real navigation / reload.
+    holdHeight();
     onResolve(instance.id, "missed");
     if (isCurrentlyUnlabeled) {
       dispatchInstanceResolved({ wasUnlabeled: true });
@@ -326,6 +337,7 @@ export function InstanceRow({
   // restores the "Unlabeled" chip the resolve had dropped.
   function handleUnlabel() {
     onUnresolve(instance.id);
+    setDoneThisWeek(null);
     setOptimisticDelta(-instance.completionCount);
     if (isCurrentlyUnlabeled) {
       dispatchInstanceResolved({ wasUnlabeled: true, delta: 1 });
@@ -397,11 +409,26 @@ export function InstanceRow({
       )
     : null;
 
+  // The goal moves the moment you finish one (a logged-number goal waits for a reload).
+  const g = instance.goalProgress;
+  const goal =
+    g && g.target > 0
+      ? resolution === "completed" &&
+        g.unit === undefined &&
+        inGoalPeriod(instance.scheduled_for, g.period, todayStr)
+        ? { ...g, completed: g.completed + 1 }
+        : g
+      : null;
+
   return (
     <li
-      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white p-3 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900 ${
-        resolution ? "opacity-60" : ""
-      }`}
+      ref={rowRef}
+      style={resolution ? { minHeight: heldHeight } : undefined}
+      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-md border p-3 transition-colors ${
+        resolution === "completed"
+          ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30"
+          : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+      } ${resolution === "missed" ? "opacity-60" : ""}`}
     >
       {/* Body — opens the activity. In the dashboard that's the mutation
           modal; in the read-only friend view it opens a read-only detail
@@ -492,9 +519,12 @@ export function InstanceRow({
               {hint.text}
             </p>
           )}
-          {instance.goalProgress && instance.goalProgress.target > 0 && (
-            <GoalBar progress={instance.goalProgress} />
+          {resolution === "completed" && doneThisWeek !== null && !isAccumulating && !goal && (
+            <span className="mt-0.5 block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              {doneThisWeek === 1 ? "First one this week" : `${doneThisWeek} this week`}
+            </span>
           )}
+          {goal && <GoalBar progress={goal} />}
         </div>
       </button>
 
@@ -593,10 +623,11 @@ export function InstanceRow({
         // reflow under rapid tapping. A status pill replaces the action
         // buttons, alongside "Comment" (reflection about this occurrence)
         // and "Unlabel" (revert an accidental tap). The row otherwise
-        // clears on the next navigation/refresh.
-        <div className="flex shrink-0 items-center gap-2">
+        // clears on the next navigation/refresh. On a phone the two buttons
+        // sit under the pill, so the name keeps its room.
+        <div className="flex shrink-0 flex-col items-end sm:flex-row sm:items-center sm:gap-2">
           <span
-            className={`min-h-11 inline-flex items-center rounded-md px-3 py-2 text-xs font-semibold ${
+            className={`inline-flex items-center rounded-md px-3 py-1 text-xs font-semibold sm:min-h-11 sm:py-2 ${
               resolution === "completed"
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                 : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
@@ -604,6 +635,7 @@ export function InstanceRow({
           >
             {resolution === "completed" ? "✓ Done" : "✗ Missed"}
           </span>
+          <div className="flex gap-3 sm:gap-2">
           <button
             type="button"
             onClick={() => setCommentOpen(true)}
@@ -612,7 +644,7 @@ export function InstanceRow({
                 ? "Edit your reflection on this occurrence"
                 : "Add a reflection — shared with anyone this activity is shared with"
             }
-            className={`min-h-11 shrink-0 touch-manipulation rounded-md border px-3 py-2 text-xs font-medium transition-colors active:bg-zinc-100 dark:active:bg-zinc-900 ${
+            className={`tap shrink-0 touch-manipulation pt-1.5 text-xs font-medium transition-colors sm:min-h-11 sm:rounded-md sm:border sm:px-3 sm:py-2 ${
               instance.comment
                 ? "border-zinc-900 text-zinc-900 hover:bg-zinc-100 dark:border-zinc-50 dark:text-zinc-50 dark:hover:bg-zinc-900"
                 : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
@@ -624,10 +656,11 @@ export function InstanceRow({
             type="button"
             onClick={handleUnlabel}
             title="Tapped by accident? Revert to pending."
-            className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+            className="tap shrink-0 touch-manipulation pt-1.5 text-xs font-medium text-zinc-600 transition-colors dark:text-zinc-400 sm:min-h-11 sm:rounded-md sm:border sm:border-zinc-300 sm:px-3 sm:py-2 sm:hover:bg-zinc-100 sm:dark:border-zinc-700 sm:dark:hover:bg-zinc-900"
           >
             Unlabel
           </button>
+          </div>
         </div>
       ) : autoOnly ? (
         // Auto-Complete: comment-only. It marks itself complete once its day

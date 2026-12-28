@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
 import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
+import { weekOf } from "@/lib/domain/goal-progress";
 import {
   entryMetrics,
   GOAL_METRIC_RE,
@@ -645,7 +646,8 @@ export async function createQuickSingle(
 // completeInstance — wraps logCompletion() for the day-list tap on home.
 // ---------------------------------------------------------------------------
 
-export async function completeInstance(instanceId: string) {
+/** Also returns how many times this repeating activity is done in that day's week. */
+export async function completeInstance(instanceId: string): Promise<{ doneThisWeek: number } | null> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -672,6 +674,22 @@ export async function completeInstance(instanceId: string) {
   // routes always re-fetch on navigation, so nothing goes stale beyond
   // the current render. (Also no invalidateBackfillCache — completing
   // doesn't change future instance generation.)
+
+  const { data: inst } = await supabase
+    .from("activity_instances")
+    .select("activity_id, scheduled_for, activities!inner ( rhythm )")
+    .eq("id", instanceId)
+    .maybeSingle<{ activity_id: string; scheduled_for: string; activities: { rhythm: { type: string } } }>();
+  if (!inst || inst.activities.rhythm.type === "single") return null;
+  const [from, to] = weekOf(inst.scheduled_for);
+  const { count } = await supabase
+    .from("activity_instances")
+    .select("id", { count: "exact", head: true })
+    .eq("activity_id", inst.activity_id)
+    .eq("status", "completed")
+    .gte("scheduled_for", from)
+    .lte("scheduled_for", to);
+  return count ? { doneThisWeek: count } : null;
 }
 
 

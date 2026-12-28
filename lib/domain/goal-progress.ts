@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
+import { endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
 
 import {
   asCompletionEntry,
@@ -49,6 +49,23 @@ function parseYmd(s: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
+/** Is `day` in the goal's current period (Mon–Sun week, month, or ever)? */
+export function inGoalPeriod(day: string, period: GoalPeriod, todayStr: string): boolean {
+  if (period === "total") return true;
+  if (period === "month") return day.slice(0, 7) === todayStr.slice(0, 7);
+  const [from, to] = weekOf(todayStr);
+  return day >= from && day <= to;
+}
+
+/** The Monday and Sunday around a day. */
+export function weekOf(day: string): [string, string] {
+  const d = parseYmd(day);
+  return [
+    format(startOfWeek(d, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+    format(endOfWeek(d, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+  ];
+}
+
 export async function loadGoalProgress(
   supabase: SupabaseClient,
   activities: GoalActivity[],
@@ -66,12 +83,9 @@ export async function loadGoalProgress(
   if (specs.size === 0) return out;
 
   const today = parseYmd(todayStr);
-  const wkStart = format(startOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
-  const wkEnd = format(endOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
+  const [wkStart] = weekOf(todayStr);
   const moStart = format(startOfMonth(today), "yyyy-MM-dd");
-  const moEnd = format(endOfMonth(today), "yyyy-MM-dd");
-  const inPeriod = (d: string, p: GoalPeriod) =>
-    p === "total" || (p === "week" ? d >= wkStart && d <= wkEnd : d >= moStart && d <= moEnd);
+  const inPeriod = (d: string, p: GoalPeriod) => inGoalPeriod(d, p, todayStr);
 
   const all = [...specs.entries()];
   const countIds = all.filter(([, s]) => !s.metric).map(([id]) => id);
