@@ -78,7 +78,7 @@ export function LevelsHome({
                 ? "Endurance and strength"
                 : headline.some((h) => h.s)
                   ? `Add ${headline.find((h) => !h.s)!.name.toLowerCase()} for the full picture`
-                  : "Log a run, a hike or a lift to get a level"
+                  : "Log a run, hike or lift to start"
           }
           extra={
             headline.some((h) => h.s) ? (

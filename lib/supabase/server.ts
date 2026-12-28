@@ -13,11 +13,16 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
-export async function createClient() {
+// One client per page render, and one answer to "who is signed in?". A page
+// calls a dozen or more data functions, and each one asks; without this every
+// ask was its own trip to the auth server. Server actions and route handlers run
+// outside a render, where cache() does nothing, so each call still gets its own.
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
-  return createServerClient(
+  const client = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -38,4 +43,10 @@ export async function createClient() {
       },
     }
   );
-}
+
+  const askServer = client.auth.getUser.bind(client.auth);
+  let answer: ReturnType<typeof askServer> | undefined;
+  client.auth.getUser = (jwt) => (jwt ? askServer(jwt) : (answer ??= askServer()));
+
+  return client;
+});

@@ -7,6 +7,8 @@
 // any modal. Drop <NotificationBell /> into a page's header where wanted.
 // ---------------------------------------------------------------------------
 
+import { Suspense } from "react";
+
 import { NotificationsBadge } from "./notifications-badge";
 import { PendingLink } from "./pending-link";
 
@@ -21,7 +23,10 @@ export function NotificationBell() {
       className={iconBtnClasses}
     >
       <BellIcon />
-      <NotificationsBadge />
+      {/* Counting takes a dozen lookups; the page doesn't wait for them. */}
+      <Suspense fallback={null}>
+        <NotificationsBadge />
+      </Suspense>
     </PendingLink>
   );
 }

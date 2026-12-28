@@ -8,11 +8,15 @@
 // returned empty data from SELECTs that referenced the missing column,
 // which rendered every page as "you have nothing" and looked like a
 // wiped account. This surfaces the actual problem by name.
+//
+// Development only: it reads the whole column list, and the people using the
+// app can neither fix nor understand what it reports.
 // ---------------------------------------------------------------------------
 
 import { getMissingMigrations } from "@/lib/db/schema-check";
 
 export async function MigrationCheckBanner() {
+  if (process.env.NODE_ENV === "production") return null;
   let missing: Awaited<ReturnType<typeof getMissingMigrations>> = [];
   try {
     missing = await getMissingMigrations();
