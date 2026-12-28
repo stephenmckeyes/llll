@@ -24,6 +24,7 @@ import {
   type SharedInstance,
 } from "@/app/actions/sharing";
 import type { Rhythm } from "@/lib/validators/rhythm";
+import { isSpecialty, type Specialty } from "@/lib/domain/coach-specialties";
 
 export type CoachDirectoryEntry = {
   userId: string;
@@ -35,6 +36,7 @@ export type CoachDirectoryEntry = {
   priceUnit: "day" | "week" | null;
   ratingAvg: number | null;
   ratingCount: number;
+  specialties: Specialty[];
 };
 
 export type MyCoachProfile = {
@@ -43,6 +45,7 @@ export type MyCoachProfile = {
   priceAmount: number | null;
   priceUnit: "day" | "week" | null;
   status: "pending" | "verified" | "rejected";
+  specialties: Specialty[];
 };
 
 export type PendingCoachApplication = {
@@ -54,6 +57,7 @@ export type PendingCoachApplication = {
   priceAmount: number | null;
   priceUnit: "day" | "week" | null;
   appliedAt: string;
+  specialties: Specialty[];
 };
 
 function coercePriceUnit(v: unknown): "day" | "week" | null {
@@ -85,7 +89,7 @@ export async function getMyCoachProfile(): Promise<MyCoachProfile | null> {
   if (!user) return null;
   const { data } = await supabase
     .from("coach_profiles")
-    .select("bio, photo_url, price_amount, price_unit, status")
+    .select("bio, photo_url, price_amount, price_unit, status, specialties")
     .eq("user_id", user.id)
     .maybeSingle();
   if (!data) return null;
@@ -95,8 +99,10 @@ export async function getMyCoachProfile(): Promise<MyCoachProfile | null> {
     price_amount: number | null;
     price_unit: string | null;
     status: string;
+    specialties: string[] | null;
   };
   return {
+    specialties: (r.specialties ?? []).filter(isSpecialty),
     bio: r.bio,
     photoUrl: r.photo_url,
     priceAmount: r.price_amount,
@@ -122,8 +128,10 @@ export async function getCoachDirectory(): Promise<CoachDirectoryEntry[]> {
     price_unit: string | null;
     rating_avg: number | null;
     rating_count: number;
+    specialties: string[] | null;
   }>).map((r) => ({
     userId: r.user_id,
+    specialties: (r.specialties ?? []).filter(isSpecialty),
     displayName: r.display_name,
     username: r.username,
     bio: r.bio,
@@ -150,8 +158,10 @@ export async function getPendingCoachApplications(): Promise<
     price_amount: number | null;
     price_unit: string | null;
     applied_at: string;
+    specialties: string[] | null;
   }>).map((r) => ({
     userId: r.user_id,
+    specialties: (r.specialties ?? []).filter(isSpecialty),
     displayName: r.display_name,
     username: r.username,
     bio: r.bio,
@@ -168,6 +178,7 @@ export async function applyAsCoach(input: {
   photoUrl: string;
   priceAmount: number | null;
   priceUnit: "day" | "week" | null;
+  specialties: Specialty[];
 }): Promise<{ error: string } | { ok: true; status: string }> {
   const supabase = await createClient();
   const {
@@ -180,6 +191,7 @@ export async function applyAsCoach(input: {
     p_photo_url: input.photoUrl,
     p_price_amount: input.priceAmount,
     p_price_unit: input.priceUnit,
+    p_specialties: input.specialties.filter(isSpecialty),
   });
   if (error) return { error: error.message };
   revalidatePath("/friends/coaches");

@@ -13,6 +13,7 @@ import {
   type CoachReview,
 } from "@/app/actions/coaches";
 import { PendingLink } from "@/app/_components/pending-link";
+import { specialtyName, type Specialty } from "@/lib/domain/coach-specialties";
 
 export function priceLabel(
   amount: number | null,
@@ -52,6 +53,18 @@ export function CoachStatusBadge({
       {label}
     </span>
   );
+}
+
+export const chip = (on: boolean) =>
+  `min-h-11 rounded-full border px-3 text-sm ${
+    on
+      ? "border-zinc-900 bg-zinc-900 font-medium text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+  }`;
+
+export function Specialties({ keys }: { keys: Specialty[] }) {
+  if (keys.length === 0) return null;
+  return <p className="mt-0.5 text-xs font-medium">{keys.map(specialtyName).join(" · ")}</p>;
 }
 
 export function CoachCard({
@@ -95,6 +108,7 @@ export function CoachCard({
             ? `★ ${coach.ratingAvg} (${coach.ratingCount})`
             : "No reviews yet"}
         </p>
+        <Specialties keys={coach.specialties} />
         {coach.bio && (
           <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">
             {coach.bio}

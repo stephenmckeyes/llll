@@ -21,7 +21,7 @@ import { COACHING_CLIENT_DISCLAIMER, needsAck } from "@/lib/domain/agreements";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 
 import { PendingLink } from "@/app/_components/pending-link";
-import { initials, priceLabel } from "../coach-ui";
+import { Specialties, initials, priceLabel } from "../coach-ui";
 
 export function CoachProfileView({
   coach,
@@ -108,6 +108,7 @@ export function CoachProfileView({
                 })`
               : "No reviews yet"}
           </p>
+          <Specialties keys={coach.specialties} />
           <button
             type="button"
             onClick={engage}

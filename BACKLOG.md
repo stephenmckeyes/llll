@@ -9,10 +9,15 @@ startup.
 docs/REPORT-2026-12-27.md: research on motivation, what works against people, a cut list, a
 testing plan, security to-dos. **Its advice: no new features until 5 friends have used it for two
 weeks.** Each new feature names who asked for it and what it replaces.
-- **Awaiting the user's say:** the cut list (hide Coaches, Guilds, custom ranks; merge Groups + Clubs;
-  delete old share / template / XP leftovers), removing the 50 `seedcoachN` sample coaches,
-  docs/SKILL-BASELINES.md (cycling, swimming, XC skiing, climbing), renaming "Unlabeled", cheers,
-  one streak repair a month, friend nudges on "done" only.
+- **Decided by the user (Dec 27):** Coaches stay (levels link to them); Guilds are back as a tab,
+  same page as Groups / Clubs; "Unlabeled" keeps its name; the 50 sample coaches are deleted (0118).
+- **Awaiting the user's say:** merging Groups + Clubs + Guilds, what replaces the weekly food check
+  (the user dislikes the survey), the new sleep design (set bedtime + wake time, wind-down, minutes to
+  fall asleep), hiding custom ranks, deleting old share / template / XP leftovers,
+  docs/SKILL-BASELINES.md (cycling, swimming, XC skiing, climbing), cheers, one streak repair a month,
+  friend nudges on "done" only.
+- **Coach specialties** (0117): coaches pick from six; "Find a coach" on every level page opens
+  `/friends/coaches/find?level=<key>`. A new specialty goes in coach-specialties.ts AND the constraint.
 - **Trails:** 85 pending drafts in nine states (AZ GA IA IL KY MO NY TN VA). Specs live in
   `scripts/data/specs`; `scripts/measure-trails.mjs` measures them on official maps (USGS, Forest
   Service, Smokies, Shenandoah) and drops any that disagree with published figures. Specs with
@@ -98,8 +103,8 @@ marked done (optional time), and ones entered on /levels (`level_results`).
   ONE change to try for two weeks, added to the calendar as a normal activity.
 - **Strength** (0116, `lift_results` + `body_weights`, private): `lib/domain/strength.ts` (pure,
   tested). Total weight, ~50 exercises matched by NAME, so workouts count without setup. Strength
-  = the weakest of push, pull, legs. Fitness shows Endurance and Strength side by side; never merge
-  them into one number.
+  = the weakest of push, pull, legs. Fitness lists every ability in one column; never merge them into
+  one number.
 - **Sports** have one color + emoji in `SPORTS` (`levels.ts`); running skills say "running".
 - **Levels to update** (0110): no new result for `profiles.level_nudge_days` (default 60; NULL =
   never) → /notifications + badge, and one push that day at 9:00. Dismiss = until a newer
@@ -995,7 +1000,7 @@ this week together, next up (`CommunityOverview`), leaders' own text / pictures,
 members. Every Community tab has the same title + bell header (`CommunityShell`).
 Find lists public clubs right away. Saved `page_layout`s and home "upcoming /
 members" widgets are kept in the database but ignored; the layout editor is in git
-history for when personalization returns. Guilds are still closed (see below).
+history for when personalization returns.
 
 **Leadership-configurable community page display (asked for).**
 ✅ PHASE 1 DONE (migration 0068): leadership can show/hide/reorder the

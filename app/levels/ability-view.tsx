@@ -7,6 +7,7 @@ import { abilityFor, abilityMeaning, abilityStanding, type AbilityKey } from "@/
 import type { LevelResult } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { CoachLink } from "./coach-link";
 import { SkillRow, ToNextLevel, abilityState, rowList } from "./level-row";
 
 export function AbilityView({
@@ -38,6 +39,7 @@ export function AbilityView({
           train={ability.train}
         />
       )}
+      <CoachLink levelKey={abilityKey} />
       {ability.skills.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing measures this yet.</p>
       ) : (

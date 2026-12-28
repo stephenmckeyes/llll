@@ -29,7 +29,7 @@ import { COACHES_INTRO, needsAck } from "@/lib/domain/agreements";
 import { PendingLink } from "@/app/_components/pending-link";
 
 import { ShareRhythmsButton } from "../share-modal";
-import { CoachStatusBadge, priceLabel } from "./coach-ui";
+import { CoachStatusBadge, Specialties, priceLabel } from "./coach-ui";
 import { CoachOffersSection } from "./coach-plans";
 
 export function CoachesTab({
@@ -347,6 +347,7 @@ function AdminReviewRow({ app }: { app: PendingCoachApplication }) {
         <p className="text-xs text-zinc-500">
           {priceLabel(app.priceAmount, app.priceUnit)}
         </p>
+        <Specialties keys={app.specialties} />
         {app.bio && (
           <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">
             {app.bio}

@@ -15,9 +15,10 @@ import {
 } from "@/app/actions/coaches";
 import { TermsModal } from "@/app/_components/agreement-prompts";
 import { COACH_CONDUCT_TERMS, needsAck } from "@/lib/domain/agreements";
+import { SPECIALTIES, type Specialty } from "@/lib/domain/coach-specialties";
 
 import { PendingLink } from "@/app/_components/pending-link";
-import { CoachStatusBadge } from "../coach-ui";
+import { CoachStatusBadge, chip } from "../coach-ui";
 import { CoachPlansSection } from "../coach-plans";
 
 export function ApplyCoachView({
@@ -39,6 +40,7 @@ export function ApplyCoachView({
     myProfile?.priceAmount != null ? String(myProfile.priceAmount) : ""
   );
   const [unit, setUnit] = useState<"day" | "week">(myProfile?.priceUnit ?? "week");
+  const [specialties, setSpecialties] = useState<Specialty[]>(myProfile?.specialties ?? []);
   const [termsAccepted, setTermsAccepted] = useState(
     !!myProfile || !needsAck(acks, COACH_CONDUCT_TERMS)
   );
@@ -49,6 +51,7 @@ export function ApplyCoachView({
 
   function persist() {
     setError(null);
+    setSaved(false);
     const amount = price.trim() === "" ? null : Number(price);
     if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
       setError("Enter a valid price, or leave it blank.");
@@ -60,6 +63,7 @@ export function ApplyCoachView({
         photoUrl,
         priceAmount: amount,
         priceUnit: amount != null ? unit : null,
+        specialties,
       });
       if ("error" in res) setError(res.error);
       else {
@@ -117,6 +121,25 @@ export function ApplyCoachView({
         </p>
       )}
 
+      <fieldset>
+        <legend className="mb-1.5 text-sm">What do you coach?</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {SPECIALTIES.map((s) => {
+            const on = specialties.includes(s.key);
+            return (
+              <button
+                key={s.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setSpecialties((x) => (on ? x.filter((k) => k !== s.key) : [...x, s.key]))}
+                className={chip(on)}
+              >
+                {s.name}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       <textarea
         value={bio}
         onChange={(e) => setBio(e.target.value)}

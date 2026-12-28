@@ -11,12 +11,14 @@ import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { abilityFor } from "@/lib/domain/abilities";
+import { canFavorite } from "@/lib/domain/coach-specialties";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
 import { areaFor, liftFor } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { AbilityView } from "../ability-view";
+import { FavoriteStar } from "../favorite-star";
 import { FitnessView } from "../fitness-view";
 import { NutritionView } from "../nutrition-view";
 import { SkillView } from "../skill-view";
@@ -51,6 +53,7 @@ export default async function LevelPage({
     back = { href: `/levels/${on.key}`, name: on.name };
   }
 
+  const favorites = canFavorite(key) ? getFavoriteSkills() : null;
   let body: React.ReactNode;
   if (health) {
     const data = await getHealth(todayStr);
@@ -61,10 +64,7 @@ export default async function LevelPage({
         <NutritionView data={data} todayStr={todayStr} />
       );
   } else if (skill) {
-    const [results, favorites] = await Promise.all([getMyLevelResults(), getFavoriteSkills()]);
-    body = (
-      <SkillView skillKey={skill} results={results} favorite={favorites.includes(skill)} todayStr={todayStr} />
-    );
+    body = <SkillView skillKey={skill} results={await getMyLevelResults()} todayStr={todayStr} />;
   } else if (area || lift || key === "strength" || key === "muscular") {
     const props = { lifts: await getMyLifts(), todayStr };
     body = area ? (
@@ -91,7 +91,10 @@ export default async function LevelPage({
         >
           ← {back.name}
         </PendingLink>
-        <NotificationBell />
+        <div className="flex items-center gap-1">
+          {favorites && <FavoriteStar key={key} levelKey={key} favorite={(await favorites).includes(key)} />}
+          <NotificationBell />
+        </div>
       </div>
       {body}
     </main>

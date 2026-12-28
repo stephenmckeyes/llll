@@ -99,7 +99,7 @@ const KIND_COPY: Record<
   guild: {
     emptyHeadline: "No guilds yet",
     emptyBody:
-      "Guilds pair shared activities with skill / adventure progression. Create one to organize learners around a specific pursuit.",
+      "Guilds are for getting better at one thing together. Find one to join, or start one.",
   },
 };
 

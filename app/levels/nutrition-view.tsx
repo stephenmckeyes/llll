@@ -8,6 +8,7 @@ import { useState } from "react";
 import { saveFoodCheck, saveProtein, setProteinGoal, type HealthData } from "@/app/actions/health";
 import { HABITS, foodChanges, mondayOf, onTarget, type FoodAnswers } from "@/lib/domain/health";
 
+import { CoachLink } from "./coach-link";
 import { ChangeCard, DayList, box, card, dayName, primary, quiet, useSave } from "./health-shared";
 
 export function NutritionView({ data, todayStr }: { data: HealthData; todayStr: string }) {
@@ -81,6 +82,7 @@ export function NutritionView({ data, todayStr }: { data: HealthData; todayStr: 
           }
         />
       )}
+      <CoachLink levelKey="nutrition" />
       <Protein data={data} todayStr={todayStr} />
     </div>
   );

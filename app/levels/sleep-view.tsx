@@ -19,6 +19,7 @@ import {
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
+import { CoachLink } from "./coach-link";
 import { ChangeCard, DayList, box, card, dayName, primary, quiet, useSave } from "./health-shared";
 import { WeekDots } from "./week-dots";
 
@@ -42,6 +43,7 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
         <h2 className="font-medium">{day === todayStr ? "Last night" : `Night before ${dayName(day)}`}</h2>
         <NightForm key={`${day}:${log?.asleep}:${log?.awake}:${log?.rested}`} day={day} log={log} last={last} />
       </section>
+      <CoachLink levelKey="sleep" />
       {s && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-zinc-500">Last 7 days</h2>

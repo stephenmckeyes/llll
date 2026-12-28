@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { CARDIO_LIMITS } from "@/lib/domain/cardio";
+import { canFavorite } from "@/lib/domain/coach-specialties";
 import {
   MIN_RUN_M,
   fasterThanRecord,
@@ -75,8 +76,8 @@ export async function getMyLevels(): Promise<MyLevels> {
   return levelsFrom(await getMyLevelResults(), new Date().toISOString().slice(0, 10));
 }
 
-/** Starred skills, oldest star first (migration 0109). */
-export async function getFavoriteSkills(): Promise<SkillKey[]> {
+/** Starred skills, abilities, strength areas and exercises, oldest star first (migration 0109). */
+export async function getFavoriteSkills(): Promise<string[]> {
   const { supabase, user } = await authed();
   const { data, error } = await supabase
     .from("profiles")
@@ -85,11 +86,11 @@ export async function getFavoriteSkills(): Promise<SkillKey[]> {
     .maybeSingle();
   if (error) console.error("favorite_skills failed:", error.message);
   const raw: unknown = data?.favorite_skills;
-  return Array.isArray(raw) ? raw.filter(isSkillKey) : [];
+  return Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string" && canFavorite(k)) : [];
 }
 
 export async function setSkillFavorite(key: string, on: boolean): Promise<Result> {
-  if (!isSkillKey(key)) return { error: "That skill doesn't exist." };
+  if (!canFavorite(key)) return { error: "That skill doesn't exist." };
   const { supabase, user } = await authed();
   const { data, error: readError } = await supabase
     .from("profiles")

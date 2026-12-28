@@ -1,15 +1,48 @@
-// ---------------------------------------------------------------------------
-// /friends/guilds — CLOSED for now.
-//
-// Guilds are being reworked into certified groups responsible for creating
-// adventures and (eventually) "achievement diaries". Until that ships the
-// tab is hidden and this route redirects to /friends so old links/bookmarks
-// don't land on a dead page. The full guild implementation (CommunityTab
-// with kind="guild") is preserved in git history for when it returns.
-// ---------------------------------------------------------------------------
+// /friends/guilds — the same page as Groups and Clubs, for guilds.
 
-import { redirect } from "next/navigation";
+import {
+  getCommunity,
+  getCommunityActivityBundle,
+  listMyCommunities,
+} from "@/app/actions/communities";
+import { getAcknowledgments } from "@/app/actions/agreements";
+import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
-export default function GuildsClosedPage() {
-  redirect("/friends");
+import { CommunityShell } from "../_community-shell";
+import { CommunityTab } from "../_community-tab";
+
+export default async function GuildsTabPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await requireOnboardedUser();
+  const params = await searchParams;
+  const rawId = params.id;
+  const id = typeof rawId === "string" ? rawId : null;
+
+  const communities = await listMyCommunities("guild");
+  const effectiveId =
+    id && communities.some((c) => c.id === id)
+      ? id
+      : (communities[0]?.id ?? null);
+  const [detail, bundle, acks] = effectiveId
+    ? await Promise.all([
+        getCommunity(effectiveId),
+        getCommunityActivityBundle(effectiveId),
+        getAcknowledgments(),
+      ])
+    : [null, null, await getAcknowledgments()];
+
+  return (
+    <CommunityShell active="guilds">
+      <CommunityTab
+        kind="guild"
+        communities={communities}
+        detail={detail}
+        bundle={bundle}
+        acks={acks}
+      />
+    </CommunityShell>
+  );
 }

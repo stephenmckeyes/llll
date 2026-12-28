@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { deleteLevelResult, logLevelResult, setSkillFavorite } from "@/app/actions/levels";
+import { deleteLevelResult, logLevelResult } from "@/app/actions/levels";
 import { CardioFields } from "@/app/_components/cardio-fields";
 import {
   BLANK_CARDIO,
@@ -36,6 +36,7 @@ import {
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { CoachLink } from "./coach-link";
 import { ToNextLevel, skillState } from "./level-row";
 
 const primaryBtn =
@@ -57,58 +58,38 @@ const shortDate = (d: string) =>
 export function SkillView({
   skillKey,
   results,
-  favorite,
   todayStr,
 }: {
   skillKey: SkillKey;
   results: LevelResult[];
-  favorite: boolean;
   todayStr: string;
 }) {
   const router = useRouter();
   const unit = useDistanceUnit();
   const weight = unit === "mi" ? ("lb" as const) : ("kg" as const);
   const [logging, setLogging] = useState(false);
-  const [starred, setStarred] = useState(favorite);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const skill = skillFor(skillKey);
   const kind: CardioType = skillKey === "hiking" ? "hike" : "run";
   const s = standing(results, skillKey, todayStr);
 
-  function run(fn: () => Promise<{ ok: true } | { error: string }>, undo?: () => void) {
+  function run(fn: () => Promise<{ ok: true } | { error: string }>) {
     setError(null);
     startTransition(async () => {
       const r = await fn();
-      if ("error" in r) {
-        setError(r.error);
-        undo?.();
-      } else router.refresh();
+      if ("error" in r) setError(r.error);
+      else router.refresh();
     });
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            <span aria-hidden>{SPORTS[skill.sport].emoji}</span> {skill.name}
-          </h1>
-          <p className="mt-1 text-sm text-zinc-500">{skill.covers}</p>
-        </div>
-        <button
-          type="button"
-          aria-pressed={starred}
-          aria-label={starred ? "Remove from favorites" : "Add to favorites"}
-          onClick={() => {
-            const next = !starred;
-            setStarred(next);
-            run(() => setSkillFavorite(skillKey, next), () => setStarred(!next));
-          }}
-          className={`min-h-11 min-w-11 shrink-0 text-2xl ${starred ? "text-amber-500" : "text-zinc-400"}`}
-        >
-          {starred ? "★" : "☆"}
-        </button>
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          <span aria-hidden>{SPORTS[skill.sport].emoji}</span> {skill.name}
+        </h1>
+        <p className="mt-1 text-sm text-zinc-500">{skill.covers}</p>
       </div>
 
       {s && (
@@ -163,6 +144,7 @@ export function SkillView({
         <button type="button" onClick={() => setLogging(true)} className={primaryBtn}>
           {kind === "run" ? "+ Log a run" : "+ Log a hike"}
         </button>
+        <CoachLink levelKey={skillKey} />
         <button
           type="button"
           onClick={() => writeDistanceUnit(unit === "km" ? "mi" : "km")}

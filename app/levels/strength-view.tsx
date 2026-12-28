@@ -31,6 +31,7 @@ import {
 } from "@/lib/domain/strength";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
+import { CoachLink } from "./coach-link";
 import { primary, quiet, useSave } from "./health-shared";
 import { LevelRow, ToNextLevel, abilityState, rowList } from "./level-row";
 import { LogLiftModal } from "./log-lift-modal";
@@ -41,8 +42,8 @@ function useLiftUnit(): LiftUnit {
   return useDistanceUnit() === "mi" ? "lb" : "kg";
 }
 
-/** Add a lift, and lb / kg. */
-function LogBar({ lifts, todayStr, area, lift }: Props & { area?: Area; lift?: Lift }) {
+/** Add a lift, find a coach, and lb / kg. */
+function LogBar({ lifts, todayStr, area, lift, levelKey }: Props & { area?: Area; lift?: Lift; levelKey: string }) {
   const unit = useLiftUnit();
   const [open, setOpen] = useState(false);
   return (
@@ -50,6 +51,7 @@ function LogBar({ lifts, todayStr, area, lift }: Props & { area?: Area; lift?: L
       <button type="button" onClick={() => setOpen(true)} className={primary}>
         + Log a lift
       </button>
+      <CoachLink levelKey={levelKey} />
       <button
         type="button"
         onClick={() => writeDistanceUnit(unit === "lb" ? "km" : "mi")}
@@ -158,7 +160,7 @@ export function StrengthView({ lifts, todayStr }: Props) {
           {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0]}.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} />
+      <LogBar lifts={lifts} todayStr={todayStr} levelKey={ability.key} />
       <ul className={rowList}>
         {AREAS.map((a) => {
           const s = areaStanding(scored, a.key, todayStr);
@@ -217,7 +219,7 @@ export function AreaView({ area, lifts, todayStr }: Props & { area: Area }) {
           of the lifts below measures it.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} area={area} />
+      <LogBar lifts={lifts} todayStr={todayStr} area={area} levelKey={area} />
       {logged.length > 0 && <ul className={rowList}>{logged.map(row)}</ul>}
       {(more || logged.length === 0) && rest.length > 0 && <ul className={rowList}>{rest.map(row)}</ul>}
       {logged.length > 0 && rest.length > 0 && (
@@ -258,7 +260,7 @@ export function LiftView({ lift, lifts, todayStr }: Props & { lift: Lift }) {
             : "Sets over 10 reps only show a minimum. A heavier set of 10 or fewer measures it."}
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} lift={lift} />
+      <LogBar lifts={lifts} todayStr={todayStr} lift={lift} levelKey={lift.key} />
       {sets.length > 0 && <SetList sets={sets} unit={unit} />}
     </div>
   );
@@ -286,7 +288,7 @@ export function EnduranceView({ lifts, todayStr }: Props) {
           of more than 10 reps, such as push-ups.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} />
+      <LogBar lifts={lifts} todayStr={todayStr} levelKey={ability.key} />
       {s && <SetList sets={scored.filter((x) => x.endurance !== null)} unit={unit} endurance />}
     </div>
   );

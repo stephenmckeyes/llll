@@ -50,9 +50,10 @@ and anything that measures mobility or balance.
 
 ## The pages (built)
 
-Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness shows **two
-numbers side by side, Endurance and Strength**, and never one merged number (see below).
-The other abilities are listed under them. An ability's level comes from the same results
+Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness is **one list of
+abilities** (user, Dec 27), never one merged number (see below). Any ability, skill, strength
+area or exercise can be starred onto the first page. Every page has "Find a coach", which opens
+the coaches for that thing (`lib/domain/coach-specialties.ts`). An ability's level comes from the same results
 (`lib/domain/abilities.ts`):
 
 | Ability | Tested by | Skills listed |

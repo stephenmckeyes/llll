@@ -1,22 +1,26 @@
 "use client";
 
-// The first Levels page: starred skills, then Fitness, Sleep and Nutrition.
+// The first Levels page: what you starred, then Fitness, Sleep and Nutrition.
 // Fitness shows endurance and strength, never one merged number: an average
 // would hide what needs work.
 
 import { useState } from "react";
 
-import { ABILITIES, fitness, type Lifts } from "@/lib/domain/abilities";
+import { ABILITIES, fitness, type AbilityKey, type Lifts } from "@/lib/domain/abilities";
 import type { HealthData } from "@/app/actions/health";
 import { HABITS, lastWeek, mondayOf, onTarget, sleepStatus } from "@/lib/domain/health";
-import type { LevelResult, SkillKey } from "@/lib/domain/levels";
+import type { LevelResult } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { HEADLINE } from "./fitness-view";
-import { Row, SkillRow, rowList } from "./level-row";
+import { FavoriteRow } from "./favorite-row";
+import { Row, rowList } from "./level-row";
 import { WeekDots } from "./week-dots";
 
 const ALWAYS_SHOWN = 2;
+const HEADLINE: Array<{ key: AbilityKey; name: string }> = [
+  { key: "aerobic", name: "Endurance" },
+  { key: "strength", name: "Strength" },
+];
 
 export function LevelsHome({
   results,
@@ -27,7 +31,7 @@ export function LevelsHome({
 }: {
   results: LevelResult[];
   lifts: Lifts;
-  favorites: SkillKey[];
+  favorites: string[];
   health: HealthData;
   todayStr: string;
 }) {
@@ -45,7 +49,7 @@ export function LevelsHome({
           <h2 className="text-sm font-medium text-zinc-500">Favorites</h2>
           <ul className={rowList}>
             {(all ? favorites : favorites.slice(0, ALWAYS_SHOWN)).map((key) => (
-              <SkillRow key={key} skillKey={key} results={results} todayStr={todayStr} unit={unit} />
+              <FavoriteRow key={key} levelKey={key} results={results} lifts={lifts} todayStr={todayStr} unit={unit} />
             ))}
           </ul>
           {favorites.length > ALWAYS_SHOWN && (
