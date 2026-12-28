@@ -53,7 +53,7 @@ import { DateField } from "./date-field";
 import { MonthCell } from "./month-cell";
 
 // How many months in each direction to render as scrollable grids.
-// 36 = 3 years each side, comfortable for typical review use cases.
+// A year back and 18 months ahead; activities are only planned about a year out.
 // Client renders empty grids for far months; only visible months pay
 // the fetch cost.
 const MONTH_WINDOW_BACK = 12;
@@ -112,7 +112,7 @@ export function MonthList({
   syncUrl?: boolean;
   /** Drill-up to year. Default: Link to /?view=year&date=. */
   onDrillUp?: (year: string) => void;
-  /** Jump beyond the ±36-month window. Default: router.push(/?view=month). */
+  /** Jump beyond the rendered months. Default: router.push(/?view=month). */
   onOutOfWindow?: (monthKey: string) => void;
 }) {
   const router = useRouter();

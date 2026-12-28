@@ -4,11 +4,23 @@ Captured ideas and follow-ups for future sessions. Not in priority order.
 Imported by `CLAUDE.md` so every new Claude Code session sees this on
 startup.
 
-## Where things stand (2026-12-27) — read this first
+## Where things stand (2026-12-28) — read this first
 
 docs/REPORT-2026-12-27.md: research on motivation, what works against people, a cut list, a
 testing plan, security to-dos. **Its advice: no new features until 5 friends have used it for two
 weeks.** Each new feature names who asked for it and what it replaces.
+docs/PLANS-2026-12-28.md (plan only, awaiting the user's say): next skills outside fitness, "Plans"
+people make and share (parts, day-by-day steps, count back from a test date), and AI (copy and
+paste, then a connector that sees what a friend would and can only suggest).
+- **1,000-row limit:** the database returns at most 1,000 rows per request and drops the rest
+  silently. Anything that grows with days × activities goes through `allRows`
+  (`lib/supabase/all-rows.ts`), with an order that ends in a unique column.
+- **Speed:** `createClient` is shared within one page load and asks the sign-in server once
+  (`lib/supabase/server.ts`); the bell count streams in after the page. The Day view renders 91 days
+  (`lib/domain/day-window.ts`), Month 31 months, Year 9 years.
+- **Look:** trail-map greens as theme variables in globals.css (the `zinc` steps are redefined
+  there), National Park for headings, `DateField` for every date picker. On Adventures and Invitations,
+  sort, map and units live inside Filters.
 - **Decided by the user:** Coaches stay (levels link to them); "Unlabeled" keeps its name; Groups,
   Clubs and Guilds are ONE thing, a group that is private or public (0119, old links redirect).
 - **Awaiting the user's say:** hiding custom ranks, deleting old share / template / XP leftovers
@@ -16,10 +28,10 @@ weeks.** Each new feature names who asked for it and what it replaces.
   friend nudges on "done" only.
 - **Coach specialties** (0117): coaches pick from six; "Find a coach" on every level page opens
   `/friends/coaches/find?level=<key>`. A new specialty goes in coach-specialties.ts AND the constraint.
-- **Trails:** 85 pending drafts in nine states (AZ GA IA IL KY MO NY TN VA). Specs live in
+- **Trails:** 123 approved; 133 more drafts wait for "Approve all" (AZ GA IA IL KY MO NY TN VA). Specs live in
   `scripts/data/specs`; `scripts/measure-trails.mjs` measures them on official maps (USGS, Forest
   Service, Smokies, Shenandoah) and drops any that disagree with published figures. Specs with
-  `"osm": true` are still unmeasured. The volunteer OpenStreetMap server blocked us for a second for
+  `"osm": true` are still unmeasured (55, the server was busy). The volunteer OpenStreetMap server blocked us for a second for
   retrying too fast: one request at a time, and stop when it says busy.
 - **Security** (migration 0114): column-level guards on profiles, friendships and messages.
 - **Finishing something** turns the row green, moves its goal bar, or says "3 this week"
@@ -88,7 +100,8 @@ Live weather: dropped per user (minor detail).
 
 One kind of level only: 1–99, objective, same for everyone, self-reported. Rules,
 tables and sources: docs/LEVELS.md; code: `lib/domain/levels.ts` (pure, tested).
-Hiking, Sprint, Middle distance, Distance, Ultra. Levels are computed from results on
+Hiking, Sprint, Middle distance, Distance, Ultra; since 0121 also cycling, swimming, cross-country
+skiing and climbing (tables + sources in docs/SKILL-BASELINES.md; climbing never says "Ready"). Levels are computed from results on
 read (`get_my_level_results`): runs / hikes logged in a workout, hike / run adventures
 marked done (optional time), and ones entered on /levels (`level_results`).
 - **Layout**: /levels = favorites (first 2, then expand; `profiles.favorite_skills`) + Fitness,
@@ -99,7 +112,7 @@ marked done (optional time), and ones entered on /levels (`level_results`).
 - **Sleep + Nutrition** (redesigned in 0120, private). Sleep = a set bedtime + wake time and "nights on
   target", never a level (`sleep.ts`). Nutrition = one written week of meals scored 1–99 against FDA
   Daily Values (`nutrition.ts`; `plan-text.ts` = paste a plan / let any AI write it). Foods:
-  `scripts/data/foods.txt` → `build-foods.mjs` → `lib/data/foods.json` (USDA). Both put normal activities
+  `scripts/data/foods.txt` → `build-foods.mjs` → `lib/data/foods.json` (USDA, 250 foods). Both put normal activities
   on the calendar via `health_changes`; the food-plan ones feed the level.
 - **Strength** (0116, `lift_results` + `body_weights`, private): `lib/domain/strength.ts` (pure,
   tested). Total weight, ~50 exercises matched by NAME, so workouts count without setup. Strength
@@ -125,8 +138,7 @@ marked done (optional time), and ones entered on /levels (`level_results`).
   open terrain tiles were off near Hope and Portage. Held back until checked: Byron Glacier,
   Crow Pass, Bird to Gird; also Near Point and Albert Loop (wrong route picked).
 - NEXT (docs/REPORT-2026-12-26.md, awaiting the user's say): avalanche terrain + season, asking
-  about terrain right after an outing, "Good next ones" sort, dropping Beginner–Expert, then
-  cycling, then climbing; hand-made storyline roads; loading adventures by map area before ~1,000.
+  about terrain right after an outing, "Good next ones" sort, dropping Beginner–Expert; hand-made storyline roads; loading adventures by map area before ~1,000.
 - Unused leftovers in the database from 0099 + 0104 (XP, tag skills).
 
 ## Reviews (v1 DONE, migration 0103)

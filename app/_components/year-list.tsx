@@ -338,9 +338,6 @@ export function YearList({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Header — no drill-up for Year (no parent view). */}
       <div className="relative flex shrink-0 flex-col gap-1">
-        <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          {currentYear.slice(0, 4)}
-        </p>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
