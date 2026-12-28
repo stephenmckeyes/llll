@@ -19,17 +19,13 @@ import { setTimelinePref } from "@/app/actions/timeline-pref";
 import { CalendarFiltersButton } from "./calendar-filters-button";
 import { TabPending } from "./tab-pending";
 
-// Same check-square + clock glyph the previous bottom-anchored copy
-// used. Kept local so this component is self-contained.
-function CheckSquare({ on }: { on: boolean }) {
+// A tick takes the clock's place while Timeline is on (same size, so the
+// pill keeps its width).
+function CheckSquare() {
   return (
     <span
       aria-hidden
-      className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors ${
-        on
-          ? "border-white bg-white text-zinc-900 dark:border-zinc-900 dark:bg-zinc-900 dark:text-zinc-50"
-          : "border-current bg-transparent text-transparent"
-      }`}
+      className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-sm bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-50"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -107,20 +103,19 @@ export function CalendarModifierChips({
   };
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex items-center gap-1.5">
       <button
         type="button"
         onClick={onToggle}
         aria-pressed={timelineOn}
         title="Toggle Timeline overlay"
-        className={`tap inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+        className={`tap inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
           timelineOn
             ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
             : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
         }`}
       >
-        <CheckSquare on={timelineOn} />
-        <ClockIcon />
+        {timelineOn ? <CheckSquare /> : <ClockIcon />}
         Timeline
         {pending && <TabPending />}
       </button>

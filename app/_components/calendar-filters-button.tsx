@@ -12,18 +12,12 @@ import { useMemo, useState } from "react";
 import { serializeHideTags } from "@/lib/domain/calendar-filter";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
-// Small check-square rendered inside the pill to communicate "this is
-// a toggle." Matches the visual next to Timeline in page.tsx so the
-// pair reads as one control style.
-function CheckSquare({ on }: { on: boolean }) {
+// A tick takes the funnel's place while a filter is on, like the Timeline pill.
+function CheckSquare() {
   return (
     <span
       aria-hidden
-      className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors ${
-        on
-          ? "border-white bg-white text-zinc-900 dark:border-zinc-900 dark:bg-zinc-900 dark:text-zinc-50"
-          : "border-current bg-transparent text-transparent"
-      }`}
+      className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-sm bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-50"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -77,14 +71,13 @@ export function CalendarFiltersButton({
         onClick={() => setOpen(true)}
         aria-pressed={activeCount > 0}
         title="Filter Calendar by tag"
-        className={`tap inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+        className={`tap inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
           activeCount > 0
             ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
             : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
         }`}
       >
-        <CheckSquare on={activeCount > 0} />
-        <FunnelIcon />
+        {activeCount > 0 ? <CheckSquare /> : <FunnelIcon />}
         Filters
         {activeCount > 0 && (
           <span className="text-[11px] font-semibold opacity-80">
