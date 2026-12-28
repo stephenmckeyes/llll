@@ -962,7 +962,7 @@ export function WorkoutSessionModal({
         <div className="mx-auto flex max-w-md flex-col gap-2">
           {session.restEndsAt && restLeft > 0 ? (
             <div className="flex items-center gap-2 rounded-md bg-zinc-900 px-3 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900" role="timer" aria-live="off">
-              <span className="text-xs font-medium uppercase tracking-wide opacity-70">Rest</span>
+              <span className="text-xs font-medium opacity-70">Rest</span>
               <span className="text-2xl font-semibold tabular-nums">{mmss(Math.ceil(restLeft))}</span>
               <span className="flex-1" />
               <button type="button" onClick={() => adjustRest(-15)} className="min-h-10 rounded px-2 text-sm font-medium hover:bg-white/10 dark:hover:bg-black/10">
@@ -1080,7 +1080,7 @@ export function LoggedEntries({ instanceId, activityName }: { instanceId: string
       {entries.map((e) => (
         <div key={e.completionId} className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            <span className="text-xs font-medium text-zinc-500">
               {e.entry.kind === "form" ? "📋 Form" : "🏋 Workout"} ·{" "}
               {new Date(e.occurredAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
             </span>

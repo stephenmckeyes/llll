@@ -93,7 +93,7 @@ export function RoadSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs uppercase tracking-wide text-zinc-500">Road to {goal.name}</h3>
+      <h3 className="text-xs text-zinc-500">Road to {goal.name}</h3>
       <ol className="flex flex-col gap-1.5">
         {steps.map((s, i) => (
           <li key={s.id} className="flex items-center gap-2">

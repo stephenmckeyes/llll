@@ -450,7 +450,7 @@ function YearSection({
       data-year-key={entry.key}
       className="flex flex-col gap-2 scroll-mt-2"
     >
-      <h2 className="flex items-baseline gap-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
+      <h2 className="flex items-baseline gap-2 text-sm font-medium text-zinc-500">
         <span>{entry.year}</span>
         {!isLoaded && (
           <span className="text-[10px] font-normal normal-case text-zinc-400 dark:text-zinc-600">

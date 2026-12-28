@@ -340,7 +340,7 @@ function Group({
       open
       className="rounded-md border border-zinc-200 dark:border-zinc-800"
     >
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label} ({count})
       </summary>
       <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
@@ -447,7 +447,7 @@ function ShareCard({
 
 function Badge({ label }: { label: string }) {
   return (
-    <span className="shrink-0 rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+    <span className="shrink-0 rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
       {label}
     </span>
   );
@@ -462,7 +462,7 @@ function ControlRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <span className="w-16 shrink-0 text-xs font-medium text-zinc-500">
         {label}
       </span>
       {children}

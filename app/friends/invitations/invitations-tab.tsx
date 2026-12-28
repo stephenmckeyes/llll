@@ -278,33 +278,21 @@ export function InvitationsTab({
 
   return (
     <div className="flex flex-col gap-4 pb-4">
-      <header className="flex flex-col gap-1">
-        <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-sm text-zinc-500">
-            {scope
-              ? `Activities hosted by or posted to ${scope.communityName}.`
-              : "Join activities from friends, your communities, and people nearby."}
-          </p>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className={`${primaryBtn} shrink-0`}
-          >
-            + New invitation
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={filters.query}
+            onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
+            placeholder="Search name, place, host, tag…"
+            className={inputCls}
+            aria-label="Search invitations"
+          />
+          <button type="button" onClick={() => setCreating(true)} className={`${primaryBtn} shrink-0`}>
+            + New
           </button>
         </div>
-      </header>
-
-      <div className="flex flex-col gap-2">
-        <input
-          type="search"
-          value={filters.query}
-          onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
-          placeholder="Search name, place, host, tag…"
-          className={inputCls}
-          aria-label="Search invitations"
-        />
-        <div className="flex gap-1 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-1">
           {sourceOptions.map(([v, label]) => (
             <button
               key={v}
@@ -330,50 +318,25 @@ export function InvitationsTab({
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
           </button>
           {coords ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setPicking((p) => !p)}
-                className={`${smallBtn} max-w-[14rem] truncate`}
-                aria-expanded={picking}
-                title="Change location"
-              >
-                📍 {locText}
-              </button>
-              <button type="button" onClick={disableLocation} className={smallBtn}>
-                Turn off
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setPicking((p) => !p)}
+              className={`${smallBtn} max-w-[14rem] truncate`}
+              aria-expanded={picking}
+              title="Change location"
+            >
+              📍 {locText}
+            </button>
           ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => void enableLocation()}
-                disabled={locating}
-                className={smallBtn}
-              >
-                {locating ? "Locating…" : "📍 Use my location"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPicking((p) => !p)}
-                className={smallBtn}
-                aria-expanded={picking}
-              >
-                🗺 Choose on map
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => void enableLocation()}
+              disabled={locating}
+              className={smallBtn}
+            >
+              {locating ? "Locating…" : "📍 Near me"}
+            </button>
           )}
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="ml-auto rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            aria-label="Sort invitations"
-          >
-            <option value="soonest">Soonest</option>
-            {coords && <option value="nearest">Nearest</option>}
-            <option value="newest">Newest</option>
-          </select>
         </div>
         {locError && (
           <p role="alert" className="text-xs text-red-600 dark:text-red-400">
@@ -408,6 +371,10 @@ export function InvitationsTab({
             communities={scope ? [] : communities}
             tags={allTags}
             hasLocation={coords !== null}
+            sort={sort}
+            setSort={setSort}
+            onPickOnMap={() => setPicking((p) => !p)}
+            onClearLocation={disableLocation}
           />
         )}
       </div>
@@ -489,12 +456,20 @@ function FiltersPanel({
   communities,
   tags,
   hasLocation,
+  sort,
+  setSort,
+  onPickOnMap,
+  onClearLocation,
 }: {
   filters: InvitationFilters;
   setFilters: React.Dispatch<React.SetStateAction<InvitationFilters>>;
   communities: InvitationCommunity[];
   tags: string[];
   hasLocation: boolean;
+  sort: SortKey;
+  setSort: (sort: SortKey) => void;
+  onPickOnMap: () => void;
+  onClearLocation: () => void;
 }) {
   const selCls =
     "w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
@@ -561,7 +536,15 @@ function FiltersPanel({
           className={selCls}
         />
       </label>
-      <label className="col-span-2 flex flex-col gap-1 text-xs text-zinc-500">
+      <label className="flex flex-col gap-1 text-xs text-zinc-500">
+        Sort
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={selCls}>
+          <option value="soonest">Soonest first</option>
+          {hasLocation && <option value="nearest">Nearest first</option>}
+          <option value="newest">Newest first</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-zinc-500">
         Distance
         <select
           value={filters.maxDistanceKm ?? ""}
@@ -574,7 +557,7 @@ function FiltersPanel({
           }
           className={selCls}
         >
-          <option value="">{hasLocation ? "Any distance" : "Set a location to filter by distance"}</option>
+          <option value="">{hasLocation ? "Any" : "Choose a place first"}</option>
           {[2, 5, 10, 25, 50, 100, 250].map((km) => (
             <option key={km} value={km}>
               Within {km} km
@@ -582,15 +565,25 @@ function FiltersPanel({
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        onClick={() =>
-          setFilters((f) => ({ ...DEFAULT_INVITATION_FILTERS, query: f.query, source: f.source }))
-        }
-        className={`${smallBtn} col-span-2 justify-self-start`}
-      >
-        Clear filters
-      </button>
+      <div className="col-span-2 flex flex-wrap gap-2">
+        <button type="button" onClick={onPickOnMap} className={smallBtn}>
+          Choose on map
+        </button>
+        {hasLocation && (
+          <button type="button" onClick={onClearLocation} className={smallBtn}>
+            Clear location
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() =>
+            setFilters((f) => ({ ...DEFAULT_INVITATION_FILTERS, query: f.query, source: f.source }))
+          }
+          className={smallBtn}
+        >
+          Clear filters
+        </button>
+      </div>
     </div>
   );
 }

@@ -36,22 +36,10 @@ import { formatReminder } from "./reminders-field";
 import { CommentModal } from "./comment-modal";
 import type { DayInstance } from "./day-list";
 import { EditableProgressBadge } from "./editable-progress-badge";
-import { TagChipList } from "./tag-chip";
+import { TagChipList, TagDot } from "./tag-chip";
 
 const FREQUENCY_BADGE_CLASSES =
   "shrink-0 touch-manipulation rounded-md border border-zinc-300 bg-zinc-50 px-2 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
-
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "High",
-  2: "Medium",
-  3: "Low",
-};
-
-const PRIORITY_DOT_CLASS: Record<number, string> = {
-  1: "bg-red-500",
-  2: "bg-amber-500",
-  3: "bg-zinc-400",
-};
 
 /** Collective-completion handlers for the community-owned calendar
  *  (setCommunityInstanceStatus). Threaded DayList → DaySection →
@@ -170,11 +158,10 @@ export function InstanceRow({
   // instance wins; otherwise inherit the series (activity) value.
   const effectiveName = instance.overrideName ?? activity.name;
   const effectiveNotes = instance.overrideNotes ?? activity.notes;
-  const effectivePriority = instance.overridePriority ?? activity.priority;
 
   // Friendly category text ("Once", "Daily", "Mon · Wed · Fri", etc.)
-  // shown right above the activity name so the user sees what kind of
-  // rhythm produced this row without opening the modal.
+  // shown under the activity name, so the kind of rhythm is clear without
+  // opening it.
   const rhythmCategory = rhythmCategoryLabel(
     activity.rhythm,
     scheduledTimes
@@ -424,7 +411,7 @@ export function InstanceRow({
     <li
       ref={rowRef}
       style={resolution ? { minHeight: heldHeight } : undefined}
-      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-md border p-3 transition-colors ${
+      className={`flex w-full min-w-0 items-center justify-between gap-1.5 rounded-md border p-3 transition-colors sm:gap-2 ${
         resolution === "completed"
           ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30"
           : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
@@ -438,21 +425,11 @@ export function InstanceRow({
         onClick={onOpen}
         className="flex min-w-0 flex-1 cursor-pointer touch-manipulation items-start gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-50"
       >
-        <span
-          aria-hidden
-          title={`${PRIORITY_LABEL[effectivePriority] ?? "Medium"} priority`}
-          className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${
-            PRIORITY_DOT_CLASS[effectivePriority] ?? PRIORITY_DOT_CLASS[2]
-          }`}
-        />
+        {/* The first tag's color, as on the Week and Month banners. */}
+        {instance.tags.length > 0 && (
+          <TagDot name={instance.tags[0]} tags={tagMap} className="mt-2 h-2 w-2 shrink-0" />
+        )}
         <div className="min-w-0 flex-1">
-          {/* Rhythm-type lozenge sits ABOVE the name as small caps so
-              the user sees what kind of activity this is at a glance
-              without opening the modal. e.g. "Daily", "Once",
-              "Every 3 days", "3x per week". */}
-          <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            {rhythmCategory}
-          </p>
           <div className="flex items-center gap-1.5">
             <p className="activity-title min-w-0 truncate font-medium">{effectiveName}</p>
             {instance.streakDisplay && (
@@ -464,22 +441,20 @@ export function InstanceRow({
               </span>
             )}
           </div>
+          {/* When, then how often: "7:00 AM  Daily". */}
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-zinc-500">
+            {activity.scheduled_times.length > 0 && (
+              <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                {activity.scheduled_times
+                  .map((t, i) => formatTimeRange(t, activity.scheduled_end_times?.[i], timeFormat))
+                  .join(", ")}
+              </span>
+            )}
+            <span>{rhythmCategory}</span>
+          </p>
           {effectiveNotes && (
             <p className="truncate text-sm text-zinc-500 dark:text-zinc-500">
               {effectiveNotes}
-            </p>
-          )}
-          {activity.scheduled_times.length > 0 && (
-            <p className="mt-0.5 truncate text-xs text-zinc-600 dark:text-zinc-400">
-              {activity.scheduled_times
-                .map((t, i) =>
-                  formatTimeRange(
-                    t,
-                    activity.scheduled_end_times?.[i],
-                    timeFormat
-                  )
-                )
-                .join(" · ")}
             </p>
           )}
           {/* Reminders row — shows what reminders are CONFIGURED on
@@ -510,7 +485,7 @@ export function InstanceRow({
           )}
           {hint && (
             <p
-              className={`mt-0.5 text-xs font-medium uppercase tracking-wide ${
+              className={`mt-0.5 text-xs font-medium ${
                 hint.tone === "danger"
                   ? "text-amber-700 dark:text-amber-400"
                   : "text-zinc-500"
@@ -588,7 +563,7 @@ export function InstanceRow({
               type="button"
               onClick={handleCollectiveReset}
               title="Reset this occurrence to pending for the community."
-              className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+              className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
             >
               Reset
             </button>
@@ -598,14 +573,14 @@ export function InstanceRow({
             <button
               type="button"
               onClick={handleCollectiveComplete}
-              className="min-h-11 shrink-0 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              className="min-h-11 shrink-0 touch-manipulation rounded-md bg-zinc-900 px-2.5 sm:px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Complete
             </button>
             <button
               type="button"
               onClick={handleCollectiveMiss}
-              className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
             >
               Missed
             </button>
@@ -714,7 +689,7 @@ export function InstanceRow({
           <button
             type="button"
             onClick={handleComplete}
-            className="min-h-11 shrink-0 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className="min-h-11 shrink-0 touch-manipulation rounded-md bg-zinc-900 px-2.5 sm:px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
             {entryKind === "form"
               ? isAccumulating
@@ -729,7 +704,7 @@ export function InstanceRow({
           <button
             type="button"
             onClick={handleMissed}
-            className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
           >
             Missed
           </button>

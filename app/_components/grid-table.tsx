@@ -743,7 +743,7 @@ function TagGroupHeaderRow({ label, count }: { label: string; count: number }) {
           type="button"
           onClick={() => toggleCollapsed(label)}
           aria-expanded={open}
-          className="flex w-full items-center gap-1 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="flex w-full items-center gap-1 px-2 py-2 text-left text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           <span aria-hidden className="w-3">{open ? "▾" : "▸"}</span>
           {label} ({count})
@@ -826,7 +826,7 @@ function WeekTable({
                       : "text-zinc-500"
                   }`}
                 >
-                  <div className="uppercase tracking-wide">
+                  <div>
                     {c.date.toLocaleDateString(undefined, { weekday: "narrow" })}
                   </div>
                   <div>{c.date.getDate()}</div>
@@ -1793,7 +1793,7 @@ function SortableTH({
       onClick={() => controls.cycleSort(column)}
       onContextMenu={(e) => controls.onContextMenu(column, e)}
       title="Click to sort · right-click for options"
-      className={`sticky ${STICKY_THEAD_TOP} relative z-10 cursor-pointer select-none border-b border-zinc-200 bg-white px-2 py-2 text-left text-[10px] font-medium uppercase tracking-wide text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900 ${className}`}
+      className={`sticky ${STICKY_THEAD_TOP} relative z-10 cursor-pointer select-none border-b border-zinc-200 bg-white px-2 py-2 text-left text-[10px] font-medium text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900 ${className}`}
     >
       {children}
       {indicator && (

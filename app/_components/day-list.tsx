@@ -41,6 +41,7 @@ import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { type Rhythm } from "@/lib/validators/rhythm";
 
+import { DateField } from "./date-field";
 import { ActivityModal } from "./activity-modal";
 import { CommentModal } from "./comment-modal";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
@@ -651,93 +652,75 @@ export function DayList({
     <div className={`flex flex-col gap-3 ${fillHeight ? "min-h-0 flex-1" : ""}`}>
       {/* Date navigator — pinned above the scroll container, never
           scrolls.
-          Two rows: friendly label on top, [← date-input → Today] below.
-          The arrows hug a FIXED-WIDTH date input (not the variable-width
-          friendly label), so they stay in EXACTLY the same screen position
-          when the user steps day-by-day. "Saturday, May 23, 2026" being
-          longer than "Friday, May 22, 2026" no longer drags the right
-          arrow with it. The label moved to its own row so changes in its
-          width can't shift the arrows below.
-          Absolute-positioned "< MMM YYYY" back link on the left drills
+          The arrows hug a FIXED-WIDTH date field, so they stay in
+          EXACTLY the same place when stepping day by day.
+          The "< MMM YYYY" back link on the left drills
           up to Month view for the currently-viewed day — same target as
           tapping the Month section tab, but without losing your place.
           Mirrors iPhone Calendar's drill-up affordance. */}
-      <div className="relative flex shrink-0 flex-col gap-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
         {!readOnly && (
           <Link
             href={`/?view=month&date=${currentDate}`}
-            className="absolute left-0 top-0 shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-sm font-semibold leading-tight text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+            className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 sm:mr-2 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
             aria-label={`Go to month view of ${format(parseLocalDate(currentDate), "MMMM yyyy")}`}
           >
             ‹ {format(parseLocalDate(currentDate), "MMM yyyy")}
           </Link>
         )}
-        <p
-          // On a phone the long date sits right of the "‹ MMM YYYY" link, not under it.
-          className={`${readOnly ? "text-center" : "text-right sm:text-center"} text-sm font-medium text-zinc-700 dark:text-zinc-300`}
+        {/* Wraps on narrow screens so nothing is pushed off the right edge. */}
+        <button
+          type="button"
+          onClick={() => shiftDays(-1)}
+          aria-label="Previous day"
+          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
         >
-          {labelLong(currentDate)}
-        </p>
-        {/* Wrap on narrow screens so nothing (date input, Today, the
-            Unlabeled chip, the Timeline/Filters chips) gets pushed off the
-            right edge on a phone — a no-wrap row overflowed horizontally,
-            which both hid the chips and made the whole page look "zoomed".
-            Mirrors the shared DateNavigator's flex-wrap fix. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => shiftDays(-1)}
-            aria-label="Previous day"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            ←
-          </button>
-          <input
-            type="date"
-            value={dateInputValue}
-            onChange={(e) => {
-              setDateInputValue(e.target.value);
-              if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
-                jumpTo(e.target.value);
-              }
-            }}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-          />
-          <button
-            type="button"
-            onClick={() => shiftDays(1)}
-            aria-label="Next day"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            →
-          </button>
-          <button
-            type="button"
-            onClick={() => jumpTo(todayStr)}
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-          >
-            Today
-          </button>
-          {/* The Unlabeled chip's default Link points at the user's OWN
-              day view. In read-only friend mode the chip only shows
-              when the friend calendar wires up an `onUnlabeledJump`
-              callback — which replaces the Link with a client-side
-              jump into that friend's Day sub-view. */}
-          {readOnly ? (
-            onUnlabeledJump && (
-              <IncompleteButton
-                info={incompleteInfo}
-                onJump={onUnlabeledJump}
-              />
-            )
-          ) : (
-            <IncompleteButton info={incompleteInfo} />
-          )}
-          {/* Chips slot — right-aligned via ml-auto so the date
-              controls keep their left grouping and Timeline/Filters
-              float to the end of the same row. */}
-          {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
-        </div>
+          ←
+        </button>
+        <DateField
+          value={dateInputValue}
+          label={labelShort(currentDate)}
+          title="Go to a date"
+          width="w-[6.5rem]"
+          onChange={(v) => {
+            setDateInputValue(v);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) jumpTo(v);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => shiftDays(1)}
+          aria-label="Next day"
+          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        >
+          →
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpTo(todayStr)}
+          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+        >
+          Today
+        </button>
+        {/* The Unlabeled chip's default Link points at the user's OWN
+            day view. In read-only friend mode the chip only shows
+            when the friend calendar wires up an `onUnlabeledJump`
+            callback — which replaces the Link with a client-side
+            jump into that friend's Day sub-view. */}
+        {readOnly ? (
+          onUnlabeledJump && (
+            <IncompleteButton
+              info={incompleteInfo}
+              onJump={onUnlabeledJump}
+            />
+          )
+        ) : (
+          <IncompleteButton info={incompleteInfo} />
+        )}
+        {/* Chips slot — right-aligned via ml-auto so the date
+            controls keep their left grouping and Timeline/Filters
+            float to the end of the same row. */}
+        {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
       </div>
 
       {topSlot}
@@ -910,7 +893,7 @@ function DaySection({
       data-date={dateStr}
       className="flex flex-col gap-2 scroll-mt-2"
     >
-      <h2 className="flex items-baseline gap-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
+      <h2 className="flex items-baseline gap-2 text-sm font-medium text-zinc-500">
         <span>{formatDateMedium(date)}</span>
         {isToday && (
           <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white dark:bg-zinc-50 dark:text-zinc-900">
@@ -930,7 +913,7 @@ function DaySection({
           pending row opens — so you can revert a misclick (e.g. fix
           "completed" → "missed", add notes, etc.) the same way. */}
       <details className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
-        <summary className="-mx-3 -my-2 cursor-pointer px-3 py-2 text-xs font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
+        <summary className="-mx-3 -my-2 cursor-pointer px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Completed/Missed ({totalMarked})
         </summary>
         <div className="mt-2 flex flex-col gap-3">
@@ -1034,7 +1017,7 @@ function MarkedTable({
     return (
       <div>
         <p
-          className={`text-[11px] font-medium uppercase tracking-wide ${headerCls}`}
+          className={`text-[11px] font-medium ${headerCls}`}
         >
           {title} (0)
         </p>
@@ -1046,7 +1029,7 @@ function MarkedTable({
   return (
     <div>
       <p
-        className={`text-[11px] font-medium uppercase tracking-wide ${headerCls}`}
+        className={`text-[11px] font-medium ${headerCls}`}
       >
         {title} ({items.length})
       </p>
@@ -1228,13 +1211,9 @@ function addDaysToYmd(ymd: string, days: number): string {
   return format(dt, "yyyy-MM-dd");
 }
 
-function labelLong(yyyyMmDd: string): string {
-  return parseLocalDate(yyyyMmDd).toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+/** "Mon, Dec 28"; the year is in the link back to the month. */
+function labelShort(yyyyMmDd: string): string {
+  return formatDateMedium(parseLocalDate(yyyyMmDd));
 }
 
 function formatDateMedium(date: Date): string {
@@ -1477,7 +1456,7 @@ function TimelineDayBody({
           className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"
           open={untimedOpenDefault}
         >
-          <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
+          <summary className="cursor-pointer text-xs font-medium text-zinc-700 dark:text-zinc-300">
             Untimed ({untimed.length})
           </summary>
           <div className="mt-2 flex flex-col gap-2">

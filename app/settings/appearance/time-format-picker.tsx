@@ -90,7 +90,7 @@ export function TimeFormatPicker({
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="text-sm font-semibold">{title}</span>
                 {selected && (
-                  <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide dark:bg-black/10">
+                  <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium dark:bg-black/10">
                     Selected
                   </span>
                 )}

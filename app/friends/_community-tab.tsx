@@ -716,7 +716,7 @@ function CommunityHome({
             </button>
           )}
         </div>
-        <p className="text-xs uppercase tracking-wide text-zinc-500">
+        <p className="text-xs text-zinc-500">
           {detail.visibility === "public" ? "Public" : "Private"} ·{" "}
           {policyLabel(detail.joinPolicy)}
           {detail.showMembers &&
@@ -753,7 +753,7 @@ function CommunityHome({
         {/* Members — shown only when leadership has enabled it. */}
         {!editing && detail.showMembers && (
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
               Members ({detail.memberCount})
             </h3>
             {detail.members.length > 0 && (
@@ -767,7 +767,7 @@ function CommunityHome({
                       {m.displayName ??
                         (m.username ? `@${m.username}` : "A member")}
                     </span>
-                    <span className="shrink-0 text-xs uppercase tracking-wide text-zinc-500">
+                    <span className="shrink-0 text-xs text-zinc-500">
                       {m.role === "leader"
                         ? "Leader"
                         : m.role === "co_leader"
@@ -840,7 +840,7 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
       {/* Pending join requests */}
       {perms.can_approve_requests && detail.pendingRequests.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h4 className="text-xs font-medium text-zinc-500">
             Pending requests ({detail.pendingRequests.length})
           </h4>
           <ul className="flex flex-col gap-2">
@@ -887,7 +887,7 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
       {/* Members */}
       {(perms.can_promote || perms.can_kick) && (
         <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h4 className="text-xs font-medium text-zinc-500">
             Members ({detail.members.length})
           </h4>
           <ul className="flex flex-col gap-1">
@@ -961,15 +961,14 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
       {/* Ranks */}
       {perms.can_edit_settings && <RanksEditor detail={detail} />}
 
-      {/* Page layout — which member tabs show + their order */}
-
-      {perms.can_edit_settings && (
-        <>
-        {/* Admittance */}
+      {perms.can_edit_settings && (canSetLeadership || detail.visibility === "public") && (
         <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h4 className="text-xs font-medium text-zinc-500">
             Admittance
           </h4>
+          {/* The server lets only leaders and co-leaders change these three. */}
+          {canSetLeadership && (
+          <>
           <label className="flex items-center justify-between gap-2 text-sm">
             <span>Visibility</span>
             <select
@@ -1026,6 +1025,8 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
               className="h-4 w-4 accent-zinc-900 dark:accent-zinc-50"
             />
           </label>
+          </>
+          )}
 
           {detail.visibility === "public" && (
             <div className="mt-1 flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
@@ -1122,9 +1123,11 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
           )}
         </section>
 
-        {/* Chat */}
+      )}
+
+      {canSetLeadership && (
         <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h4 className="text-xs font-medium text-zinc-500">
             Chat
           </h4>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -1169,7 +1172,6 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
             Turn the chat off to hide it entirely, or limit who can post.
           </p>
         </section>
-        </>
       )}
 
         {error && (
@@ -1193,7 +1195,7 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
 function RanksEditor({ detail }: { detail: CommunityDetail }) {
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <h4 className="text-xs font-medium text-zinc-500">
         Ranks
       </h4>
       <p className="text-xs text-zinc-500">

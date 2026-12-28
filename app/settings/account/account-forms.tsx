@@ -209,7 +209,7 @@ function FormSection({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+      <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
         {title}
       </h2>
       {children}

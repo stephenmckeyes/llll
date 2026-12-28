@@ -143,7 +143,7 @@ export function InviteCombobox({ communityId }: { communityId: string }) {
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <h4 className="text-xs font-medium text-zinc-500">
         Invite
       </h4>
       <div ref={boxRef} className="relative">

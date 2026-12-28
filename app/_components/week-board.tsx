@@ -70,7 +70,7 @@ export function WeekBoard({
           }`;
           const label = (
             <>
-              <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+              <span className="text-[11px] font-medium text-zinc-500">
                 {format(date, "EEE")}
               </span>
               <span className={`text-lg leading-6 ${isToday ? "font-bold" : "font-medium"}`}>
@@ -153,7 +153,7 @@ export function WeekBoard({
             const singles = d.items.filter((it) => !it.spanStart);
             const head = (
               <>
-                <span className="block text-[11px] font-medium uppercase leading-4 tracking-wide text-zinc-500">
+                <span className="block text-[11px] font-medium leading-4 text-zinc-500">
                   {format(date, "EEE")}
                 </span>
                 <span

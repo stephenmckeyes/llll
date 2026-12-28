@@ -242,7 +242,7 @@ export function CommunityHomeEditor({
           className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            <span className="text-xs font-semibold text-zinc-500">
               {HOME_WIDGET_META[w.type].label}
             </span>
             <div className="flex items-center gap-1">

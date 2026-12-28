@@ -62,7 +62,10 @@ export function TotalView({
   // "This will be the default when going on total view, and shows
   // those activities which a person may want to re-initiate").
   const [groupBy, setGroupBy] = useState<GroupBy>("tag");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pinned");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    // Pinned first, unless there is nothing pinned to show.
+    activities.some((a) => a.pinned) ? "pinned" : "active"
+  );
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -155,7 +158,7 @@ export function TotalView({
             className="rounded-md border border-zinc-200 dark:border-zinc-800"
           >
             <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
-              <span className="text-sm font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
+              <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {g.label} ({g.items.length})
               </span>
             </summary>
@@ -302,17 +305,17 @@ function ActivityCard({
               the modal. Past = self-cleanup; Archived = user's soft
               delete. */}
           {isPast && (
-            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
               Past
             </span>
           )}
           {isKept && (
-            <span className="shrink-0 rounded bg-zinc-200 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+            <span className="shrink-0 rounded bg-zinc-200 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
               Archived
             </span>
           )}
           {activity.track_on_grid && activity.bucket === "active" && (
-            <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
               On Streaks
             </span>
           )}

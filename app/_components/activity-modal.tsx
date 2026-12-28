@@ -50,12 +50,6 @@ import { formatReminder } from "./reminders-field";
 import { TagChipList } from "./tag-chip";
 import { TagPicker } from "./tag-picker";
 
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "High",
-  2: "Medium",
-  3: "Low",
-};
-
 type Mode = "details" | "edit-activity" | "edit-rhythm";
 
 const inputClasses =
@@ -374,7 +368,6 @@ function DetailsBody({
 }) {
   // Effective per-occurrence values (override wins over series).
   const effectiveNotes = instance.overrideNotes ?? activity.notes;
-  const effectivePriority = instance.overridePriority ?? activity.priority;
   return (
     <div className="flex-1 overflow-y-auto px-5 py-4">
       <dl className="flex flex-col gap-2 text-sm">
@@ -393,22 +386,24 @@ function DetailsBody({
             isSingle
           )}
         </DetailRow>
-        <DetailRow label="Priority">
-          {PRIORITY_LABEL[effectivePriority] ?? "Medium"}
-        </DetailRow>
         {activity.rhythm.type === "frequency" && (
           <DetailRow label="Progress">
             {instance.completionCount} / {activity.rhythm.count}
           </DetailRow>
         )}
         <DetailRow label="This occurrence">
-          {instance.scheduled_for}
+          {new Date(`${instance.scheduled_for}T00:00`).toLocaleDateString(undefined, {
+            weekday: "long",
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
         </DetailRow>
       </dl>
 
       {effectiveNotes && (
         <div className="mt-5">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h3 className="mb-2 text-xs font-medium text-zinc-500">
             Notes
           </h3>
           <p className="whitespace-pre-wrap break-words text-sm">
@@ -419,7 +414,7 @@ function DetailsBody({
 
       {instance.comment && (
         <div className="mt-5">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h3 className="mb-2 text-xs font-medium text-zinc-500">
             Comment
           </h3>
           <p className="whitespace-pre-wrap break-words rounded-md bg-zinc-50 px-3 py-2 text-sm italic text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
@@ -431,7 +426,7 @@ function DetailsBody({
       {activity.entry_kind &&
         (instance.status === "completed" || instance.completionCount > 0) && (
           <div className="mt-5">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+            <h3 className="mb-2 text-xs font-medium text-zinc-500">
               Logged
             </h3>
             <LoggedEntries
@@ -443,7 +438,7 @@ function DetailsBody({
 
       {instance.tags.length > 0 && (
         <div className="mt-5">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h3 className="mb-2 text-xs font-medium text-zinc-500">
             Tags
           </h3>
           <TagChipList
@@ -455,7 +450,7 @@ function DetailsBody({
       )}
 
       <div className="mt-5">
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <h3 className="mb-2 text-xs font-medium text-zinc-500">
           Reminders
         </h3>
         {activity.reminders.length === 0 ? (
@@ -515,9 +510,6 @@ function EditActivityBody({
 
   // Prefill with this occurrence's EFFECTIVE values (its override if it
   // has one, else the series value).
-  const [priority, setPriority] = useState<number>(
-    instance.overridePriority ?? activity.priority
-  );
   const [scheduledFor, setScheduledFor] = useState<string>(
     instance.scheduled_for
   );
@@ -548,7 +540,7 @@ function EditActivityBody({
       className="flex flex-1 flex-col overflow-hidden"
     >
       <div className="flex-1 overflow-y-auto px-5 py-4">
-        <input type="hidden" name="priority" value={priority} />
+        <input type="hidden" name="priority" value={instance.overridePriority ?? activity.priority} />
 
         {/* Scope notice — these edits are per-occurrence only. */}
         <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -613,26 +605,6 @@ function EditActivityBody({
             initialTagMap={tagMap}
           />
         </div>
-
-        <fieldset className="mt-4">
-          <legend className="text-sm font-medium">Priority</legend>
-          <div className="mt-1 flex gap-2">
-            {([1, 2, 3] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPriority(p)}
-                className={`flex-1 touch-manipulation rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-                  priority === p
-                    ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                    : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-                }`}
-              >
-                {PRIORITY_LABEL[p]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
 
         {state && "error" in state && (
           <p
@@ -783,7 +755,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-2">
-      <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <dt className="w-32 shrink-0 text-xs font-medium text-zinc-500">
         {label}
       </dt>
       <dd className="min-w-0 flex-1 break-words">{children}</dd>

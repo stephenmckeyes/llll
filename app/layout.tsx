@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, National_Park } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
@@ -28,9 +28,11 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const nationalPark = National_Park({
+  variable: "--font-national-park",
   subsets: ["latin"],
+  // Next has no size data for this font, so it can't adjust the fallback.
+  adjustFontFallback: false,
 });
 
 // Link-preview metadata (this is what WhatsApp / iMessage / etc. show
@@ -124,7 +126,7 @@ export default async function RootLayout({
       // friends/levels/etc buttons so that if there is a section that
       // is supposed to scroll, that section scrolls, but the outlying
       // parts of the app do not move."
-      className={`${geistSans.variable} ${geistMono.variable} antialiased${themeClass}`}
+      className={`${geistSans.variable} ${nationalPark.variable} antialiased${themeClass}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

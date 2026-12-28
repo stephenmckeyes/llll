@@ -153,7 +153,7 @@ export function HelpRequestPanel({
       {!mine && (
         <div className={`flex flex-col gap-2 border-t px-3 py-2 ${quickBorder}`}>
           <span
-            className={`text-[10px] font-medium uppercase tracking-wide ${quickLabelText}`}
+            className={`text-[10px] font-medium ${quickLabelText}`}
           >
             Quick check-in
           </span>

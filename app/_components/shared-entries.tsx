@@ -20,7 +20,7 @@ import {
   type WorkoutPlan,
 } from "@/lib/domain/entries";
 
-const HEADING = "mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500";
+const HEADING = "mb-2 text-xs font-medium text-zinc-500";
 
 export function SharedEntries({
   activityId,

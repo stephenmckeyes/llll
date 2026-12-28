@@ -141,7 +141,7 @@ export function EntryHistoryView({ history }: { history: LoggedEntry[] }) {
 
   return (
     <section className="mt-5 flex flex-col gap-4">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">Progress</h3>
+      <h3 className="text-xs font-medium text-zinc-500">Progress</h3>
       {built.series.map((s) =>
         s.points.length >= 2 ? (
           <TrendChart key={s.key} series={s} />
@@ -174,7 +174,7 @@ export function EntryHistoryView({ history }: { history: LoggedEntry[] }) {
       ))}
 
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <p className="text-xs font-medium text-zinc-500">
           Logged ({history.length})
         </p>
         {listed.map((e) => (

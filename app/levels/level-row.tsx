@@ -6,6 +6,8 @@ import type { AbilityStanding } from "@/lib/domain/abilities";
 import { SPORTS, levelMeaning, skillFor, standing, type LevelResult, type SkillKey, type SkillStanding } from "@/lib/domain/levels";
 import type { DistUnit } from "@/lib/domain/cardio";
 
+import { Ridge } from "./ridge";
+
 export const skillState = (s: SkillStanding): string =>
   s.state === "proven"
     ? "Proven"
@@ -106,7 +108,7 @@ export function LevelRow({
       extra={level !== null ? <Bar share={level / 99} color={bar} /> : undefined}
       side={
         <span className="w-16 shrink-0 text-right">
-          <span className="block text-2xl font-semibold tabular-nums">{level ?? "–"}</span>
+          <span className="font-display block text-2xl font-bold tabular-nums">{level ?? "–"}</span>
           {level !== null && state && <span className="block text-xs text-zinc-500">{state}</span>}
         </span>
       }
@@ -164,10 +166,14 @@ export function ToNextLevel({
   const top = level >= 99;
   return (
     <section className="flex flex-col gap-3">
-      <p className="flex items-baseline gap-2">
-        <span className="text-5xl font-semibold tabular-nums">{level}</span>
-        <span className="text-sm text-zinc-500">{state}</span>
-      </p>
+      {/* The low end of the climb leaves room for the number. */}
+      <div className="relative pt-8">
+        <p className="absolute left-0 top-0 flex items-baseline gap-2">
+          <span className="font-display text-6xl font-bold leading-none tabular-nums">{level}</span>
+          <span className="text-sm text-zinc-500">{state}</span>
+        </p>
+        <Ridge level={level} bar={bar} />
+      </div>
       <div>
         <Bar share={top ? 1 : exact - level} color={bar} />
         <div className="mt-2 flex justify-between gap-6 text-sm">

@@ -30,16 +30,34 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* ---------------------------------------------------------------------------
+   COLOR: one place to change the look of the whole app.
+   Every screen is built from Tailwind's `zinc` steps, so they are redefined
+   here: spruce ink on white paper, like a printed trail map. Dark mode is a
+   quieter spruce; sleep mode is candle-warm all the way through. Delete the
+   three `--color-zinc-*` blocks to go back to plain grey.
+   --------------------------------------------------------------------------- */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #12291f;
+  --color-zinc-50: #f4f7f5;
+  --color-zinc-100: #e9efeb;
+  --color-zinc-200: #dae2dd;
+  --color-zinc-300: #bfccc5;
+  --color-zinc-400: #8d9c94;
+  --color-zinc-500: #5f6f67;
+  --color-zinc-600: #46554e;
+  --color-zinc-700: #2c4a3d;
+  --color-zinc-800: #1d3a2e;
+  --color-zinc-900: #143026;
+  --color-zinc-950: #0b1c15;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-national-park);
 }
 
 /* Dark-mode tokens scoped to the `.dark` class on <html>. The
@@ -48,8 +66,19 @@ html {
 html.dark {
   /* Native controls (date/time icons, selects, scrollbars) follow the theme. */
   color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  --background: #0b0f0d;
+  --foreground: #e8eeea;
+  --color-zinc-50: #eff4f1;
+  --color-zinc-100: #dfe7e2;
+  --color-zinc-200: #c8d3cc;
+  --color-zinc-300: #aab8b0;
+  --color-zinc-400: #8f9e96;
+  --color-zinc-500: #76857d;
+  --color-zinc-600: #4d5b54;
+  --color-zinc-700: #35423b;
+  --color-zinc-800: #232d28;
+  --color-zinc-900: #161d1a;
+  --color-zinc-950: #0b0f0d;
 }
 
 /* Sleep mode — dark base + slightly warmer tokens.
@@ -66,26 +95,39 @@ html.dark {
          high-z-index fixed pseudo-element with mix-blend-mode
          interfered with wheel/scroll events on some Chromium builds.
          Page-level scroll stopped working when sleep was active.
-     v3 (current): swap a CSS variable. Body's background-color
-         picks up the warmer value. The rest of the UI (Tailwind
-         utilities like bg-zinc-950) stays dark. Subtle, but
-         crucially: no overlays, no filters, no containing-block or
-         scroll side effects.
-
-   We could re-introduce a stronger warm-tint effect later, but it
-   would need to be done via a fixed div rendered OUTSIDE main and
-   modals would need to portal to <body> directly — bigger change,
-   not worth it for the current single-user beta.
+     v3: swap the body's background variable only. Too subtle: every card
+         and button stayed grey.
+     v4 (current): swap the grey steps too, so every surface, line and
+         letter is warm. Still no overlays or filters.
 */
 html.sleep {
-  --background: #1a0a05;
-  --foreground: #f0d4a8;
+  --background: #1a0d07;
+  --foreground: #efd3a9;
+  --color-zinc-50: #f3dab4;
+  --color-zinc-100: #e8c99c;
+  --color-zinc-200: #d3b288;
+  --color-zinc-300: #bb9a74;
+  --color-zinc-400: #a1825f;
+  --color-zinc-500: #8b6f50;
+  --color-zinc-600: #60492f;
+  --color-zinc-700: #493624;
+  --color-zinc-800: #35251a;
+  --color-zinc-900: #26180f;
+  --color-zinc-950: #1a0d07;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Headings in the lettering of carved park signs (National Park, open license). */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-national-park), var(--font-geist-sans), system-ui, sans-serif;
 }
 
 /* ---------------------------------------------------------------------------
@@ -326,10 +368,10 @@ form[data-density="expanded"] select {
    dark mode we go slightly LIGHTER than the surrounding zinc-950
    background for the same effect. */
 form[data-density="expanded"] fieldset {
-  background: rgb(250 250 250);
+  background: var(--color-zinc-50);
 }
 .dark form[data-density="expanded"] fieldset {
-  background: rgb(24 24 27);
+  background: var(--color-zinc-900);
 }
 form[data-density="expanded"] fieldset > legend {
   font-size: 0.9375rem;
@@ -375,20 +417,20 @@ summary::before {
   margin-right: 0.5rem;
   font-size: 1.1em;
   line-height: 1;
-  color: rgb(113 113 122); /* zinc-500 */
+  color: var(--color-zinc-500);
   transition: transform 200ms ease-out;
   transform-origin: 40% 55%;
   flex-shrink: 0;
 }
 details[open] > summary::before {
   transform: rotate(90deg);
-  color: rgb(24 24 27); /* zinc-900 — much darker when expanded */
+  color: var(--color-zinc-900);
 }
 .dark summary::before {
-  color: rgb(161 161 170); /* zinc-400 */
+  color: var(--color-zinc-400);
 }
 .dark details[open] > summary::before {
-  color: rgb(244 244 245); /* zinc-100 */
+  color: var(--color-zinc-100);
 }
 /* Right-edge affordance hint — a second, smaller chevron pointing
    DOWN when closed (tap to expand) and UP when open (tap to
@@ -402,26 +444,26 @@ summary::after {
   transform: translateY(-50%);
   font-size: 0.75em;
   line-height: 1;
-  color: rgb(161 161 170); /* zinc-400 */
+  color: var(--color-zinc-400);
   transition: transform 200ms ease-out;
   pointer-events: none;
 }
 details[open] > summary::after {
   transform: translateY(-50%) rotate(180deg);
-  color: rgb(63 63 70); /* zinc-700 */
+  color: var(--color-zinc-700);
 }
 .dark summary::after {
-  color: rgb(113 113 122); /* zinc-500 */
+  color: var(--color-zinc-500);
 }
 .dark details[open] > summary::after {
-  color: rgb(212 212 216); /* zinc-300 */
+  color: var(--color-zinc-300);
 }
 summary:hover {
-  background-color: rgb(244 244 245 / 0.8); /* zinc-100/80 */
+  background-color: var(--color-zinc-100);
   border-radius: 0.375rem;
 }
 .dark summary:hover {
-  background-color: rgb(39 39 42 / 0.6); /* zinc-800/60 */
+  background-color: var(--color-zinc-800);
 }
 /* Any <details> that hasn't already been given its own border/bg
    gets a subtle box so the whole row reads as a discrete "there's
@@ -430,16 +472,16 @@ summary:hover {
    `border border-zinc-200 bg-zinc-50` classes) will simply layer
    on top of this default and look unchanged. */
 details:not([class*="border-"]):not([class*="bg-"]) {
-  border: 1px solid rgb(228 228 231); /* zinc-200 */
+  border: 1px solid var(--color-zinc-200);
   border-radius: 0.375rem;
-  background-color: rgb(250 250 250); /* zinc-50 */
+  background-color: var(--color-zinc-50);
 }
 details:not([class*="border-"]):not([class*="bg-"]) > summary {
   padding: 0.375rem 1.75rem 0.375rem 0.5rem;
 }
 .dark details:not([class*="border-"]):not([class*="bg-"]) {
-  border-color: rgb(39 39 42); /* zinc-800 */
-  background-color: rgb(24 24 27); /* zinc-900 */
+  border-color: var(--color-zinc-800);
+  background-color: var(--color-zinc-900);
 }
 
 /* Activity-title display preference (Settings → Appearance → Activity

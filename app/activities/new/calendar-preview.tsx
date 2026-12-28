@@ -161,7 +161,7 @@ export function CalendarPreview({
         {WEEK_HEADERS.map((d) => (
           <div
             key={d}
-            className="text-center text-[10px] font-medium uppercase tracking-wide text-zinc-500"
+            className="text-center text-[10px] font-medium text-zinc-500"
           >
             {d}
           </div>

@@ -78,7 +78,7 @@ export function LevelsHome({
                 ? "Endurance and strength"
                 : headline.some((h) => h.s)
                   ? `Add ${headline.find((h) => !h.s)!.name.toLowerCase()} for the full picture`
-                  : "Nothing logged yet"
+                  : "Log a run, a hike or a lift to get a level"
           }
           extra={
             headline.some((h) => h.s) ? (
@@ -102,7 +102,7 @@ export function LevelsHome({
               ? "Set a bedtime and wake time"
               : sleep
                 ? `${sleep.onTarget} of ${sleep.nights} night${sleep.nights === 1 ? "" : "s"} on target`
-                : "Nothing logged yet"
+                : "Log last night to start"
           }
           extra={sleep ? <DayDots days={sleep.days} /> : undefined}
         />

@@ -118,7 +118,7 @@ export function InvitationChanges({ notices }: { notices: InvitationChangeNotice
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+      <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
         Invitation updates ({visible.length})
       </h2>
       <ul className="flex flex-col gap-2">

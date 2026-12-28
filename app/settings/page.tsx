@@ -31,13 +31,13 @@ const TILES: TileItem[] = [
   },
   {
     href: "/settings/timezone",
-    label: "Timezone",
-    hint: "Anchor your day at the right TZ.",
+    label: "Time zone",
+    hint: "When your day starts and ends.",
   },
   {
     href: "/settings/appearance",
     label: "Appearance",
-    hint: "Light, dark, sleep mode.",
+    hint: "Light, dark or sleep mode, and calendar display.",
   },
   {
     href: "/settings/location",
@@ -47,7 +47,7 @@ const TILES: TileItem[] = [
   {
     href: "/settings/notifications",
     label: "Notifications",
-    hint: "Push notifications and which notices you get.",
+    hint: "Reminders and which notices you get.",
   },
   {
     href: "/settings/reviews",
@@ -57,17 +57,17 @@ const TILES: TileItem[] = [
   {
     href: "/settings/tags",
     label: "Tags",
-    hint: "Rename or delete tags across every activity that uses them.",
+    hint: "Rename or delete tags.",
   },
   {
     href: "/settings/streaks",
     label: "Streaks",
-    hint: "How streaks + statistics are shown.",
+    hint: "How streaks and statistics are shown.",
   },
   {
     href: "/settings/data",
     label: "Data",
-    hint: "Export your activities as JSON.",
+    hint: "Download a copy of your activities.",
   },
   {
     href: "/settings/feedback",
@@ -96,12 +96,12 @@ export default async function SettingsPage() {
       {/* Tiles scroll only when they don't fit — the header and Sign out
           stay pinned, so Sign out is always visible. A scrollbar appears
           here automatically once there are too many tiles to fit. */}
-      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+      <ul className="min-h-0 divide-y divide-zinc-200 overflow-y-auto rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {TILES.map((t) => (
           <li key={t.href}>
             <PendingLink
               href={t.href}
-              className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-2.5 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+              className="flex items-center justify-between gap-3 px-4 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
             >
               <span className="flex flex-col">
                 <span className="text-sm font-medium">{t.label}</span>
@@ -120,14 +120,10 @@ export default async function SettingsPage() {
         ))}
       </ul>
 
-      {/* Sign-out pinned at the very bottom (shrink-0) — always visible,
-          never scrolled off. */}
-      <section className="mt-4 flex shrink-0 flex-col gap-2 border-t border-zinc-200 pt-4 pb-3 dark:border-zinc-800">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-          Session
-        </h2>
+      {/* Pinned at the bottom, never scrolled off. */}
+      <div className="shrink-0 py-4">
         <SignOutButton />
-      </section>
+      </div>
     </main>
   );
 }

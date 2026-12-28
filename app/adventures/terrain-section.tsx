@@ -78,7 +78,7 @@ export function TerrainSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs uppercase tracking-wide text-zinc-500">Terrain</h3>
+      <h3 className="text-xs text-zinc-500">Terrain</h3>
       {!state?.terrain ? (
         <p>
           <span className="font-medium">Terrain not checked.</span>{" "}

@@ -61,7 +61,7 @@ export function PlanDetailView({
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+          <h2 className="text-sm font-medium text-zinc-500">
             Activities ({plan.activities.length})
           </h2>
           <button
@@ -536,7 +536,7 @@ function PlanGrants({
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Clients who can see it</h2>
+      <h2 className="text-sm font-medium text-zinc-500">Clients who can see it</h2>
       <div className="flex flex-wrap gap-1.5">
         {clients.map((c) => {
           const on = grantedIds.includes(c.otherUserId);

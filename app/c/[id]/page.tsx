@@ -25,7 +25,7 @@ export default async function PublicCommunityCalendarPage({
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white px-6 py-8 dark:bg-zinc-950">
       <header className="flex flex-col gap-1">
-        <p className="text-xs uppercase tracking-wide text-zinc-500">
+        <p className="text-xs text-zinc-500">
           Group calendar
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">

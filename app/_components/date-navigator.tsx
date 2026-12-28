@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 
 type ViewKind = "day" | "week" | "month" | "year";
@@ -68,27 +69,17 @@ export function DateNavigator({
   })();
 
   return (
-    <div className="relative flex flex-col gap-1">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
       {parentLink && (
         <Link
           href={parentLink.href}
-          className="absolute left-0 top-0 shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-sm font-semibold leading-tight text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+          className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:mr-2 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
           aria-label={parentLink.title}
         >
           {parentLink.label}
         </Link>
       )}
-      {/* Friendly label above the controls — changes in length here can't
-          shift the arrows below because they're on a different row. */}
-      <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
-        {label}
-      </p>
-
-      {/* Wrap on narrow screens so nothing (date input, Today, the
-          Timeline/Filters chips) gets pushed off the right edge on a phone —
-          the native date input is wide, so a no-wrap row overflowed and the
-          controls "disappeared" in Week view. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Wraps on narrow screens so nothing is pushed off the right edge. */}
         <Link
           href={hrefFor(view, prevDate)}
           aria-label="Previous"
@@ -97,16 +88,15 @@ export function DateNavigator({
         >
           ←
         </Link>
-        <input
-          type="date"
+        <DateField
           value={val}
-          onChange={(e) => {
-            setVal(e.target.value);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
-              router.push(hrefFor(view, e.target.value));
-            }
+          label={label}
+          title="Go to a date"
+          width="w-[10.5rem]"
+          onChange={(v) => {
+            setVal(v);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) router.push(hrefFor(view, v));
           }}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         />
         <Link
           href={hrefFor(view, nextDate)}
@@ -127,7 +117,6 @@ export function DateNavigator({
             keep their left grouping and Timeline/Filters float to the
             end of the same row. */}
         {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
-      </div>
     </div>
   );
 }

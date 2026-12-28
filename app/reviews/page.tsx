@@ -37,7 +37,7 @@ export default async function ReviewsPage() {
       ) : (
         cadences.map((c) => (
           <section key={c} className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+            <h2 className="text-sm font-medium text-zinc-500">
               {CADENCE_LABEL[c]}
             </h2>
             <ul className="divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">

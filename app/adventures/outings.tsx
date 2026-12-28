@@ -266,7 +266,7 @@ export function MyOutings({
   const link = "py-1 underline-offset-2 hover:underline disabled:opacity-50";
   return (
     <section>
-      <h3 className="text-xs uppercase tracking-wide text-zinc-500">Your outings</h3>
+      <h3 className="text-xs text-zinc-500">Your outings</h3>
       <ul className="mt-1 flex flex-col gap-1">
         {(all ? outings : outings.slice(0, 3)).map((o) => (
           <li key={o.id} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">

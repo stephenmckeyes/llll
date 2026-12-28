@@ -63,12 +63,10 @@ function ClockIcon() {
 }
 
 export function CalendarModifierChips({
-  currentView,
   timelineOn,
   allTagNames,
   activeHiddenTags,
 }: {
-  currentView: "day" | "week" | "month" | "year";
   timelineOn: boolean;
   allTagNames: string[];
   activeHiddenTags: string[];

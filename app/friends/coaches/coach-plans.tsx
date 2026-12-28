@@ -38,7 +38,7 @@ export function CoachOffersSection({ offers }: { offers: CoachPlanOffer[] }) {
   if (offers.length === 0) return null;
   return (
     <section className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+      <h3 className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
         Plans from your coaches ({offers.length})
       </h3>
       <ul className="flex flex-col gap-2">

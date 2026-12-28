@@ -191,7 +191,7 @@ function DayColumn({
   return (
     <div className="flex flex-1 min-w-0 flex-col gap-1">
       <div
-        className={`text-center text-[10px] font-medium uppercase tracking-wide ${
+        className={`text-center text-[10px] font-medium ${
           isToday
             ? "text-zinc-900 dark:text-zinc-50"
             : "text-zinc-500 dark:text-zinc-400"
@@ -276,7 +276,7 @@ function DayColumn({
           className="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 dark:border-zinc-800 dark:bg-zinc-900"
           open={untimedOpenDefault}
         >
-          <summary className="cursor-pointer text-[9px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          <summary className="cursor-pointer text-[9px] font-medium text-zinc-500 dark:text-zinc-400">
             Untimed ({untimed.length})
           </summary>
           <ul className="mt-1 flex flex-col gap-0.5">

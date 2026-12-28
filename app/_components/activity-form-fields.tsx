@@ -855,7 +855,7 @@ export function ActivityFormFields({
               onChange={(e) => setStartDateVal(e.target.value)}
               className={inputClasses}
             />
-            <span className="pointer-events-none absolute left-1 top-0 text-[8px] font-medium uppercase text-zinc-400 dark:text-zinc-500">
+            <span className="pointer-events-none absolute left-1 top-0 text-[8px] font-medium text-zinc-400 dark:text-zinc-500">
               (start)
             </span>
           </div>
@@ -873,7 +873,7 @@ export function ActivityFormFields({
               disabled={isSelection}
               className={`${inputClasses} pr-7!`}
             />
-            <span className="pointer-events-none absolute left-1 top-0 text-[8px] font-medium uppercase text-zinc-400 dark:text-zinc-500">
+            <span className="pointer-events-none absolute left-1 top-0 text-[8px] font-medium text-zinc-400 dark:text-zinc-500">
               (end)
             </span>
             {!isSelection && (

@@ -165,7 +165,7 @@ export function TagPicker({
       {/* Selected tags. Click any chip to remove. */}
       {selected.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <p className="mb-1 text-xs font-medium text-zinc-500">
             Selected ({selected.length})
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -196,7 +196,7 @@ export function TagPicker({
           Section 1: Attach existing tags
           ============================================================ */}
       <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <p className="text-xs font-medium text-zinc-500">
           Attach existing tags
         </p>
 
@@ -310,7 +310,7 @@ export function TagPicker({
           Section 2: Create a new tag
           ============================================================ */}
       <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <p className="text-xs font-medium text-zinc-500">
           Create a new tag
         </p>
         {!creating ? (

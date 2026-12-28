@@ -87,7 +87,7 @@ export function CoachesTab({
           you (slotted here, per spec) so "plans you're using from other
           coaches" live alongside the coaches themselves. */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Your coaches</h2>
+        <h2 className="text-sm font-medium text-zinc-500">Your coaches</h2>
         <CoachOffersSection offers={offers} />
         {myCoaches.length === 0 ? (
           <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
@@ -105,7 +105,7 @@ export function CoachesTab({
       {/* Your clients */}
       {myClients.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Your clients</h2>
+          <h2 className="text-sm font-medium text-zinc-500">Your clients</h2>
           <ul className="flex flex-col gap-2">
             {myClients.map((c) => (
               <PartyRow key={c.otherUserId} party={c} role="client" />
@@ -307,7 +307,7 @@ function ReviewModal({
 function AdminReviewQueue({ pending }: { pending: PendingCoachApplication[] }) {
   return (
     <section className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+      <h2 className="text-sm font-semibold text-amber-700 dark:text-amber-400">
         Coach applications ({pending.length})
       </h2>
       {pending.length === 0 ? (

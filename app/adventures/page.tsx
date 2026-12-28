@@ -47,16 +47,8 @@ export default async function AdventuresPage({
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">Adventures</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Specific outings to go do — find them nearby, add them to your calendar.
-          </p>
-        </div>
-        <NotificationBell />
-      </header>
       <AdventuresView
+        bell={<NotificationBell />}
         catalog={catalog}
         fitness={fitnessFrom(results, todayStr)}
         biggestDay={biggestDay(results, todayStr)}

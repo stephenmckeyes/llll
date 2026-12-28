@@ -33,7 +33,7 @@ export function FriendDailyTotals({
   return (
     <section className="flex flex-col gap-2 rounded-md border border-zinc-200 p-4 dark:border-zinc-800">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+        <h2 className="text-sm font-medium text-zinc-500">
           Daily total
         </h2>
         <span className="text-xs text-zinc-400">shared count only</span>
@@ -67,7 +67,9 @@ export function FriendDailyTotals({
                     : "bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
                 }`}
               >
-                {d.day === todayStr ? "Today" : d.day.slice(5)} {d.completed}/
+                {d.day === todayStr
+                  ? "Today"
+                  : new Date(`${d.day}T00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" })} {d.completed}/
                 {d.total}
               </li>
             );

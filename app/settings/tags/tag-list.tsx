@@ -89,7 +89,7 @@ export function TagList({
 
       {/* --- Active tags --------------------------------------------- */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <h2 className="text-xs font-medium text-zinc-500">
           Active ({active.length})
         </h2>
         {active.length === 0 ? (
@@ -135,7 +135,7 @@ export function TagList({
       {/* --- Archived tags ------------------------------------------- */}
       {archived.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <h2 className="text-xs font-medium text-zinc-500">
             Archived ({archived.length})
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">

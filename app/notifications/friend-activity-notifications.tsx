@@ -42,7 +42,7 @@ export function FriendActivityNotifications({ notes }: { notes: FriendNote[] }) 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
           Friend activity ({visible.length})
         </h2>
         <div className="flex shrink-0 gap-2">

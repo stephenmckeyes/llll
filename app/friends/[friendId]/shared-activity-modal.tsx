@@ -27,12 +27,6 @@ import type { Occurrence } from "./shared-data";
 import { RemindersButton } from "./reminders-button";
 import { ReplyButton } from "./reply-button";
 
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "High",
-  2: "Medium",
-  3: "Low",
-};
-
 export function SharedActivityModal({
   share,
   friendId,
@@ -87,7 +81,7 @@ export function SharedActivityModal({
               {share.name}
             </h2>
             {shareBucket(share) !== "active" && (
-              <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+              <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 {shareBucket(share) === "archived" ? "Archived" : "Past"}
               </span>
             )}
@@ -108,7 +102,7 @@ export function SharedActivityModal({
             <div className="mb-4 flex flex-col gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+                  <p className="text-[10px] font-medium text-zinc-500">
                     This occurrence
                   </p>
                   <p className="truncate text-sm font-medium">
@@ -145,7 +139,7 @@ export function SharedActivityModal({
           />
 
           <div className="mt-5">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+            <h3 className="mb-2 text-xs font-medium text-zinc-500">
               Notes
             </h3>
             {share.notes ? (
@@ -159,7 +153,7 @@ export function SharedActivityModal({
 
           {share.defaultSkillTags.length > 0 && (
             <div className="mt-5">
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+              <h3 className="mb-2 text-xs font-medium text-zinc-500">
                 Tags
               </h3>
               <TagChipList
@@ -214,7 +208,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-2">
-      <dt className="w-28 shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <dt className="w-28 shrink-0 text-xs font-medium text-zinc-500">
         {label}
       </dt>
       <dd className="min-w-0 flex-1 break-words">{children}</dd>

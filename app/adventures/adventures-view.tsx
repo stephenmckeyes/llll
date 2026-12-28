@@ -94,6 +94,7 @@ function roadCandidate(a: Adventure, t: TerrainBundle): RoadCandidate {
 }
 
 export function AdventuresView({
+  bell,
   catalog,
   fitness,
   biggestDay,
@@ -104,6 +105,7 @@ export function AdventuresView({
   tagMap,
   todayStr,
 }: {
+  bell: React.ReactNode;
   /** The viewer's communities (canHost = may add to its calendar). */
   communities: InvitationCommunity[];
   /** Open invitations the viewer can see, soonest first (any subject). */
@@ -312,6 +314,20 @@ export function AdventuresView({
 
   return (
     <div className="flex flex-col gap-4">
+      <header className="flex items-start justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight">Adventures</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          {bell}
+          <button
+            type="button"
+            onClick={() => setEditing("new")}
+            className="inline-flex items-center rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            + Submit
+          </button>
+        </div>
+      </header>
+
       {flash && (
         <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {flash}
@@ -401,9 +417,15 @@ export function AdventuresView({
             className={inputCls}
             aria-label="Search adventures"
           />
-          <button type="button" onClick={() => setEditing("new")} className="shrink-0 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300">
-            + Submit
-          </button>
+          {here ? (
+            <button type="button" onClick={() => setPicking((p) => !p)} className={`${smallBtn} max-w-32 shrink-0 truncate`}>
+              📍 {here.label ? here.label.split(",")[0] : here.source === "device" ? "Near you" : "Chosen spot"}
+            </button>
+          ) : (
+            <button type="button" onClick={() => void locateOnce()} disabled={locating} className={`${smallBtn} shrink-0`}>
+              {locating ? "Locating…" : "📍 Near me"}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -431,39 +453,6 @@ export function AdventuresView({
               ))}
             </select>
           )}
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={selectCls} aria-label="Sort">
-            <option value="name">A–Z</option>
-            <option value="nearest" disabled={!here}>Nearest</option>
-            <option value="rating">Top rated</option>
-            <option value="newest">Newest</option>
-          </select>
-          {here ? (
-            <span className="inline-flex items-center gap-1 text-xs">
-              <button type="button" onClick={() => setPicking((p) => !p)} className={smallBtn}>
-                📍 {here.label ? here.label.split(",")[0] : here.source === "device" ? "Near you" : "Chosen spot"}
-              </button>
-              <button type="button" onClick={clearPoint} className="text-zinc-500 underline-offset-2 hover:underline">
-                Clear
-              </button>
-            </span>
-          ) : (
-            <>
-              <button type="button" onClick={() => void locateOnce()} disabled={locating} className={smallBtn}>
-                {locating ? "Locating…" : "📍 Use my location"}
-              </button>
-              <button type="button" onClick={() => setPicking((p) => !p)} className={smallBtn}>
-                Choose on map
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => writeDistanceUnit(distUnit === "km" ? "mi" : "km")}
-            className="ml-auto text-xs text-zinc-500 underline-offset-2 hover:underline"
-            title="Switch distance units"
-          >
-            {distUnit === "km" ? "km → mi" : "mi → km"}
-          </button>
         </div>
         {locError && (
           <p role="alert" className="text-xs text-red-600 dark:text-red-400">
@@ -587,6 +576,12 @@ export function AdventuresView({
                 <option value="24">Up to 24 h</option>
                 <option value="72">Up to 3 days</option>
               </select>
+              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={selectCls} aria-label="Sort">
+                <option value="name">Sort A–Z</option>
+                <option value="nearest" disabled={!here}>Nearest first</option>
+                <option value="rating">Top rated first</option>
+                <option value="newest">Newest first</option>
+              </select>
               <select
                 value={maxAwayKm ?? ""}
                 onChange={(e) => setMaxAwayKm(e.target.value === "" ? null : Number(e.target.value))}
@@ -602,6 +597,23 @@ export function AdventuresView({
                   </option>
                 ))}
               </select>
+              {here ? (
+                <button type="button" onClick={clearPoint} className={smallBtn}>
+                  Clear location
+                </button>
+              ) : (
+                <button type="button" onClick={() => setPicking((p) => !p)} className={smallBtn}>
+                  Choose on map
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => writeDistanceUnit(distUnit === "km" ? "mi" : "km")}
+                className={smallBtn}
+                title="Switch distance units"
+              >
+                {distUnit === "km" ? "Show miles" : "Show km"}
+              </button>
               {activeFilters > 0 && (
                 <button
                   type="button"
@@ -714,9 +726,7 @@ export function AdventuresView({
                       </span>
                     )}
                     {verdict && <VerdictChip verdict={verdict} />}
-                    {meta.map((m) => (
-                      <span key={m} className="text-zinc-600 dark:text-zinc-400">· {m}</span>
-                    ))}
+                    {meta.length > 0 && <span className="text-zinc-600 dark:text-zinc-400">{meta.join(" · ")}</span>}
                   </span>
                   <InvitationsLine invitations={invitesBy.get(a.id) ?? []} todayStr={todayStr} />
                   {hasTerrain(a.category) && <TerrainLine state={terrain.byAdventure[a.id]} done={terrain.done} />}

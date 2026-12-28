@@ -50,7 +50,7 @@ export function CommunityOverview({
   return (
     <>
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium uppercase tracking-wide text-zinc-500">This week together</h3>
+        <h3 className="text-sm font-medium text-zinc-500">This week together</h3>
         {week.planned === 0 ? (
           <p className="text-sm text-zinc-500">Nothing due so far this week.</p>
         ) : (
@@ -73,7 +73,7 @@ export function CommunityOverview({
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Next up</h3>
+        <h3 className="text-sm font-medium text-zinc-500">Next up</h3>
         {next.length === 0 ? (
           <p className="text-sm text-zinc-500">Nothing coming up.</p>
         ) : (

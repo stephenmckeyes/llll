@@ -169,7 +169,7 @@ export function ReviewSlides({ review }: { review: Review }) {
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 bg-white px-6 pb-4 pt-6 dark:bg-zinc-950">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <p className="text-xs font-medium text-zinc-500">
             {CADENCE_LABEL[cadence]} review{review.open ? " · so far" : ""}
           </p>
           <p className="truncate text-base font-semibold">{periodLabel(review.period)}</p>

@@ -57,7 +57,6 @@ import {
 import {
   buildTagMap,
   computeTagUsage,
-  tagChipClasses,
   type TagMap,
 } from "@/lib/domain/tags";
 import { createClient } from "@/lib/supabase/server";
@@ -127,8 +126,6 @@ const GRID_SUB_OPTIONS: ReadonlyArray<{ value: GridRange; label: string }> = [
 
 // DayInstance (the shape passed to DayList) is imported from
 // _components/day-list. WeekView still uses its own internal type below.
-
-const WEEK_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // "Today" must be computed in the USER'S timezone, not the server's.
 // Vercel runs in UTC, so `new Date().toISOString()` returns the UTC
@@ -392,7 +389,7 @@ export default async function HomePage({
           the screen and invert them bottom to top and left to right."
           The ViewSwitcher itself owns the inversion — see its impl. */}
       <header className="mb-3 shrink-0">
-        <DashboardHeader userEmail={user.email ?? ""} />
+        <DashboardHeader />
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
@@ -410,7 +407,6 @@ export default async function HomePage({
           streakCalendar={streakCalendar}
           chipsNode={
             <CalendarModifierChips
-              currentView={view}
               timelineOn={timelineOn}
               allTagNames={Object.keys(tagMap).sort()}
               activeHiddenTags={activeHiddenTags}
@@ -427,7 +423,6 @@ export default async function HomePage({
           hiddenTags={hiddenTagsSet}
           chipsNode={
             <CalendarModifierChips
-              currentView={view}
               timelineOn={timelineOn}
               allTagNames={Object.keys(tagMap).sort()}
               activeHiddenTags={activeHiddenTags}
@@ -444,7 +439,6 @@ export default async function HomePage({
           untimedOpenDefault={untimedOpenDefault}
           chipsNode={
             <CalendarModifierChips
-              currentView={view}
               timelineOn={timelineOn}
               allTagNames={Object.keys(tagMap).sort()}
               activeHiddenTags={activeHiddenTags}
@@ -461,7 +455,6 @@ export default async function HomePage({
           hiddenTags={hiddenTagsSet}
           chipsNode={
             <CalendarModifierChips
-              currentView={view}
               timelineOn={timelineOn}
               allTagNames={Object.keys(tagMap).sort()}
               activeHiddenTags={activeHiddenTags}
@@ -477,7 +470,6 @@ export default async function HomePage({
           hiddenTags={hiddenTagsSet}
           chipsNode={
             <CalendarModifierChips
-              currentView={view}
               timelineOn={timelineOn}
               allTagNames={Object.keys(tagMap).sort()}
               activeHiddenTags={activeHiddenTags}
@@ -1677,7 +1669,6 @@ async function MonthView({
   const initialData: Record<string, MonthBannersByDate> = {};
   for (const key of windowMonths) {
     const monthStart = parseDate(key);
-    const monthEnd = endOfMonth(monthStart);
     const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
     const gridEnd = addDays(gridStart, 41);
     const byDate: MonthBannersByDate = {};

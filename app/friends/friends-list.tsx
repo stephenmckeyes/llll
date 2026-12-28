@@ -121,7 +121,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
           when not editing so the search bar keeps the full width on
           mobile. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
           Your friends ({friends.length})
         </h2>
         {friends.length > 1 && (

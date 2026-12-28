@@ -47,12 +47,6 @@ import { formatReminder } from "@/app/_components/reminders-field";
 
 import { UnarchiveModal } from "./unarchive-modal";
 
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "High",
-  2: "Medium",
-  3: "Low",
-};
-
 /** Everything the Total View modal needs about an activity. Superset of
  *  ActivityFormInitial (which Edit rhythm / Unarchive consume) plus the id
  *  and archived flag the action buttons key off. */
@@ -170,7 +164,7 @@ export function ActivityDetailModal({
               {mode === "edit-rhythm" ? "Edit rhythm" : activity.name}
             </h2>
             {mode === "details" && activity.bucket !== "active" && (
-              <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+              <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 {activity.bucket === "archived" ? "Archived" : "Past"}
               </span>
             )}
@@ -238,7 +232,7 @@ export function ActivityDetailModal({
 
               {activity.notes && (
                 <div className="mt-5">
-                  <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                  <h3 className="mb-2 text-xs font-medium text-zinc-500">
                     Notes
                   </h3>
                   <p className="whitespace-pre-wrap break-words text-sm">
@@ -249,7 +243,7 @@ export function ActivityDetailModal({
 
               {activity.default_skill_tags.length > 0 && (
                 <div className="mt-5">
-                  <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                  <h3 className="mb-2 text-xs font-medium text-zinc-500">
                     Tags
                   </h3>
                   <TagChipList
@@ -261,7 +255,7 @@ export function ActivityDetailModal({
               )}
 
               <div className="mt-5">
-                <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                <h3 className="mb-2 text-xs font-medium text-zinc-500">
                   Reminders
                 </h3>
                 {activity.reminders.length === 0 ? (
@@ -380,7 +374,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-2">
-      <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <dt className="w-32 shrink-0 text-xs font-medium text-zinc-500">
         {label}
       </dt>
       <dd className="min-w-0 flex-1 break-words">{children}</dd>

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// DashboardHeader — the "Mission" title + account chips + top-right actions,
+// DashboardHeader — the "Mission" title + local time + top-right actions,
 // shared by the dashboard ("/") and Total View ("/activities").
 //
 // Settings and Friends used to live here — they moved to the persistent
@@ -17,7 +17,7 @@ import { NotificationBell } from "./notification-bell";
 import { PendingLink } from "./pending-link";
 import { TimeChip } from "./time-chip";
 
-export function DashboardHeader({ userEmail }: { userEmail: string }) {
+export function DashboardHeader() {
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -33,9 +33,7 @@ export function DashboardHeader({ userEmail }: { userEmail: string }) {
             Mission
           </h1>
         </PendingLink>
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
-          <span className="truncate">{userEmail}</span>
-          <span aria-hidden>·</span>
+        <p className="text-xs text-zinc-500">
           <TimeChip />
         </p>
       </div>

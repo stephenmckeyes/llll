@@ -51,7 +51,7 @@ export function ControlRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <span className="w-16 shrink-0 text-xs font-medium text-zinc-500">
         {label}
       </span>
       {children}

@@ -39,7 +39,7 @@ function todayInTimeZone(tz: string): string {
 export default async function ActivitiesPage() {
   // requireOnboardedUser handles both the unauthed → /login bounce and
   // the not-yet-onboarded → /onboarding bounce in one call.
-  const { supabase, user, profile } = await requireOnboardedUser();
+  const { supabase, profile } = await requireOnboardedUser();
 
   const [{ data }, { data: tagRows }] = await Promise.all([
     supabase
@@ -159,7 +159,7 @@ export default async function ActivitiesPage() {
           not inverted, fix this to keep consistent with calendar and
           streaks views." */}
       <header className="shrink-0">
-        <DashboardHeader userEmail={user.email ?? ""} />
+        <DashboardHeader />
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pt-4">

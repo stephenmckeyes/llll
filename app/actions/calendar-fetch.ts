@@ -12,7 +12,7 @@
 // from Calendar view.
 // ---------------------------------------------------------------------------
 
-import { addDays, endOfMonth, format, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, format, startOfMonth, startOfWeek } from "date-fns";
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 

@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 
 type GridRange = "week" | "month" | "total" | "custom";
@@ -96,9 +97,9 @@ export function GridNavigator({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
-        {label}
-      </p>
+      {(isTotal || isCustom) && (
+        <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</p>
+      )}
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         {!isTotal && !isCustom && (
@@ -110,16 +111,15 @@ export function GridNavigator({
             >
               ←
             </Link>
-            <input
-              type="date"
+            <DateField
               value={val}
-              onChange={(e) => {
-                setVal(e.target.value);
-                if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
-                  router.push(hrefFor(range, e.target.value));
-                }
+              label={label}
+              title="Go to a date"
+              width="w-[11rem]"
+              onChange={(v) => {
+                setVal(v);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) router.push(hrefFor(range, v));
               }}
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             />
             <Link
               href={hrefFor(range, nextDate)}

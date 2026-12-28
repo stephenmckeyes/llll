@@ -49,6 +49,7 @@ import {
 import type { TagMap } from "@/lib/domain/tags";
 
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
+import { DateField } from "./date-field";
 import { MonthCell } from "./month-cell";
 
 // How many months in each direction to render as scrollable grids.
@@ -374,15 +375,6 @@ export function MonthList({
     return () => io.disconnect();
   }, [requestMonth]);
 
-  const prevMonth = format(
-    startOfMonth(addMonths(parseLocalDate(currentMonth), -1)),
-    "yyyy-MM-01"
-  );
-  const nextMonth = format(
-    startOfMonth(addMonths(parseLocalDate(currentMonth), 1)),
-    "yyyy-MM-01"
-  );
-
   const jumpMonths = (delta: number) => {
     const target = format(
       startOfMonth(addMonths(parseLocalDate(currentMonth), delta)),
@@ -415,32 +407,28 @@ export function MonthList({
     // the month body below scrolls. min-h-0 lets the flex child shrink
     // below its content height so the inner overflow-y-auto engages.
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Header row — drill-up "< YYYY" on the left, friendly month
-          label centered. Mirrors DayList's layout so the two feel
-          identical. */}
-      <div className="relative flex shrink-0 flex-col gap-1">
-        {onDrillUp ? (
-          <button
-            type="button"
-            onClick={() => onDrillUp(currentMonth.slice(0, 4))}
-            className="absolute left-0 top-0 shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-sm font-semibold leading-tight text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-            aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
-          >
-            ‹ {currentMonth.slice(0, 4)}
-          </button>
-        ) : (
-          <Link
-            href={`/?view=year&date=${currentMonth}`}
-            className="absolute left-0 top-0 shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-sm font-semibold leading-tight text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-            aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
-          >
-            ‹ {currentMonth.slice(0, 4)}
-          </Link>
-        )}
-        <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          {format(parseLocalDate(currentMonth), "MMMM yyyy")}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Header row — drill-up "< YYYY" on the left, then ← month →.
+          Mirrors DayList's layout so the two feel identical. */}
+      <div className="flex shrink-0 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
+          {onDrillUp ? (
+            <button
+              type="button"
+              onClick={() => onDrillUp(currentMonth.slice(0, 4))}
+              className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:mr-2 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+              aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
+            >
+              ‹ {currentMonth.slice(0, 4)}
+            </button>
+          ) : (
+            <Link
+              href={`/?view=year&date=${currentMonth}`}
+              className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:mr-2 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+              aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
+            >
+              ‹ {currentMonth.slice(0, 4)}
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => jumpMonths(-1)}
@@ -449,24 +437,23 @@ export function MonthList({
           >
             ←
           </button>
-          <input
+          <DateField
             type="month"
             value={currentMonth.slice(0, 7)}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (/^\d{4}-\d{2}$/.test(v)) {
-                const target = `${v}-01`;
-                const inWindow = months.some((m) => m.key === target);
-                if (inWindow) {
-                  scrollContainerTo(containerRef.current, target);
-                } else if (onOutOfWindow) {
-                  onOutOfWindow(target);
-                } else {
-                  router.push(`/?view=month&date=${target}`);
-                }
+            label={format(parseLocalDate(currentMonth), "MMMM yyyy")}
+            title="Go to a month"
+            width="w-[8.5rem]"
+            onChange={(v) => {
+              if (!/^\d{4}-\d{2}$/.test(v)) return;
+              const target = `${v}-01`;
+              if (months.some((m) => m.key === target)) {
+                scrollContainerTo(containerRef.current, target);
+              } else if (onOutOfWindow) {
+                onOutOfWindow(target);
+              } else {
+                router.push(`/?view=month&date=${target}`);
               }
             }}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
           />
           <button
             type="button"
@@ -486,7 +473,7 @@ export function MonthList({
           {incompleteInfo && <IncompleteButton info={incompleteInfo} />}
           {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
         </div>
-        {goalsSlot && <div className="mt-2">{goalsSlot}</div>}
+        {goalsSlot}
       </div>
 
       {/* Scrollable list of months. Same height + touch config as
@@ -614,7 +601,7 @@ function MonthSection({
       data-month-key={entry.key}
       className="flex flex-col gap-2 scroll-mt-2"
     >
-      <h2 className="flex items-baseline gap-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
+      <h2 className="flex items-baseline gap-2 text-sm font-medium text-zinc-500">
         <span>{entry.label}</span>
         {!isLoaded && (
           <span className="text-[10px] font-normal normal-case text-zinc-400 dark:text-zinc-600">
@@ -629,7 +616,7 @@ function MonthSection({
         {WEEK_HEADERS.map((d) => (
           <div
             key={d}
-            className="text-center text-[10px] font-medium uppercase tracking-wide text-zinc-500"
+            className="text-center text-[10px] font-medium text-zinc-500"
           >
             {d}
           </div>

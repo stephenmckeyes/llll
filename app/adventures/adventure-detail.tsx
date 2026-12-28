@@ -312,7 +312,7 @@ export function AdventureDetail({
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
             {facts.map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">{k}</dt>
+                <dt className="text-xs text-zinc-500">{k}</dt>
                 <dd>{v}</dd>
               </div>
             ))}
@@ -320,14 +320,14 @@ export function AdventureDetail({
 
           {a.skillNotes && (
             <section>
-              <h3 className="text-xs uppercase tracking-wide text-zinc-500">Skills needed</h3>
+              <h3 className="text-xs text-zinc-500">Skills needed</h3>
               <p className="mt-1 whitespace-pre-wrap">{a.skillNotes}</p>
             </section>
           )}
 
           {a.equipment.length > 0 && (
             <section>
-              <h3 className="text-xs uppercase tracking-wide text-zinc-500">Equipment</h3>
+              <h3 className="text-xs text-zinc-500">Equipment</h3>
               <div className="mt-1 flex flex-wrap gap-1">
                 {a.equipment.map((e) => (
                   <span key={e} className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs dark:bg-zinc-800">
@@ -340,7 +340,7 @@ export function AdventureDetail({
 
           {a.prerequisites.length > 0 && (
             <section>
-              <h3 className="text-xs uppercase tracking-wide text-zinc-500">Do these first</h3>
+              <h3 className="text-xs text-zinc-500">Do these first</h3>
               <ul className="mt-1 flex flex-col gap-1">
                 {a.prerequisites.map((p) => (
                   <li key={p.id} className="flex items-center gap-2">
@@ -373,7 +373,7 @@ export function AdventureDetail({
 
           {a.otherInfo && (
             <section>
-              <h3 className="text-xs uppercase tracking-wide text-zinc-500">Good to know</h3>
+              <h3 className="text-xs text-zinc-500">Good to know</h3>
               <p className="mt-1 whitespace-pre-wrap">{a.otherInfo}</p>
             </section>
           )}
@@ -386,7 +386,7 @@ export function AdventureDetail({
 
           {a.status === "approved" && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-xs uppercase tracking-wide text-zinc-500">
+              <h3 className="text-xs text-zinc-500">
                 Reviews{a.avgRating !== null ? ` · ★ ${a.avgRating} (${a.reviewCount})` : ""}
                 {a.doneCount > 0 ? ` · ${a.doneCount} done it` : ""}
               </h3>
@@ -419,7 +419,7 @@ export function AdventureDetail({
 
           {isAdmin && a.status === "pending" && (
             <section className="flex flex-col gap-2 rounded-md border border-amber-300 p-3 dark:border-amber-800">
-              <h3 className="text-xs font-medium uppercase tracking-wide text-amber-700 dark:text-amber-300">
+              <h3 className="text-xs font-medium text-amber-700 dark:text-amber-300">
                 Review submission
               </h3>
               {rejecting && (
