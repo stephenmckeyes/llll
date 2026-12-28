@@ -10,6 +10,9 @@
 // (Shenandoah) or "grsm" (Great Smoky Mountains).
 // With `osm: true` the trails come from OpenStreetMap (ODbL, credit it), which also has
 // city and state parks; a point can then be the name of a summit, falls or arch.
+// On the official maps a point can also be an official place name (USGS GNIS: a summit,
+// falls, arch…), looked up near the first point. `flip: true` = the points run from the
+// destination back to the trailhead, for when only the destination is known exactly.
 // `feet: null` = no published climb to check. A third argument of `osm` or
 // `usgs` does only those; anything else picks by name. Downloads are cached for a day.
 // Anything more than 15% off the published distance or 30% off the climb is printed
@@ -328,7 +331,34 @@ function climb(h) {
   if (dir >= 0) up += high - low; else down += high - low;
   return { up, down };
 }
-async function measure(s) {
+const GNIS = "https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer";
+const official = [];
+/** Every official place the list names, in one request for each of the two layers. */
+async function fetchPlaces(list) {
+  const names = [...new Set(list.filter((s) => !s.osm).flatMap((s) => s.via.filter((p) => typeof p === "string" && p !== "far")))];
+  if (!names.length) return;
+  const where = `gaz_name IN (${names.map((n) => `'${n.replace(/'/g, "''")}'`).join(",")})`;
+  for (const layer of [5, 7]) {
+    const q = new URLSearchParams({ f: "json", where, outSR: 4326, outFields: "gaz_name", returnGeometry: true });
+    const r = await fetch(`${GNIS}/${layer}/query?${q}`, { signal: AbortSignal.timeout(45000) });
+    if (!r.ok) throw Error(`place names: HTTP ${r.status}`);
+    for (const f of (await r.json()).features ?? []) {
+      const p = f.geometry?.points?.[0] ?? [f.geometry?.x, f.geometry?.y];
+      if (Number.isFinite(p[0])) official.push({ name: f.attributes.gaz_name, p: [p[1], p[0]] });
+    }
+  }
+}
+/** An official place by name: the one closest to `by`, within 25 km. */
+const placeOf = (name, by) =>
+  official.filter((x) => x.name === name && dist(x.p, by) < 25000).sort((a, b) => dist(a.p, by) - dist(b.p, by))[0]?.p;
+async function measure(spec) {
+  let s = spec;
+  if (!s.osm && s.via.some((p) => typeof p === "string" && p !== "far")) {
+    const by = s.via.find(Array.isArray);
+    const via = s.via.map((p) => (typeof p === "string" && p !== "far" ? placeOf(p, by) : p));
+    if (via.some((p) => !p)) return { why: `not an official place name: ${s.via.filter((_, i) => !via[i]).join(", ")}` };
+    s = { ...s, via };
+  }
   const osm = s.osm ? osmPieces(s) : null;
   const segs = osm?.segs ?? (await pieces(s.via, s.via.includes("far") ? 0.03 + (s.miles / 69) * 0.6 : undefined, s.from));
   const via = s.via.map((p) => (typeof p === "string" && p !== "far" ? osm?.places.get(p) : p));
@@ -369,11 +399,12 @@ async function measure(s) {
   const c = climb(h), rt = s.mode === "rt";
   return {
     km: +(((rt ? 2 : 1) * m) / 1000).toFixed(2), gainM: Math.round(rt ? c.up + c.down : c.up), highFt: Math.round(Math.max(...h) * 3.28084),
-    start: line[0], snaps: at.map((x) => Math.round(x.d)), src: [...src],
+    start: s.flip ? line[line.length - 1] : line[0], snaps: at.map((x) => Math.round(x.d)), src: [...src],
     trails: [...names].filter(([, v]) => v > 40).sort((a, b) => b[1] - a[1]).map(([n]) => n),
   };
 }
 await fetchOsm(specs.filter((s) => s.osm));
+await fetchPlaces(specs);
 const good = [];
 let next = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
@@ -383,7 +414,11 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     try { r = await measure(s); } catch (e) { r = { why: e.message }; }
     if (r.why) { console.log(`FAIL  ${s.name}: ${r.why}`); continue; }
     const mi = r.km / 1.609344, ft = r.gainM * 3.28084;
-    const ok = Math.abs(mi / s.miles - 1) <= 0.15 && (s.feet === null || Math.abs(ft / s.feet - 1) <= 0.3 || Math.abs(ft - s.feet) < 200) && r.snaps[0] < 400;
+    // A start further off than 400 m only passes when both totals agree closely, which
+    // means the trail's own end was found and the spec's point was the rough one.
+    const close = Math.abs(mi / s.miles - 1) <= 0.08 && r.snaps[0] < 1500 &&
+      (s.feet === null ? s.cat === "bike" : Math.abs(ft / s.feet - 1) <= 0.2);
+    const ok = Math.abs(mi / s.miles - 1) <= 0.15 && (s.feet === null || Math.abs(ft / s.feet - 1) <= 0.3 || Math.abs(ft - s.feet) < 200) && (r.snaps[0] < 400 || close) && (s.osm || s.mode === "loop" || r.snaps.at(-1) < (close ? 1200 : 600));
     console.log(`${ok ? "ok   " : "CHECK"} ${s.name}: ${mi.toFixed(1)} mi (said ${s.miles}), ${Math.round(ft)} ft (said ${s.feet}), snaps ${r.snaps.join(",")} · ${r.trails.slice(0, 5).join(", ")}`);
     if (ok) good.push({ name: s.name, place: s.place, cat: s.cat ?? "hike", mode: s.mode, lat: +r.start[0].toFixed(5), lng: +r.start[1].toFixed(5), km: r.km, gainM: r.gainM, highFt: r.highFt, note: s.note, trails: r.trails, src: r.src });
   }

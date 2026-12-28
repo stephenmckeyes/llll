@@ -33,9 +33,11 @@ export function draft(t) {
   const effort = t.km + t.gainM / 100;
   // A mile by bike is far less work than one on foot.
   const hard = t.cat === "bike" ? effort / 3 : effort;
-  const upPerKm = t.gainM / (t.mode === "rt" ? t.km / 2 : t.km);
+  // Out and back or a loop: about half of it goes up.
+  const upPerKm = t.gainM / (t.mode === "ow" ? t.km : t.km / 2);
+  // Steep but over within the hour isn't advanced.
   const skill =
-    upPerKm > 150 || hard > 34 ? "advanced" : upPerKm > 80 || hard > 15 ? "intermediate" : "beginner";
+    (upPerKm > 150 && hard > 6) || hard > 34 ? "advanced" : upPerKm > 80 || hard > 15 ? "intermediate" : "beginner";
   const minutes = t.days
     ? t.days * 1440
     : Math.max(30, Math.round(((PACE[t.cat]?.(t) ?? effort / 4.2) * 60) / 30) * 30);
@@ -52,7 +54,7 @@ export function draft(t) {
     elevation_gain_m: t.gainM,
     est_duration_minutes: minutes,
     description: `${shape}, ${(t.km / MI).toFixed(1)} miles in total${
-      t.gainM === null ? "." : ` with about ${ft(t.gainM)} ft of climbing.`
+      t.gainM === null ? "." : t.gainM < 15 ? ", almost flat." : ` with about ${ft(t.gainM)} ft of climbing.`
     }${
       t.highFt ? ` High point about ${t.highFt.toLocaleString("en-US")} ft.` : ""
     }${t.note ? ` ${t.note}` : ""}`,

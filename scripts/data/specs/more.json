@@ -1,0 +1,2601 @@
+[
+ {
+  "name": "Ampersand Mountain",
+  "place": "Saranac Lake, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.2514,
+    -74.2394
+   ],
+   "Ampersand Mountain"
+  ],
+  "on": [
+   "Ampersand"
+  ],
+  "miles": 5.4,
+  "feet": 1800,
+  "note": "Flat at first, then steep. Bare rock at the top."
+ },
+ {
+  "name": "Apple Orchard Falls",
+  "place": "Sunset Field, Blue Ridge Parkway, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.5078,
+    -79.5239
+   ],
+   "Apple Orchard Falls"
+  ],
+  "on": [
+   "Apple Orchard"
+  ],
+  "miles": 2.4,
+  "feet": 850,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Apple Orchard Falls and Cornelius Creek Loop",
+  "place": "North Creek, Buchanan, Virginia",
+  "mode": "loop",
+  "from": "usfs",
+  "via": [
+   [
+    37.5294,
+    -79.553
+   ],
+   [
+    37.512,
+    -79.527
+   ],
+   [
+    37.506,
+    -79.543
+   ]
+  ],
+  "on": [
+   "Apple Orchard",
+   "Cornelius"
+  ],
+  "miles": 6.6,
+  "feet": 1900
+ },
+ {
+  "name": "Arkaquah Trail",
+  "place": "Blairsville, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.8703,
+    -83.8108
+   ],
+   "far"
+  ],
+  "on": [
+   "Arkaquah"
+  ],
+  "miles": 11,
+  "feet": 2900,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Avalanche Lake",
+  "place": "Adirondak Loj, Lake Placid, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1828,
+    -73.9636
+   ],
+   "Avalanche Lake"
+  ],
+  "on": [
+   "Van Hoevenberg",
+   "Avalanche"
+  ],
+  "miles": 10,
+  "feet": 1300,
+  "note": "Ladders and bridges along the lake."
+ },
+ {
+  "name": "Azure Mountain",
+  "place": "St. Regis Falls, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.5389,
+    -74.4844
+   ],
+   "Azure Mountain"
+  ],
+  "on": [
+   "Azure"
+  ],
+  "miles": 2,
+  "feet": 950,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Backbone Trail",
+  "place": "Strawberry Point, Iowa",
+  "mode": "loop",
+  "via": [
+   [
+    42.623,
+    -91.563
+   ],
+   "far"
+  ],
+  "on": [
+   "Backbone"
+  ],
+  "miles": 1,
+  "feet": 200,
+  "note": "A narrow ridge of rock with steep drops."
+ },
+ {
+  "name": "Balsam Lake Mountain",
+  "place": "Hardenburgh, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.0706,
+    -74.5736
+   ],
+   "Balsam Lake Mountain"
+  ],
+  "on": [
+   "Dry Brook",
+   "Balsam Lake"
+  ],
+  "miles": 6,
+  "feet": 1200,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Barnhardt Trail",
+  "place": "Rye, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.093,
+    -111.422
+   ],
+   "far"
+  ],
+  "on": [
+   "Barnhardt"
+  ],
+  "miles": 12,
+  "feet": 2600
+ },
+ {
+  "name": "Baskins Creek Falls",
+  "place": "Roaring Fork, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6789,
+    -83.4731
+   ],
+   [
+    35.695,
+    -83.476
+   ]
+  ],
+  "on": [
+   "Baskins"
+  ],
+  "miles": 3.2,
+  "feet": 950,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Baxter Mountain",
+  "place": "Keene, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.2208,
+    -73.7492
+   ],
+   "Baxter Mountain"
+  ],
+  "on": [
+   "Baxter"
+  ],
+  "miles": 2.2,
+  "feet": 750
+ },
+ {
+  "name": "Benton Falls",
+  "place": "Chilhowee, Cleveland, Tennessee",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    35.1497,
+    -84.6067
+   ],
+   "far"
+  ],
+  "on": [
+   "Benton Falls"
+  ],
+  "miles": 3,
+  "feet": 350,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Big Bald from Sams Gap",
+  "place": "Flag Pond, Tennessee",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    35.9528,
+    -82.5611
+   ],
+   "Big Bald"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 13,
+  "feet": 2800
+ },
+ {
+  "name": "Big Schloss",
+  "place": "Wolf Gap, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    38.9244,
+    -78.6892
+   ],
+   "Big Schloss"
+  ],
+  "on": [
+   "Mill Mountain",
+   "Big Schloss"
+  ],
+  "miles": 4.4,
+  "feet": 1000
+ },
+ {
+  "name": "Bill Williams Mountain",
+  "place": "Williams, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    35.2362,
+    -112.2149
+   ],
+   "Bill Williams Mountain"
+  ],
+  "on": [
+   "Bill Williams"
+  ],
+  "miles": 7,
+  "feet": 2300
+ },
+ {
+  "name": "Blood Mountain from Lake Winfield Scott",
+  "place": "Suches, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.7383,
+    -83.9733
+   ],
+   "Blood Mountain"
+  ],
+  "on": [
+   "Slaughter Creek",
+   "Appalachian",
+   "Jarrard"
+  ],
+  "miles": 8.4,
+  "feet": 1900
+ },
+ {
+  "name": "Blood Mountain via Byron Reece",
+  "place": "Neel Gap, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.742,
+    -83.923
+   ],
+   "Blood Mountain"
+  ],
+  "on": [
+   "Byron",
+   "Appalachian"
+  ],
+  "miles": 4.3,
+  "feet": 1500
+ },
+ {
+  "name": "Blue Mountain",
+  "place": "Blue Mountain Lake, New York",
+  "mode": "rt",
+  "via": [
+   [
+    43.8744,
+    -74.4306
+   ],
+   "Blue Mountain"
+  ],
+  "on": [
+   "Blue Mountain"
+  ],
+  "miles": 4,
+  "feet": 1550,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Brasstown Bald Summit Trail",
+  "place": "Hiawassee, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.8703,
+    -83.8108
+   ],
+   "Brasstown Bald"
+  ],
+  "on": [
+   "Brasstown"
+  ],
+  "miles": 1.2,
+  "feet": 400,
+  "note": "Georgia's highest point. Steep but paved."
+ },
+ {
+  "name": "Buck Hollow and Marys Rock Loop",
+  "place": "US 211, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.6489,
+    -78.2836
+   ],
+   [
+    38.6387,
+    -78.3135
+   ],
+   "Marys Rock"
+  ],
+  "on": [
+   "Buck Hollow",
+   "Buck Ridge",
+   "Meadow Spring",
+   "Appalachian",
+   "Hazel"
+  ],
+  "miles": 9.4,
+  "feet": 2900
+ },
+ {
+  "name": "Buck Mountain",
+  "place": "Pilot Knob, Lake George, New York",
+  "mode": "rt",
+  "via": [
+   [
+    43.5106,
+    -73.6308
+   ],
+   "Buck Mountain"
+  ],
+  "on": [
+   "Buck Mountain",
+   "Buck"
+  ],
+  "miles": 6.6,
+  "feet": 2000
+ },
+ {
+  "name": "Carr Peak",
+  "place": "Sierra Vista, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    31.4283,
+    -110.305
+   ],
+   "Carr Peak"
+  ],
+  "on": [
+   "Carr Peak"
+  ],
+  "miles": 5.2,
+  "feet": 1900
+ },
+ {
+  "name": "Cedar Valley Nature Trail: Center Point to Urbana",
+  "place": "Center Point, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    42.191,
+    -91.785
+   ],
+   [
+    42.224,
+    -91.874
+   ]
+  ],
+  "on": [
+   "Cedar Valley Nature"
+  ],
+  "miles": 6,
+  "feet": null
+ },
+ {
+  "name": "Cedar Valley Nature Trail: Evansdale to La Porte City",
+  "place": "Evansdale, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    42.465,
+    -92.281
+   ],
+   [
+    42.315,
+    -92.192
+   ]
+  ],
+  "on": [
+   "Cedar Valley Nature"
+  ],
+  "miles": 13.5,
+  "feet": null
+ },
+ {
+  "name": "Chestnut Top Trail",
+  "place": "Townsend Wye, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6603,
+    -83.7089
+   ],
+   "far"
+  ],
+  "on": [
+   "Chestnut Top"
+  ],
+  "miles": 8.6,
+  "feet": 1700,
+  "note": "The first half mile is known for spring wildflowers."
+ },
+ {
+  "name": "Chiricahua Peak from Rustler Park",
+  "place": "Portal, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    31.9031,
+    -109.2783
+   ],
+   "Chiricahua Peak"
+  ],
+  "on": [
+   "Crest"
+  ],
+  "miles": 10.4,
+  "feet": 1700
+ },
+ {
+  "name": "Compton Peak",
+  "place": "Skyline Drive mile 10, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.8236,
+    -78.1706
+   ],
+   [
+    38.8187,
+    -78.1833
+   ]
+  ],
+  "on": [
+   "Appalachian",
+   "Compton"
+  ],
+  "miles": 2.4,
+  "feet": 835,
+  "note": "The east spur drops to a columned basalt face."
+ },
+ {
+  "name": "Courthouse Butte Loop",
+  "place": "Village of Oak Creek, Arizona",
+  "mode": "loop",
+  "via": [
+   [
+    34.8056,
+    -111.7668
+   ],
+   [
+    34.805,
+    -111.748
+   ]
+  ],
+  "on": [
+   "Courthouse",
+   "Big Park",
+   "Bell Rock"
+  ],
+  "miles": 4,
+  "feet": 350
+ },
+ {
+  "name": "Dawkins Line Rail Trail, end to end",
+  "place": "Hagerhill, Kentucky",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    37.773,
+    -82.795
+   ],
+   "far"
+  ],
+  "on": [
+   "Dawkins"
+  ],
+  "miles": 36,
+  "feet": null,
+  "note": "Old railway with two tunnels."
+ },
+ {
+  "name": "Dix Mountain from Round Pond",
+  "place": "Keene Valley, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1319,
+    -73.7319
+   ],
+   "Dix Mountain"
+  ],
+  "on": [
+   "Dix",
+   "Round Pond"
+  ],
+  "miles": 13.2,
+  "feet": 3200
+ },
+ {
+  "name": "Doyles River and Jones Run Loop",
+  "place": "Skyline Drive mile 81, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.2544,
+    -78.6828
+   ],
+   [
+    38.2413,
+    -78.689
+   ],
+   [
+    38.23,
+    -78.7264
+   ]
+  ],
+  "on": [
+   "Doyles",
+   "Jones",
+   "Appalachian"
+  ],
+  "miles": 7.8,
+  "feet": 1950
+ },
+ {
+  "name": "Dukes Creek Falls",
+  "place": "Helen, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.7019,
+    -83.7894
+   ],
+   "far"
+  ],
+  "on": [
+   "Dukes Creek"
+  ],
+  "miles": 2.2,
+  "feet": 350,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "East Palisades and Bamboo Forest",
+  "place": "Chattahoochee River, Atlanta, Georgia",
+  "mode": "loop",
+  "via": [
+   [
+    33.886,
+    -84.443
+   ],
+   "far"
+  ],
+  "on": [
+   "Palisades"
+  ],
+  "miles": 3.6,
+  "feet": 450
+ },
+ {
+  "name": "Fay Canyon",
+  "place": "Sedona, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.9017,
+    -111.8571
+   ],
+   "far"
+  ],
+  "on": [
+   "Fay"
+  ],
+  "miles": 2.4,
+  "feet": 250
+ },
+ {
+  "name": "Finger Rock Trail to Mount Kimball",
+  "place": "Tucson, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    32.3372,
+    -110.9106
+   ],
+   "Mount Kimball"
+  ],
+  "on": [
+   "Finger Rock"
+  ],
+  "miles": 10,
+  "feet": 4200
+ },
+ {
+  "name": "Finley Cane and Lead Cove Loop",
+  "place": "Laurel Creek Road, Smokies, Tennessee",
+  "mode": "loop",
+  "from": "grsm",
+  "via": [
+   [
+    35.6069,
+    -83.745
+   ],
+   [
+    35.59,
+    -83.725
+   ]
+  ],
+  "on": [
+   "Finley",
+   "Lead Cove",
+   "Bote"
+  ],
+  "miles": 6.9,
+  "feet": 1700
+ },
+ {
+  "name": "Fox Hollow Trail",
+  "place": "Dickey Ridge, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.8717,
+    -78.2036
+   ],
+   "far"
+  ],
+  "on": [
+   "Fox Hollow"
+  ],
+  "miles": 1.2,
+  "feet": 310,
+  "note": "Old farm walls and a family cemetery."
+ },
+ {
+  "name": "Gibson Gap Trail",
+  "place": "Cumberland Gap, Virginia",
+  "mode": "rt",
+  "via": [
+   [
+    36.6028,
+    -83.6256
+   ],
+   "far"
+  ],
+  "on": [
+   "Gibson"
+  ],
+  "miles": 9.8,
+  "feet": 2300
+ },
+ {
+  "name": "Grandview Trail to Horseshoe Mesa",
+  "place": "Grand Canyon South Rim, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    35.9982,
+    -111.9878
+   ],
+   [
+    36.0215,
+    -111.977
+   ]
+  ],
+  "on": [
+   "Grandview",
+   "Horseshoe"
+  ],
+  "miles": 6,
+  "feet": 2500,
+  "note": "You climb on the way back. Steep, with no water."
+ },
+ {
+  "name": "Grassy Ridge Bald",
+  "place": "Carvers Gap, Roan Mountain, Tennessee",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    36.1064,
+    -82.1106
+   ],
+   "Grassy Ridge Bald"
+  ],
+  "on": [
+   "Appalachian",
+   "Grassy Ridge"
+  ],
+  "miles": 4.8,
+  "feet": 1050,
+  "note": "Open grassy balds the whole way."
+ },
+ {
+  "name": "Great Western Trail: Des Moines to Martensdale",
+  "place": "Des Moines, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    41.547,
+    -93.67
+   ],
+   "far"
+  ],
+  "on": [
+   "Great Western"
+  ],
+  "miles": 16.5,
+  "feet": null
+ },
+ {
+  "name": "Hawksbill Loop",
+  "place": "Skyline Drive mile 45.6, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.5561,
+    -78.3869
+   ],
+   "Hawksbill"
+  ],
+  "on": [
+   "Salamander",
+   "Hawksbill",
+   "Appalachian"
+  ],
+  "miles": 2.9,
+  "feet": 860,
+  "note": "The highest point in the park."
+ },
+ {
+  "name": "Hen Wallow Falls",
+  "place": "Cosby, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.7575,
+    -83.2097
+   ],
+   [
+    35.762,
+    -83.238
+   ]
+  ],
+  "on": [
+   "Gabes"
+  ],
+  "miles": 4.4,
+  "feet": 900
+ },
+ {
+  "name": "Heritage Trail: Dyersville to Dubuque",
+  "place": "Dyersville, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    42.487,
+    -91.119
+   ],
+   "far"
+  ],
+  "on": [
+   "Heritage"
+  ],
+  "miles": 26,
+  "feet": null,
+  "note": "Limestone bluffs along the Little Maquoketa River."
+ },
+ {
+  "name": "Hermit Trail to Santa Maria Spring",
+  "place": "Grand Canyon South Rim, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    36.0607,
+    -112.2109
+   ],
+   "Santa Maria Spring"
+  ],
+  "on": [
+   "Hermit"
+  ],
+  "miles": 5,
+  "feet": 1680,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "High Bridge Trail: Farmville to High Bridge",
+  "place": "Farmville, Virginia",
+  "cat": "bike",
+  "mode": "rt",
+  "via": [
+   [
+    37.3025,
+    -78.3917
+   ],
+   [
+    37.3122,
+    -78.3206
+   ]
+  ],
+  "on": [
+   "High Bridge"
+  ],
+  "miles": 8.8,
+  "feet": null,
+  "note": "The bridge is 2,400 feet long and 125 feet above the Appomattox."
+ },
+ {
+  "name": "High Knob to Garden of the Gods",
+  "place": "Herod, Illinois",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.599,
+    -88.34
+   ],
+   "far"
+  ],
+  "on": [
+   "High Knob"
+  ],
+  "miles": 3,
+  "feet": 400
+ },
+ {
+  "name": "Honker Trail",
+  "place": "Land Between the Lakes, Kentucky",
+  "mode": "loop",
+  "via": [
+   [
+    36.907,
+    -88.04
+   ],
+   "far"
+  ],
+  "on": [
+   "Honker"
+  ],
+  "miles": 4.5,
+  "feet": 250
+ },
+ {
+  "name": "Hump Mountain from Highway 19E",
+  "place": "Roan Mountain, Tennessee",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    36.1772,
+    -82.0117
+   ],
+   "Hump Mountain"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 10,
+  "feet": 2900
+ },
+ {
+  "name": "Hunter Mountain from Spruceton",
+  "place": "Spruceton, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.1839,
+    -74.2708
+   ],
+   "Hunter Mountain"
+  ],
+  "on": [
+   "Spruceton",
+   "Hunter"
+  ],
+  "miles": 6.8,
+  "feet": 1900,
+  "note": "A fire tower at the top. An old road the whole way, good for a first Catskill high peak."
+ },
+ {
+  "name": "Indian Falls",
+  "place": "Adirondak Loj, Lake Placid, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1828,
+    -73.9636
+   ],
+   "Indian Falls"
+  ],
+  "on": [
+   "Van Hoevenberg"
+  ],
+  "miles": 8.8,
+  "feet": 1600
+ },
+ {
+  "name": "Indian Head and Twin Mountains Loop",
+  "place": "Prediger Road, Tannersville, New York",
+  "mode": "loop",
+  "via": [
+   [
+    42.1339,
+    -74.1044
+   ],
+   "Indian Head Mountain",
+   "Twin Mountain"
+  ],
+  "on": [
+   "Devil's Path",
+   "Devils Path",
+   "Jimmy Dolan",
+   "Indian Head"
+  ],
+  "miles": 8,
+  "feet": 2300
+ },
+ {
+  "name": "Jones Run Falls",
+  "place": "Skyline Drive mile 84, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.23,
+    -78.7264
+   ],
+   "Jones Run Falls"
+  ],
+  "on": [
+   "Jones Run"
+  ],
+  "miles": 3.4,
+  "feet": 915,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Kachina Trail",
+  "place": "Snowbowl, Flagstaff, Arizona",
+  "mode": "ow",
+  "via": [
+   [
+    35.3267,
+    -111.711
+   ],
+   "far"
+  ],
+  "on": [
+   "Kachina"
+  ],
+  "miles": 5.8,
+  "feet": null
+ },
+ {
+  "name": "Katy Trail: Boonville to Rocheport",
+  "place": "Boonville, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.976,
+    -92.744
+   ],
+   [
+    38.978,
+    -92.564
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 13.5,
+  "feet": null,
+  "note": "Crosses the Missouri River and goes through the trail's only tunnel."
+ },
+ {
+  "name": "Katy Trail: Clinton to Windsor",
+  "place": "Clinton, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.379,
+    -93.756
+   ],
+   [
+    38.532,
+    -93.522
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 16.5,
+  "feet": null
+ },
+ {
+  "name": "Katy Trail: Defiance to Augusta",
+  "place": "Defiance, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.629,
+    -90.786
+   ],
+   [
+    38.569,
+    -90.883
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 7.3,
+  "feet": null,
+  "note": "Wineries at both ends."
+ },
+ {
+  "name": "Katy Trail: Hermann (McKittrick) to Rhineland",
+  "place": "McKittrick, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.736,
+    -91.443
+   ],
+   [
+    38.717,
+    -91.518
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 4.8,
+  "feet": null
+ },
+ {
+  "name": "Katy Trail: Marthasville to Treloar",
+  "place": "Marthasville, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.628,
+    -91.058
+   ],
+   [
+    38.643,
+    -91.19
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 7,
+  "feet": null
+ },
+ {
+  "name": "Katy Trail: Saint Charles to Defiance",
+  "place": "Saint Charles, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.778,
+    -90.483
+   ],
+   [
+    38.629,
+    -90.786
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 20,
+  "feet": null,
+  "note": "Crushed stone along the Missouri River."
+ },
+ {
+  "name": "Katy Trail: Sedalia to Pilot Grove",
+  "place": "Sedalia, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.712,
+    -93.219
+   ],
+   [
+    38.875,
+    -92.911
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 25,
+  "feet": null,
+  "note": "The hilliest part of the trail."
+ },
+ {
+  "name": "Katy Trail: Sedalia to Windsor",
+  "place": "Sedalia, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.712,
+    -93.219
+   ],
+   [
+    38.532,
+    -93.522
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 21,
+  "feet": null
+ },
+ {
+  "name": "Katy Trail: Tebbetts to Mokane",
+  "place": "Tebbetts, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.619,
+    -91.962
+   ],
+   [
+    38.675,
+    -91.874
+   ]
+  ],
+  "on": [
+   "Katy"
+  ],
+  "miles": 6.2,
+  "feet": null
+ },
+ {
+  "name": "Kennedy Peak",
+  "place": "Edith Gap, Luray, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    38.7264,
+    -78.5061
+   ],
+   "Kennedy Peak"
+  ],
+  "on": [
+   "Stephens",
+   "Kennedy",
+   "Massanutten"
+  ],
+  "miles": 5,
+  "feet": 850,
+  "note": "A small lookout tower at the top."
+ },
+ {
+  "name": "Keown Falls Loop",
+  "place": "Villanow, Georgia",
+  "mode": "loop",
+  "from": "usfs",
+  "via": [
+   [
+    34.613,
+    -85.088
+   ],
+   "far"
+  ],
+  "on": [
+   "Keown"
+  ],
+  "miles": 1.8,
+  "feet": 450
+ },
+ {
+  "name": "Kolb Farm Loop",
+  "place": "Kennesaw, Georgia",
+  "mode": "loop",
+  "via": [
+   [
+    33.9111,
+    -84.5964
+   ],
+   "far"
+  ],
+  "on": [
+   "Kolb"
+  ],
+  "miles": 5.6,
+  "feet": 450
+ },
+ {
+  "name": "Lewis Falls",
+  "place": "Big Meadows, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.531,
+    -78.442
+   ],
+   "Lewis Spring Falls"
+  ],
+  "on": [
+   "Lewis"
+  ],
+  "miles": 2,
+  "feet": 990,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Little Devils Stairs Loop",
+  "place": "Fourway, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.725,
+    -78.255
+   ],
+   [
+    38.747,
+    -78.282
+   ]
+  ],
+  "on": [
+   "Little Devil",
+   "Keyser Run"
+  ],
+  "miles": 5.5,
+  "feet": 1500,
+  "note": "Steep and rocky up the gorge, then an easy fire road down."
+ },
+ {
+  "name": "Little River Trail to Huskey Gap",
+  "place": "Elkmont, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6533,
+    -83.58
+   ],
+   [
+    35.634,
+    -83.55
+   ]
+  ],
+  "on": [
+   "Little River"
+  ],
+  "miles": 5.4,
+  "feet": 450,
+  "note": "Follows an old railway bed by the river."
+ },
+ {
+  "name": "Little Stony Man",
+  "place": "Skyline Drive mile 39, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.6056,
+    -78.3664
+   ],
+   "Little Stony Man"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 0.9,
+  "feet": 270,
+  "note": "You can carry on to Stony Man."
+ },
+ {
+  "name": "Long Canyon",
+  "place": "Sedona, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.9069,
+    -111.8255
+   ],
+   "far"
+  ],
+  "on": [
+   "Long Canyon"
+  ],
+  "miles": 7.4,
+  "feet": 700
+ },
+ {
+  "name": "Loy Canyon",
+  "place": "Sedona, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.9324,
+    -111.925
+   ],
+   "far"
+  ],
+  "on": [
+   "Loy"
+  ],
+  "miles": 10,
+  "feet": 1900
+ },
+ {
+  "name": "Lynn Camp Prong Falls",
+  "place": "Tremont, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6181,
+    -83.6697
+   ],
+   [
+    35.613,
+    -83.662
+   ]
+  ],
+  "on": [
+   "Middle Prong"
+  ],
+  "miles": 1.3,
+  "feet": 200
+ },
+ {
+  "name": "Lyon Mountain",
+  "place": "Lyon Mountain, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.726,
+    -73.841
+   ],
+   "Lyon Mountain"
+  ],
+  "on": [
+   "Lyon"
+  ],
+  "miles": 6.8,
+  "feet": 1900,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Mammoth Cave Railroad Bike Trail",
+  "place": "Mammoth Cave, Kentucky",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    37.187,
+    -86.099
+   ],
+   "far"
+  ],
+  "on": [
+   "Railroad"
+  ],
+  "miles": 9,
+  "feet": null,
+  "note": "Gravel, with some steep hills."
+ },
+ {
+  "name": "Marble Creek to Crane Lake",
+  "place": "Arcadia, Missouri",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.451,
+    -90.54
+   ],
+   "far"
+  ],
+  "on": [
+   "Marble Creek"
+  ],
+  "miles": 16,
+  "feet": 2200
+ },
+ {
+  "name": "Marshall Gulch and Aspen Loop",
+  "place": "Mount Lemmon, Arizona",
+  "mode": "loop",
+  "via": [
+   [
+    32.4281,
+    -110.7556
+   ],
+   [
+    32.4265,
+    -110.776
+   ],
+   [
+    32.419,
+    -110.765
+   ]
+  ],
+  "on": [
+   "Marshall",
+   "Aspen"
+  ],
+  "miles": 3.8,
+  "feet": 800
+ },
+ {
+  "name": "Meigs Creek",
+  "place": "The Sinks, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.67,
+    -83.6617
+   ],
+   "far"
+  ],
+  "on": [
+   "Meigs Creek"
+  ],
+  "miles": 7,
+  "feet": 1300,
+  "note": "About 18 creek crossings; skip it when water is high."
+ },
+ {
+  "name": "Miller Peak from Montezuma Pass",
+  "place": "Coronado National Memorial, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    31.3503,
+    -110.2857
+   ],
+   "Miller Peak"
+  ],
+  "on": [
+   "Crest",
+   "Miller Peak",
+   "Arizona National"
+  ],
+  "miles": 10.6,
+  "feet": 3100
+ },
+ {
+  "name": "Millstone Bluff",
+  "place": "Glendale, Illinois",
+  "mode": "loop",
+  "from": "usfs",
+  "via": [
+   [
+    37.468,
+    -88.69
+   ],
+   "far"
+  ],
+  "on": [
+   "Millstone"
+  ],
+  "miles": 0.8,
+  "feet": 200,
+  "note": "Stone Age village site with rock carvings."
+ },
+ {
+  "name": "Mount Beacon Fire Tower",
+  "place": "Beacon, New York",
+  "mode": "rt",
+  "via": [
+   [
+    41.4939,
+    -73.96
+   ],
+   "South Beacon Mountain"
+  ],
+  "on": [
+   "Casino",
+   "Beacon",
+   "Breakneck"
+  ],
+  "miles": 4,
+  "feet": 1500,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Mount Colden from Adirondak Loj",
+  "place": "Adirondak Loj, Lake Placid, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1828,
+    -73.9636
+   ],
+   "Mount Colden"
+  ],
+  "on": [
+   "Van Hoevenberg",
+   "Colden",
+   "Lake Arnold"
+  ],
+  "miles": 12.6,
+  "feet": 2900
+ },
+ {
+  "name": "Mount LeConte via Bullhead",
+  "place": "Cherokee Orchard, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6789,
+    -83.4869
+   ],
+   [
+    35.654,
+    -83.439
+   ]
+  ],
+  "on": [
+   "Old Sugarlands",
+   "Bullhead",
+   "Rainbow"
+  ],
+  "miles": 13.6,
+  "feet": 4000
+ },
+ {
+  "name": "Mount Pleasant Loop",
+  "place": "Hog Camp Gap, Virginia",
+  "mode": "loop",
+  "from": "usfs",
+  "via": [
+   [
+    37.7597,
+    -79.1906
+   ],
+   "Mount Pleasant"
+  ],
+  "on": [
+   "Henry Lanum",
+   "Mount Pleasant",
+   "Lanum"
+  ],
+  "miles": 5.8,
+  "feet": 1200,
+  "note": "Two summit views."
+ },
+ {
+  "name": "Mount Rogers from Elk Garden",
+  "place": "Konnarock, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    36.6461,
+    -81.5833
+   ],
+   "Mount Rogers"
+  ],
+  "on": [
+   "Appalachian",
+   "Rogers"
+  ],
+  "miles": 9,
+  "feet": 1700,
+  "note": "Virginia's highest point; trees cover the top."
+ },
+ {
+  "name": "North Point via the Escarpment Trail",
+  "place": "North-South Lake, Haines Falls, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.1986,
+    -74.035
+   ],
+   [
+    42.223,
+    -74.044
+   ]
+  ],
+  "on": [
+   "Escarpment"
+  ],
+  "miles": 5,
+  "feet": 900,
+  "note": "Passes Sunset Rock and Newman's Ledge."
+ },
+ {
+  "name": "Peekamoose Mountain",
+  "place": "Sundown, New York",
+  "mode": "rt",
+  "via": [
+   [
+    41.9156,
+    -74.4286
+   ],
+   "Peekamoose Mountain"
+  ],
+  "on": [
+   "Peekamoose"
+  ],
+  "miles": 8,
+  "feet": 2800
+ },
+ {
+  "name": "Phelps Mountain",
+  "place": "Adirondak Loj, Lake Placid, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1828,
+    -73.9636
+   ],
+   "Phelps Mountain"
+  ],
+  "on": [
+   "Van Hoevenberg",
+   "Phelps"
+  ],
+  "miles": 8.8,
+  "feet": 2000
+ },
+ {
+  "name": "Pitchoff Mountain",
+  "place": "Cascade Pass, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.2192,
+    -73.8875
+   ],
+   "Pitchoff Mountain"
+  ],
+  "on": [
+   "Pitchoff"
+  ],
+  "miles": 4,
+  "feet": 1400
+ },
+ {
+  "name": "Raccoon River Valley Trail: Adel to Panora",
+  "place": "Adel, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    41.618,
+    -94.018
+   ],
+   [
+    41.692,
+    -94.363
+   ]
+  ],
+  "on": [
+   "Raccoon River"
+  ],
+  "miles": 24,
+  "feet": null
+ },
+ {
+  "name": "Raccoon River Valley Trail: Jefferson to Herndon",
+  "place": "Jefferson, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    42.015,
+    -94.376
+   ],
+   [
+    41.842,
+    -94.34
+   ]
+  ],
+  "on": [
+   "Raccoon River"
+  ],
+  "miles": 14,
+  "feet": null
+ },
+ {
+  "name": "Raccoon River Valley Trail: Perry to Dawson",
+  "place": "Perry, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    41.839,
+    -94.107
+   ],
+   [
+    41.842,
+    -94.221
+   ]
+  ],
+  "on": [
+   "Raccoon River"
+  ],
+  "miles": 6.5,
+  "feet": null
+ },
+ {
+  "name": "Rapidan Camp via Mill Prong",
+  "place": "Milam Gap, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.4986,
+    -78.4458
+   ],
+   [
+    38.4905,
+    -78.4205
+   ]
+  ],
+  "on": [
+   "Mill Prong"
+  ],
+  "miles": 4,
+  "feet": 850,
+  "note": "President Hoover's summer camp. You climb on the way back."
+ },
+ {
+  "name": "Red Mountain",
+  "place": "US 180, Flagstaff, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    35.5378,
+    -111.8586
+   ],
+   "far"
+  ],
+  "on": [
+   "Red Mountain"
+  ],
+  "miles": 2.5,
+  "feet": 250,
+  "note": "Walks into an old volcano split open."
+ },
+ {
+  "name": "Rich Mountain Loop",
+  "place": "Cades Cove, Smokies, Tennessee",
+  "mode": "loop",
+  "from": "grsm",
+  "via": [
+   [
+    35.6069,
+    -83.7778
+   ],
+   [
+    35.63,
+    -83.8
+   ],
+   [
+    35.635,
+    -83.778
+   ]
+  ],
+  "on": [
+   "Rich Mountain",
+   "Indian Grave",
+   "Crooked Arm"
+  ],
+  "miles": 8.5,
+  "feet": 1900
+ },
+ {
+  "name": "Riprap and Wildcat Ridge Loop",
+  "place": "Skyline Drive mile 90, Shenandoah, Virginia",
+  "mode": "loop",
+  "from": "shen",
+  "via": [
+   [
+    38.1778,
+    -78.7653
+   ],
+   [
+    38.184,
+    -78.804
+   ],
+   [
+    38.165,
+    -78.776
+   ]
+  ],
+  "on": [
+   "Riprap",
+   "Wildcat",
+   "Appalachian"
+  ],
+  "miles": 9.8,
+  "feet": 2365,
+  "note": "Has a swimming hole about halfway."
+ },
+ {
+  "name": "Road Prong Trail",
+  "place": "Newfound Gap Road, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.635,
+    -83.4697
+   ],
+   [
+    35.609,
+    -83.447
+   ]
+  ],
+  "on": [
+   "Chimney Tops",
+   "Road Prong"
+  ],
+  "miles": 6.6,
+  "feet": 1800
+ },
+ {
+  "name": "Robert Treman Gorge Trail",
+  "place": "Ithaca, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.4019,
+    -76.5903
+   ],
+   [
+    42.3975,
+    -76.557
+   ]
+  ],
+  "on": [
+   "Gorge"
+  ],
+  "miles": 4.5,
+  "feet": 700,
+  "note": "Lucifer Falls. The gorge trail closes in winter."
+ },
+ {
+  "name": "Rock Island Spur: Pleasant Hill to Windsor",
+  "place": "Pleasant Hill, Missouri",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    38.787,
+    -94.27
+   ],
+   [
+    38.532,
+    -93.522
+   ]
+  ],
+  "on": [
+   "Rock Island"
+  ],
+  "miles": 47.5,
+  "feet": null,
+  "note": "Joins the Katy Trail at Windsor."
+ },
+ {
+  "name": "Rocky Mountain from Unicoi Gap",
+  "place": "Helen, Georgia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    34.8017,
+    -83.7428
+   ],
+   "Rocky Mountain"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 2.6,
+  "feet": 1050
+ },
+ {
+  "name": "Rocky Top and Thunderhead via Anthony Creek",
+  "place": "Cades Cove, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.603,
+    -83.769
+   ],
+   [
+    35.5682,
+    -83.7065
+   ]
+  ],
+  "on": [
+   "Anthony",
+   "Bote",
+   "Appalachian"
+  ],
+  "miles": 13.9,
+  "feet": 3900
+ },
+ {
+  "name": "Round Bald and Jane Bald",
+  "place": "Carvers Gap, Roan Mountain, Tennessee",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    36.1064,
+    -82.1106
+   ],
+   "Jane Bald"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 2.6,
+  "feet": 700,
+  "note": "Open grassy balds. The rhododendrons bloom in mid June."
+ },
+ {
+  "name": "Saint Mary's Falls",
+  "place": "Vesuvius, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.9247,
+    -79.1392
+   ],
+   [
+    37.933,
+    -79.109
+   ]
+  ],
+  "on": [
+   "Saint Mary",
+   "St. Mary",
+   "St Mary"
+  ],
+  "miles": 4.4,
+  "feet": null,
+  "note": "Several stream crossings."
+ },
+ {
+  "name": "Saint Regis Mountain",
+  "place": "Paul Smiths, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.4319,
+    -74.3
+   ],
+   "Saint Regis Mountain"
+  ],
+  "on": [
+   "Regis"
+  ],
+  "miles": 6.6,
+  "feet": 1300,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Scarface Mountain",
+  "place": "Ray Brook, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.2983,
+    -74.0836
+   ],
+   "Scarface Mountain"
+  ],
+  "on": [
+   "Scarface"
+  ],
+  "miles": 6.8,
+  "feet": 1500
+ },
+ {
+  "name": "Snowy Mountain",
+  "place": "Indian Lake, New York",
+  "mode": "rt",
+  "via": [
+   [
+    43.7008,
+    -74.3364
+   ],
+   "Snowy Mountain"
+  ],
+  "on": [
+   "Snowy"
+  ],
+  "miles": 7.8,
+  "feet": 2100,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Soldier Pass and Brins Mesa Loop",
+  "place": "Sedona, Arizona",
+  "mode": "loop",
+  "via": [
+   [
+    34.8842,
+    -111.7838
+   ],
+   [
+    34.906,
+    -111.782
+   ],
+   [
+    34.897,
+    -111.769
+   ]
+  ],
+  "on": [
+   "Soldier",
+   "Brins",
+   "Cibola",
+   "Jordan"
+  ],
+  "miles": 4.9,
+  "feet": 950
+ },
+ {
+  "name": "South River Falls",
+  "place": "South River Picnic Area, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.3811,
+    -78.5172
+   ],
+   "South River Falls"
+  ],
+  "on": [
+   "South River"
+  ],
+  "miles": 2.6,
+  "feet": 910
+ },
+ {
+  "name": "Spence Field via Anthony Creek",
+  "place": "Cades Cove, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.603,
+    -83.769
+   ],
+   [
+    35.563,
+    -83.733
+   ]
+  ],
+  "on": [
+   "Anthony",
+   "Bote",
+   "Appalachian"
+  ],
+  "miles": 10.3,
+  "feet": 3000
+ },
+ {
+  "name": "Sterling Pass to Vultee Arch",
+  "place": "Oak Creek Canyon, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.9366,
+    -111.747
+   ],
+   "Vultee Arch"
+  ],
+  "on": [
+   "Sterling",
+   "Vultee"
+  ],
+  "miles": 5,
+  "feet": 2000,
+  "note": "You climb over the pass both ways."
+ },
+ {
+  "name": "Sugarloaf Mountain",
+  "place": "Chiricahua National Monument, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    32.0147,
+    -109.3231
+   ],
+   "Sugarloaf Mountain"
+  ],
+  "on": [
+   "Sugarloaf"
+  ],
+  "miles": 1.8,
+  "feet": 470,
+  "note": "A stone fire lookout at the top."
+ },
+ {
+  "name": "Swift Camp Creek Trail",
+  "place": "Red River Gorge, Kentucky",
+  "mode": "ow",
+  "from": "usfs",
+  "via": [
+   [
+    37.7703,
+    -83.5667
+   ],
+   "far"
+  ],
+  "on": [
+   "Swift Camp"
+  ],
+  "miles": 6.7,
+  "feet": null
+ },
+ {
+  "name": "The Priest from the Tye River",
+  "place": "Tyro, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.8386,
+    -79.0233
+   ],
+   "The Priest"
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 8.6,
+  "feet": 3100
+ },
+ {
+  "name": "Three Rivers Trail",
+  "place": "Rolfe, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    42.813,
+    -94.527
+   ],
+   "far"
+  ],
+  "on": [
+   "Three Rivers"
+  ],
+  "miles": 33,
+  "feet": null
+ },
+ {
+  "name": "Tibbet Knob",
+  "place": "Wolf Gap, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    38.9244,
+    -78.6892
+   ],
+   "Tibbet Knob"
+  ],
+  "on": [
+   "Tibbet"
+  ],
+  "miles": 3,
+  "feet": 850,
+  "note": "Two short scrambles near the top."
+ },
+ {
+  "name": "Tremper Mountain",
+  "place": "Phoenicia, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.0717,
+    -74.3025
+   ],
+   "Tremper Mountain"
+  ],
+  "on": [
+   "Phoenicia",
+   "Tremper"
+  ],
+  "miles": 5.6,
+  "feet": 2000,
+  "note": "A fire tower at the top."
+ },
+ {
+  "name": "Trillium Gap and Brushy Mountain",
+  "place": "Roaring Fork, Smokies, Tennessee",
+  "mode": "rt",
+  "from": "grsm",
+  "via": [
+   [
+    35.6808,
+    -83.4628
+   ],
+   [
+    35.677,
+    -83.432
+   ]
+  ],
+  "on": [
+   "Trillium",
+   "Brushy"
+  ],
+  "miles": 6.6,
+  "feet": 1700,
+  "note": "Passes behind Grotto Falls."
+ },
+ {
+  "name": "Trout Run Trail",
+  "place": "Decorah, Iowa",
+  "cat": "bike",
+  "mode": "loop",
+  "via": [
+   [
+    43.303,
+    -91.797
+   ],
+   "far"
+  ],
+  "on": [
+   "Trout Run"
+  ],
+  "miles": 11,
+  "feet": 700,
+  "note": "Climbs steep switchbacks above the Upper Iowa River and passes the fish hatchery."
+ },
+ {
+  "name": "Turk Mountain",
+  "place": "Turk Gap, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.1294,
+    -78.785
+   ],
+   "Turk Mountain"
+  ],
+  "on": [
+   "Turk",
+   "Appalachian"
+  ],
+  "miles": 2.2,
+  "feet": 690,
+  "note": "Rocky summit with fossil worm tubes in the stone."
+ },
+ {
+  "name": "Virginia Creeper Trail: Abingdon to Alvarado",
+  "place": "Abingdon, Virginia",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    36.7086,
+    -81.9719
+   ],
+   [
+    36.648,
+    -81.883
+   ]
+  ],
+  "on": [
+   "Creeper"
+  ],
+  "miles": 8.5,
+  "feet": null,
+  "note": "An old railway. Damage from Hurricane Helene closed the part past Damascus; check before you go."
+ },
+ {
+  "name": "Vultee Arch",
+  "place": "Sedona, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.9372,
+    -111.795
+   ],
+   "Vultee Arch"
+  ],
+  "on": [
+   "Vultee"
+  ],
+  "miles": 3.4,
+  "feet": 450
+ },
+ {
+  "name": "Wabash Trace: Mineola to Malvern",
+  "place": "Mineola, Iowa",
+  "cat": "bike",
+  "mode": "ow",
+  "via": [
+   [
+    41.14,
+    -95.695
+   ],
+   [
+    41.003,
+    -95.586
+   ]
+  ],
+  "on": [
+   "Wabash"
+  ],
+  "miles": 12,
+  "feet": null
+ },
+ {
+  "name": "Wasson Peak via Hugh Norris",
+  "place": "Saguaro National Park West, Tucson, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    32.2712,
+    -111.2037
+   ],
+   "Wasson Peak"
+  ],
+  "on": [
+   "Hugh Norris"
+  ],
+  "miles": 9.8,
+  "feet": 2100,
+  "note": "Very hot from April to October."
+ },
+ {
+  "name": "Wasson Peak via King Canyon",
+  "place": "Saguaro National Park West, Tucson, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    32.2483,
+    -111.1678
+   ],
+   "Wasson Peak"
+  ],
+  "on": [
+   "King Canyon",
+   "Hugh Norris",
+   "Sweetwater"
+  ],
+  "miles": 7,
+  "feet": 1950,
+  "note": "Very hot from April to October."
+ },
+ {
+  "name": "Whistling Arch",
+  "place": "Red River Gorge, Kentucky",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    37.8,
+    -83.593
+   ],
+   "far"
+  ],
+  "on": [
+   "Whistling"
+  ],
+  "miles": 0.4,
+  "feet": 60
+ },
+ {
+  "name": "Whiteoak Canyon Upper Falls",
+  "place": "Skyline Drive mile 42.6, Shenandoah, Virginia",
+  "mode": "rt",
+  "from": "shen",
+  "via": [
+   [
+    38.5859,
+    -78.3831
+   ],
+   [
+    38.5636,
+    -78.3661
+   ]
+  ],
+  "on": [
+   "Whiteoak",
+   "White Oak"
+  ],
+  "miles": 4.6,
+  "feet": 1200,
+  "note": "You climb on the way back."
+ },
+ {
+  "name": "Whitetop Mountain from Elk Garden",
+  "place": "Konnarock, Virginia",
+  "mode": "rt",
+  "from": "usfs",
+  "via": [
+   [
+    36.6461,
+    -81.5833
+   ],
+   [
+    36.637,
+    -81.605
+   ]
+  ],
+  "on": [
+   "Appalachian"
+  ],
+  "miles": 5,
+  "feet": 1000
+ },
+ {
+  "name": "Widforss Trail",
+  "place": "Grand Canyon North Rim, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    36.2239,
+    -112.064
+   ],
+   "far"
+  ],
+  "on": [
+   "Widforss"
+  ],
+  "miles": 9.6,
+  "feet": 1000,
+  "note": "Fires have closed the North Rim before; check first."
+ },
+ {
+  "name": "Wilson Mountain",
+  "place": "Sedona, Arizona",
+  "mode": "rt",
+  "via": [
+   [
+    34.8863,
+    -111.7413
+   ],
+   "Wilson Mountain"
+  ],
+  "on": [
+   "Wilson"
+  ],
+  "miles": 9,
+  "feet": 2400,
+  "note": "No shade; start early in warm months."
+ },
+ {
+  "name": "Windham High Peak",
+  "place": "East Windham, New York",
+  "mode": "rt",
+  "via": [
+   [
+    42.3133,
+    -74.1908
+   ],
+   "Windham High Peak"
+  ],
+  "on": [
+   "Escarpment",
+   "Windham"
+  ],
+  "miles": 6.6,
+  "feet": 1700
+ },
+ {
+  "name": "Wright Peak",
+  "place": "Adirondak Loj, Lake Placid, New York",
+  "mode": "rt",
+  "via": [
+   [
+    44.1828,
+    -73.9636
+   ],
+   "Wright Peak"
+  ],
+  "on": [
+   "Van Hoevenberg",
+   "Algonquin",
+   "Wright",
+   "MacIntyre"
+  ],
+  "miles": 7.2,
+  "feet": 2400,
+  "note": "Bare rock and very strong wind near the top."
+ }
+]
