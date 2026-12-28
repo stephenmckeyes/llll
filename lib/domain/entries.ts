@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import {
   CARDIO_LIMITS,
+  CARDIO_TYPES,
   formatCardio,
   toDist,
   type Cardio,
@@ -121,10 +122,10 @@ const exerciseSchema = z.object({
   /** null = bodyweight / not tracked. */
   weight: z.number().min(0).max(2000).nullable(),
   restSec: z.number().int().min(0).max(900),
-  /** What it is: absent = sets of reps / seconds. A run or hike logs distance,
-   *  time, climb and pack instead, and counts toward levels. */
-  type: z.enum(["run", "hike"]).optional(),
-  /** Planned distance / climb / pack of a run or hike (metric). */
+  /** What it is: absent = sets of reps / seconds. The others log distance and
+   *  time instead (some also climb or pack), and count toward levels. */
+  type: z.enum(CARDIO_TYPES).optional(),
+  /** Planned distance / climb / pack (metric). */
   distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM).nullable().optional(),
   climbM: z.number().min(0).max(CARDIO_LIMITS.climbM).nullable().optional(),
   packKg: z.number().min(0).max(CARDIO_LIMITS.packKg).nullable().optional(),
@@ -364,7 +365,7 @@ export function formatTarget(
   distUnit: DistUnit = "km"
 ): string {
   if (e.type) {
-    const each = formatCardio(cardioOf(e), distUnit, unit);
+    const each = formatCardio(cardioOf(e), distUnit, unit, e.type);
     return e.sets > 1 ? `${e.sets}${each ? ` × ${each}` : "×"}` : each;
   }
   const each =

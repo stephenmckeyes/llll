@@ -1,7 +1,7 @@
 "use server";
 
 // ---------------------------------------------------------------------------
-// Results behind running and hiking levels (migration 0106). Levels themselves
+// Results behind every skill's level (migrations 0106 + 0121). Levels themselves
 // are computed from these in lib/domain/levels.ts, never stored.
 //
 // NOTE: "use server" — only async functions may be exported.
@@ -11,17 +11,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { CARDIO_LIMITS } from "@/lib/domain/cardio";
+import { CARDIO_LIMITS, CARDIO_TYPES, hasClimb } from "@/lib/domain/cardio";
 import { canFavorite } from "@/lib/domain/coach-specialties";
 import {
+  GRADES,
   MIN_RUN_M,
-  fasterThanRecord,
+  impossible,
   isSkillKey,
   levelsFrom,
   type LevelResult,
   type MyLevels,
   type SkillKey,
 } from "@/lib/domain/levels";
+import { MIN_SKI_M, MIN_SWIM_M } from "@/lib/domain/sports";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -40,9 +42,10 @@ const amount = (max: number) =>
 
 const resultSchema = z.object({
   id: z.string(),
-  kind: z.enum(["run", "hike"]),
+  kind: z.enum([...CARDIO_TYPES, "climb"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM),
+  distanceM: z.number().min(0).max(CARDIO_LIMITS.distanceM),
+  grade: z.enum(GRADES).nullable().default(null),
   timeSec: amount(CARDIO_LIMITS.timeSec),
   climbM: amount(CARDIO_LIMITS.climbM),
   packKg: amount(CARDIO_LIMITS.packKg),
@@ -52,7 +55,7 @@ const resultSchema = z.object({
   adventureId: z.string().nullable(),
 });
 
-/** Every run and hike the caller has logged, wherever it was logged. */
+/** Everything the caller has logged that counts toward a level, wherever it was logged. */
 export async function getMyLevelResults(): Promise<LevelResult[]> {
   const { supabase } = await authed();
   const { data, error } = await supabase.rpc("get_my_level_results");
@@ -144,8 +147,16 @@ export async function setLevelNudgeDays(days: number | null): Promise<Result> {
   return error ? { error: "Couldn't save that. Try again." } : { ok: true };
 }
 
+const climbSchema = z.object({
+  kind: z.literal("climb"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  grade: z.enum(GRADES),
+  /** Gym grades vary, so a gym climb is an estimate. */
+  gym: z.boolean(),
+});
+
 const inputSchema = z.object({
-  kind: z.enum(["run", "hike"]),
+  kind: z.enum(CARDIO_TYPES),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM),
   timeSec: z.number().int().positive().max(CARDIO_LIMITS.timeSec).nullable(),
@@ -154,17 +165,39 @@ const inputSchema = z.object({
   estimated: z.boolean(),
 });
 
+const inFuture = (date: string) => date > new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+export async function logClimb(raw: unknown): Promise<Result> {
+  const { supabase, user } = await authed();
+  const p = climbSchema.safeParse(raw);
+  if (!p.success) return { error: "Pick a grade and a date." };
+  if (inFuture(p.data.date)) return { error: "That date is in the future." };
+  const { error } = await supabase.from("level_results").insert({
+    user_id: user.id,
+    kind: "climb",
+    occurred_on: p.data.date,
+    grade: p.data.grade,
+    estimated: p.data.gym,
+  });
+  if (error) return { error: "Couldn't save that. Try again." };
+  revalidatePath("/levels");
+  return { ok: true };
+}
+
+/** The shortest that counts, where the level is a pace. */
+const SHORTEST = { run: [MIN_RUN_M, "Runs count from 60 m."], swim: [MIN_SWIM_M, "Swims count from 100 m or 100 yards."], ski: [MIN_SKI_M, "Skis count from 5 km (3.1 mi)."] } as const;
+
 export async function logLevelResult(raw: unknown): Promise<Result> {
   const { supabase, user } = await authed();
   const p = inputSchema.safeParse(raw);
   if (!p.success) return { error: "Add a distance and a date." };
   const r = p.data;
-  if (r.date > new Date(Date.now() + 86400000).toISOString().slice(0, 10))
-    return { error: "That date is in the future." };
-  if (r.kind === "run" && !r.timeSec) return { error: "Add your time." };
-  if (r.kind === "run" && r.distanceM < MIN_RUN_M)
-    return { error: `Runs count from ${MIN_RUN_M} m.` };
-  if (r.timeSec && fasterThanRecord(r.distanceM, r.timeSec))
+  if (inFuture(r.date)) return { error: "That date is in the future." };
+  if (r.kind === "run" || r.kind === "swim" || r.kind === "ski") {
+    if (!r.timeSec) return { error: "Add your time." };
+    if (r.distanceM < SHORTEST[r.kind][0]) return { error: SHORTEST[r.kind][1] };
+  }
+  if (r.timeSec && impossible(r.kind, r.distanceM, r.timeSec))
     return { error: "That's faster than the world record. Check the distance and time." };
 
   // Only one rough starting answer at a time.
@@ -173,6 +206,7 @@ export async function logLevelResult(raw: unknown): Promise<Result> {
       .from("level_results")
       .delete()
       .eq("user_id", user.id)
+      .eq("kind", r.kind)
       .eq("estimated", true);
     if (error) return { error: "Couldn't save that. Try again." };
   }
@@ -182,7 +216,7 @@ export async function logLevelResult(raw: unknown): Promise<Result> {
     occurred_on: r.date,
     distance_m: r.distanceM,
     time_sec: r.timeSec,
-    climb_m: r.climbM,
+    climb_m: hasClimb(r.kind) ? r.climbM : null,
     pack_kg: r.kind === "hike" ? r.packKg : null,
     estimated: r.estimated,
   });

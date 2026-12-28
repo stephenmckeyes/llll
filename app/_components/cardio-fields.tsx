@@ -1,14 +1,15 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// The boxes for one run or hike: distance, time, climb and (hikes) pack.
+// The boxes for one run, hike, ride, swim or ski: distance, time, and where they
+// matter climb and pack.
 // Used by the workout builder (planning: no time), a workout session, editing a
 // logged one, /levels, and marking an adventure done.
 // ---------------------------------------------------------------------------
 
-import type { CardioDraft, CardioType, DistUnit } from "@/lib/domain/cardio";
+import { distUnitOf, hasClimb, type CardioDraft, type CardioType, type DistUnit } from "@/lib/domain/cardio";
 
-export const CARDIO_NAME: Record<CardioType, string> = { run: "Run", hike: "Hike" };
+export const CARDIO_NAME: Record<CardioType, string> = { run: "Run", hike: "Hike", bike: "Ride", swim: "Swim", ski: "Ski" };
 
 const box =
   "rounded-md border border-zinc-300 bg-white px-1.5 py-1.5 text-center text-sm dark:border-zinc-700 dark:bg-zinc-900";
@@ -82,9 +83,9 @@ export function CardioFields({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className="flex flex-wrap gap-x-3 gap-y-2">
-        {field("dist", "Distance", distUnit)}
+        {field("dist", "Distance", distUnitOf(distUnit, type).name)}
         {!planning && <TimeBoxes value={value} onChange={(t) => onChange({ ...value, ...t })} />}
-        {field("climb", "Climb", distUnit === "mi" ? "ft" : "m")}
+        {hasClimb(type) && field("climb", "Climb", distUnit === "mi" ? "ft" : "m")}
         {type === "hike" && field("pack", "Pack", weightUnit)}
       </div>
       {type === "hike" && value.pack.trim() !== "" && (

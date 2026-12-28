@@ -118,7 +118,7 @@ describe("strength", () => {
     expect(tooHeavy(liftFor("bench-press")!, 500, 1, null)).toBe(true);
   });
   it("fitness compares strength with the other abilities", () => {
-    const run = { id: "r", kind: "run" as const, date: "2026-12-01", distanceM: 5000, timeSec: 1258, climbM: null, packKg: null, source: "manual" as const, estimated: false, label: null, adventureId: null };
+    const run = { id: "r", kind: "run" as const, date: "2026-12-01", distanceM: 5000, timeSec: 1258, climbM: null, packKg: null, grade: null, source: "manual" as const, estimated: false, label: null, adventureId: null };
     const lifts = { sets: [set("bench-press", 50, 5), set("barbell-row", 50, 5), set("squat", 70, 5)], weights: me };
     const f = fitness([run], lifts, today);
     expect(f.weakest).toBe("strength");

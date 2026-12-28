@@ -43,7 +43,7 @@ import {
 } from "@/lib/domain/adventures";
 import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { onFootKind, outlook, type Fitness } from "@/lib/domain/levels";
+import { hasLevel, outlook, skillOfKind, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
@@ -72,10 +72,10 @@ const smallBtn =
 const primaryBtn =
   "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
 
-/** Hikes and runs go on the calendar as a workout with the distance and climb
+/** Hikes, runs and rides go on the calendar as a workout with the distance and climb
  *  filled in, so completing one only asks for the time. */
 function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | undefined {
-  if ((a.category !== "hike" && a.category !== "run") || !a.distanceKm) return undefined;
+  if (!hasLevel(a.category) || !a.distanceKm) return undefined;
   if ((a.estDurationMinutes ?? 0) > 1440) return undefined; // one entry per day wouldn't fit
   return {
     unit: distUnit === "mi" ? "lb" : "kg",
@@ -160,7 +160,7 @@ export function AdventureDetail({
   const isOwner = a.createdBy === userId;
   const canEdit = isAdmin || (isOwner && a.status !== "approved");
   const done = a.doneOn !== null;
-  const onFoot = outlook(a, fitness);
+  const size = outlook(a, fitness);
   const onOutingSaved = useCallback(() => {
     setLogging(null);
     setVersion((v) => v + 1);
@@ -242,7 +242,7 @@ export function AdventureDetail({
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-              {!onFootKind(a.category) && (
+              {!hasLevel(a.category) && (
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
               )}
               {a.status !== "approved" && (
@@ -282,7 +282,7 @@ export function AdventureDetail({
           )}
           <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
           <InvitationsSection invitations={invitations} minPeople={a.minPeople} onJoin={setJoining} />
-          {onFoot && <OutlookSection outlook={onFoot} adventure={a} />}
+          {size && <OutlookSection outlook={size} adventure={a} />}
           {a.status === "approved" && hasTerrain(a.category) && (
             <TerrainSection
               adventureId={a.id}
@@ -555,7 +555,7 @@ export function AdventureDetail({
                 notes: adventureInvitationNotes(a),
                 locationName: a.locationLabel,
                 coords: { lat: a.lat, lng: a.lng },
-                minLevel: onFoot ? { skill: "hiking", level: onFoot.needs } : undefined,
+                minLevel: size ? { skill: skillOfKind(size.kind), level: size.needs } : undefined,
                 startDate: todayStr,
                 endDate,
                 startTime: "09:00",

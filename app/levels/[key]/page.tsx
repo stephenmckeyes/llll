@@ -73,7 +73,7 @@ export default async function LevelPage({
     ) : lift ? (
       <LiftView lift={lift} {...props} />
     ) : key === "strength" ? (
-      <StrengthView {...props} />
+      <StrengthView {...props} results={await getMyLevelResults()} />
     ) : (
       <EnduranceView {...props} />
     );

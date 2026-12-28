@@ -32,6 +32,7 @@ import {
 import {
   BLANK_CARDIO,
   cardioToDraft,
+  hasClimb,
   draftToCardio,
   type CardioDraft,
   type CardioType,
@@ -92,7 +93,7 @@ function exerciseDraft(e: WorkoutPlan["exercises"][number], plan: WorkoutPlan): 
     weight: e.weight === null ? "" : String(e.weight),
     restSec: String(e.restSec),
     type: e.type ?? null,
-    cardio: e.type ? cardioToDraft(e, plan.distUnit ?? "km", plan.unit) : BLANK_CARDIO,
+    cardio: e.type ? cardioToDraft(e, plan.distUnit ?? "km", plan.unit, e.type) : BLANK_CARDIO,
   };
 }
 
@@ -184,7 +185,7 @@ function toWorkoutPlan(
     distUnit,
     exercises: exercises.map((d) => {
       if (d.type) {
-        const c = draftToCardio(d.cardio, distUnit, unit);
+        const c = draftToCardio(d.cardio, distUnit, unit, d.type);
         return {
           id: d.id,
           name: d.name.trim() || CARDIO_NAME[d.type],
@@ -195,7 +196,7 @@ function toWorkoutPlan(
           restSec: Math.max(0, Math.min(900, Math.round(numOrUndef(d.restSec) ?? 0))),
           type: d.type,
           distanceM: c.distanceM,
-          climbM: c.climbM,
+          climbM: hasClimb(d.type) ? c.climbM : null,
           packKg: d.type === "hike" ? c.packKg : null,
         };
       }
@@ -311,7 +312,7 @@ export function EntryBuilder({
   }
 
   function pickType(i: number, t: "sets" | CardioType) {
-    // First run / hike of the plan: use the distance unit this browser uses.
+    // First distance of the plan: use the unit this browser uses.
     if (t !== "sets" && !hasCardio) {
       const u = readDistanceUnit();
       setDistUnit(u);
@@ -523,6 +524,9 @@ export function EntryBuilder({
                   <option value="sets">Sets</option>
                   <option value="run">Run</option>
                   <option value="hike">Hike / walk</option>
+                  <option value="bike">Ride</option>
+                  <option value="swim">Pool swim</option>
+                  <option value="ski">Cross-country ski</option>
                 </select>
               </div>
               {x.type && (
@@ -535,7 +539,7 @@ export function EntryBuilder({
                   onChange={(cardio) => patchExercise(i, { cardio })}
                 />
               )}
-              {x.type === "run" && (
+              {x.type && x.type !== "hike" && (
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <input
                     value={x.sets}

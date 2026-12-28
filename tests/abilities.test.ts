@@ -6,7 +6,7 @@ import { SKILLS, runLevel, type LevelResult } from "@/lib/domain/levels";
 const today = "2026-12-25";
 const r = (p: Partial<LevelResult>): LevelResult => ({
   id: "a", kind: "run", date: "2026-12-01", distanceM: 5000, timeSec: 1258, climbM: null,
-  packKg: null, source: "manual", estimated: false, label: null, adventureId: null, ...p,
+  packKg: null, grade: null, source: "manual", estimated: false, label: null, adventureId: null, ...p,
 });
 const at = (results: LevelResult[], k: AbilityKey) => abilityStanding(results, k, today);
 

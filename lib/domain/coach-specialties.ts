@@ -1,5 +1,5 @@
 // What a coach coaches, and which of those a page under /levels leads to.
-// Keys are also checked in the database (migration 0117).
+// Keys are also checked in the database (migrations 0117 + 0121).
 
 import { abilityFor } from "./abilities";
 import { healthFor } from "./health";
@@ -9,6 +9,10 @@ import { areaFor, liftFor } from "./strength";
 export const SPECIALTIES = [
   { key: "running", name: "Running" },
   { key: "hiking", name: "Hiking" },
+  { key: "cycling", name: "Cycling" },
+  { key: "swimming", name: "Swimming" },
+  { key: "skiing", name: "Skiing" },
+  { key: "climbing", name: "Climbing" },
   { key: "strength", name: "Strength" },
   { key: "mobility", name: "Mobility & balance" },
   { key: "sleep", name: "Sleep" },
@@ -29,7 +33,7 @@ export const canFavorite = (key: string): boolean => levelName(key) !== null && 
 /** The coaches a level page leads to. */
 export function specialtyOf(levelKey: string): Specialty | null {
   if (isSpecialty(levelKey)) return levelKey;
-  if (isSkillKey(levelKey)) return "running"; // hiking matched above
+  if (isSkillKey(levelKey)) return "running"; // the other sports matched above
   if (areaFor(levelKey) || liftFor(levelKey) || levelKey === "muscular") return "strength";
   if (levelKey === "balance") return "mobility";
   return abilityFor(levelKey) ? "running" : null;

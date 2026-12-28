@@ -20,7 +20,7 @@ import {
 
 const base: LevelResult = {
   id: "a", kind: "run", date: "2026-12-01", distanceM: 5000, timeSec: 1258, climbM: null,
-  packKg: null, source: "manual", estimated: false, label: null, adventureId: null,
+  packKg: null, grade: null, source: "manual", estimated: false, label: null, adventureId: null,
 };
 const r = (p: Partial<LevelResult>): LevelResult => ({ ...base, ...p });
 const today = "2026-12-25";
@@ -64,10 +64,10 @@ describe("hiking", () => {
     expect(hikeLevel(hike(15, 3300, 0, 2))).toBe(steady);
     expect(hikeLevel(hike(15, 3300))).toBe(steady);
     expect(hikeLevel(hike(15, 3300, 0, 12))!).toBeLessThan(steady - 10);
-    const held = heldBackByPace(hike(15, 3300, 0, 12))!;
+    const held = heldBackByPace(hike(15, 3300, 0, 12), "hiking")!;
     expect(held.level).toBe(Math.floor(steady));
     expect(hikeLevel(hike(15, 3300, 0, held.underSec / 3600))).toBeCloseTo(steady, 5);
-    expect(heldBackByPace(hike(15, 3300, 0, 6))).toBeNull();
+    expect(heldBackByPace(hike(15, 3300, 0, 6), "hiking")).toBeNull();
     let last = 99;
     for (let h = 15; h <= 40; h += 0.25) {
       const l = hikeLevel(hike(50, 13000, 0, h))!;
@@ -108,7 +108,7 @@ describe("standing", () => {
 
 describe("outlook", () => {
   const adv = { category: "hike", distanceKm: 12.87, elevationGainM: 610, estDurationMinutes: 300 };
-  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: { level: null, effortPerHour: null } });
+  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: { level: null, effortPerHour: null }, bike: { level: null, effortPerHour: null } });
   it("says ready, stretch or not yet", () => {
     const o = outlook(adv, fit(35))!;
     expect(o.needs).toBe(35);

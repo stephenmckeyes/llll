@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import type { Adventure } from "@/lib/domain/adventures";
-import { VERDICT_LABEL, type Outlook, type Verdict } from "@/lib/domain/levels";
+import { SKILL_NAME, VERDICT_LABEL, skillOfKind, type Outlook, type Verdict } from "@/lib/domain/levels";
 
 const TONE: Record<Verdict, string> = {
   ready: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
@@ -36,8 +36,8 @@ export function OutlookSection({ outlook: o, adventure: a }: { outlook: Outlook;
           </span>
         )}
         <span>
-          {o.kind === "hike"
-            ? `About Hiking ${o.needs}.${o.mine !== null ? ` You're ${o.mine}.` : ""}`
+          {o.kind !== "run"
+            ? `About ${SKILL_NAME[skillOfKind(o.kind)]} ${o.needs}.${o.mine !== null ? ` You're ${o.mine}.` : ""}`
             : o.mine !== null
               ? `As big as a Hiking ${o.needs} day. Your runs reach ${o.mine}.`
               : `As big as a Hiking ${o.needs} day.`}
@@ -49,8 +49,8 @@ export function OutlookSection({ outlook: o, adventure: a }: { outlook: Outlook;
         </p>
       )}
       {o.mine === null && (
-        <Link href={o.kind === "hike" ? "/levels/hiking" : "/levels/distance"} className="self-start underline underline-offset-2">
-          {o.kind === "hike" ? "Find your level" : "Log a run to compare"}
+        <Link href={o.kind === "run" ? "/levels/distance" : `/levels/${skillOfKind(o.kind)}`} className="self-start underline underline-offset-2">
+          {o.kind === "run" ? "Log a run to compare" : "Find your level"}
         </Link>
       )}
       {a.skillNotes && (

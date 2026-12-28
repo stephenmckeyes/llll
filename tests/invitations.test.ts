@@ -18,7 +18,7 @@ const inv = (over: Record<string, unknown>) =>
     id: "i", host_user_id: "h", name: "Hike", rhythm: { type: "single" }, start_date: "2027-01-03",
     location_name: "x", audiences: ["public"], created_at: "2026-12-01", attendee_count: 1, guest_count: 0, ...over,
   });
-const none = { hiking: null, sprint: null, middle: null, distance: null, ultra: null };
+const none = { hiking: null, sprint: null, middle: null, distance: null, ultra: null, cycling: null, swimming: null, skiing: null, climbing: null };
 
 describe("invitations", () => {
   it("only takes a real skill with a whole level from 1 to 99", () => {

@@ -10,6 +10,7 @@ import { useState } from "react";
 import { deleteLift } from "@/app/actions/strength";
 import type { Lifts } from "@/lib/domain/abilities";
 import { abilityFor } from "@/lib/domain/abilities";
+import type { LevelResult } from "@/lib/domain/levels";
 import {
   AREAS,
   LIFTS,
@@ -33,7 +34,7 @@ import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-clien
 
 import { CoachLink } from "./coach-link";
 import { primary, quiet, useSave } from "./health-shared";
-import { LevelRow, ToNextLevel, abilityState, rowList } from "./level-row";
+import { LevelRow, SkillRow, ToNextLevel, abilityState, rowList } from "./level-row";
 import { LogLiftModal } from "./log-lift-modal";
 
 type Props = { lifts: Lifts; todayStr: string };
@@ -133,8 +134,9 @@ function SetList({ sets, unit, endurance }: { sets: ScoredSet[]; unit: LiftUnit;
   );
 }
 
-export function StrengthView({ lifts, todayStr }: Props) {
+export function StrengthView({ lifts, todayStr, results }: Props & { results: LevelResult[] }) {
   const unit = useLiftUnit();
+  const distUnit = useDistanceUnit();
   const ability = abilityFor("strength")!;
   const scored = scoreSets(lifts.sets, lifts.weights);
   const { standing, missing } = strength(scored, todayStr);
@@ -175,6 +177,9 @@ export function StrengthView({ lifts, todayStr }: Props) {
             />
           );
         })}
+        {ability.skills.map((k) => (
+          <SkillRow key={k} skillKey={k} results={results} todayStr={todayStr} unit={distUnit} from={ability.key} />
+        ))}
       </ul>
     </div>
   );

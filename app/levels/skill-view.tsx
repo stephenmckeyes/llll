@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { deleteLevelResult, logLevelResult } from "@/app/actions/levels";
+import { deleteLevelResult, logClimb, logLevelResult } from "@/app/actions/levels";
 import { CardioFields } from "@/app/_components/cardio-fields";
 import {
   BLANK_CARDIO,
@@ -24,6 +24,7 @@ import {
   type DistUnit,
 } from "@/lib/domain/cardio";
 import {
+  GRADES,
   SPORTS,
   heldBackByPace,
   levelMeaning,
@@ -52,6 +53,15 @@ const START_CHOICES: Array<[miles: number, feet: number]> = [
   [18, 5000],
 ];
 
+const LOG: Record<keyof typeof SPORTS, string> = {
+  run: "Log a run",
+  hike: "Log a hike",
+  bike: "Log a ride",
+  swim: "Log a swim",
+  ski: "Log a ski",
+  climb: "Log a climb",
+};
+
 const shortDate = (d: string) =>
   new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" });
 
@@ -71,7 +81,7 @@ export function SkillView({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const skill = skillFor(skillKey);
-  const kind: CardioType = skillKey === "hiking" ? "hike" : "run";
+  const kind = skill.sport;
   const s = standing(results, skillKey, todayStr);
 
   function run(fn: () => Promise<{ ok: true } | { error: string }>) {
@@ -102,6 +112,7 @@ export function SkillView({
           train={skill.train}
         />
       )}
+      {skill.note && <p className="text-sm text-zinc-600 dark:text-zinc-400">{skill.note}</p>}
 
       {!s && skillKey === "hiking" && (
         <section className="flex flex-col gap-2 rounded-md border border-zinc-300 p-4 dark:border-zinc-700">
@@ -142,16 +153,18 @@ export function SkillView({
 
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setLogging(true)} className={primaryBtn}>
-          {kind === "run" ? "+ Log a run" : "+ Log a hike"}
+          + {LOG[kind]}
         </button>
         <CoachLink levelKey={skillKey} />
-        <button
-          type="button"
-          onClick={() => writeDistanceUnit(unit === "km" ? "mi" : "km")}
-          className="ml-auto min-h-11 text-xs text-zinc-500 underline-offset-2 hover:underline"
-        >
-          {unit === "km" ? "km → mi" : "mi → km"}
-        </button>
+        {kind !== "climb" && (
+          <button
+            type="button"
+            onClick={() => writeDistanceUnit(unit === "km" ? "mi" : "km")}
+            className="ml-auto min-h-11 text-xs text-zinc-500 underline-offset-2 hover:underline"
+          >
+            {kind === "swim" ? (unit === "km" ? "m → yd" : "yd → m") : unit === "km" ? "km → mi" : "mi → km"}
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -205,7 +218,8 @@ function Results({
   onRemove: (id: string) => void;
 }) {
   const [all, setAll] = useState(false);
-  const held = skillKey === "hiking" ? heldBackByPace(s.from) : null;
+  const bySize = skillKey === "hiking" || skillKey === "cycling";
+  const held = bySize ? heldBackByPace(s.from, skillKey) : null;
   const shown = all ? s.scored : s.scored.slice(0, 5);
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -214,7 +228,7 @@ function Results({
           Your last result is over a year old. A new one makes this level current.
         </p>
       )}
-      {skillKey === "hiking" && s.state !== "old" && !s.from.timeSec && (
+      {bySize && s.state !== "old" && !s.from.timeSec && (
         <p className="text-zinc-600 dark:text-zinc-400">
           Pace unknown: your best day has no time.
         </p>
@@ -238,12 +252,15 @@ function Results({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block tabular-nums">
-                {r.estimated
-                  ? `About ${formatDist(r.distanceM, unit)}`
-                  : formatCardio(r, unit, weight)}
+                {r.kind === "climb"
+                  ? r.grade
+                  : r.estimated
+                    ? `About ${formatDist(r.distanceM, unit)}`
+                    : formatCardio(r, unit, weight, r.kind)}
               </span>
               <span className="block break-words text-xs text-zinc-500">
-                {r.estimated ? "Your starting answer" : shortDate(r.date)}
+                {r.kind !== "climb" && r.estimated ? "Your starting answer" : shortDate(r.date)}
+                {r.kind === "climb" && r.estimated ? " · In a gym" : ""}
                 {r.label ? ` · ${r.label}` : ""}
               </span>
             </span>
@@ -281,7 +298,7 @@ function LogModal({
   onClose,
   onSaved,
 }: {
-  kind: CardioType;
+  kind: CardioType | "climb";
   unit: DistUnit;
   weight: "kg" | "lb";
   todayStr: string;
@@ -289,18 +306,21 @@ function LogModal({
   onSaved: () => void;
 }) {
   useBodyScrollLock();
-  const title = kind === "run" ? "Log a run" : "Log a hike";
+  const title = LOG[kind];
   const [date, setDate] = useState(todayStr);
   const [draft, setDraft] = useState<CardioDraft>(BLANK_CARDIO);
+  const [grade, setGrade] = useState("");
+  const [gym, setGym] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
 
   function save() {
-    const c = draftToCardio(draft, unit, weight);
-    if (!c.distanceM) return setError("Add a distance.");
+    const c = kind === "climb" ? null : draftToCardio(draft, unit, weight, kind);
+    if (c && !c.distanceM) return setError("Add a distance.");
+    if (!c && !grade) return setError("Pick a grade.");
     setError(null);
     startSaving(async () => {
-      const r = await logLevelResult({ kind, date, ...c, estimated: false });
+      const r = c ? await logLevelResult({ kind, date, ...c, estimated: false }) : await logClimb({ kind, date, grade, gym });
       if ("error" in r) setError(r.error);
       else onSaved();
     });
@@ -322,13 +342,27 @@ function LogModal({
         className="flex max-h-[92svh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-zinc-950 sm:rounded-2xl"
       >
         <h2 className="text-lg font-semibold">{title}</h2>
-        <CardioFields
-          type={kind}
-          value={draft}
-          onChange={setDraft}
-          distUnit={unit}
-          weightUnit={weight}
-        />
+        {kind === "climb" ? (
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <select
+              value={grade}
+              onChange={(e) => setGrade(e.target.value)}
+              aria-label="Grade"
+              className="min-h-11 rounded-md border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              <option value="">Grade</option>
+              {GRADES.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" checked={gym} onChange={(e) => setGym(e.target.checked)} className="h-5 w-5" />
+              In a gym
+            </label>
+          </div>
+        ) : (
+          <CardioFields type={kind} value={draft} onChange={setDraft} distUnit={unit} weightUnit={weight} />
+        )}
         <input
           type="date"
           value={date}

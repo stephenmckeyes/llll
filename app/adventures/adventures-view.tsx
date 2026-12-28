@@ -43,7 +43,7 @@ import {
   type AdventureCategory,
 } from "@/lib/domain/adventures";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { effortKm, levelInPlainWords, onFootKind, outlook, type Fitness } from "@/lib/domain/levels";
+import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, skillOfKind, type Fitness } from "@/lib/domain/levels";
 import { roadTo, type RoadCandidate } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
 import { MyRoads } from "./road";
@@ -111,7 +111,7 @@ export function AdventuresView({
   /** ?open=<id>: open this adventure on arrival (links from invitations). */
   initialOpenId: string | null;
   catalog: AdventureCatalog;
-  /** What the viewer can do on foot, from their own logged results. */
+  /** What the viewer can do on foot and by bike, from their own logged results. */
   fitness: Fitness;
   /** Their biggest day on foot this past year (effort km). */
   biggestDay: number | null;
@@ -126,6 +126,9 @@ export function AdventuresView({
   const [view, setView] = useState<"list" | "map">("list");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<AdventureCategory | "">("");
+  // Rides have their own scale, so the level filters switch to it with the type.
+  const levelSkill = skillOfKind(category === "bike" ? "bike" : "hike");
+  const myLevel = fitness[category === "bike" ? "bike" : "hike"].level;
   const [minLevel, setMinLevel] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState<number | null>(null);
   // The map dot tapped, as the id of the first outing there.
@@ -233,13 +236,14 @@ export function AdventuresView({
       if (inArea && areaOf(a) !== inArea) return false;
       if (category && a.category !== category) return false;
       if (minLevel !== null || maxLevel !== null) {
-        const needs = outlook(a, fitness)?.needs;
-        if (needs === undefined || needs < (minLevel ?? 1) || needs > (maxLevel ?? 99)) return false;
+        const size = outlook(a, fitness);
+        if (!size || skillOfKind(size.kind) !== levelSkill) return false;
+        if (size.needs < (minLevel ?? 1) || size.needs > (maxLevel ?? 99)) return false;
       }
       if (doneFilter === "done" && !a.doneOn) return false;
       if (doneFilter === "todo" && a.doneOn) return false;
       if (readyOnly && unmetPrereqs(a, doneIds).length > 0) return false;
-      if (fitOnly && !(a.doneOn && onFootKind(a.category)) && outlook(a, fitness)?.verdict !== "ready") return false;
+      if (fitOnly && !(a.doneOn && hasLevel(a.category)) && outlook(a, fitness)?.verdict !== "ready") return false;
       if (maxHours !== null && (a.estDurationMinutes === null || a.estDurationMinutes > maxHours * 60))
         return false;
       if (maxAwayKm !== null && here && haversineKm(here, a) > maxAwayKm) return false;
@@ -255,7 +259,7 @@ export function AdventuresView({
       if (sort === "newest") return y.createdAt.localeCompare(x.createdAt);
       return x.name.localeCompare(y.name);
     });
-  }, [adventures, q, category, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
+  }, [adventures, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
 
   const candidates = useMemo(
     () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain)),
@@ -292,7 +296,6 @@ export function AdventuresView({
     if (g && id === dot && g.length === 1) setOpenId(g[0].id);
     else setDot(id);
   }
-  const myLevel = fitness.hike.level;
 
   const open = openId ? adventures.find((a) => a.id === openId) ?? null : null;
   const activeFilters =
@@ -521,15 +524,15 @@ export function AdventuresView({
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   {myLevel === null ? (
                     <>
-                      You don&rsquo;t have a Hiking level yet.{" "}
-                      <Link href="/levels/hiking" className="underline underline-offset-2">
+                      You don&rsquo;t have a {SKILL_NAME[levelSkill]} level yet.{" "}
+                      <Link href={`/levels/${levelSkill}`} className="underline underline-offset-2">
                         Find your level
                       </Link>
                     </>
                   ) : (
                     <>
-                      Everything you&rsquo;re ready for. You&rsquo;re Hiking {myLevel}:{" "}
-                      {levelInPlainWords("hiking", Math.max(1, myLevel), distUnit).replace(/^A/, "a")}
+                      Everything you&rsquo;re ready for. You&rsquo;re {SKILL_NAME[levelSkill]} {myLevel}:{" "}
+                      {levelInPlainWords(levelSkill, Math.max(1, myLevel), distUnit).replace(/^A/, "a")}
                     </>
                   )}
                 </p>
@@ -537,7 +540,7 @@ export function AdventuresView({
               {minLevel !== null && (
                 <LevelSlider
                   label="At least"
-                  skill="hiking"
+                  skill={levelSkill}
                   value={minLevel}
                   onChange={(v) => {
                     setMinLevel(v);
@@ -549,7 +552,7 @@ export function AdventuresView({
               {maxLevel !== null && (
                 <LevelSlider
                   label="At most"
-                  skill="hiking"
+                  skill={levelSkill}
                   value={maxLevel}
                   onChange={(v) => {
                     setMaxLevel(v);
@@ -558,8 +561,11 @@ export function AdventuresView({
                   unit={distUnit}
                 />
               )}
-              {(fitOnly || minLevel !== null || maxLevel !== null) && (
-                <p className="text-zinc-500">Only hikes and runs have levels so far, so other types are hidden.</p>
+              {fitOnly && <p className="text-zinc-500">Only hikes, runs and rides can be compared, so other types are hidden.</p>}
+              {!fitOnly && (minLevel !== null || maxLevel !== null) && (
+                <p className="text-zinc-500">
+                  {levelSkill === "cycling" ? "Rides only." : "Hikes and runs only. For rides, choose the type Bike first."}
+                </p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 py-3">
@@ -702,9 +708,9 @@ export function AdventuresView({
                   </span>
                   <span className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-                    {(foot || !onFootKind(a.category)) && (
+                    {(foot || !hasLevel(a.category)) && (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
-                        {foot ? `Hiking ${foot.needs}` : SKILL_LABEL[a.skillLevel]}
+                        {foot ? `${SKILL_NAME[skillOfKind(foot.kind)]} ${foot.needs}` : SKILL_LABEL[a.skillLevel]}
                       </span>
                     )}
                     {verdict && <VerdictChip verdict={verdict} />}

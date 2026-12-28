@@ -279,7 +279,7 @@ describe("runs and hikes in a workout", () => {
   it("refuses unknown types and impossible numbers", () => {
     const bad = (p: object) =>
       parseEntrySchema("workout", { ...raw, exercises: [{ ...raw.exercises[0], ...p }] }).ok;
-    expect(bad({ type: "swim" })).toBe(false);
+    expect(bad({ type: "row" })).toBe(false);
     expect(bad({ distanceM: -1 })).toBe(false);
   });
 });
