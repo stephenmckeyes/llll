@@ -1,6 +1,6 @@
 # New skills: proposed levels
 
-27 December 2026. **For approval. Nothing here is built.** Same rules as running: one 1–99 scale,
+27 December 2026. **Built on 28 December (migration 0121)**; the choices made are in LEVELS.md. Same rules as running: one 1–99 scale,
 the same for everyone, set by real results. 25 = comfortable beginner, 50 = well-trained
 amateur, 75 = among the best locally, 99 = about the US Olympic Trials.
 
@@ -103,8 +103,7 @@ Hardest outdoor route climbed without falling or resting on the rope, past year.
 Running [transfers best to other sports and swimming least](https://pubmed.ncbi.nlm.nih.gov/7871294/), so a swim
 should never raise someone's running level.
 
-## Decisions for you
+## Still open
 
-1. Build cycling next?
-2. Are the cycling rows above 50 about right to you?
-3. Climbing: wait until safety checks exist? I recommend waiting.
+1. Are the cycling rows above 50 about right?
+2. Climbing safety checks (belaying, leading, anchors) before an adventure can say Ready.

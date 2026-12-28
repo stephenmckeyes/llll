@@ -164,7 +164,8 @@ What the evidence says:
 
 The design (the user's idea, Dec 28): **write one normal week of eating, once.** No daily log.
 - **The plan**: meals with a time, days, foods and amounts. Foods and amounts per 100 g come from
-  USDA FoodData Central (public domain): `scripts/data/foods.txt` picks them, `build-foods.mjs`
+  USDA FoodData Central (public domain) and Health Canada's Canadian Nutrient File (Open
+  Government Licence – Canada, needs the credit shown on the page): `scripts/data/foods.txt` picks them, `build-foods.mjs`
   writes `lib/data/foods.json`. Raw and cooked are separate foods. Anything else goes in from its label.
 - **Plan as text** (`plan-text.ts`): paste one in, or copy instructions for any AI assistant, tell it
   what you eat, and paste its answer. Nothing about the person is in the instructions.
@@ -274,6 +275,23 @@ Between rows, interpolate on the log. The
 - **Nothing over 60 lb counts.** Beside the box: "Keep it under 40% of your body weight."
 - Next-level advice is always more distance or climb, never more weight.
 - Does not cover technical ground, altitude or cold.
+
+## Cycling, swimming, cross-country skiing, climbing (built, migration 0121)
+
+Tables, sources and how sure each one is: [SKILL-BASELINES.md](SKILL-BASELINES.md). Code:
+`lib/domain/sports.ts`. Choices made while building:
+
+- **Cycling** works like hiking: size sets the level, slow pace holds it back, a fast one never raises
+  it. Expected pace, stops included: 14 effort km/h up to a level-25 ride, 18 from level 50.
+- **Swimming** is pool only, typed in metres or yards. A short pool is 1 to 2% faster; not corrected.
+- **Skiing** counts from 5 km. Shorter races are compared with 50 km using pace × (distance ratio)^0.06.
+  Classic counts as it is, so it reads a little lower than skating.
+- **Climbing** is logged by grade. A gym climb shows as "Estimated". A climb adventure never says
+  Ready / Stretch / Not yet: a grade says nothing about belaying or anchors.
+- **What they feed:** only a floor under aerobic endurance. 4 km of riding, 1.5 km of skiing or a third of
+  a km of swimming count as 1 km on foot, rounded against you. They never touch running or hiking.
+- **Bike adventures** are compared with your cycling level. Swim and ski adventures aren't: those are
+  open water and mountains.
 
 ## Predicting adventures, and starting from nothing 
 

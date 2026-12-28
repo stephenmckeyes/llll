@@ -124,7 +124,7 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
       <CalendarList area="nutrition" items={nutritionActivities()} linked={data.linked} todayStr={todayStr} />
       <CoachLink levelKey="nutrition" />
       <p className="text-xs text-zinc-500">
-        Estimates from USDA food data; brands and cooking change them. If you’re pregnant, have a health condition or
+        Estimates from USDA and Health Canada food data (Open Government Licence – Canada); brands and cooking change them. If you’re pregnant, have a health condition or
         have had an eating disorder, work this out with a dietitian or doctor instead.
       </p>
     </div>

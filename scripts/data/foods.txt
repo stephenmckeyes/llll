@@ -1,94 +1,94 @@
-# Name | USDA SR Legacy description | portion=grams; portion=grams | share of its sugar that is added (blank = none)
+# Name | USDA SR Legacy description, or "cnf <code> <name>" for the Canadian Nutrient File | portion=grams; portion=grams | share of its sugar that is added (blank = none)
 # Vegetables
 Broccoli, cooked|Broccoli, cooked, boiled, drained, without salt|cup=156
 Broccoli, raw|Broccoli, raw|cup=91
 Carrots, raw|Carrots, raw|carrot=61; cup=128
 Carrots, cooked|Carrots, cooked, boiled, drained, without salt|cup=156
-Spinach, raw|Spinach, raw|cup=30
-Spinach, cooked|Spinach, cooked, boiled, drained, without salt|cup=180
-Kale, raw|Kale, raw|cup=21
-Kale, cooked|Kale, cooked, boiled, drained, without salt|cup=118
-Romaine lettuce|Lettuce, cos or romaine, raw|cup=47
-Iceberg lettuce|Lettuce, iceberg (includes crisphead types), raw|cup=57
-Leaf lettuce|Lettuce, green leaf, raw|cup=36
+Spinach, raw|cnf 2213 Spinach, raw|cup=30
+Spinach, cooked|cnf 2214 Spinach, boiled, drained|cup=180
+Kale, raw|cnf 2395 Kale, raw|cup=21
+Kale, cooked|cnf 2105 Kale, boiled, drained|cup=118
+Romaine lettuce|cnf 2116 Lettuce, cos or romaine|cup=47
+Iceberg lettuce|cnf 2398 Lettuce, iceberg|cup=57
+Leaf lettuce|cnf 2117 Lettuce, looseleaf|cup=36
 Arugula|Arugula, raw|cup=20
-Tomato|Tomatoes, red, ripe, raw, year round average|tomato=123; cup=180
-Tomato sauce|Tomato products, canned, sauce|half cup=122
-Tomatoes, canned|Tomatoes, red, ripe, canned, packed in tomato juice|cup=240
-Bell pepper, red|Peppers, sweet, red, raw|pepper=119; cup=149
-Bell pepper, green|Peppers, sweet, green, raw|pepper=119; cup=149
-Cucumber|Cucumber, with peel, raw|cup=104; cucumber=301
+Tomato|cnf 2460 Tomato, red, ripe, raw, year round average|tomato=123; cup=180
+Tomato sauce|cnf 2465 Tomato products, canned, sauce|half cup=122
+Tomatoes, canned|cnf 2462 Tomato, red, ripe, canned, whole|cup=240
+Bell pepper, red|cnf 2484 Pepper, sweet, red, raw|pepper=119; cup=149
+Bell pepper, green|cnf 2413 Pepper, sweet, green, raw|pepper=119; cup=149
+Cucumber|cnf 2363 Cucumber, raw|cup=104; cucumber=301
 Celery|Celery, raw|stalk=40; cup=101
-Onion, raw|Onions, raw|onion=110; cup=160
-Onion, cooked|Onions, cooked, boiled, drained, without salt|cup=210
-Garlic|Garlic, raw|clove=3
-Mushrooms, raw|Mushrooms, white, raw|cup=70
-Mushrooms, cooked|Mushrooms, white, cooked, boiled, drained, without salt|cup=156
+Onion, raw|cnf 2401 Onion, raw|onion=110; cup=160
+Onion, cooked|cnf 2402 Onion, boiled, drained|cup=210
+Garlic|cnf 2394 Garlic, raw|clove=3
+Mushrooms, raw|cnf 2399 Mushroom, white, raw|cup=70
+Mushrooms, cooked|cnf 2123 Mushroom, boiled, drained|cup=156
 Cauliflower, cooked|Cauliflower, cooked, boiled, drained, without salt|cup=124
 Brussels sprouts, cooked|Brussels sprouts, cooked, boiled, drained, without salt|cup=156
 Cabbage, raw|Cabbage, raw|cup=89
 Cabbage, cooked|Cabbage, cooked, boiled, drained, without salt|cup=150
 Bok choy, cooked|Cabbage, chinese (pak-choi), cooked, boiled, drained, without salt|cup=170
 Asparagus, cooked|Asparagus, cooked, boiled, drained|cup=180
-Green beans, cooked|Beans, snap, green, cooked, boiled, drained, without salt|cup=125
-Peas, cooked|Peas, green, frozen, cooked, boiled, drained, without salt|cup=160
-Corn, cooked|Corn, sweet, yellow, cooked, boiled, drained, without salt|cup=149; ear=103
-Mixed vegetables, cooked|Vegetables, mixed, frozen, cooked, boiled, drained, without salt|cup=182
-Potato, baked with skin|Potatoes, baked, flesh and skin, without salt|potato=173
-Potato, boiled|Potatoes, boiled, cooked without skin, flesh, without salt|cup=156
-Mashed potatoes|Potatoes, mashed, home-prepared, whole milk and butter added|cup=210
-Sweet potato, baked|Sweet potato, cooked, baked in skin, flesh, without salt|potato=114; cup=200
-Zucchini, cooked|Squash, summer, zucchini, includes skin, cooked, boiled, drained, without salt|cup=180
-Butternut squash, baked|Squash, winter, butternut, cooked, baked, without salt|cup=205
-Eggplant, cooked|Eggplant, cooked, boiled, drained, without salt|cup=99
-Beets, cooked|Beets, cooked, boiled, drained|cup=170
+Green beans, cooked|cnf 2371 Beans, snap (Italian, green or yellow), boiled, drained|cup=125
+Peas, cooked|cnf 2412 Peas, green, frozen, boiled, drained|cup=160
+Corn, cooked|cnf 2068 Corn, sweet, yellow, on or off the cob, boiled, drained|cup=149; ear=103
+Mixed vegetables, cooked|cnf 2272 Vegetables, mixed, frozen, boiled, drained|cup=182
+Potato, baked with skin|cnf 2478 Potato, flesh and skin, baked|potato=173
+Potato, boiled|cnf 2422 Potato, boiled without skin, flesh|cup=156
+Mashed potatoes|cnf 2336 Potato, mashed, homemade, prepared with whole milk and butter|cup=210
+Sweet potato, baked|cnf 2241 Sweet potato, baked, skin removed after baking|potato=114; cup=200
+Zucchini, cooked|cnf 2226 Squash, summer, zucchini, boiled, drained|cup=180
+Butternut squash, baked|cnf 2452 Squash, winter, butternut, baked|cup=205
+Eggplant, cooked|cnf 2089 Eggplant (aubergine, brinjal), boiled, drained|cup=99
+Beets, cooked|cnf 2501 Beets, boiled, drained|cup=170
 Collard greens, cooked|Collards, cooked, boiled, drained, without salt|cup=190
 Swiss chard, cooked|Chard, swiss, cooked, boiled, drained, without salt|cup=175
-Okra, cooked|Okra, cooked, boiled, drained, without salt|cup=160
+Okra, cooked|cnf 2135 Okra (gumbo), boiled, drained|cup=160
 Kimchi|Cabbage, kimchi|cup=150; half cup=75
-Sauerkraut|Sauerkraut, canned, solids and liquids|cup=142; half cup=71
-Pickle, dill|Pickles, cucumber, dill or kosher dill|pickle=65
-Olives|Olives, ripe, canned (small-extra large)|10 olives=32
+Sauerkraut|cnf 2201 Sauerkraut, canned, solids and liquid|cup=142; half cup=71
+Pickle, dill|cnf 2495 Pickles, cucumber, dill (includes Kosher and Polish)|pickle=65
+Olives|cnf 1613 Olive, ripe, canned, small to extra large|10 olives=32
 # Fruit
 Apple|Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)|apple=182
-Banana|Bananas, raw|banana=118
-Orange|Oranges, raw, all commercial varieties|orange=131
+Banana|cnf 1704 Banana, raw|banana=118
+Orange|cnf 1722 Orange, all commercial varieties, raw|orange=131
 Clementine|Clementines, raw|clementine=74
-Grapefruit|Grapefruit, raw, pink and red, all areas|half=123
-Strawberries|Strawberries, raw|cup=152
+Grapefruit|cnf 1562 Grapefruit, pink or red, all areas, raw|half=123
+Strawberries|cnf 1749 Strawberry, raw|cup=152
 Blueberries|Blueberries, raw|cup=148
-Raspberries|Raspberries, raw|cup=123
+Raspberries|cnf 1747 Raspberry, raw|cup=123
 Blackberries|Blackberries, raw|cup=144
-Grapes|Grapes, red or green (European type, such as Thompson seedless), raw|cup=151
+Grapes|cnf 1718 Grape, red or green (European type, such as Thompson seedless), adherent skin, raw|cup=151
 Cherries|Cherries, sweet, raw|cup=138
-Peach|Peaches, yellow, raw|peach=150
-Pear|Pears, raw|pear=178
-Plum|Plums, raw|plum=66
-Kiwi|Kiwifruit, green, raw|kiwi=69
-Mango|Mangos, raw|cup=165; mango=336
-Pineapple|Pineapple, raw, all varieties|cup=165
-Watermelon|Watermelon, raw|cup=152
-Cantaloupe|Melons, cantaloupe, raw|cup=160
+Peach|cnf 1728 Peach, raw|peach=150
+Pear|cnf 1731 Pear, raw, with skin|pear=178
+Plum|cnf 1740 Plum, raw|plum=66
+Kiwi|cnf 1585 Kiwi fruit, raw|kiwi=69
+Mango|cnf 1603 Mango, raw|cup=165; mango=336
+Pineapple|cnf 1734 Pineapple, raw|cup=165
+Watermelon|cnf 1691 Watermelon, raw|cup=152
+Cantaloupe|cnf 1721 Melon, cantaloupe, raw|cup=160
 Avocado|Avocados, raw, all commercial varieties|half=100; avocado=201
-Raisins|Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)|small box=43; quarter cup=41
-Dates|Dates, medjool|date=24
-Prunes|Plums, dried (prunes), uncooked|prune=10
+Raisins|cnf 1745 Raisin, seedless (sultana)|small box=43; quarter cup=41
+Dates|cnf 5401 Date, medjool|date=24
+Prunes|cnf 1742 Prune, dried, uncooked|prune=10
 Dried apricots|Apricots, dried, sulfured, uncooked|quarter cup=33
-Dried cranberries, sweetened|Cranberries, dried, sweetened (Includes foods for USDA's Food Distribution Program)|quarter cup=40|0.9
-Applesauce, unsweetened|Applesauce, canned, unsweetened, without added ascorbic acid (includes USDA commodity)|cup=244
-Lemon juice|Lemon juice, raw|tablespoon=15
+Dried cranberries, sweetened|cnf 5390 Cranberry, dried, sweetened|quarter cup=40|0.9
+Applesauce, unsweetened|cnf 1700 Applesauce, canned, unsweetened|cup=244
+Lemon juice|cnf 1589 Lemon juice, raw|tablespoon=15
 # Grains and bread
-Oatmeal, cooked|Cereals, oats, regular and quick and instant, unenriched, cooked with water (includes boiling and microwaving), without salt|cup=234
+Oatmeal, cooked|cnf 1465 Cereal, hot, oats, large flakes, prepared, Quaker|cup=234
 Oats, dry|Cereals, oats, regular and quick, not fortified, dry|half cup=40
-Brown rice, cooked|Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)|cup=202
-White rice, cooked|Rice, white, long-grain, regular, enriched, cooked|cup=158
-Quinoa, cooked|Quinoa, cooked|cup=185
-Couscous, cooked|Couscous, cooked|cup=157
-Barley, cooked|Barley, pearled, cooked|cup=157
+Brown rice, cooked|cnf 4497 Grains, rice, brown, long-grain, cooked|cup=202
+White rice, cooked|cnf 4523 Grains, rice, white, long-grain, regular, cooked|cup=158
+Quinoa, cooked|cnf 5917 Grains, quinoa, cooked|cup=185
+Couscous, cooked|cnf 4490 Grains, couscous, cooked|cup=157
+Barley, cooked|cnf 4486 Grains, barley, pearled, cooked|cup=157
 Buckwheat, cooked|Buckwheat groats, roasted, cooked|cup=168
-Pasta, cooked|Pasta, cooked, enriched, without added salt|cup=124
-Whole-wheat pasta, cooked|Pasta, whole-wheat, cooked (Includes foods for USDA's Food Distribution Program)|cup=117
-Ramen noodles, dry|Soup, ramen noodle, any flavor, dry|package=81
+Pasta, cooked|cnf 4464 Pasta, spaghetti, enriched, cooked|cup=124
+Whole-wheat pasta, cooked|cnf 4517 Pasta, spaghetti, whole-wheat, cooked|cup=117
+Ramen noodles, dry|cnf 5347 Soup, ramen noodles, any flavour, dry|package=81
 White bread|Bread, white, commercially prepared (includes soft bread crumbs)|slice=29|1
 Whole-wheat bread|Bread, whole-wheat, commercially prepared|slice=32|1
 Multigrain bread|Bread, multi-grain (includes whole-grain)|slice=26|1
@@ -96,102 +96,102 @@ Sourdough bread|Bread, french or vienna (includes sourdough)|slice=64
 Rye bread|Bread, rye|slice=32
 Pita, whole wheat|Bread, pita, whole-wheat|pita=64
 Naan|Bread, naan, plain, commercially prepared, refrigerated|naan=90
-Bagel|Bagels, plain, enriched, with calcium propionate (includes onion, poppy, sesame)|bagel=105
-English muffin|English muffins, plain, enriched, with ca prop (includes sourdough)|muffin=57
-Flour tortilla|Tortillas, ready-to-bake or -fry, flour, refrigerated|tortilla=49
-Corn tortilla|Tortillas, ready-to-bake or -fry, corn|tortilla=26
-Hamburger bun|Rolls, hamburger or hotdog, plain|bun=44|1
-Croissant|Croissants, butter|croissant=57
-Pancakes|Pancakes, plain, prepared from recipe|pancake=38
-Waffle, frozen|Waffles, plain, frozen, ready -to-heat, toasted|waffle=33
-Corn flakes|Cereals ready-to-eat, KELLOGG, KELLOGG'S Corn Flakes|cup=28|1
+Bagel|cnf 3671 Bagel, plain (with onion, poppy seed and/or sesame seed)|bagel=105
+English muffin|cnf 3900 English muffin, plain (also sourdough)|muffin=57
+Flour tortilla|cnf 4049 Tortilla, ready-to-bake / fry, flour|tortilla=49
+Corn tortilla|cnf 3997 Tortilla, ready-to-bake / fry, corn|tortilla=26
+Hamburger bun|cnf 3985 Roll, hamburger / hot dog, plain|bun=44|1
+Croissant|cnf 3882 Croissant, butter, commercial|croissant=57
+Pancakes|cnf 4022 Pancake, buttermilk, homemade|pancake=38
+Waffle, frozen|cnf 4035 Waffle, plain, frozen, ready-to-heat, toasted|waffle=33
+Corn flakes|cnf 1242 Cereal, ready to eat, Corn Flakes, Kellogg's|cup=28|1
 Cheerios|Cereals ready-to-eat, GENERAL MILLS, CHEERIOS|cup=28|1
 Shredded wheat|Cereals ready-to-eat, POST, Shredded Wheat, original big biscuit|biscuit=24
-Raisin bran|Cereals ready-to-eat, KELLOGG, KELLOGG'S RAISIN BRAN|cup=59|0.5
+Raisin bran|cnf 1372 Cereal, ready to eat, Raisin Bran, Kellogg's|cup=59|0.5
 Granola|Cereals ready-to-eat, granola, homemade|half cup=61|0.7
-Popcorn, air-popped|Snacks, popcorn, air-popped|cup=8
-Crackers, saltine|Crackers, saltines (includes oyster, soda, soup)|5 crackers=15
-Crackers, whole wheat|Crackers, whole-wheat|5 crackers=20
-Pretzels|Snacks, pretzels, hard, plain, salted|ounce=28
-Rice cake|Snacks, rice cakes, brown rice, plain|cake=9
+Popcorn, air-popped|cnf 4110 Snacks, popcorn, air-popped|cup=8
+Crackers, saltine|cnf 3872 Cracker, saltine (also oyster, soda, soup)|5 crackers=15
+Crackers, whole wheat|cnf 3878 Cracker, whole-wheat|5 crackers=20
+Pretzels|cnf 4394 Snacks, pretzels, hard, plain, salted|ounce=28
+Rice cake|cnf 4124 Snacks, rice cakes, brown rice, plain|cake=9
 # Beans, nuts, seeds, soy
-Black beans, cooked|Beans, black, mature seeds, cooked, boiled, without salt|cup=172; half cup=86
-Kidney beans, cooked|Beans, kidney, all types, mature seeds, cooked, boiled, without salt|cup=177; half cup=89
-Pinto beans, cooked|Beans, pinto, mature seeds, cooked, boiled, without salt|cup=171; half cup=86
-White beans, cooked|Beans, white, mature seeds, cooked, boiled, without salt|cup=179; half cup=90
-Baked beans, canned|Beans, baked, canned, plain or vegetarian|cup=254|0.7
+Black beans, cooked|cnf 3377 Beans, black, mature seeds, boiled|cup=172; half cup=86
+Kidney beans, cooked|cnf 6366 Beans, kidney, all types, boiled|cup=177; half cup=89
+Pinto beans, cooked|cnf 3270 Beans, pinto, boiled|cup=171; half cup=86
+White beans, cooked|cnf 3386 Beans, white, boiled|cup=179; half cup=90
+Baked beans, canned|cnf 3248 Beans, baked, canned, plain or vegetarian|cup=254|0.7
 Chickpeas, cooked|Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt|cup=164; half cup=82
-Lentils, cooked|Lentils, mature seeds, cooked, boiled, without salt|cup=198; half cup=99
-Edamame|Edamame, frozen, prepared|cup=155; half cup=78
-Tofu, firm|Tofu, raw, firm, prepared with calcium sulfate|half cup=126; block=340
-Tempeh|Tempeh|cup=166; half cup=83
-Hummus|Hummus, commercial|tablespoon=15; quarter cup=62
-Refried beans|Refried beans, canned, traditional style (includes USDA commodity)|half cup=119
-Almonds|Nuts, almonds|ounce=28; cup=143
-Walnuts|Nuts, walnuts, english|ounce=28; cup=117
-Cashews|Nuts, cashew nuts, raw|ounce=28
-Pecans|Nuts, pecans|ounce=28
-Pistachios|Nuts, pistachio nuts, raw|ounce=28
-Peanuts|Peanuts, all types, dry-roasted, without salt|ounce=28
-Mixed nuts|Nuts, mixed nuts, dry roasted, with peanuts, without salt added|ounce=28
-Brazil nuts|Nuts, brazilnuts, dried, unblanched|nut=5
-Peanut butter|Peanut butter, smooth style, with salt|tablespoon=16|0.6
-Almond butter|Nuts, almond butter, plain, without salt added|tablespoon=16
-Chia seeds|Seeds, chia seeds, dried|tablespoon=12
-Flaxseed, ground|Seeds, flaxseed|tablespoon=7
-Sunflower seeds|Seeds, sunflower seed kernels, dry roasted, without salt|ounce=28
-Pumpkin seeds|Seeds, pumpkin and squash seed kernels, roasted, without salt|ounce=28
-Hemp seeds|Seeds, hemp seed, hulled|tablespoon=10
-Tahini|Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type)|tablespoon=15
+Lentils, cooked|cnf 3393 Lentils, boiled|cup=198; half cup=99
+Edamame|cnf 6218 Soybeans, green (edamame), frozen, prepared|cup=155; half cup=78
+Tofu, firm|cnf 3418 Tofu, regular; medium firm or firm, raw (prepared with calcium sulphate)|half cup=126; block=340
+Tempeh|cnf 3321 Soybean, fermented products, tempeh (tempe)|cup=166; half cup=83
+Hummus|cnf 4870 Hummus, commercial|tablespoon=15; quarter cup=62
+Refried beans|cnf 3314 Refried beans, canned|half cup=119
+Almonds|cnf 2534 Nuts, almonds, dried, unblanched, unroasted|ounce=28; cup=143
+Walnuts|cnf 2590 Nuts, walnuts, English or Persian, dried|ounce=28; cup=117
+Cashews|cnf 5709 Nuts, cashew nuts, raw|ounce=28
+Pecans|cnf 2582 Nuts, pecans, dried|ounce=28
+Pistachios|cnf 2644 Nuts, pistachio nuts, raw|ounce=28
+Peanuts|cnf 3362 Peanuts, all types, dry roasted|ounce=28
+Mixed nuts|cnf 2577 Nuts, mixed nuts, dry roasted with peanuts|ounce=28
+Brazil nuts|cnf 2544 Nuts, brazilnuts, dried, unblanched|nut=5
+Peanut butter|cnf 3399 Peanut butter, smooth type, fat, sugar and salt added|tablespoon=16|0.6
+Almond butter|cnf 2605 Nuts, almond butter, plain|tablespoon=16
+Chia seeds|cnf 2511 Seeds, chia seeds, dried|tablespoon=12
+Flaxseed, ground|cnf 4528 Seeds, flaxseed (linseed), whole and ground|tablespoon=7
+Sunflower seeds|cnf 2527 Seeds, sunflower seed kernels, dry roasted|ounce=28
+Pumpkin seeds|cnf 2517 Seeds, pumpkin and squash seed kernels, roasted|ounce=28
+Hemp seeds|cnf 7568 Seeds, hemp seeds, hulled|tablespoon=10
+Tahini|cnf 2593 Seeds, sesame butter, tahini, roasted and toasted kernels|tablespoon=15
 # Meat, poultry, fish, eggs
-Egg, whole|Egg, whole, cooked, hard-boiled|egg=50
-Egg, fried|Egg, whole, cooked, fried|egg=46
-Egg, scrambled|Egg, whole, cooked, scrambled|egg=61
-Egg white|Egg, white, raw, fresh|egg white=33
+Egg, whole|cnf 130 Egg, chicken, whole, cooked, boiled in shell, hard-cooked|egg=50
+Egg, fried|cnf 129 Egg, chicken, whole, cooked, fried|egg=46
+Egg, scrambled|cnf 133 Egg, chicken, whole, cooked, scrambled or omelet|egg=61
+Egg white|cnf 6605 Egg, chicken, white, fresh or frozen, cooked|egg white=33
 Chicken breast, cooked|Chicken, broilers or fryers, breast, meat only, cooked, roasted|breast=172; ounce=28
 Chicken thigh, cooked|Chicken, broilers or fryers, thigh, meat only, cooked, roasted|thigh=109; ounce=28
-Chicken, rotisserie, with skin|Chicken, broilers, rotisserie, BBQ, breast, meat and skin|ounce=28; cup=140
+Chicken, rotisserie, with skin|cnf 6652 Chicken, broiler, breast, meat and skin, cooked, rotisserie, with seasoning|ounce=28; cup=140
 Chicken wings|Chicken, broilers or fryers, wing, meat and skin, cooked, roasted|wing=34
-Chicken nuggets|Fast foods, chicken tenders|piece=15
-Turkey breast, cooked|Turkey, whole, breast, meat only, cooked, roasted|ounce=28; cup=140
-Ground turkey, cooked|Turkey, ground, cooked|ounce=28; patty=82
-Turkey, deli|Turkey breast, sliced, prepackaged|slice=21
-Ham, deli|Ham, sliced, regular (approximately 11% fat)|slice=28
-Ground beef, 80% lean, cooked|Beef, ground, 80% lean meat / 20% fat, patty, cooked, broiled|patty=77; ounce=28
-Ground beef, 90% lean, cooked|Beef, ground, 90% lean meat / 10% fat, patty, cooked, broiled|patty=82; ounce=28
-Steak, sirloin, cooked|Beef, top sirloin, steak, separable lean only, trimmed to 1/8" fat, all grades, cooked, broiled|ounce=28; 6 ounces=170
-Pork chop, cooked|Pork, fresh, loin, center loin (chops), bone-in, separable lean only, cooked, broiled|chop=147; ounce=28
-Pork tenderloin, cooked|Pork, fresh, loin, tenderloin, separable lean only, cooked, roasted|ounce=28
-Bacon|Pork, cured, bacon, cooked, baked|slice=8
-Sausage, breakfast|Pork sausage, link/patty, cooked, pan-fried|link=23; patty=27
-Hot dog|Frankfurter, beef, unheated|hot dog=45
-Pepperoni|Pepperoni, beef and pork, sliced|ounce=28
-Beef jerky|Snacks, beef jerky, chopped and formed|ounce=28|1
-Salmon, cooked|Fish, salmon, Atlantic, farmed, cooked, dry heat|fillet=178; ounce=28
-Salmon, wild, cooked|Fish, salmon, sockeye, cooked, dry heat|fillet=155; ounce=28
-Salmon, canned|Fish, salmon, pink, canned, drained solids with bone|ounce=28; can=145
-Tuna, canned in water|Fish, tuna, light, canned in water, drained solids|can=165; ounce=28
-Cod, cooked|Fish, cod, Atlantic, cooked, dry heat|fillet=180; ounce=28
-Halibut, cooked|Fish, halibut, Atlantic and Pacific, cooked, dry heat|half fillet=159; ounce=28
-Tilapia, cooked|Fish, tilapia, cooked, dry heat|fillet=87
-Sardines, canned|Fish, sardine, Atlantic, canned in oil, drained solids with bone|can=92
-Shrimp, cooked|Crustaceans, shrimp, cooked|3 ounces=85; large shrimp=6
+Chicken nuggets|cnf 6248 Fast foods, chicken tenders, breaded|piece=15
+Turkey breast, cooked|cnf 6872 Turkey, all classes, breast, meat only, roasted|ounce=28; cup=140
+Ground turkey, cooked|cnf 816 Turkey, all classes, ground, cooked|ounce=28; patty=82
+Turkey, deli|cnf 5702 Deli-meat, turkey breast, oven roasted, sliced|slice=21
+Ham, deli|cnf 1148 Deli-meat, ham, cooked, sliced|slice=28
+Ground beef, 80% lean, cooked|cnf 2694 Beef, ground, medium, broiled|patty=77; ounce=28
+Ground beef, 90% lean, cooked|cnf 4997 Beef, ground, extra lean, patty, pan-fried|patty=82; ounce=28
+Steak, sirloin, cooked|cnf 6145 Beef, loin, top sirloin steak, boneless, lean and fat, 3mm (1/8") trim, cooked, broiled|ounce=28; 6 ounces=170
+Pork chop, cooked|cnf 1787 Pork, loin, centre cut (centre chop), bone-in, lean, broiled|chop=147; ounce=28
+Pork tenderloin, cooked|cnf 1932 Pork, loin, tenderloin, lean, roasted|ounce=28
+Bacon|cnf 5405 Pork, cured, bacon, cooked, baked|slice=8
+Sausage, breakfast|cnf 1199 Sausage, breakfast links or rounds, pork, cooked|link=23; patty=27
+Hot dog|cnf 1185 Wiener (frankfurter), beef|hot dog=45
+Pepperoni|cnf 7164 Deli-meat, pepperoni|ounce=28
+Beef jerky|cnf 4086 Snacks, beef jerky, chopped and formed|ounce=28|1
+Salmon, cooked|cnf 3183 Fish, salmon, atlantic, farmed, baked or broiled|fillet=178; ounce=28
+Salmon, wild, cooked|cnf 3156 Fish, salmon, atlantic, wild, baked or broiled|fillet=155; ounce=28
+Salmon, canned|cnf 5965 Fish, salmon, pink, canned, drained solids with bone|ounce=28; can=145
+Tuna, canned in water|cnf 3081 Fish, tuna, light, canned in water, drained, salted|can=165; ounce=28
+Cod, cooked|cnf 3139 Fish, cod (gray cod), pacific, baked or broiled|fillet=180; ounce=28
+Halibut, cooked|cnf 3012 Fish, halibut, Atlantic or Pacific, baked or broiled|half fillet=159; ounce=28
+Tilapia, cooked|cnf 5967 Fish, tilapia, baked or broiled|fillet=87
+Sardines, canned|cnf 3203 Fish, sardine, Atlantic, canned in oil, drained solids with bone|can=92
+Shrimp, cooked|cnf 3212 Crustaceans, shrimp, mixed species, boiled or steamed|3 ounces=85; large shrimp=6
 # Dairy and swaps
-Milk, whole|Milk, whole, 3.25% milkfat, with added vitamin D|cup=244
-Milk, 2%|Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D|cup=244
-Milk, 1%|Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D|cup=244
-Milk, skim|Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)|cup=245
-Chocolate milk|Milk, chocolate, fluid, commercial, reduced fat, with added vitamin A and vitamin D|cup=250|0.5
-Soy milk|Soymilk, original and vanilla, with added calcium, vitamins A and D|cup=243|1
-Almond milk, unsweetened|Beverages, almond milk, unsweetened, shelf stable|cup=262
-Greek yogurt, plain|Yogurt, Greek, plain, nonfat|container=170; cup=245
-Greek yogurt, plain whole milk|Yogurt, Greek, plain, whole milk|container=170; cup=245
-Greek yogurt, flavored|Yogurt, Greek, strawberry, nonfat|container=170|0.6
-Yogurt, plain|Yogurt, plain, low fat|container=170; cup=245
-Yogurt, fruit|Yogurt, fruit, low fat, 10 grams protein per 8 ounce|container=170|0.6
-Kefir|Kefir, lowfat, plain, LIFEWAY|cup=243
+Milk, whole|cnf 113 Milk, fluid, whole, pasteurized, homogenized, 3.25% M.F.|cup=244
+Milk, 2%|cnf 61 Milk, fluid, partly skimmed, 2% M.F.|cup=244
+Milk, 1%|cnf 63 Milk, fluid, partly skimmed, 1% M.F.|cup=244
+Milk, skim|cnf 114 Milk, fluid, skim|cup=245
+Chocolate milk|cnf 70 Milk, fluid, chocolate, partly skimmed, 2% M.F.|cup=250|0.5
+Soy milk|cnf 6330 Plant-based beverage, soy, enriched, all flavours, unsweetened|cup=243|1
+Almond milk, sweetened|cnf 7225 Plant-based beverage, almond, enriched, sweetened, vanilla flavoured|cup=262|1
+Greek yogurt, plain|cnf 6979 Yogourt, Greek style, plain, fat free (0-0.5% M.F.)|container=170; cup=245
+Greek yogurt, plain whole milk|cnf 7469 Yogourt, Greek style, plain, 2% M.F.|container=170; cup=245
+Greek yogurt, flavored|cnf 7471 Yogourt, Greek style, fruit flavoured, 2% M.F.|container=170|0.6
+Yogurt, plain|cnf 6961 Yogourt, plain (2-3.9% M.F.)|container=170; cup=245
+Yogurt, fruit|cnf 6963 Yogourt, fruit flavoured (2-3.9% M.F.)|container=170|0.6
+Kefir|cnf 6291 Kefir, (2-3.9% M.F.)|cup=243
 Cottage cheese|Cheese, cottage, lowfat, 2% milkfat|half cup=113; cup=226
-Cheddar cheese|Cheese, cheddar|slice=28; cup shredded=113
+Cheddar cheese|cnf 119 Cheese, cheddar|slice=28; cup shredded=113
 Mozzarella|Cheese, mozzarella, part skim milk|slice=28; cup shredded=113
 Swiss cheese|Cheese, swiss|slice=28
 Parmesan|Cheese, parmesan, grated|tablespoon=5
@@ -199,47 +199,46 @@ Feta|Cheese, feta|ounce=28
 American cheese|Cheese, american, nonfat or fat free|slice=21
 Cream cheese|Cheese, cream|tablespoon=15
 Butter|Butter, salted|tablespoon=14; pat=5
-Sour cream|Cream, sour, cultured|tablespoon=12
-Half and half|Cream, fluid, half and half|tablespoon=15
-Ice cream|Ice creams, vanilla|half cup=66|0.7
+Sour cream|cnf 152 Cream, sour, cultured, 18% M.F.|tablespoon=12
+Half and half|cnf 150 Cream, cereal (half and half), 10% M.F.|tablespoon=15
+Ice cream|cnf 4163 Dessert, frozen, ice cream, vanilla, 11% M.F.|half cup=66|0.7
 Whey protein powder|Beverages, Whey protein powder isolate|scoop=30
 # Oils, spreads, sauces
-Olive oil|Oil, olive, salad or cooking|tablespoon=14; teaspoon=5
-Canola oil|Oil, canola|tablespoon=14; teaspoon=5
-Coconut oil|Oil, coconut|tablespoon=14
-Mayonnaise|Salad dressing, mayonnaise, regular|tablespoon=14
-Ranch dressing|Salad dressing, ranch dressing, regular|tablespoon=15
-Italian dressing|Salad dressing, italian dressing, commercial, regular|tablespoon=15|1
+Olive oil|cnf 422 Vegetable oil, olive|tablespoon=14; teaspoon=5
+Canola oil|cnf 451 Vegetable oil, canola|tablespoon=14; teaspoon=5
+Coconut oil|cnf 420 Vegetable oil, coconut|tablespoon=14
+Mayonnaise|cnf 531 Salad dressing, mayonnaise, commercial, regular|tablespoon=14
+Ranch dressing|cnf 5330 Salad dressing, ranch dressing, commercial, regular|tablespoon=15
+Italian dressing|cnf 532 Salad dressing, italian, commercial, regular|tablespoon=15|1
 Ketchup|Catsup|tablespoon=17|0.8
-Mustard|Mustard, prepared, yellow|teaspoon=5
-Soy sauce|Soy sauce made from soy and wheat (shoyu)|tablespoon=16
-Salsa|Sauce, salsa, ready-to-serve|tablespoon=16; quarter cup=65
-Barbecue sauce|Sauce, barbecue|tablespoon=17|1
-Pasta sauce|Sauce, pasta, spaghetti/marinara, ready-to-serve|half cup=132|0.3
-Pesto|Sauce, pesto, ready-to-serve, refrigerated|tablespoon=16
-Salt|Salt, table|teaspoon=6; pinch=0.4
+Mustard|cnf 4970 Sauce, mustard, yellow, ready-to-serve|teaspoon=5
+Soy sauce|cnf 3403 Soy sauce (made with soy and wheat), shoyu, regular|tablespoon=16
+Salsa|cnf 1025 Sauce, salsa, ready-to-serve|tablespoon=16; quarter cup=65
+Barbecue sauce|cnf 1017 Sauce, barbecue, ready-to-serve|tablespoon=17|1
+Pasta sauce|cnf 4735 Sauce, pasta, spaghetti or marinara, ready-to-serve|half cup=132|0.3
+Salt|cnf 214 Salt, table|teaspoon=6; pinch=0.4
 # Sweets and snacks
-Sugar|Sugars, granulated|teaspoon=4|1
-Honey|Honey|tablespoon=21|1
-Maple syrup|Syrups, maple|tablespoon=20|1
-Jam|Jams and preserves|tablespoon=20|1
+Sugar|cnf 4318 Sweets, sugars, granulated|teaspoon=4|1
+Honey|cnf 4294 Sweets, honey, strained or extracted|tablespoon=21|1
+Maple syrup|cnf 4326 Sweets, syrups, maple, bulk|tablespoon=20|1
+Jam|cnf 4295 Sweets, jams and preserves|tablespoon=20|1
 Dark chocolate|Chocolate, dark, 70-85% cacao solids|ounce=28|1
 Milk chocolate|Candies, milk chocolate|bar=44|0.9
 Cookie, chocolate chip|Cookies, chocolate chip, commercially prepared, regular, higher fat, enriched|cookie=12|1
 Brownie|Cookies, brownies, commercially prepared|brownie=56|1
-Donut|Doughnuts, yeast-leavened, glazed, enriched (includes honey buns)|donut=60|1
-Muffin, blueberry|Muffins, blueberry, commercially prepared (Includes mini-muffins)|muffin=113|1
-Granola bar|Snacks, granola bars, hard, plain|bar=28|1
-Potato chips|Snacks, potato chips, plain, salted|ounce=28
-Tortilla chips|Snacks, tortilla chips, plain, white corn, salted|ounce=28
-Trail mix|Snacks, trail mix, regular, with chocolate chips, salted nuts and seeds|ounce=28; cup=146|0.5
+Donut|cnf 3897 Doughnut (donut), yeast-leavened (honey bun), glazed|donut=60|1
+Muffin, blueberry|cnf 3916 Muffin, blueberry, commercial|muffin=113|1
+Granola bar|cnf 6596 Granola bar, crunchy, plain|bar=28|1
+Potato chips|cnf 4407 Snacks, potato chips, plain, salted|ounce=28
+Tortilla chips|cnf 4127 Snacks, tortilla chips, plain|ounce=28
+Trail mix|cnf 4133 Snacks, trail mix, regular,  with chocolate chips, salted nuts and seeds|ounce=28; cup=146|0.5
 # Drinks
 Coffee|Beverages, coffee, brewed, prepared with tap water|cup=237
 Tea|Beverages, tea, black, brewed, prepared with tap water|cup=237
-Orange juice|Orange juice, raw (Includes foods for USDA's Food Distribution Program)|cup=248
+Orange juice|cnf 1620 Orange juice, chilled, includes from concentrate|cup=248
 Apple juice|Apple juice, canned or bottled, unsweetened, without added ascorbic acid|cup=248
-Cola|Beverages, carbonated, cola, regular|can=368|1
-Lemonade|Beverages, lemonade, frozen concentrate, white, prepared with water|cup=248|1
+Cola|cnf 5288 Carbonated drinks, cola|can=368|1
+Lemonade|cnf 2893 Lemonade, white, frozen concentrate, water added|cup=248|1
 Sports drink|Beverages, PEPSICO QUAKER, Gatorade, G performance O 2, ready-to-drink.|bottle=591|1
 Energy drink|Beverages, Energy drink, RED BULL|can=258|1
 Coconut water|Beverages, Coconut water, ready-to-drink, unsweetened|cup=245
@@ -249,14 +248,14 @@ Red wine|Alcoholic beverage, wine, table, red|glass=147
 White wine|Alcoholic beverage, wine, table, white|glass=147
 Liquor|Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof|shot=42
 # Meals
-Pizza, cheese|Pizza, cheese topping, regular crust, frozen, cooked|slice=107
-Pizza, pepperoni|Fast foods, pizza chain, 14" pizza, pepperoni topping, regular crust|slice=111
-Cheeseburger|Fast foods, cheeseburger; single, regular patty, with condiments|burger=113
-French fries|Fast foods, potato, french fried in vegetable oil|medium=117; small=71
-Burrito, bean and cheese|Fast foods, burrito, with beans and cheese|burrito=185
-Chicken noodle soup|Soup, chicken noodle, canned, prepared with equal volume water|cup=248
-Tomato soup|Soup, tomato, canned, prepared with equal volume water, commercial|cup=248|0.6
-Lentil soup|Soup, lentil with ham, canned, ready-to-serve|cup=248
-Vegetable soup|Soup, vegetarian vegetable, canned, prepared with equal volume water|cup=241
+Pizza, cheese|cnf 5860 Fast foods, pizza, cheese, regular crust, frozen, cooked|slice=107
+Pizza, pepperoni|cnf 6429 Fast foods, pizza, cheese and pepperoni, regular crust|slice=111
+Cheeseburger|cnf 4617 Fast foods, sandwiches and burgers, cheeseburger, regular, single patty, with condiments|burger=113
+French fries|cnf 4664 Fast foods, side dish, potato, french-fried in vegetable oil|medium=117; small=71
+Burrito, bean and cheese|cnf 4588 Fast foods, mexican, burrito with beans and cheese|burrito=185
+Chicken noodle soup|cnf 1055 Soup, chicken noodle, canned, condensed, water added|cup=248
+Tomato soup|cnf 1128 Soup, tomato, canned, condensed, water added|cup=248|0.6
+Lentil soup|cnf 7403 Soup, lentil, ready-to-serve|cup=248
+Vegetable soup|cnf 6732 Soup, vegetable, homemade|cup=241
 Chili with beans|Chili con carne with beans, canned entree|cup=247
-Macaroni and cheese|Macaroni and cheese, box mix with cheese sauce, prepared|cup=189
+Macaroni and cheese|cnf 7141 Macaroni and cheese, box mix with cheese sauce, prepared|cup=189

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { FOODS } from "@/lib/data/foods";
 import {
   AVERAGE_DIET,
   averageDay,
@@ -149,5 +150,37 @@ describe("plans as text", () => {
   it("round-trips", () => {
     const text = "Lunch, 12:30, Mon Wed\n2 half cup Black beans, cooked\n80 g Egg, whole";
     expect(planToText(parsePlanText(text, foods, id).meals, map)).toBe(text);
+  });
+});
+
+describe("the real food list", () => {
+  const level = (text: string) => {
+    let i = 0;
+    const { meals, missed } = parsePlanText(text, [...FOODS.values()], () => `m${i++}`);
+    expect(missed).toEqual([]);
+    return scorePlan({ ...emptyPlan(), meals }, FOODS, 2026)!.level;
+  };
+  it("has amounts that add up", () => {
+    expect(FOODS.size).toBeGreaterThan(240);
+    for (const f of FOODS.values()) {
+      const { kcal = 0, protein = 0, carbs = 0, fat = 0 } = f.n;
+      if (kcal <= 40 || /wine|beer|liquor/i.test(f.name)) continue;
+      expect(Math.abs(4 * protein + 4 * carbs + 9 * fat - kcal) / kcal, f.name).toBeLessThan(0.3);
+    }
+  });
+  it("tells a balanced week from an ordinary and a poor one", () => {
+    const good = level(
+      "Every day\nBreakfast 7:00\n1.5 cup Oatmeal, cooked\n1 cup Blueberries\n1 cup Milk, 1%\n30 g Walnuts\nLunch 12:00\n2 cup Spinach, raw\n110 g Salmon, cooked\n1 cup Quinoa, cooked\n1 cup Black beans, cooked\n14 g Olive oil\nSnack 15:00\n200 g Greek yogurt, plain\n1 Apple\n30 g Almonds\nDinner 18:00\n140 g Chicken breast, cooked\n1.5 cup Broccoli, cooked\n150 g Sweet potato, baked"
+    );
+    const ordinary = level(
+      "Every day\nBreakfast 7:00\n60 g Corn flakes\n1 cup Milk, 2%\n1 cup Orange juice\nLunch 12:00\n60 g Ham, deli\n60 g Bread, white\n30 g Potato chips\n1 Apple\nDinner 18:00\n120 g Ground beef, 80% lean, cooked\n200 g Pasta, cooked\n120 g Pasta sauce\n100 g Green beans, cooked\n130 g Ice cream"
+    );
+    const poor = level(
+      "Every day\nBreakfast 7:00\n2 Donut\n350 g Cola\nLunch 12:00\n1 Cheeseburger\n140 g French fries\n470 g Cola\nDinner 18:00\n320 g Pizza, pepperoni\n130 g Ice cream"
+    );
+    expect(good).toBeGreaterThan(80);
+    expect(ordinary).toBeGreaterThan(45);
+    expect(ordinary).toBeLessThan(70);
+    expect(poor).toBeLessThan(35);
   });
 });
