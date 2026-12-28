@@ -1244,7 +1244,7 @@ async function DayView({
       tagMap={tagMap}
       density={density}
       chipsSlot={chipsNode}
-      topSlot={true ? <StarterCard /> : null}
+      topSlot={isNew ? <StarterCard /> : null}
       timelineMode={timelineMode}
       untimedOpenDefault={untimedOpenDefault}
       acknowledgedPairKeys={acknowledgedPairKeys}
