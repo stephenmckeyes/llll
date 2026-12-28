@@ -59,6 +59,8 @@ import {
   computeTagUsage,
   type TagMap,
 } from "@/lib/domain/tags";
+import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -148,11 +150,6 @@ function todayInTimeZone(tz: string): string {
     return new Date().toISOString().slice(0, 10);
   }
 }
-
-// Day view window: how many days back / forward from the selected date.
-// Matches DayList's constants; controls how wide a slice we fetch.
-const DAY_VIEW_BACK = 90;
-const DAY_VIEW_AHEAD = 180;
 
 // ---------------------------------------------------------------------------
 
@@ -618,13 +615,17 @@ async function fetchIncompleteInfo(
   const rhythmById = new Map(active.map((a) => [a.id, a.rhythm] as const));
   const ids = active.map((a) => a.id);
 
-  const { data: pendingRows } = await supabase
-    .from("activity_instances")
-    .select("activity_id, scheduled_for")
-    .in("activity_id", ids)
-    .eq("status", "pending")
-    .lt("scheduled_for", todayStr)
-    .order("scheduled_for", { ascending: true });
+  const { data: pendingRows } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select("activity_id, scheduled_for")
+      .in("activity_id", ids)
+      .eq("status", "pending")
+      .lt("scheduled_for", todayStr)
+      .order("scheduled_for", { ascending: true })
+      .order("id")
+      .range(a, z)
+  );
 
   const rows = (pendingRows ?? []) as Array<{
     activity_id: string;
@@ -947,53 +948,57 @@ async function DayView({
   //     did it. Multiple completions = multiple dropdown rows. Missed
   //     frequency lands on the period's due day (the last day inside
   //     the window) as a single "missed" dropdown entry.
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      `
-      id,
-      scheduled_for,
-      status,
-      tags,
-      name,
-      notes,
-      priority,
-      comment,
-      activities (
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        `
         id,
+        scheduled_for,
+        status,
+        tags,
         name,
         notes,
-        rhythm,
         priority,
-        scheduled_times,
-        scheduled_end_times,
-        default_skill_tags,
-        start_date,
-        end_date,
-        archived_at,
-        reminders,
-        track_on_grid,
-        rollover_missed_days,
-        rollover_change_rhythm,
-        auto_archive,
-        auto_resolve,
-        completion_mode,
-        streak_mode,
-        streak_goal,
-        goal_target,
-        goal_period,
-        goal_metric,
-        entry_kind
-      ),
-      completion_instances (
-        completion_id,
-        completions ( occurred_at, deleted_at )
+        comment,
+        activities (
+          id,
+          name,
+          notes,
+          rhythm,
+          priority,
+          scheduled_times,
+          scheduled_end_times,
+          default_skill_tags,
+          start_date,
+          end_date,
+          archived_at,
+          reminders,
+          track_on_grid,
+          rollover_missed_days,
+          rollover_change_rhythm,
+          auto_archive,
+          auto_resolve,
+          completion_mode,
+          streak_mode,
+          streak_goal,
+          goal_target,
+          goal_period,
+          goal_metric,
+          entry_kind
+        ),
+        completion_instances (
+          completion_id,
+          completions ( occurred_at, deleted_at )
+        )
+      `
       )
-    `
-    )
-    .gte("scheduled_for", windowStartStr)
-    .lte("scheduled_for", windowEndStr)
-    .order("scheduled_for");
+      .gte("scheduled_for", windowStartStr)
+      .lte("scheduled_for", windowEndStr)
+      .order("scheduled_for")
+      .order("id")
+      .range(a, z)
+  );
 
   type RawCompletionLink = {
     completion_id: string;
@@ -1120,12 +1125,16 @@ async function DayView({
         scheduled_for: string;
         status: string;
       };
-      const { data: streakData } = await supabase
-        .from("activity_instances")
-        .select("activity_id, scheduled_for, status")
-        .in("activity_id", shownActivityIds)
-        .lte("scheduled_for", todayStr)
-        .order("scheduled_for", { ascending: false });
+      const { data: streakData } = await allRows((a, z) =>
+        supabase
+          .from("activity_instances")
+          .select("activity_id, scheduled_for, status")
+          .in("activity_id", shownActivityIds)
+          .lte("scheduled_for", todayStr)
+          .order("scheduled_for", { ascending: false })
+          .order("id")
+          .range(a, z)
+      );
       const historyByActivity = new Map<string, StreakRow[]>();
       for (const row of (streakData ?? []) as StreakRow[]) {
         const arr = historyByActivity.get(row.activity_id) ?? [];
@@ -1221,7 +1230,7 @@ async function DayView({
     <DayList
       // No `key` here on purpose: reconciling across the Timeline
       // toggle is what keeps the transition snappy on desktop and
-      // avoids tearing down / rebuilding 271 DaySections (the
+      // avoids tearing down / rebuilding every DaySection (the
       // "flash" the user reported after the earlier iOS fix).
       // DayList's initial-scroll useLayoutEffect now depends on
       // BOTH `initialDate` and `timelineMode`, so it explicitly
@@ -1630,14 +1639,19 @@ async function MonthView({
   const eagerFrom = startOfWeek(firstMonthStart, { weekStartsOn: 1 });
   const eagerTo = addDays(startOfWeek(lastMonthStart, { weekStartsOn: 1 }), 41);
 
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      "id, scheduled_for, status, tags, activities!inner(id, name, rhythm, start_date, end_date, archived_at, default_skill_tags)"
-    )
-    .gte("scheduled_for", format(eagerFrom, "yyyy-MM-dd"))
-    .lte("scheduled_for", format(eagerTo, "yyyy-MM-dd"))
-    .is("activities.archived_at", null);
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "id, scheduled_for, status, tags, activities!inner(id, name, rhythm, start_date, end_date, archived_at, default_skill_tags)"
+      )
+      .gte("scheduled_for", format(eagerFrom, "yyyy-MM-dd"))
+      .lte("scheduled_for", format(eagerTo, "yyyy-MM-dd"))
+      .is("activities.archived_at", null)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   type MonthActRow = {
     id: string;
@@ -1746,14 +1760,19 @@ async function YearView({
   const eagerFrom = `${eagerYears[0]}-01-01`;
   const eagerTo = `${eagerYears[eagerYears.length - 1]}-12-31`;
 
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      "scheduled_for, status, activities!inner(archived_at, default_skill_tags)"
-    )
-    .gte("scheduled_for", eagerFrom)
-    .lte("scheduled_for", eagerTo)
-    .is("activities.archived_at", null);
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "scheduled_for, status, activities!inner(archived_at, default_skill_tags)"
+      )
+      .gte("scheduled_for", eagerFrom)
+      .lte("scheduled_for", eagerTo)
+      .is("activities.archived_at", null)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   type YearRow = {
     scheduled_for: string;
@@ -2052,36 +2071,46 @@ async function GridView({
     await Promise.all([
       rhythmicIds.length === 0
         ? Promise.resolve([] as InstanceRow[])
-        : supabase
-            .from("activity_instances")
-            .select(
-              "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
-            )
-            .in("activity_id", rhythmicIds)
-            .gte("scheduled_for", rangeStartStr)
-            .lte("scheduled_for", rangeEndStr)
-            .then((r) => (r.data ?? []) as unknown as InstanceRow[]),
+        : allRows((a, z) =>
+            supabase
+                .from("activity_instances")
+                .select(
+                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
+                )
+                .in("activity_id", rhythmicIds)
+                .gte("scheduled_for", rangeStartStr)
+                .lte("scheduled_for", rangeEndStr)
+                .order("scheduled_for")
+                .order("id")
+                .range(a, z)
+            ).then((r) => (r.data ?? []) as unknown as InstanceRow[]),
       singleIds.length === 0
         ? Promise.resolve([] as SingleInstanceRow[])
-        : supabase
-            .from("activity_instances")
-            .select(
-              "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
-            )
-            .in("activity_id", singleIds)
-            .gte("scheduled_for", rangeStartStr)
-            .lte("scheduled_for", rangeEndStr)
-            .order("scheduled_for", { ascending: true })
-            .then((r) => (r.data ?? []) as unknown as SingleInstanceRow[]),
+        : allRows((a, z) =>
+            supabase
+                .from("activity_instances")
+                .select(
+                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
+                )
+                .in("activity_id", singleIds)
+                .gte("scheduled_for", rangeStartStr)
+                .lte("scheduled_for", rangeEndStr)
+                .order("scheduled_for", { ascending: true })
+                .order("id")
+                .range(a, z)
+            ).then((r) => (r.data ?? []) as unknown as SingleInstanceRow[]),
       rhythmicIds.length === 0
         ? Promise.resolve([] as StreakInst[])
-        : supabase
-            .from("activity_instances")
-            .select("activity_id, scheduled_for, status")
-            .in("activity_id", rhythmicIds)
-            .lte("scheduled_for", todayStr)
-            .order("scheduled_for", { ascending: false })
-            .then((r) => (r.data ?? []) as StreakInst[]),
+        : allRows((a, z) =>
+            supabase
+                .from("activity_instances")
+                .select("activity_id, scheduled_for, status")
+                .in("activity_id", rhythmicIds)
+                .lte("scheduled_for", todayStr)
+                .order("scheduled_for", { ascending: false })
+                .order("id")
+                .range(a, z)
+            ).then((r) => (r.data ?? []) as StreakInst[]),
     ]);
 
   let singlesDone = 0;

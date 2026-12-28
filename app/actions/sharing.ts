@@ -20,6 +20,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -300,10 +301,15 @@ export async function getSharedInstancesWithMe(
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data } = await supabase.rpc("get_shared_instances_with_me", {
-    p_from: from,
-    p_to: to,
-  });
+  const { data } = await allRows((a, z) =>
+    supabase.rpc("get_shared_instances_with_me", {
+      p_from: from,
+      p_to: to,
+    })
+      .order("scheduled_for")
+        .order("instance_id")
+      .range(a, z)
+  );
   const rows = (data ?? []) as Array<{
     owner_id: string;
     activity_id: string;

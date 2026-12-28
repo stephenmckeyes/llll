@@ -1,8 +1,8 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// Endless-scroll Year view. Renders a scrollable list of ~25 years
-// (±12 from the URL's ?date=), each as a 3-col grid of 12 mini-months
+// Endless-scroll Year view. Renders a scrollable list of 9 years
+// (±4 from the URL's ?date=), each as a 3-col grid of 12 mini-months
 // where each mini-month is a 7-col dot grid.
 //
 // Data model:
@@ -34,8 +34,8 @@ import {
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { YearMiniMonths } from "./year-mini-months";
 
-const YEAR_WINDOW_BACK = 12;
-const YEAR_WINDOW_AHEAD = 12;
+const YEAR_WINDOW_BACK = 4;
+const YEAR_WINDOW_AHEAD = 4;
 
 // YEAR_INITIAL_RADIUS moved to month-cell.tsx (shared, no "use client")
 // so the server-side YearView can import it safely.
@@ -74,7 +74,7 @@ export function YearList({
   onMonthSelect?: (monthDateStr: string) => void;
   /** Keep ?date= in sync via replaceState. Default true (personal). */
   syncUrl?: boolean;
-  /** Jump beyond the ±12-year window. Default: router.push(/?view=year). */
+  /** Jump beyond the rendered years. Default: router.push(/?view=year). */
   onOutOfWindow?: (yearKey: string) => void;
 }) {
   const router = useRouter();

@@ -15,6 +15,7 @@
 import { NextResponse } from "next/server";
 
 import { buildCalendar, type IcsInstance } from "@/lib/domain/ics";
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 // Always render fresh — subscribers fetch on their own cadence and we
@@ -50,11 +51,16 @@ export async function GET(
   const from = ymdOffset(now, -WINDOW_PAST_DAYS);
   const to = ymdOffset(now, WINDOW_FUTURE_DAYS);
 
-  const { data, error } = await supabase.rpc("get_instances_by_ics_token", {
-    p_token: token,
-    p_from: from,
-    p_to: to,
-  });
+  const { data, error } = await allRows((a, z) =>
+    supabase.rpc("get_instances_by_ics_token", {
+      p_token: token,
+      p_from: from,
+      p_to: to,
+    })
+      .order("scheduled_for")
+        .order("instance_id")
+      .range(a, z)
+  );
 
   if (error) {
     // Never leak the DB error — return the same "not found" body as

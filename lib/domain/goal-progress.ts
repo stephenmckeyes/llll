@@ -13,6 +13,8 @@
 // ---------------------------------------------------------------------------
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { allRows } from "@/lib/supabase/all-rows";
 import { endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
 
 import {
@@ -98,17 +100,22 @@ export async function loadGoalProgress(
     countIds.length === 0
       ? Promise.resolve([] as Array<{ activity_id: string; scheduled_for: string }>)
       : (() => {
+          const lower = anyTotal(countIds) ? null : lowerBound;
+          return allRows((a, z) => {
           let q = supabase
             .from("activity_instances")
             .select("activity_id, scheduled_for")
             .eq("status", "completed")
             .in("activity_id", countIds);
-          if (!anyTotal(countIds)) q = q.gte("scheduled_for", lowerBound);
-          return q.then((r) => (r.data ?? []) as Array<{ activity_id: string; scheduled_for: string }>);
+          if (lower) q = q.gte("scheduled_for", lower);
+          return q.order("scheduled_for").order("id").range(a, z);
+          }).then((r) => (r.data ?? []) as Array<{ activity_id: string; scheduled_for: string }>);
         })(),
     metricIds.length === 0
       ? Promise.resolve([] as unknown[])
       : (() => {
+          const lower = anyTotal(metricIds) ? null : lowerBound;
+          return allRows((a, z) => {
           let q = supabase
             .from("completion_instances")
             .select(
@@ -116,8 +123,9 @@ export async function loadGoalProgress(
             )
             .in("activity_instances.activity_id", metricIds)
             .not("completions.entry", "is", null);
-          if (!anyTotal(metricIds)) q = q.gte("activity_instances.scheduled_for", lowerBound);
-          return q.then((r) => (r.data ?? []) as unknown[]);
+          if (lower) q = q.gte("activity_instances.scheduled_for", lower);
+          return q.order("completion_id").order("instance_id").range(a, z);
+          }).then((r) => (r.data ?? []) as unknown[]);
         })(),
     metricIds.length === 0
       ? Promise.resolve([] as Array<{ id: string; entry_kind: string | null; entry_schema: unknown }>)

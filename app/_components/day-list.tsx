@@ -41,6 +41,8 @@ import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { type Rhythm } from "@/lib/validators/rhythm";
 
+import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
+
 import { DateField } from "./date-field";
 import { ActivityModal } from "./activity-modal";
 import { CommentModal } from "./comment-modal";
@@ -65,8 +67,6 @@ import {
   type TimelineEvent,
 } from "./timeline-shared";
 
-const DAY_VIEW_BACK = 90;
-const DAY_VIEW_AHEAD = 180;
 const TOTAL_DAYS = DAY_VIEW_BACK + 1 + DAY_VIEW_AHEAD;
 
 export type DayInstance = {
@@ -628,6 +628,11 @@ export function DayList({
   const jumpTo = useCallback(
     (dateStr: string) => {
       if (dateStr < windowStart || dateStr > windowEnd) {
+        // A friend's or group's calendar re-centers itself.
+        if (readOnly && onUnlabeledJump) {
+          onUnlabeledJump(dateStr);
+          return;
+        }
         // Out of pre-rendered window — full navigation reload.
         // Preserve the timeline flag so the Today button doesn't
         // silently exit Timeline mode when today happens to fall
@@ -641,7 +646,7 @@ export function DayList({
       // does not always animate / scroll inside an internal container.
       scrollContainerTo(containerRef.current, dateStr, "smooth");
     },
-    [router, windowStart, windowEnd, timelineMode]
+    [router, windowStart, windowEnd, timelineMode, readOnly, onUnlabeledJump]
   );
 
   function shiftDays(delta: number) {
@@ -765,6 +770,7 @@ export function DayList({
               }
             />
           )}
+          <MoreDays onClick={() => jumpTo(addDaysToYmd(windowStart, -1))}>Earlier days</MoreDays>
           {days.map((d) => (
             <DaySection
               key={d.dateStr}
@@ -789,6 +795,7 @@ export function DayList({
               collective={collective} aggregate={aggregate}
             />
           ))}
+          <MoreDays onClick={() => jumpTo(addDaysToYmd(windowEnd, 1))}>Later days</MoreDays>
         </div>
       </div>
       {/* Pre-hydration scroll anchor.
@@ -1209,6 +1216,19 @@ function addDaysToYmd(ymd: string, days: number): string {
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() + days);
   return format(dt, "yyyy-MM-dd");
+}
+
+/** At either end of the list: load the next stretch of days. */
+function MoreDays({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-11 shrink-0 rounded-md border border-dashed border-zinc-300 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+    >
+      {children}
+    </button>
+  );
 }
 
 /** "Mon, Dec 28"; the year is in the link back to the month. */

@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 import {
   joinPoliciesFor,
@@ -962,12 +963,17 @@ async function getCommunityOwnedBundle(
   if (activities.length === 0) return { activities: [], instances: [], archived };
 
   const activeIds = new Set(acts.map((a) => a.id));
-  const { data: instRows } = await supabase
-    .from("community_owned_instances")
-    .select("id, activity_id, scheduled_for, status, comment")
-    .eq("community_id", communityId)
-    .gte("scheduled_for", from)
-    .lte("scheduled_for", to);
+  const { data: instRows } = await allRows((a, z) =>
+    supabase
+      .from("community_owned_instances")
+      .select("id, activity_id, scheduled_for, status, comment")
+      .eq("community_id", communityId)
+      .gte("scheduled_for", from)
+      .lte("scheduled_for", to)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
   const instances: SharedInstance[] = ((instRows ?? []) as Array<{
     id: string;
     activity_id: string;
@@ -1014,12 +1020,17 @@ export async function getCommunityYearCounts(
   const ids = new Set(((actRows ?? []) as Array<{ id: string }>).map((a) => a.id));
   if (ids.size === 0) return {};
 
-  const { data: instRows } = await supabase
-    .from("community_owned_instances")
-    .select("scheduled_for, status, activity_id")
-    .eq("community_id", communityId)
-    .gte("scheduled_for", `${year}-01-01`)
-    .lte("scheduled_for", `${year}-12-31`);
+  const { data: instRows } = await allRows((a, z) =>
+    supabase
+      .from("community_owned_instances")
+      .select("scheduled_for, status, activity_id")
+      .eq("community_id", communityId)
+      .gte("scheduled_for", `${year}-01-01`)
+      .lte("scheduled_for", `${year}-12-31`)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   const result: YearCountsByDate = {};
   for (const r of (instRows ?? []) as Array<{
@@ -1076,12 +1087,17 @@ export async function getCommunityMonthBanners(
   if (acts.length === 0) return {};
   const actMap = new Map(acts.map((a) => [a.id, a]));
 
-  const { data: instRows } = await supabase
-    .from("community_owned_instances")
-    .select("id, activity_id, scheduled_for, status")
-    .eq("community_id", communityId)
-    .gte("scheduled_for", from)
-    .lte("scheduled_for", to);
+  const { data: instRows } = await allRows((a, z) =>
+    supabase
+      .from("community_owned_instances")
+      .select("id, activity_id, scheduled_for, status")
+      .eq("community_id", communityId)
+      .gte("scheduled_for", from)
+      .lte("scheduled_for", to)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   const result: MonthBannersByDate = {};
   for (const r of (instRows ?? []) as Array<{

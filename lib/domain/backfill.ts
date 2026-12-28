@@ -23,6 +23,8 @@
 // ---------------------------------------------------------------------------
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { allRows } from "@/lib/supabase/all-rows";
 import { addDays } from "date-fns";
 
 import { generateInstances } from "@/lib/domain/rhythms";
@@ -61,12 +63,16 @@ export async function ensureInstancesBackfilled(
   // Only fetch FUTURE instances — past ones don't affect "where do we
   // need to extend to". Massively cuts the result size for users with
   // years of history.
-  const { data: futureInstances } = await supabase
-    .from("activity_instances")
-    .select("activity_id, scheduled_for")
-    .in("activity_id", activityIds)
-    .gte("scheduled_for", todayStr)
-    .order("scheduled_for", { ascending: false });
+  const { data: futureInstances } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select("activity_id, scheduled_for")
+      .in("activity_id", activityIds)
+      .gte("scheduled_for", todayStr)
+      .order("scheduled_for", { ascending: false })
+      .order("id")
+      .range(a, z)
+  );
 
   const latestFutureByActivity = new Map<string, string>();
   for (const inst of futureInstances ?? []) {

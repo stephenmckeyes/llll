@@ -15,6 +15,7 @@
 import { addDays, format, startOfMonth, startOfWeek } from "date-fns";
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { allRows } from "@/lib/supabase/all-rows";
 
 import type { MonthBanner } from "../_components/month-cell";
 
@@ -39,14 +40,19 @@ export async function fetchMonthActivities(
   const gridStart = startOfWeek(startOfMonth(refDate), { weekStartsOn: 1 });
   const gridEnd = addDays(gridStart, 41);
 
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      "id, scheduled_for, status, tags, activities!inner(id, name, rhythm, start_date, end_date, archived_at, default_skill_tags)"
-    )
-    .gte("scheduled_for", format(gridStart, "yyyy-MM-dd"))
-    .lte("scheduled_for", format(gridEnd, "yyyy-MM-dd"))
-    .is("activities.archived_at", null);
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "id, scheduled_for, status, tags, activities!inner(id, name, rhythm, start_date, end_date, archived_at, default_skill_tags)"
+      )
+      .gte("scheduled_for", format(gridStart, "yyyy-MM-dd"))
+      .lte("scheduled_for", format(gridEnd, "yyyy-MM-dd"))
+      .is("activities.archived_at", null)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   const hiddenSet = new Set(hiddenTags);
   type ActRow = {
@@ -103,14 +109,19 @@ export async function fetchYearActivities(
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
 
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      "scheduled_for, status, activities!inner(archived_at, default_skill_tags)"
-    )
-    .gte("scheduled_for", from)
-    .lte("scheduled_for", to)
-    .is("activities.archived_at", null);
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "scheduled_for, status, activities!inner(archived_at, default_skill_tags)"
+      )
+      .gte("scheduled_for", from)
+      .lte("scheduled_for", to)
+      .is("activities.archived_at", null)
+      .order("scheduled_for")
+        .order("id")
+      .range(a, z)
+  );
 
   const hiddenSet = new Set(hiddenTags);
   type Row = {

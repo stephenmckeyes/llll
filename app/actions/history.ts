@@ -14,6 +14,7 @@
 
 import { redirect } from "next/navigation";
 
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 export type HistoryInstance = {
@@ -93,14 +94,18 @@ export async function fetchActivityHistory(
     status: string;
     completion_instances: Array<{ completion_id: string }> | null;
   };
-  const { data: rawInstances } = await supabase
-    .from("activity_instances")
-    .select(
-      "id, scheduled_for, status, completion_instances ( completion_id )"
-    )
-    .eq("activity_id", activityId)
-    .lt("scheduled_for", todayStr)
-    .order("scheduled_for", { ascending: false });
+  const { data: rawInstances } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "id, scheduled_for, status, completion_instances ( completion_id )"
+      )
+      .eq("activity_id", activityId)
+      .lt("scheduled_for", todayStr)
+      .order("scheduled_for", { ascending: false })
+      .order("id")
+      .range(a, z)
+  );
 
   const instances: HistoryInstance[] = (
     (rawInstances ?? []) as RawInstance[]

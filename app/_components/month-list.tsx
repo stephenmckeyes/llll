@@ -1,15 +1,15 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// Endless-scroll Month view. Renders a scrollable list of ~73 months
-// (±36 from the URL's ?date=, so ~6 years span). Each month is a
+// Endless-scroll Month view. Renders a scrollable list of 31 months
+// (a year back, 18 months ahead of ?date=; the date picker goes further). Each is a
 // standard 7×6 grid using MonthCell.
 //
 // Data strategy:
 //   - The initial window (initialMonth ± 3) ships with real activity
 //     data from the server (baked into `initialData`). This is what
 //     the user first sees, so it can't wait for a client fetch.
-//   - The rest of the ±36 window renders empty grids initially. An
+//   - The rest of the window renders empty grids initially. An
 //     IntersectionObserver fetches each month's activities on demand
 //     when its grid scrolls into view. Result: infinite-feeling scroll,
 //     data cost only for what the user actually looks at.
@@ -56,8 +56,8 @@ import { MonthCell } from "./month-cell";
 // 36 = 3 years each side, comfortable for typical review use cases.
 // Client renders empty grids for far months; only visible months pay
 // the fetch cost.
-const MONTH_WINDOW_BACK = 36;
-const MONTH_WINDOW_AHEAD = 36;
+const MONTH_WINDOW_BACK = 12;
+const MONTH_WINDOW_AHEAD = 18;
 
 // MONTH_INITIAL_RADIUS moved to month-cell.tsx (shared, no "use client")
 // so the server-side MonthView can import it safely.

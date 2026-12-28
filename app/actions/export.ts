@@ -22,6 +22,7 @@
 
 import { redirect } from "next/navigation";
 
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 // Default lookback: ~13 months covers a full year-over-year analysis.
@@ -105,13 +106,17 @@ export async function exportData(): Promise<{
     tags: string[] | null;
     completion_instances: Array<{ completion_id: string }> | null;
   };
-  const { data: rawInstances } = await supabase
-    .from("activity_instances")
-    .select(
-      "id, activity_id, scheduled_for, status, tags, completion_instances ( completion_id )"
-    )
-    .gte("scheduled_for", cutoffStr)
-    .order("scheduled_for");
+  const { data: rawInstances } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select(
+        "id, activity_id, scheduled_for, status, tags, completion_instances ( completion_id )"
+      )
+      .gte("scheduled_for", cutoffStr)
+      .order("scheduled_for")
+      .order("id")
+      .range(a, z)
+  );
   const instances: ExportBundle["instances"] = (
     (rawInstances ?? []) as RawInstance[]
   ).map((r) => ({
@@ -131,14 +136,18 @@ export async function exportData(): Promise<{
     note: string | null;
     completion_instances: Array<{ instance_id: string }> | null;
   };
-  const { data: rawCompletions } = await supabase
-    .from("completions")
-    .select(
-      "id, occurred_at, effort_rating, note, completion_instances ( instance_id )"
-    )
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .gte("occurred_at", `${cutoffStr}T00:00:00Z`);
+  const { data: rawCompletions } = await allRows((a, z) =>
+    supabase
+      .from("completions")
+      .select(
+        "id, occurred_at, effort_rating, note, completion_instances ( instance_id )"
+      )
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .gte("occurred_at", `${cutoffStr}T00:00:00Z`)
+      .order("id")
+      .range(a, z)
+  );
   const completions: ExportBundle["completions"] = (
     (rawCompletions ?? []) as RawCompletion[]
   ).map((c) => ({
