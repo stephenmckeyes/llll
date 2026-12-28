@@ -69,7 +69,7 @@ function SectionTab({
   return (
     <Link
       href={href}
-      className={`flex flex-1 items-center justify-center rounded px-3 py-1 text-center text-sm font-semibold transition-colors ${
+      className={`flex flex-1 items-center justify-center rounded px-3 py-1.5 text-center text-sm font-semibold transition-colors ${
         active
           ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
           : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"

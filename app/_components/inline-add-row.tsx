@@ -114,7 +114,7 @@ export function InlineAddRow({
           disabled={pending || name.trim().length === 0}
           aria-label="Save activity"
           title="Save activity"
-          className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:text-zinc-300 dark:text-emerald-300 dark:hover:bg-emerald-950 dark:disabled:text-zinc-700"
+          className="tap shrink-0 rounded-md px-2 py-1 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:text-zinc-300 dark:text-emerald-300 dark:hover:bg-emerald-950 dark:disabled:text-zinc-700"
         >
           ✓
         </button>
@@ -125,7 +125,7 @@ export function InlineAddRow({
           onClick={onOpenModal}
           aria-label="Open full activity form"
           title="More options"
-          className="shrink-0 rounded-full border border-zinc-300 px-2 py-0.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+          className="tap shrink-0 rounded-full border border-zinc-300 px-2 py-0.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
         >
           i
         </button>

@@ -459,3 +459,14 @@ html[data-title-display="shrink"] .activity-title {
   font-size: 0.82em;
   line-height: 1.2;
 }
+
+/* A bigger touch area without a bigger look: the invisible edge counts as the
+   control. For small buttons that aren't stacked tightly. */
+@utility tap {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -3px;
+  }
+}

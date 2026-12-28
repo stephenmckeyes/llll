@@ -69,7 +69,7 @@ function FriendsTab({
   return (
     <Link
       href={href}
-      className={`flex flex-auto items-center justify-center whitespace-nowrap rounded px-1 py-1 text-center text-xs font-semibold transition-colors sm:flex-1 sm:px-3 sm:text-sm ${
+      className={`flex flex-auto items-center justify-center whitespace-nowrap rounded px-1 py-2 text-center text-xs font-semibold transition-colors sm:flex-1 sm:px-3 sm:py-1 sm:text-sm ${
         active
           ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
           : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"

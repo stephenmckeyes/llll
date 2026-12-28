@@ -688,7 +688,7 @@ export function DayList({
             type="button"
             onClick={() => shiftDays(-1)}
             aria-label="Previous day"
-            className="shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
           >
             ←
           </button>
@@ -707,14 +707,14 @@ export function DayList({
             type="button"
             onClick={() => shiftDays(1)}
             aria-label="Next day"
-            className="shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
           >
             →
           </button>
           <button
             type="button"
             onClick={() => jumpTo(todayStr)}
-            className="shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
           >
             Today
           </button>
@@ -930,7 +930,7 @@ function DaySection({
           pending row opens — so you can revert a misclick (e.g. fix
           "completed" → "missed", add notes, etc.) the same way. */}
       <details className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
-        <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
+        <summary className="-mx-3 -my-2 cursor-pointer px-3 py-2 text-xs font-medium uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
           Completed/Missed ({totalMarked})
         </summary>
         <div className="mt-2 flex flex-col gap-3">
