@@ -512,19 +512,15 @@ export const messages = pgTable(
 );
 
 // ===========================================================================
-// Communities — Groups / Clubs / Guilds (migration 0031)
+// Groups (migration 0031; clubs and guilds folded in by 0119)
 // ===========================================================================
 
-// One shared table across all three types; `kind` distinguishes them.
-// Groups are always private+non-open (DB CHECK enforces this). Clubs and
-// Guilds are configurable. Membership + ranks + join requests + activities
-// + auto-add prefs are all keyed by community_id so shared UI works for
-// every kind.
+// A group is private or public. `kind` is always "group" now.
 export const communities = pgTable(
   "communities",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind").notNull(),
+    kind: text("kind").notNull().default("group"),
     name: text("name").notNull(),
     handle: text("handle"),
     description: text("description"),

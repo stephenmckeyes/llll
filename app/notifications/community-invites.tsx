@@ -56,8 +56,6 @@ export function CommunityInvites({ invites }: { invites: PendingInvite[] }) {
                 {i.invitedByName
                   ? `${i.invitedByName} invited you`
                   : "You've been invited"}
-                {" · "}
-                {i.communityKind}
               </p>
             </div>
             <div className="flex shrink-0 gap-1">

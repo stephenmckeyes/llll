@@ -50,7 +50,7 @@ export function CommunityAutoAdd({ events }: { events: AutoAddEvent[] }) {
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{e.activityName}</p>
               <p className="truncate text-xs text-zinc-500">
-                Auto-added from {e.communityName} · {e.communityKind}
+                Auto-added from {e.communityName}
               </p>
             </div>
             <button

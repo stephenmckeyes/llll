@@ -8,7 +8,6 @@
 import { notFound } from "next/navigation";
 
 import { getPublicCommunityCalendar } from "@/app/actions/communities";
-import { KIND_LABEL } from "@/lib/domain/community";
 
 import { PublicCalendarView } from "./public-calendar-view";
 
@@ -22,13 +21,12 @@ export default async function PublicCommunityCalendarPage({
   if (!data) notFound();
 
   const { community } = data;
-  const kindLabel = KIND_LABEL[community.kind]?.one ?? "community";
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white px-6 py-8 dark:bg-zinc-950">
       <header className="flex flex-col gap-1">
         <p className="text-xs uppercase tracking-wide text-zinc-500">
-          {kindLabel} calendar
+          Group calendar
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">
           {community.name}

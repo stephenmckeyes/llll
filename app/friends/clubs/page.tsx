@@ -1,52 +1,11 @@
-// ---------------------------------------------------------------------------
-// /friends/clubs — Clubs tab. Real end-to-end for phase 1: list + create
-// + view. Public discovery / application flow / outsider-visibility widget
-// land in follow-up phases (see BACKLOG.md → "Communities").
-// ---------------------------------------------------------------------------
+// Clubs and guilds became groups (migration 0119); old links still work.
+import { redirect } from "next/navigation";
 
-import {
-  getCommunity,
-  getCommunityActivityBundle,
-  listMyCommunities,
-} from "@/app/actions/communities";
-import { getAcknowledgments } from "@/app/actions/agreements";
-import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-
-import { CommunityShell } from "../_community-shell";
-import { CommunityTab } from "../_community-tab";
-
-export default async function ClubsTabPage({
+export default async function OldClubsPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<{ id?: string | string[] }>;
 }) {
-  await requireOnboardedUser();
-  const params = await searchParams;
-  const rawId = params.id;
-  const id = typeof rawId === "string" ? rawId : null;
-
-  const communities = await listMyCommunities("club");
-  const effectiveId =
-    id && communities.some((c) => c.id === id)
-      ? id
-      : (communities[0]?.id ?? null);
-  const [detail, bundle, acks] = effectiveId
-    ? await Promise.all([
-        getCommunity(effectiveId),
-        getCommunityActivityBundle(effectiveId),
-        getAcknowledgments(),
-      ])
-    : [null, null, await getAcknowledgments()];
-
-  return (
-    <CommunityShell active="clubs">
-      <CommunityTab
-        kind="club"
-        communities={communities}
-        detail={detail}
-        bundle={bundle}
-        acks={acks}
-      />
-    </CommunityShell>
-  );
+  const { id } = await searchParams;
+  redirect(typeof id === "string" ? `/friends/groups?id=${encodeURIComponent(id)}` : "/friends/groups");
 }

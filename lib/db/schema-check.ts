@@ -70,7 +70,7 @@ export const EXPECTATIONS: ReadonlyArray<MigrationExpectation> = [
   },
   {
     migration: "0031_communities.sql",
-    label: "Communities (Groups / Clubs / Guilds)",
+    label: "Groups",
     checks: [
       // Any one column on the new table proves the table exists.
       { table: "communities", column: "id" },

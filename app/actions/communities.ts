@@ -11,14 +11,11 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import {
-  ALLOWED_JOIN_POLICIES,
-  ALLOWED_VISIBILITIES,
-  isCommunityKind,
+  joinPoliciesFor,
   normalizePageLayout,
   normalizePermissions,
   resolvePermissions,
   type CommunityJoinPolicy,
-  type CommunityKind,
   type CommunityMemberTab,
   type CommunityPermissions,
   type CommunityRank,
@@ -47,7 +44,6 @@ export type CommunityChatWhoCanSpeak = "everyone" | "leadership";
 
 export type CommunitySummary = {
   id: string;
-  kind: CommunityKind;
   name: string;
   handle: string | null;
   description: string | null;
@@ -55,7 +51,7 @@ export type CommunitySummary = {
   joinPolicy: CommunityJoinPolicy;
   createdAt: string;
   /** The caller's role in this community — null if they're not a member
-   *  (which happens for public clubs/guilds the user has stumbled onto
+   *  (which happens for public groups the user has stumbled onto
    *  but not joined). */
   /** Fixed role ("leader"|"co_leader"|"member") or a custom "rank:<id>". */
   myRole: string | null;
@@ -119,11 +115,8 @@ export type CommunityDetail = CommunitySummary & {
   }>;
 };
 
-// listMyCommunities — every community of the given kind that the caller
-// is a member of. Feeds the top-of-tab dropdown.
-export async function listMyCommunities(
-  kind: CommunityKind
-): Promise<CommunitySummary[]> {
+// listMyCommunities — every group the caller is a member of. Feeds the top-of-tab dropdown.
+export async function listMyCommunities(): Promise<CommunitySummary[]> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -153,7 +146,6 @@ export async function listMyCommunities(
       "id, kind, name, handle, description, visibility, join_policy, created_at"
     )
     .in("id", ids)
-    .eq("kind", kind)
     .order("created_at", { ascending: true });
 
   const cRows = (communities ?? []) as Array<{
@@ -173,7 +165,6 @@ export async function listMyCommunities(
 
   return cRows.map((c) => ({
     id: c.id,
-    kind: c.kind as CommunityKind,
     name: c.name,
     handle: c.handle,
     description: c.description,
@@ -264,7 +255,7 @@ export async function getCommunity(
   const nameLookup = await lookupDisplayNames(nameIds);
 
   // Ranks — members only (the RPC gates on membership). Non-members of a
-  // public club get an empty list.
+  // public group get an empty list.
   let ranks: CommunityRank[] = [];
   if (myRow) {
     const { data: rankRows } = await supabase.rpc("get_community_ranks", {
@@ -328,7 +319,6 @@ export async function getCommunity(
 
   return {
     id: c.id,
-    kind: c.kind as CommunityKind,
     name: c.name,
     handle: c.handle,
     description: c.description,
@@ -378,14 +368,12 @@ export async function getCommunity(
 
 // createCommunity — thin wrapper over the create_community RPC.
 export async function createCommunity(input: {
-  kind: CommunityKind;
   name: string;
   description?: string;
   handle?: string;
   visibility?: CommunityVisibility;
   joinPolicy?: CommunityJoinPolicy;
 }): Promise<{ error: string } | { ok: true; id: string }> {
-  if (!isCommunityKind(input.kind)) return { error: "Invalid kind." };
   const name = input.name.trim();
   if (name.length === 0 || name.length > 80) {
     return { error: "Name must be 1–80 characters." };
@@ -399,15 +387,9 @@ export async function createCommunity(input: {
     };
   }
 
-  const visibility =
-    input.visibility && ALLOWED_VISIBILITIES[input.kind].includes(input.visibility)
-      ? input.visibility
-      : ALLOWED_VISIBILITIES[input.kind][0];
-  const joinPolicy =
-    input.joinPolicy &&
-    ALLOWED_JOIN_POLICIES[input.kind].includes(input.joinPolicy)
-      ? input.joinPolicy
-      : ALLOWED_JOIN_POLICIES[input.kind][0];
+  const visibility: CommunityVisibility = input.visibility === "public" ? "public" : "private";
+  const policies = joinPoliciesFor(visibility);
+  const joinPolicy = input.joinPolicy && policies.includes(input.joinPolicy) ? input.joinPolicy : policies[0];
 
   const supabase = await createClient();
   const {
@@ -416,7 +398,6 @@ export async function createCommunity(input: {
   if (!user) redirect("/login");
 
   const { data, error } = await supabase.rpc("create_community", {
-    p_kind: input.kind,
     p_name: name,
     p_description: description,
     p_handle: handle,
@@ -431,7 +412,7 @@ export async function createCommunity(input: {
     return { error: error.message };
   }
 
-  revalidatePath(`/friends/${input.kind}s`);
+  revalidatePath("/friends/groups");
   return { ok: true, id: data as string };
 }
 
@@ -456,8 +437,6 @@ export async function requestJoinCommunity(
   if (error) return { error: error.message };
   revalidatePath("/friends");
   revalidatePath("/friends/groups");
-  revalidatePath("/friends/clubs");
-  revalidatePath("/friends/guilds");
   return {
     ok: true,
     result: data as "joined" | "requested" | "already_member",
@@ -482,8 +461,6 @@ export async function decideJoinRequest(
   if (error) return { error: error.message };
   revalidatePath("/notifications");
   revalidatePath("/friends/groups");
-  revalidatePath("/friends/clubs");
-  revalidatePath("/friends/guilds");
   return { ok: true };
 }
 
@@ -503,8 +480,6 @@ export async function leaveCommunity(
   });
   if (error) return { error: error.message };
   revalidatePath("/friends/groups");
-  revalidatePath("/friends/clubs");
-  revalidatePath("/friends/guilds");
   return { ok: true };
 }
 
@@ -515,7 +490,6 @@ export async function leaveCommunity(
 /** A community surfaced through search / handle lookup (before joining). */
 export type DiscoveredCommunity = {
   id: string;
-  kind: CommunityKind;
   name: string;
   handle: string | null;
   description: string | null;
@@ -534,7 +508,6 @@ function mapDiscovered(r: {
 }): DiscoveredCommunity {
   return {
     id: r.id,
-    kind: r.kind as CommunityKind,
     name: r.name,
     handle: r.handle,
     description: r.description,
@@ -543,11 +516,10 @@ function mapDiscovered(r: {
   };
 }
 
-// searchPublicCommunities — name/handle search over PUBLIC clubs/guilds
+// searchPublicCommunities — name/handle search over PUBLIC groups
 // (RLS already restricts SELECT to public + member communities, and we
 // pin visibility=public here so private groups never leak).
 export async function searchPublicCommunities(
-  kind: CommunityKind,
   query: string
 ): Promise<DiscoveredCommunity[]> {
   const supabase = await createClient();
@@ -563,7 +535,6 @@ export async function searchPublicCommunities(
   let q = supabase
     .from("communities")
     .select("id, kind, name, handle, description, visibility, join_policy")
-    .eq("kind", kind)
     .eq("visibility", "public");
   // No search text = browse the first 20.
   if (safe.length > 0) q = q.or(`name.ilike.${like},handle.ilike.${like}`);
@@ -601,7 +572,6 @@ export type CommunityPreview = {
   name: string;
   description: string | null;
   handle: string | null;
-  kind: CommunityKind;
   joinPolicy: CommunityJoinPolicy;
   visibility: CommunityVisibility;
   memberCount: number;
@@ -656,7 +626,6 @@ export async function getCommunityPreview(
     name: p.name,
     description: p.description,
     handle: p.handle,
-    kind: p.kind as CommunityKind,
     joinPolicy: p.join_policy as CommunityJoinPolicy,
     visibility: p.visibility as CommunityVisibility,
     memberCount: p.member_count,
@@ -688,7 +657,6 @@ export type AutoAddEvent = {
   id: string;
   communityId: string;
   communityName: string;
-  communityKind: CommunityKind;
   activityName: string;
   createdAt: string;
 };
@@ -715,7 +683,6 @@ export async function getMyAutoAddEvents(): Promise<AutoAddEvent[]> {
     id: r.id,
     communityId: r.community_id,
     communityName: r.community_name,
-    communityKind: r.community_kind as CommunityKind,
     activityName: r.activity_name,
     createdAt: r.created_at,
   }));
@@ -2115,7 +2082,7 @@ export async function setCommunityPublicCalendar(
 // Returns the community header + its own activities/occurrences (mapped to the
 // shared shapes) for a window around today, or null when not publicly shared.
 export type PublicCommunityCalendar = {
-  community: { id: string; name: string; kind: CommunityKind; handle: string | null; description: string | null };
+  community: { id: string; name: string; handle: string | null; description: string | null };
   activities: SharedActivity[];
   instances: SharedInstance[];
   todayStr: string;
@@ -2171,7 +2138,6 @@ export async function getPublicCommunityCalendar(
     community: {
       id: payload.community.id,
       name: payload.community.name,
-      kind: payload.community.kind as CommunityKind,
       handle: payload.community.handle,
       description: payload.community.description,
     },
@@ -2196,8 +2162,6 @@ export async function setCommunityChatSettings(
 
 function revalidateCommunityPaths() {
   revalidatePath("/friends/groups");
-  revalidatePath("/friends/clubs");
-  revalidatePath("/friends/guilds");
 }
 
 // ---------------------------------------------------------------------------
@@ -2208,7 +2172,6 @@ export type PendingInvite = {
   id: string;
   communityId: string;
   communityName: string;
-  communityKind: CommunityKind;
   invitedByName: string | null;
   createdAt: string;
 };
@@ -2279,7 +2242,6 @@ export async function getMyPendingInvites(): Promise<PendingInvite[]> {
     id: r.id,
     communityId: r.community_id,
     communityName: r.community_name,
-    communityKind: r.community_kind as CommunityKind,
     invitedByName: r.invited_by_name,
     createdAt: r.created_at,
   }));
@@ -2293,7 +2255,6 @@ export type IncomingJoinRequest = {
   id: string;
   communityId: string;
   communityName: string;
-  communityKind: CommunityKind;
   requesterName: string | null;
   note: string | null;
   createdAt: string;
@@ -2322,7 +2283,6 @@ export async function getIncomingJoinRequests(): Promise<IncomingJoinRequest[]> 
     id: r.id,
     communityId: r.community_id,
     communityName: r.community_name,
-    communityKind: r.community_kind as CommunityKind,
     requesterName: r.requester_name,
     note: r.note,
     createdAt: r.created_at,
@@ -2383,7 +2343,6 @@ export type RequestOutcome = {
   id: string;
   communityId: string;
   communityName: string;
-  communityKind: CommunityKind;
   status: "approved" | "declined";
   handledAt: string | null;
 };
@@ -2410,7 +2369,6 @@ export async function getMyRequestOutcomes(): Promise<RequestOutcome[]> {
     id: r.id,
     communityId: r.community_id,
     communityName: r.community_name,
-    communityKind: r.community_kind as CommunityKind,
     status: r.status === "approved" ? "approved" : "declined",
     handledAt: r.handled_at,
   }));

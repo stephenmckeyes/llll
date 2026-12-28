@@ -65,7 +65,7 @@ export function CommunityRequestOutcomes({
                   }`}
                 >
                   Your request to join was{" "}
-                  {approved ? "approved 🎉" : "declined"} · {o.communityKind}
+                  {approved ? "approved 🎉" : "declined"}
                 </p>
               </div>
               <button

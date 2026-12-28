@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // CommunityShell — bounded app-shell layout for the Community surface
-// (Friends / Groups / Clubs / Guilds), mirroring the Schedule surface:
+// (Friends / Groups / Coaches / Invitations), mirroring the Schedule surface:
 //
 //   [page title + notification bell, the same on every tab]
 //   [scrollable body — the page's content]
@@ -19,8 +19,6 @@ import { FriendsTabs, type FriendsTabKind } from "./_friends-tabs";
 const TITLE: Record<FriendsTabKind, string> = {
   friends: "Friends",
   groups: "Groups",
-  clubs: "Clubs",
-  guilds: "Guilds",
   coaches: "Coaches",
   invitations: "Invitations",
 };
@@ -45,7 +43,7 @@ export function CommunityShell({
 
       {/* Bottom-anchored tab strip — mirrors the Schedule ViewSwitcher's
           footer band. Inverted so the order reads
-          [Guilds, Clubs, Groups, Friends]. */}
+          [Invitations, Coaches, Groups, Friends]. */}
       <div className="shrink-0 border-t border-zinc-200 bg-white pt-2 pb-3 dark:border-zinc-800 dark:bg-zinc-950">
         <FriendsTabs active={active} bottomAnchored />
       </div>

@@ -1,19 +1,8 @@
 // ---------------------------------------------------------------------------
 // Communities — shared types and small helpers used by the tab UI and the
-// server actions. The DB itself enforces the per-kind rules (Groups are
-// always private+non-open, join_policy is a CHECK, etc.); this file just
-// gives the TypeScript layer the same vocabulary.
+// server actions. A community is a group,
+// private or public (one kind since migration 0119).
 // ---------------------------------------------------------------------------
-
-export const COMMUNITY_KINDS = ["group", "club", "guild"] as const;
-export type CommunityKind = (typeof COMMUNITY_KINDS)[number];
-
-export function isCommunityKind(v: unknown): v is CommunityKind {
-  return (
-    typeof v === "string" &&
-    (COMMUNITY_KINDS as readonly string[]).includes(v)
-  );
-}
 
 export const COMMUNITY_VISIBILITIES = ["private", "public"] as const;
 export type CommunityVisibility = (typeof COMMUNITY_VISIBILITIES)[number];
@@ -25,26 +14,14 @@ export const COMMUNITY_JOIN_POLICIES = [
 ] as const;
 export type CommunityJoinPolicy = (typeof COMMUNITY_JOIN_POLICIES)[number];
 
-// Which join policies are legal for each kind. Groups are always
-// non-open — the DB CHECK enforces the same rule; this drives the
-// create-modal's radio choices.
-export const ALLOWED_JOIN_POLICIES: Record<
-  CommunityKind,
-  readonly CommunityJoinPolicy[]
-> = {
-  group: ["invite", "application"],
-  club: ["open", "application", "invite"],
-  guild: ["open", "application", "invite"],
-};
+/** How people can join. "Open" needs a public group: nobody can find a private one. */
+export const joinPoliciesFor = (visibility: CommunityVisibility): readonly CommunityJoinPolicy[] =>
+  visibility === "public" ? ["open", "application", "invite"] : ["application", "invite"];
 
-// Which visibilities are legal for each kind.
-export const ALLOWED_VISIBILITIES: Record<
-  CommunityKind,
-  readonly CommunityVisibility[]
-> = {
-  group: ["private"],
-  club: ["public", "private"],
-  guild: ["public", "private"],
+export const JOIN_POLICY_LABEL: Record<CommunityJoinPolicy, string> = {
+  open: "Anyone can join",
+  application: "Ask to join",
+  invite: "Invite only",
 };
 
 export type CommunityRole = "leader" | "co_leader" | "member";
@@ -239,21 +216,6 @@ export function hasAnyManagementPermission(p: CommunityPermissions): boolean {
     p.can_kick
   );
 }
-
-// User-facing labels — plural + singular. Kept here so pages / modals /
-// empty states stay consistent.
-export const KIND_LABEL: Record<CommunityKind, { one: string; many: string }> =
-  {
-    group: { one: "group", many: "groups" },
-    club: { one: "club", many: "clubs" },
-    guild: { one: "guild", many: "guilds" },
-  };
-
-export const KIND_TITLE: Record<CommunityKind, string> = {
-  group: "Groups",
-  club: "Clubs",
-  guild: "Guilds",
-};
 
 /** Done vs due so far this week (Mon–today) across a community's occurrences.
  *  Shared activities count once; per-member ones count once per member. */

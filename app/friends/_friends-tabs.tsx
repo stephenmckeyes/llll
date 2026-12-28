@@ -1,11 +1,10 @@
 // ---------------------------------------------------------------------------
 // FriendsTabs — the top-level tab switcher shared by /friends and its
-// sibling routes (groups, clubs, guilds, coaches, invitations).
+// sibling routes (groups, coaches, invitations).
 //
 // Same visual pattern as SectionTabs (which fronts Calendar / Streaks /
 // Total on the Schedule surface). The "Friends" tab is the existing
-// per-person view; Groups / Clubs / Guilds are community types (many per
-// user, each with their own dropdown selector inside the tab).
+// per-person view; Groups has a dropdown to pick which of yours to see.
 //
 // Kept in its own file so all the pages render the tab strip
 // identically without dragging component state into the page bodies.
@@ -18,8 +17,6 @@ import { TabPending } from "@/app/_components/tab-pending";
 export type FriendsTabKind =
   | "friends"
   | "groups"
-  | "clubs"
-  | "guilds"
   | "coaches"
   | "invitations";
 
@@ -29,7 +26,7 @@ export function FriendsTabs({
 }: {
   active: FriendsTabKind;
   /** When true, render the strip inverted left→right (flex-row-reverse)
-   *  so the visual order is […, Clubs, Groups, Friends] — matching
+   *  so the visual order is […, Groups, Friends] — matching
    *  the bottom-anchored Schedule tabs. DOM order stays Friends-first. */
   bottomAnchored?: boolean;
 }) {
@@ -42,8 +39,6 @@ export function FriendsTabs({
     >
       <FriendsTab label="Friends" href="/friends" active={active === "friends"} />
       <FriendsTab label="Groups" href="/friends/groups" active={active === "groups"} />
-      <FriendsTab label="Clubs" href="/friends/clubs" active={active === "clubs"} />
-      <FriendsTab label="Guilds" href="/friends/guilds" active={active === "guilds"} />
       <FriendsTab label="Coaches" href="/friends/coaches" active={active === "coaches"} />
       <FriendsTab
         label="Invitations"
@@ -66,7 +61,7 @@ function FriendsTab({
   return (
     <Link
       href={href}
-      className={`flex flex-auto items-center justify-center whitespace-nowrap rounded px-0.5 py-2 text-center text-xs font-semibold transition-colors max-[359px]:text-[10px] sm:flex-1 sm:px-3 sm:py-1 sm:text-sm ${
+      className={`flex flex-auto items-center justify-center whitespace-nowrap rounded px-1 py-2 text-center text-[13px] font-semibold transition-colors sm:flex-1 sm:px-3 sm:py-1 sm:text-sm ${
         active
           ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
           : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"

@@ -1,18 +1,15 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// CommunityTab — the shared body of /friends/groups, /friends/clubs, and
-// /friends/guilds. Same UI shape for all three kinds; per-type nuances
-// (which visibilities / join policies are allowed) come from the shared
-// helpers in lib/domain/community.ts, and per-type COPY is passed in.
+// CommunityTab — the body of /friends/groups: every group you're in,
+// private or public.
 //
 // Layout (top → bottom):
 //   1. Row: dropdown to pick which community · [+ New] button.
 //   2. Body: the selected community's overall page (name, description,
 //      members, join requests for leadership, leave button for members).
-// Empty state (no communities of this kind yet): the create modal takes
-// the whole body, plus a big "You have no <kind> yet — create your first
-// one" prompt.
+// Empty state (no groups yet): the create modal takes
+// the whole body, plus a big "No groups yet" prompt.
 //
 // Selection is driven by the `?id=<community-id>` URL param so
 // deep-links + back/forward work. The server page reads the same param
@@ -49,18 +46,17 @@ import {
   type DiscoveredCommunity,
 } from "@/app/actions/communities";
 import {
-  ALLOWED_JOIN_POLICIES,
-  ALLOWED_VISIBILITIES,
+  COMMUNITY_VISIBILITIES,
+  JOIN_POLICY_LABEL,
   COMMUNITY_PERMISSION_KEYS,
   COMMUNITY_PERMISSION_META,
   DEFAULT_PAGE_LAYOUT,
   hasAnyManagementPermission,
   isLeadership,
-  KIND_LABEL,
   NO_PERMISSIONS,
+  joinPoliciesFor,
   rankRoleValue,
   type CommunityJoinPolicy,
-  type CommunityKind,
   type CommunityPermission,
   type CommunityPermissions,
   type CommunityRank,
@@ -80,37 +76,12 @@ import { CommunityOverview } from "./_community-overview";
 import { InviteCombobox } from "./_invite-combobox";
 import { CommunityInvitations } from "./invitations/community-invitations";
 
-// Per-type copy — kept here so every page passes the same props and
-// deltas are one edit.
-const KIND_COPY: Record<
-  CommunityKind,
-  { emptyHeadline: string; emptyBody: string }
-> = {
-  group: {
-    emptyHeadline: "No groups yet",
-    emptyBody:
-      "Groups are private circles of friends. Create one and invite people, or ask a friend for their group's handle to request to join.",
-  },
-  club: {
-    emptyHeadline: "No clubs yet",
-    emptyBody:
-      "Clubs are public. Find one to join, or start one that anyone can find.",
-  },
-  guild: {
-    emptyHeadline: "No guilds yet",
-    emptyBody:
-      "Guilds are for getting better at one thing together. Find one to join, or start one.",
-  },
-};
-
 export function CommunityTab({
-  kind,
   communities,
   detail,
   bundle,
   acks = {},
 }: {
-  kind: CommunityKind;
   communities: CommunitySummary[];
   detail: CommunityDetail | null;
   /** Shared-activities data for the selected community (null until one is
@@ -167,9 +138,9 @@ export function CommunityTab({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight">
-              {KIND_COPY[kind].emptyHeadline}
+              No groups yet
             </h2>
-            <p className="text-sm text-zinc-500">{KIND_COPY[kind].emptyBody}</p>
+            <p className="text-sm text-zinc-500">Find one to join, or start one: private for people you invite, or public for anyone.</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button
@@ -189,10 +160,7 @@ export function CommunityTab({
           </div>
         </div>
         {creating && (
-          <CreateCommunityModal
-            kind={kind}
-            onClose={() => setCreating(false)}
-          />
+          <CreateCommunityModal onClose={() => setCreating(false)} />
         )}
         {showConduct && (
           <TermsModal
@@ -206,7 +174,7 @@ export function CommunityTab({
           />
         )}
         {discovering && (
-          <DiscoverModal kind={kind} joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
+          <DiscoverModal joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
         )}
       </div>
     );
@@ -218,7 +186,7 @@ export function CommunityTab({
         <select
           value={effectiveId ?? ""}
           onChange={(e) => changeSelection(e.target.value)}
-          aria-label={`Pick a ${KIND_LABEL[kind].one}`}
+          aria-label="Pick a group"
           className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         >
           {communities.map((c) => (
@@ -255,10 +223,7 @@ export function CommunityTab({
       )}
 
       {creating && (
-        <CreateCommunityModal
-          kind={kind}
-          onClose={() => setCreating(false)}
-        />
+        <CreateCommunityModal onClose={() => setCreating(false)} />
       )}
       {showConduct && (
         <TermsModal
@@ -272,26 +237,24 @@ export function CommunityTab({
         />
       )}
       {discovering && (
-        <DiscoverModal kind={kind} joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
+        <DiscoverModal joinedIds={communities.map((c) => c.id)} acks={acks} onClose={() => setDiscovering(false)} />
       )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Discover (Phase 5) — find a community to join. Public clubs/guilds via
-// name/handle search; private groups by exact handle. Joining runs through
+// Discover (Phase 5) — find a group to join. Public ones by name or handle;
+// private ones only by their exact handle. Joining runs through
 // requestJoinCommunity (open → joined, application → requested, invite →
 // error).
 // ---------------------------------------------------------------------------
 
 function DiscoverModal({
-  kind,
   joinedIds,
   onClose,
   acks = {},
 }: {
-  kind: CommunityKind;
   /** Ones the viewer is already in: "Open" instead of "Join". */
   joinedIds: string[];
   onClose: () => void;
@@ -332,14 +295,10 @@ function DiscoverModal({
     });
   }
 
-  // Groups are private → handle-only lookup. Clubs/guilds → public search.
-  const handleOnly = kind === "group";
-
   // Public ones are listed right away, so you can browse without a name.
   useEffect(() => {
-    if (handleOnly) return;
     let live = true;
-    void searchPublicCommunities(kind, "")
+    void searchPublicCommunities("")
       .then((rows) => {
         if (!live) return;
         setResults((cur) => (cur.length > 0 ? cur : rows));
@@ -349,27 +308,23 @@ function DiscoverModal({
     return () => {
       live = false;
     };
-  }, [handleOnly, kind]);
+  }, []);
 
   function onSearch() {
     const q = query.trim();
-    if (!q && handleOnly) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      if (handleOnly) {
-        const found = await findCommunityByHandle(q);
-        setResults(found ? [found] : []);
-      } else {
-        setResults(await searchPublicCommunities(kind, q));
-      }
+      // A private group only turns up for its exact handle.
+      const [exact, open] = await Promise.all([q ? findCommunityByHandle(q) : null, searchPublicCommunities(q)]);
+      setResults(exact ? [exact, ...open.filter((c) => c.id !== exact.id)] : open);
       setSearched(true);
     });
   }
 
   function onJoin(c: DiscoveredCommunity) {
     if (joinedIds.includes(c.id)) {
-      router.push(`/friends/${kind}s?id=${c.id}`);
+      router.push(`/friends/groups?id=${c.id}`);
       onClose();
       return;
     }
@@ -390,7 +345,7 @@ function DiscoverModal({
         return;
       }
       if (res.result === "joined" || res.result === "already_member") {
-        router.push(`/friends/${kind}s?id=${c.id}`);
+        router.push(`/friends/groups?id=${c.id}`);
         router.refresh();
         onClose();
       } else {
@@ -414,7 +369,7 @@ function DiscoverModal({
       >
         <div className="flex items-start justify-between gap-2 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <h2 id="discover-title" className="text-xl font-semibold tracking-tight">
-            Find a {KIND_LABEL[kind].one}
+            Find a group
           </h2>
           <button
             type="button"
@@ -428,9 +383,7 @@ function DiscoverModal({
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
           <p className="text-xs text-zinc-500">
-            {handleOnly
-              ? "Groups are private — enter a group's exact handle to request to join."
-              : `Search public ${KIND_LABEL[kind].many} by name or handle.`}
+            Private groups only show up when you type their exact handle.
           </p>
           <div className="flex items-center gap-2">
             <input
@@ -443,13 +396,13 @@ function DiscoverModal({
                   onSearch();
                 }
               }}
-              placeholder={handleOnly ? "group-handle" : "Search…"}
+              placeholder="Name or handle"
               className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             />
             <button
               type="button"
               onClick={onSearch}
-              disabled={isPending || (handleOnly && query.trim().length === 0)}
+              disabled={isPending}
               className="shrink-0 rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Search
@@ -472,7 +425,7 @@ function DiscoverModal({
 
           {searched && results.length === 0 && !error && (
             <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700">
-              No {KIND_LABEL[kind].many} found.
+              No groups found.
             </p>
           )}
 
@@ -562,7 +515,7 @@ function DiscoverModal({
                           )}
                         {!preview.showMembers && !preview.showActivities && (
                           <p className="text-zinc-500">
-                            This {KIND_LABEL[kind].one} only shows its name and
+                            This group only shows its name and
                             size to non-members.
                           </p>
                         )}
@@ -694,7 +647,7 @@ function CommunityBody({
           />
         ) : (
           <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
-            Chat is turned off for this {KIND_LABEL[detail.kind].one}.
+            Chat is turned off for this group.
           </p>
         ))}
       {active === "settings" && canSeeSettings && guidelinesOk && (
@@ -733,7 +686,7 @@ function CommunityHome({
   function onLeave() {
     if (
       !window.confirm(
-        `Leave ${detail.name}? You can request to rejoin later if the ${KIND_LABEL[detail.kind].one} allows it.`
+        `Leave ${detail.name}? You can request to rejoin later if the group allows it.`
       )
     )
       return;
@@ -845,7 +798,7 @@ function CommunityHome({
               disabled={isPending}
               className="rounded-md border border-red-300 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
             >
-              Leave {KIND_LABEL[detail.kind].one}
+              Leave group
             </button>
           </div>
         )}
@@ -866,8 +819,6 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const policies = ALLOWED_JOIN_POLICIES[detail.kind];
-  const visibilities = ALLOWED_VISIBILITIES[detail.kind];
 
   function run(action: Promise<{ error: string } | { ok: true }>) {
     setError(null);
@@ -1020,6 +971,28 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
             Admittance
           </h4>
           <label className="flex items-center justify-between gap-2 text-sm">
+            <span>Visibility</span>
+            <select
+              value={detail.visibility}
+              disabled={isPending}
+              onChange={(e) =>
+                run(
+                  setCommunityVisibility(
+                    detail.id,
+                    e.target.value as CommunityVisibility
+                  )
+                )
+              }
+              className={selectCls}
+            >
+              {COMMUNITY_VISIBILITIES.map((v) => (
+                <option key={v} value={v}>
+                  {v === "public" ? "Public" : "Private"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-2 text-sm">
             <span>Join policy</span>
             <select
               value={detail.joinPolicy}
@@ -1034,41 +1007,13 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
               }
               className={selectCls}
             >
-              {policies.map((p) => (
+              {joinPoliciesFor(detail.visibility).map((p) => (
                 <option key={p} value={p}>
-                  {p === "open"
-                    ? "Open"
-                    : p === "application"
-                      ? "Application"
-                      : "Invite-only"}
+                  {JOIN_POLICY_LABEL[p]}
                 </option>
               ))}
             </select>
           </label>
-          {visibilities.length > 1 && (
-            <label className="flex items-center justify-between gap-2 text-sm">
-              <span>Visibility</span>
-              <select
-                value={detail.visibility}
-                disabled={isPending}
-                onChange={(e) =>
-                  run(
-                    setCommunityVisibility(
-                      detail.id,
-                      e.target.value as CommunityVisibility
-                    )
-                  )
-                }
-                className={selectCls}
-              >
-                {visibilities.map((v) => (
-                  <option key={v} value={v}>
-                    {v === "public" ? "Public" : "Private"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <label className="flex items-center justify-between gap-2 text-sm">
             <span>Show members</span>
             <input
@@ -1147,7 +1092,7 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
               </label>
               <p className="text-xs text-zinc-500">
                 Anyone with the link can view this{" "}
-                {KIND_LABEL[detail.kind].one}&apos;s calendar without logging in
+                group&apos;s calendar without logging in
                 (read-only).
               </p>
               {detail.publicCalendar && (
@@ -1468,35 +1413,27 @@ function policyLabel(p: CommunityJoinPolicy): string {
 // ---------------------------------------------------------------------------
 
 function CreateCommunityModal({
-  kind,
   onClose,
 }: {
-  kind: CommunityKind;
   onClose: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [handle, setHandle] = useState("");
-  const [visibility, setVisibility] = useState<CommunityVisibility>(
-    ALLOWED_VISIBILITIES[kind][0]
-  );
-  const [joinPolicy, setJoinPolicy] = useState<CommunityJoinPolicy>(
-    ALLOWED_JOIN_POLICIES[kind][0]
-  );
+  const [visibility, setVisibility] = useState<CommunityVisibility>("private");
+  const [joinPolicy, setJoinPolicy] = useState<CommunityJoinPolicy>("application");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   useBodyScrollLock();
 
-  const visibilities = ALLOWED_VISIBILITIES[kind];
-  const policies = ALLOWED_JOIN_POLICIES[kind];
+  const policies = joinPoliciesFor(visibility);
 
   function submit() {
     setError(null);
     startTransition(async () => {
       const res = await createCommunity({
-        kind,
         name,
         description,
         handle,
@@ -1531,7 +1468,7 @@ function CreateCommunityModal({
       >
         <div className="flex items-start justify-between gap-2 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <h2 id="new-community-title" className="text-xl font-semibold tracking-tight">
-            New {KIND_LABEL[kind].one}
+            New group
           </h2>
           <button
             type="button"
@@ -1551,7 +1488,7 @@ function CreateCommunityModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
-              placeholder={`My ${KIND_LABEL[kind].one}`}
+              placeholder="My group"
               className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             />
           </label>
@@ -1578,7 +1515,7 @@ function CreateCommunityModal({
             </span>
             <p className="text-xs text-zinc-500">
               3–32 chars, lowercase letters / digits / _ / -. Used so friends
-              can search for your {KIND_LABEL[kind].one}.
+              can find your group.
             </p>
             <div className="mt-1 flex items-center rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
               <span className="pl-3 text-sm text-zinc-500">@</span>
@@ -1593,34 +1530,32 @@ function CreateCommunityModal({
             </div>
           </label>
 
-          {visibilities.length > 1 && (
-            <fieldset className="mt-4">
-              <legend className="text-sm font-medium">Visibility</legend>
-              <div className="mt-1 flex flex-col gap-1">
-                {visibilities.map((v) => (
-                  <label
-                    key={v}
-                    className="flex cursor-pointer items-center gap-2 text-sm"
-                  >
-                    <input
-                      type="radio"
-                      name="visibility"
-                      value={v}
-                      checked={visibility === v}
-                      onChange={() => setVisibility(v)}
-                      className="h-4 w-4"
-                    />
-                    <span>{v === "public" ? "Public" : "Private"}</span>
-                    <span className="text-xs text-zinc-500">
-                      {v === "public"
-                        ? "Discoverable by anyone."
-                        : "Handle- or invite-only."}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
+          <fieldset className="mt-4">
+            <legend className="sr-only">Who can find it</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["private", "public"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={visibility === v}
+                  onClick={() => {
+                    setVisibility(v);
+                    if (!joinPoliciesFor(v).includes(joinPolicy)) setJoinPolicy("application");
+                  }}
+                  className={`rounded-md border px-3 py-2 text-left text-sm ${
+                    visibility === v
+                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  }`}
+                >
+                  <span className="block font-medium">{v === "private" ? "Private" : "Public"}</span>
+                  <span className="block text-xs opacity-80">
+                    {v === "private" ? "Found only by its handle" : "Anyone can find it"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
           <fieldset className="mt-4">
             <legend className="text-sm font-medium">Join policy</legend>
@@ -1639,11 +1574,7 @@ function CreateCommunityModal({
                     className="h-4 w-4"
                   />
                   <span>
-                    {p === "open"
-                      ? "Open — anyone can join"
-                      : p === "application"
-                        ? "Application — request + approve"
-                        : "Invite-only"}
+                    {JOIN_POLICY_LABEL[p]}
                   </span>
                 </label>
               ))}
@@ -1667,7 +1598,7 @@ function CreateCommunityModal({
             disabled={isPending || name.trim().length === 0}
             className="w-full touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
-            {isPending ? "Creating…" : `Create ${KIND_LABEL[kind].one}`}
+            {isPending ? "Creating…" : "Create group"}
           </button>
         </div>
       </div>

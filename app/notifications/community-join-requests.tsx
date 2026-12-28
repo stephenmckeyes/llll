@@ -58,7 +58,7 @@ export function CommunityJoinRequests({
                 {r.requesterName ?? "Someone"}
               </p>
               <p className="truncate text-xs text-zinc-500">
-                wants to join {r.communityName} · {r.communityKind}
+                wants to join {r.communityName}
               </p>
               {r.note && (
                 <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">

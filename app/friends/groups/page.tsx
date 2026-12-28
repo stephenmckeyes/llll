@@ -1,7 +1,5 @@
 // ---------------------------------------------------------------------------
-// /friends/groups — Groups tab. Real end-to-end for phase 1: list + create
-// + view. Calendar / leadership rank editor / activity auto-add land in
-// follow-up phases (see BACKLOG.md → "Communities").
+// /friends/groups — every group you're in, private or public.
 // ---------------------------------------------------------------------------
 
 import {
@@ -25,7 +23,7 @@ export default async function GroupsTabPage({
   const rawId = params.id;
   const id = typeof rawId === "string" ? rawId : null;
 
-  const communities = await listMyCommunities("group");
+  const communities = await listMyCommunities();
   // Fall back to the first community when ?id is missing or stale (the
   // client mirrors the same rule and nudges the URL to match).
   const effectiveId =
@@ -43,7 +41,6 @@ export default async function GroupsTabPage({
   return (
     <CommunityShell active="groups">
       <CommunityTab
-        kind="group"
         communities={communities}
         detail={detail}
         bundle={bundle}
