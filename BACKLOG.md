@@ -159,7 +159,9 @@ and re-added.
   same path as the app). **iPhone: WebKit supports neither buttons nor pinning**,
   so a tap opens /today (one tap to complete). `TodayNotices` clears finished ones
   when the app opens and puts back unfinished ones when you leave it. True
-  hold-to-complete on iPhone needs a native app.
+  hold-to-complete on iPhone needs a native app. So do dropping the "from Mission" line (fixed text in
+  WebKit, `WebPushDaemon.mm`, checked 2026-12-27), Time Sensitive alerts, and a Live Activity or
+  Lock Screen widget that stays put. Declarative Web Push goes through the same code.
 - STILL TODO: community chat pushes, watched-friend activity pushes, quiet
   hours, snooze.
 
