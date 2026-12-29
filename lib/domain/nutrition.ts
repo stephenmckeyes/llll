@@ -58,14 +58,14 @@ export type Food = {
   /** First = the usual one. Weights in grams. */
   portions: Array<{ label: string; g: number }>;
 };
-/** [key, name, amounts per 100 g, [label, grams, label, grams…]] */
-export type FoodRow = [string, string, number[], Array<string | number>];
+/** [key, name, amounts per 100 g, [label, grams, label, grams…], 1 = amounts are per portion instead] */
+export type FoodRow = [string, string, number[], Array<string | number>, 1?];
 
-export const foodFromRow = ([key, name, per100, p]: FoodRow): Food => ({
+export const foodFromRow = ([key, name, per, p, own]: FoodRow): Food => ({
   key,
   name,
-  grams: 100,
-  n: Object.fromEntries(NUTRIENTS.map((x, i) => [x.key, per100[i] ?? 0])),
+  grams: own ? 1 : 100,
+  n: Object.fromEntries(NUTRIENTS.map((x, i) => [x.key, per[i] ?? 0])),
   portions: Array.from({ length: p.length / 2 }, (_, i) => ({ label: String(p[i * 2]), g: Number(p[i * 2 + 1]) })),
 });
 
@@ -187,6 +187,32 @@ export function calorieRange(b: Body | null, year: number): { low: number; high:
   return { low: Math.max(r(steady * 0.8), TOO_FEW_CALORIES), high: r(steady * 1.15) };
 }
 
+/** The most protein that research shows helping, in g per kg of body weight. */
+const PROTEIN_PER_KG = 1.6;
+/** Fat needs little protein, so weight counts up to this BMI. */
+const PROTEIN_MAX_BMI = 27;
+/** When height and weight aren't given: that much for a 62 kg adult. */
+const PROTEIN_UNKNOWN = 100;
+export const proteinTarget = (b: Body | null): number =>
+  b ? PROTEIN_PER_KG * Math.min(b.kg, PROTEIN_MAX_BMI * (b.cm / 100) ** 2) : PROTEIN_UNKNOWN;
+
+/** The most an adult should get in a day (NIH). `pills` = the limit is for supplements only. */
+const UPPER: Partial<Record<Nutrient, { max: number; pills?: true }>> = {
+  a: { max: 3000, pills: true },
+  c: { max: 2000 },
+  d: { max: 100 },
+  e: { max: 1000, pills: true },
+  b3: { max: 35, pills: true },
+  b6: { max: 100 },
+  folate: { max: 1667, pills: true },
+  choline: { max: 3500 },
+  calcium: { max: 2500 },
+  iron: { max: 45 },
+  magnesium: { max: 350, pills: true },
+  zinc: { max: 40 },
+};
+const isPill = (f: Food | undefined) => f?.portions[0]?.label === "pill";
+
 export type Line = {
   key: Nutrient;
   name: string;
@@ -251,12 +277,11 @@ export function scorePlan(plan: NutritionPlan, foods: Map<string, Food>, year: n
   const kcal = day.protein * 4 + day.carbs * 4 + day.fat * 9 || day.kcal;
   const share = (g: number, per: number) => (g * per) / kcal;
   const grams = (low: number, high: number, per: number) => `${fmt((low * kcal) / per)}–${fmt((high * kcal) / per)} g`;
-  // Enough for body weight comes first: a small share of a big plan can still be plenty.
-  const proteinFloor = plan.body ? plan.body.kg * 0.8 : 50;
-  const proteinLow = Math.max(proteinFloor, (0.1 * kcal) / 4);
+  const proteinLow = Math.max(proteinTarget(plan.body), (0.1 * kcal) / 4);
+  const proteinHigh = Math.max((0.35 * kcal) / 4, proteinLow);
   const macros = [
-    make("protein", `${fmt(proteinLow)}–${fmt(Math.max((0.35 * kcal) / 4, proteinLow))} g`,
-      inRange(day.protein, proteinLow, Math.max((0.35 * kcal) / 4, proteinLow))),
+    make("protein", `${fmt(proteinLow)}–${fmt(proteinHigh)} g`,
+      day.protein < proteinLow ? atLeast(day.protein, proteinLow) : inRange(day.protein, proteinLow, proteinHigh)),
     make("carbs", grams(0.45, 0.65, 4), inRange(share(day.carbs, 4), 0.45, 0.65)),
     make("fat", grams(0.2, 0.35, 9), inRange(share(day.fat, 9), 0.2, 0.35)),
     make("fiber", "28 g or more", atLeast(day.fiber, 28)),
@@ -266,7 +291,15 @@ export function scorePlan(plan: NutritionPlan, foods: Map<string, Food>, year: n
     make("sugar", `under ${fmt((0.1 * kcal) / 4)} g`, atMost(share(day.sugar, 4), 0.1)),
     make("sodium", "under 2,300 mg", atMost(day.sodium, 2300)),
   ];
-  const micros = MICROS.map((m) => make(m.key, `${fmtDv(m.dv)} ${m.unit}`, atLeast(day[m.key], m.dv)));
+  const all = planFoods(plan, foods);
+  const pills = averageDay({ ...plan, meals: plan.meals.map((m) => ({ ...m, foods: m.foods.filter((x) => isPill(all.get(x.food))) })) }, foods);
+  const micros = MICROS.map((m) => {
+    const top = UPPER[m.key];
+    const over = top && (top.pills ? pills : day)[m.key] > top.max * 1.005;
+    return over
+      ? make(m.key, `${fmt(top.max)} ${m.unit} at most${top.pills ? " from pills" : ""}`, { score: 0, move: "less" })
+      : make(m.key, `${fmtDv(m.dv)} ${m.unit}`, atLeast(day[m.key], m.dv));
+  });
 
   const parts: Array<[number, Line[]]> = [
     ...(energy ? [[WEIGHT.energy, [energy]] as [number, Line[]]] : []),
@@ -300,7 +333,7 @@ export function richestIn(key: Nutrient, foods: Iterable<Food>, count = 4): stri
   const per = (f: Food) => ((f.n[key] ?? 0) * (f.portions[0]?.g ?? 0)) / f.grams;
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const f of [...foods].sort((a, b) => per(b) - per(a))) {
+  for (const f of [...foods].filter((x) => x.grams === 100).sort((a, b) => per(b) - per(a))) {
     // "Salmon, canned" and "Salmon, cooked" are one idea.
     const word = f.name.split(/[ ,(]/)[0].toLowerCase();
     if (seen.has(word)) continue;

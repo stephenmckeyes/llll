@@ -116,6 +116,6 @@ Breakfast, 07:30, every day
 Lunch, 12:30, Mon Tue Wed Thu Fri
 150 g Chicken breast, cooked
 
-Rules: a line without a number starts a meal (name, time, days). Every food line is an amount, a unit and a food name copied exactly from this list. The units each food allows are in brackets; "g" always works. If something isn't on the list, use the closest foods it's made of.
+Rules: a line without a number starts a meal (name, time, days). Every food line is an amount, a unit and a food name copied exactly from this list. The units each food allows are in brackets; "g" works too, except for pills, powders and bars. If something isn't on the list, use the closest foods it's made of.
 
 ${foods.map((f) => `${f.name} [${f.portions.map((p) => p.label).join(", ")}]`).join("\n")}`;

@@ -1,5 +1,5 @@
-// 250 common foods with USDA and Health Canada amounts (built by scripts/build-foods.mjs).
-// ~50 KB, so in the browser only the plan editor loads it.
+// About 700 foods and supplements with USDA and Health Canada amounts (built by
+// scripts/build-foods.mjs). ~110 KB, so in the browser only the plan editor loads it.
 
 import { foodFromRow, levelFollowed, richestIn, scorePlan, type Food, type FoodRow, type NutritionPlan, type PlanScore } from "@/lib/domain/nutrition";
 

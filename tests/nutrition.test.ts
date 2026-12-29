@@ -15,6 +15,7 @@ import {
   type Amounts,
   type Food,
   type NutritionPlan,
+  proteinTarget,
 } from "@/lib/domain/nutrition";
 import { parsePlanText, planToText } from "@/lib/domain/plan-text";
 
@@ -48,6 +49,41 @@ const AVERAGE: Amounts = {
   k: 130, b1: 1.5, b2: 2.1, b3: 26, b6: 2.2, folate: 500, b12: 4.8, choline: 340, calcium: 960, iron: 14, magnesium: 300,
   potassium: 2570, zinc: 11,
 };
+
+describe("protein and safe limits", () => {
+  const pill = (key: string, n: Partial<Amounts>): Food => ({ key, name: key, grams: 1, n, portions: [{ label: "pill", g: 1 }] });
+  const withPill = (n: Partial<Amounts>, day = IDEAL) => {
+    const p = daily(day);
+    p.meals[0].foods.push({ food: "pill", qty: 1, unit: "pill" });
+    return scorePlan(p, new Map([["pill", pill("pill", n)]]), 2026)!;
+  };
+  it("aims for 1.6 g per kg, with weight counted up to a BMI of 27", () => {
+    const body = { sex: "male", born: 1990, cm: 180, kg: 70, activity: "light" } as unknown as NonNullable<NutritionPlan["body"]>;
+    expect(proteinTarget(null)).toBe(100);
+    expect(proteinTarget(body)).toBeCloseTo(112, 5);
+    expect(proteinTarget({ ...body, kg: 140 })).toBeCloseTo(1.6 * 27 * 1.8 ** 2, 5);
+  });
+  it("gives part credit below it, and never asks for more than enough", () => {
+    const protein = (g: number) => scorePlan(daily({ ...IDEAL, protein: g }), new Map(), 2026)!.macros.find((l) => l.key === "protein")!;
+    expect(protein(50).move).toBe("more");
+    expect(protein(80).score).toBeGreaterThan(protein(50).score);
+    expect(protein(150).score).toBe(1);
+  });
+  it("flags more than an adult should take, whatever else is on the plan", () => {
+    const d = withPill({ d: 125 });
+    expect(d.micros.find((l) => l.key === "d")).toMatchObject({ score: 0, move: "less", target: "100 mcg at most" });
+    expect(d.fixes[0].key).toBe("d");
+    expect(withPill({ d: 25 }).micros.find((l) => l.key === "d")!.score).toBe(1);
+  });
+  it("counts food toward a limit only where food can do harm", () => {
+    // Plenty of magnesium from food is fine; the same from pills isn't.
+    expect(scorePlan(daily({ ...IDEAL, magnesium: 900 }), new Map(), 2026)!.micros.find((l) => l.key === "magnesium")!.score).toBe(1);
+    expect(withPill({ magnesium: 400 }).micros.find((l) => l.key === "magnesium")).toMatchObject({ score: 0, target: "350 mg at most from pills" });
+  });
+  it("suggests food, not pills", () => {
+    expect(richestIn("d", [pill("pill", { d: 125 }), salmon], 1).map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join()).toMatch(/salmon/i);
+  });
+});
 
 describe("plans", () => {
   it("averages a week, with weights by portion, gram and day", () => {
@@ -161,12 +197,18 @@ describe("the real food list", () => {
     return scorePlan({ ...emptyPlan(), meals }, FOODS, 2026)!.level;
   };
   it("has amounts that add up", () => {
-    expect(FOODS.size).toBeGreaterThan(240);
+    expect(FOODS.size).toBeGreaterThan(650);
     for (const f of FOODS.values()) {
-      const { kcal = 0, protein = 0, carbs = 0, fat = 0 } = f.n;
-      if (kcal <= 40 || /wine|beer|liquor/i.test(f.name)) continue;
-      expect(Math.abs(4 * protein + 4 * carbs + 9 * fat - kcal) / kcal, f.name).toBeLessThan(0.3);
+      const { kcal = 0, protein = 0, carbs = 0, fat = 0, fiber = 0 } = f.n;
+      // Alcohol has its own calories; spices, cocoa and algae count for less than 4 a gram.
+      if (kcal <= 40 || /wine|beer|liquor|margarita|cinnamon|black pepper|cocoa powder|spirulina/i.test(f.name)) continue;
+      const low = 4 * protein + 4 * (carbs - fiber) + 9 * fat;
+      const off = kcal < low ? low - kcal : Math.max(0, kcal - low - 4 * fiber);
+      expect(off / kcal, f.name).toBeLessThan(0.3);
     }
+  });
+  it("has the foods and pills asked for", () => {
+    for (const k of ["extra_virgin_olive_oil", "apple_cider_vinegar", "vitamin_d_supplement_1_000_iu"]) expect(FOODS.has(k), k).toBe(true);
   });
   it("tells a balanced week from an ordinary and a poor one", () => {
     const good = level(

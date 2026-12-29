@@ -174,10 +174,16 @@ The design (the user's idea, Dec 28): **write one normal week of eating, once.**
 | Part | Weight | Target |
 |---|---|---|
 | 17 vitamins and minerals | 40 | [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels), as on food labels; the same for everyone |
-| Protein, carbs, fat, fiber | 20 | 10–35% (at least 0.8 g per kg), 45–65%, 20–35% of calories; 28 g |
+| Protein, carbs, fat, fiber | 20 | 1.6 g per kg up to 35% of calories (100 g when weight isn't given); 45–65%, 20–35% of calories; 28 g |
 | Saturated fat, added sugar, sodium | 20 | under 10%, under 10%, under 2,300 mg ([guidelines](https://aafp.org/afp/2026/0700/practice-guidelines-dietary-guidelines)) |
 | Calories | 10 | 80–115% of what holds weight steady (Mifflin–St Jeor); only if height and weight are given |
 
+- **Protein aims high** (the user's call, Dec 28): 1.6 g per kg is the top of the
+  [2025–2030 guideline range](https://nutrition.org/new-perspective-in-the-journal-of-nutrition-reviews-protein-recommendations-in-the-2025-2030-dietary-guidelines/)
+  of 1.2–1.6. Less earns part credit. Weight counts up to a BMI of 27, since fat needs little protein.
+- **Pills and powders** are at the end of `foods.txt`, with typical label amounts. Going past the
+  [NIH upper limit](https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx) for an adult
+  scores that vitamin or mineral 0. Suggestions only name food.
 - **What 50 means**: about an average US diet. Sodium is [CDC's 3,463 mg](https://www.cdc.gov/nchs/data/hestat/hestat124.htm);
   [choline](https://ods.od.nih.gov/factsheets/Choline-healthProfessional/),
   [B12](https://ods.od.nih.gov/factsheets/VitaminB12-HealthProfessional/),
