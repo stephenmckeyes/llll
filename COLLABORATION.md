@@ -98,7 +98,7 @@ If the DB already has **every** current migration, use `npm run db:apply --
    shows it applied).
 
 > The old `npm run db:migrate` (drizzle-kit) is **not** used — the Drizzle
-> snapshots are intentionally out of sync (see BACKLOG "Known quirks"). Use
+> snapshots are intentionally out of sync (see BACKLOG "Rules that are easy to break"). Use
 > `npm run db:apply`.
 
 ## 5. Conventions both sides must follow
