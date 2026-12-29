@@ -7,6 +7,7 @@
 import { z } from "zod";
 
 import { formatClimb } from "./cardio";
+import { GRADES } from "./sports";
 
 export const ADVENTURE_CATEGORIES = [
   "hike",
@@ -16,6 +17,7 @@ export const ADVENTURE_CATEGORIES = [
   "paddle",
   "swim",
   "ski",
+  "skydive",
   "camp",
   "wildlife",
   "scenic",
@@ -31,6 +33,7 @@ export const CATEGORY_LABEL: Record<AdventureCategory, string> = {
   paddle: "🛶 Paddle",
   swim: "🏊 Swim",
   ski: "⛷ Ski",
+  skydive: "🪂 Skydiving",
   camp: "🏕 Camp",
   wildlife: "🦬 Wildlife",
   scenic: "🌅 Scenic",
@@ -47,10 +50,16 @@ const STATES = new Set(
   ).split(",")
 );
 
-/** The state an adventure is in, from its place name. The first ones, all near Anchorage, don't say. */
+export const isState = (area: string) => STATES.has(area);
+
+/** The state or country an adventure is in, from its place name. The first ones, all near Anchorage, don't say. */
 export function areaOf(a: { locationLabel: string; lat: number; lng: number }): string {
-  const named = a.locationLabel.split(",").map((s) => s.trim()).findLast((s) => STATES.has(s));
-  return named ?? (a.lat > 51 && a.lng < -129 ? "Alaska" : "Elsewhere");
+  const parts = a.locationLabel.split(",").map((s) => s.trim());
+  const state = parts.findLast((s) => STATES.has(s));
+  if (state) return state;
+  if (a.lat > 51 && a.lng < -129) return "Alaska";
+  const last = parts[parts.length - 1];
+  return parts.length > 1 && last && !/\d/.test(last) ? last : "Elsewhere";
 }
 
 export const ADVENTURE_SKILLS = ["beginner", "intermediate", "advanced", "expert"] as const;
@@ -80,6 +89,9 @@ export const HAZARDS = [
   { key: "other", emoji: "⚠️", name: "Something else" },
 ] as const;
 export type Hazard = (typeof HAZARDS)[number]["key"];
+/** The ones to ask about: trail hazards mean nothing at a drop zone. */
+export const hazardsFor = (category: AdventureCategory) =>
+  category === "skydive" ? HAZARDS.filter((h) => h.key === "closed" || h.key === "other") : HAZARDS;
 export const hazardLabel = (k: Hazard) => {
   const h = HAZARDS.find((x) => x.key === k)!;
   return `${h.emoji} ${h.name}`;
@@ -160,6 +172,9 @@ export type Outing = {
   /** YYYY-MM-DD */
   on: string;
   timeSec: number | null;
+  /** Drop zones only. */
+  jumps: number | null;
+  freefallSec: number | null;
   rating: number | null;
   review: string | null;
 };
@@ -179,6 +194,8 @@ export type Adventure = {
   distanceKm: number | null;
   elevationGainM: number | null;
   estDurationMinutes: number | null;
+  /** Climbs only: the hardest part, 5.4 to 5.15d. */
+  climbGrade: string | null;
   minPeople: number;
   otherInfo: string | null;
   status: AdventureStatus;
@@ -238,6 +255,7 @@ export const adventureInputSchema = z.object({
   estDurationMinutes: optionalNum(1, 86400).transform((v) =>
     v === null ? null : Math.round(v)
   ),
+  climbGrade: z.enum(GRADES).nullable(),
   minPeople: z.coerce.number().int().min(1).max(100),
   otherInfo: optionalText(2000),
   prerequisites: z
@@ -261,6 +279,7 @@ export function parseAdventureInput(
     distanceKm: null,
     elevationGainM: null,
     estDurationMinutes: null,
+    climbGrade: null,
     otherInfo: null,
     ...(raw && typeof raw === "object" ? raw : {}),
   });
@@ -302,6 +321,7 @@ export function adventureToInput(a: Adventure): AdventureInput {
     distanceKm: a.distanceKm,
     elevationGainM: a.elevationGainM,
     estDurationMinutes: a.estDurationMinutes,
+    climbGrade: a.climbGrade,
     minPeople: a.minPeople,
     otherInfo: a.otherInfo,
     prerequisites: a.prerequisites.map((p) => ({ id: p.id, kind: p.kind })),
@@ -376,6 +396,7 @@ export function describeAdventureChanges(
     distanceKm: "Distance",
     elevationGainM: "Elevation gain",
     estDurationMinutes: "Length",
+    climbGrade: "Hardest grade",
     minPeople: "People needed",
     otherInfo: "Good to know",
     prerequisites: "Do these first",

@@ -9,9 +9,9 @@ startup.
 docs/REPORT-2026-12-27.md: research on motivation, what works against people, a cut list, a
 testing plan, security to-dos. **Its advice: no new features until 5 friends have used it for two
 weeks.** Each new feature names who asked for it and what it replaces.
-docs/PLANS-2026-12-28.md (plan only, awaiting the user's say): next skills outside fitness, "Plans"
-people make and share (parts, day-by-day steps, count back from a test date), and AI (copy and
-paste, then a connector that sees what a friend would and can only suggest).
+docs/PLANS-2026-12-28.md (plan only): next skills outside fitness and AI (copy and paste, then a connector
+that can only suggest). **"Plans" and the jump master idea are dropped** (user: a separate product).
+Home-made skills are wanted: each person picks a number or words. Certificates or typing first: open.
 - **1,000-row limit:** the database returns at most 1,000 rows per request and drops the rest
   silently. Anything that grows with days × activities goes through `allRows`
   (`lib/supabase/all-rows.ts`), with an order that ends in a unique column.
@@ -28,7 +28,9 @@ paste, then a connector that sees what a friend would and can only suggest).
   friend nudges on "done" only.
 - **Coach specialties** (0117): coaches pick from six; "Find a coach" on every level page opens
   `/friends/coaches/find?level=<key>`. A new specialty goes in coach-specialties.ts AND the constraint.
-- **Trails:** 123 approved; 133 more drafts wait for "Approve all" (AZ GA IA IL KY MO NY TN VA). Specs live in
+- **Drop zones:** 191 drafts in 44 countries and territories plus the US wait for "Approve all"
+  (`scripts/data/dropzones.json`, added with import-trails.mjs). About 65 more had no working website or pin.
+- **Trails:** all 256 approved. Specs live in
   `scripts/data/specs`; `scripts/measure-trails.mjs` measures them on official maps (USGS, Forest
   Service, Smokies, Shenandoah) and drops any that disagree with published figures. Specs with
   `"osm": true` are still unmeasured (55, the server was busy). The volunteer OpenStreetMap server blocked us for a second for
@@ -101,7 +103,8 @@ Live weather: dropped per user (minor detail).
 One kind of level only: 1–99, objective, same for everyone, self-reported. Rules,
 tables and sources: docs/LEVELS.md; code: `lib/domain/levels.ts` (pure, tested).
 Hiking, Sprint, Middle distance, Distance, Ultra; since 0121 also cycling, swimming, cross-country
-skiing and climbing (tables + sources in docs/SKILL-BASELINES.md; climbing never says "Ready"). Levels are computed from results on
+skiing and climbing (tables + sources in docs/SKILL-BASELINES.md). Since 0122 climbs (by grade + walk in),
+swims (by longest swim) and skis are compared too, and **skydiving** has license / jumps / freefall, no level. Levels are computed from results on
 read (`get_my_level_results`): runs / hikes logged in a workout, hike / run adventures
 marked done (optional time), and ones entered on /levels (`level_results`).
 - **Layout**: /levels = favorites (first 2, then expand; `profiles.favorite_skills`) + Fitness,
@@ -112,7 +115,7 @@ marked done (optional time), and ones entered on /levels (`level_results`).
 - **Sleep + Nutrition** (redesigned in 0120, private). Sleep = a set bedtime + wake time and "nights on
   target", never a level (`sleep.ts`). Nutrition = one written week of meals scored 1–99 against FDA
   Daily Values (`nutrition.ts`; `plan-text.ts` = paste a plan / let any AI write it). Foods:
-  `scripts/data/foods.txt` → `build-foods.mjs` → `lib/data/foods.json` (USDA, 250 foods). Both put normal activities
+  `scripts/data/foods.txt` → `build-foods.mjs` → `lib/data/foods.json` (USDA + Canada, 698 foods, pills and powders last). Both put normal activities
   on the calendar via `health_changes`; the food-plan ones feed the level.
 - **Strength** (0116, `lift_results` + `body_weights`, private): `lib/domain/strength.ts` (pure,
   tested). Total weight, ~50 exercises matched by NAME, so workouts count without setup. Strength

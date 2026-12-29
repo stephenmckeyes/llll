@@ -32,6 +32,7 @@ import {
   hazardLabel,
   isFreshCondition,
   type Adventure,
+  type AdventureCategory,
   type Hazard,
   type ProblemReason,
 } from "@/lib/domain/adventures";
@@ -56,11 +57,13 @@ const chip = (on: boolean) =>
 
 export function ConditionsSection({
   adventureId,
+  category,
   userId,
   isAdmin,
   todayStr,
 }: {
   adventureId: string;
+  category: AdventureCategory;
   userId: string;
   isAdmin: boolean;
   todayStr: string;
@@ -113,7 +116,7 @@ export function ConditionsSection({
 
       {adding && (
         <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-          <HazardPicker value={hazards} onChange={setHazards} note={body} onNote={setBody} />
+          <HazardPicker category={category} value={hazards} onChange={setHazards} note={body} onNote={setBody} />
           <input
             type="date"
             value={day}

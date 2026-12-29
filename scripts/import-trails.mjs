@@ -2,6 +2,7 @@
 // admin to approve. Safe to run again: a draft or adventure with the same name
 // within ~2 km is skipped.   node scripts/import-trails.mjs scripts/data/x.json [--dry]
 // Files come from scripts/measure-trails.mjs. `note` is an optional extra sentence.
+// Drop zones (cat "skydive") are a name, a place and a website instead.
 // `official` marks one taken from a park's own page instead: gainM null = not listed.
 import fs from "fs";
 import postgres from "postgres";
@@ -29,7 +30,21 @@ function credit(src) {
 // Hours: hiking 4.2 effort km/h, running about twice that, cycling 14 km/h.
 const PACE = { bike: (t) => t.km / 14, run: (t) => (t.km + t.gainM / 100) / 8.5 };
 
+// Where someone can jump (scripts/data/dropzones.json): nothing to measure, so its own website has the details.
+const dropZone = (t) => ({
+  name: t.name,
+  category: "skydive",
+  location_label: t.place,
+  lat: t.lat,
+  lng: t.lng,
+  skill_level: "beginner",
+  description:
+    "A place to skydive. First time? You jump strapped to an instructor (a tandem jump), or take a first-jump course where they offer one. Already licensed? Bring your license and logbook.",
+  other_info: `Prices, opening days, and age and weight limits are on its website: https://${t.site}\nCheck it's open before you travel: many close for winter and stay on the ground in wind or low cloud.`,
+});
+
 export function draft(t) {
+  if (t.cat === "skydive") return dropZone(t);
   const effort = t.km + t.gainM / 100;
   // A mile by bike is far less work than one on foot.
   const hard = t.cat === "bike" ? effort / 3 : effort;
@@ -69,7 +84,8 @@ export function draft(t) {
 const rows = JSON.parse(fs.readFileSync(file, "utf8")).map(draft);
 if (dry) {
   for (const r of rows)
-    console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
+    if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
+    else console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
 } else {
   const sql = postgres(env.DATABASE_URL || env.DIRECT_URL, { prepare: false, max: 1, ssl: "require" });
   let added = 0;

@@ -271,8 +271,9 @@ export function LiftView({ lift, lifts, todayStr }: Props & { lift: Lift }) {
   );
 }
 
-export function EnduranceView({ lifts, todayStr }: Props) {
+export function EnduranceView({ lifts, todayStr, results }: Props & { results: LevelResult[] }) {
   const unit = useLiftUnit();
+  const distUnit = useDistanceUnit();
   const ability = abilityFor("muscular")!;
   const scored = scoreSets(lifts.sets, lifts.weights);
   const s = enduranceStanding(scored, todayStr);
@@ -294,6 +295,11 @@ export function EnduranceView({ lifts, todayStr }: Props) {
         </p>
       )}
       <LogBar lifts={lifts} todayStr={todayStr} levelKey={ability.key} />
+      <ul className={rowList}>
+        {ability.skills.map((k) => (
+          <SkillRow key={k} skillKey={k} results={results} todayStr={todayStr} unit={distUnit} from={ability.key} />
+        ))}
+      </ul>
       {s && <SetList sets={scored.filter((x) => x.endurance !== null)} unit={unit} endurance />}
     </div>
   );

@@ -30,6 +30,7 @@ import {
   SKILL_LABEL,
   adventureBasics,
   areaOf,
+  isState,
   daysAgoLabel,
   formatDistance,
   formatDuration,
@@ -43,7 +44,8 @@ import {
   type AdventureCategory,
 } from "@/lib/domain/adventures";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, skillOfKind, type Fitness } from "@/lib/domain/levels";
+import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, type Fitness } from "@/lib/domain/levels";
+import type { SkydiveRecord } from "@/lib/domain/skydiving";
 import { roadTo, type RoadCandidate } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
 import { MyRoads } from "./road";
@@ -102,6 +104,8 @@ export function AdventuresView({
   communities,
   invitations,
   initialOpenId,
+  initialCategory,
+  skydiving,
   tagMap,
   todayStr,
 }: {
@@ -112,6 +116,10 @@ export function AdventuresView({
   invitations: Invitation[];
   /** ?open=<id>: open this adventure on arrival (links from invitations). */
   initialOpenId: string | null;
+  /** ?type=skydive: only that type on arrival. */
+  initialCategory: AdventureCategory | "";
+  /** The viewer's license, jumps and freefall time. */
+  skydiving: SkydiveRecord | null;
   catalog: AdventureCatalog;
   /** What the viewer can do on foot and by bike, from their own logged results. */
   fitness: Fitness;
@@ -127,10 +135,10 @@ export function AdventuresView({
 
   const [view, setView] = useState<"list" | "map">("list");
   const [q, setQ] = useState("");
-  const [category, setCategory] = useState<AdventureCategory | "">("");
-  // Rides have their own scale, so the level filters switch to it with the type.
-  const levelSkill = skillOfKind(category === "bike" ? "bike" : "hike");
-  const myLevel = fitness[category === "bike" ? "bike" : "hike"].level;
+  const [category, setCategory] = useState<AdventureCategory | "">(initialCategory);
+  // Rides and climbs have their own scales, so the level filters switch to them with the type.
+  const levelSkill = category === "bike" ? "cycling" : category === "climb" ? "climbing" : "hiking";
+  const myLevel = fitness[category === "bike" || category === "climb" ? category : "hike"].level;
   const [minLevel, setMinLevel] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState<number | null>(null);
   // The map dot tapped, as the id of the first outing there.
@@ -239,7 +247,7 @@ export function AdventuresView({
       if (category && a.category !== category) return false;
       if (minLevel !== null || maxLevel !== null) {
         const size = outlook(a, fitness);
-        if (!size || skillOfKind(size.kind) !== levelSkill) return false;
+        if (!size?.needs || size.skill !== levelSkill) return false;
         if (size.needs < (minLevel ?? 1) || size.needs > (maxLevel ?? 99)) return false;
       }
       if (doneFilter === "done" && !a.doneOn) return false;
@@ -446,11 +454,21 @@ export function AdventuresView({
             Filters{activeFilters > 0 ? ` (${activeFilters})` : ""}
           </button>
           {areas.length > 1 && (
-            <select value={inArea} onChange={(e) => pickArea(e.target.value)} className={selectCls} aria-label="State">
-              <option value="">All states</option>
-              {areas.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+            <select value={inArea} onChange={(e) => pickArea(e.target.value)} className={selectCls} aria-label="Place">
+              <option value="">Everywhere</option>
+              {[
+                { name: "United States", list: areas.filter(isState) },
+                { name: "Other places", list: areas.filter((s) => !isState(s)) },
+              ].map(
+                (g) =>
+                  g.list.length > 0 && (
+                    <optgroup key={g.name} label={g.name}>
+                      {g.list.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </optgroup>
+                  )
+              )}
             </select>
           )}
         </div>
@@ -550,10 +568,14 @@ export function AdventuresView({
                   unit={distUnit}
                 />
               )}
-              {fitOnly && <p className="text-zinc-500">Only hikes, runs and rides can be compared, so other types are hidden.</p>}
+              {fitOnly && <p className="text-zinc-500">Only hikes, runs, rides, climbs, swims and skis can be compared, so other types are hidden.</p>}
               {!fitOnly && (minLevel !== null || maxLevel !== null) && (
                 <p className="text-zinc-500">
-                  {levelSkill === "cycling" ? "Rides only." : "Hikes and runs only. For rides, choose the type Bike first."}
+                  {levelSkill === "cycling"
+                    ? "Rides only."
+                    : levelSkill === "climbing"
+                      ? "Climbs with a grade only."
+                      : "Hikes, runs and skis only. For rides or climbs, choose that type first."}
                 </p>
               )}
             </div>
@@ -689,8 +711,9 @@ export function AdventuresView({
           {shown.slice(0, limit).map((a) => {
             const away = awayKm(a);
             const locked = unmetPrereqs(a, doneIds);
-            const foot = outlook(a, fitness);
-            const verdict = a.doneOn ? null : (foot?.verdict ?? null);
+            const size = outlook(a, fitness);
+            const verdict = a.doneOn ? null : (size?.verdict ?? null);
+            const chip = size ? outlookChip(size) : null;
             const meta = [
               formatDuration(a.estDurationMinutes),
               adventureBasics({ ...a, estDurationMinutes: null }, distUnit),
@@ -720,9 +743,9 @@ export function AdventuresView({
                   </span>
                   <span className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-                    {(foot || !hasLevel(a.category)) && (
+                    {(chip || (!hasLevel(a.category) && a.category !== "skydive")) && (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
-                        {foot ? `${SKILL_NAME[skillOfKind(foot.kind)]} ${foot.needs}` : SKILL_LABEL[a.skillLevel]}
+                        {chip ?? SKILL_LABEL[a.skillLevel]}
                       </span>
                     )}
                     {verdict && <VerdictChip verdict={verdict} />}
@@ -756,6 +779,7 @@ export function AdventuresView({
           key={open.id}
           adventure={open}
           fitness={fitness}
+          skydiving={skydiving}
           terrain={terrain}
           road={roadTo(roadCandidate(open, terrain), candidates, { effort: biggestDay, terrain: terrain.done })}
           adventures={adventures}

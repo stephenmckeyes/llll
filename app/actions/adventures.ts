@@ -36,6 +36,7 @@ import {
   type ProblemReason,
 } from "@/lib/domain/adventures";
 import { CARDIO_LIMITS } from "@/lib/domain/cardio";
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -50,7 +51,7 @@ async function authed() {
 }
 
 const ADV_COLS =
-  "id, created_by, name, description, category, location_label, lat, lng, skill_level, skill_notes, equipment, distance_km, elevation_gain_m, est_duration_minutes, min_people, other_info, status, review_note, created_at";
+  "id, created_by, name, description, category, location_label, lat, lng, skill_level, skill_notes, equipment, distance_km, elevation_gain_m, est_duration_minutes, climb_grade, min_people, other_info, status, review_note, created_at";
 
 type AdvRow = {
   id: string;
@@ -67,6 +68,7 @@ type AdvRow = {
   distance_km: number | string | null;
   elevation_gain_m: number | null;
   est_duration_minutes: number | null;
+  climb_grade: string | null;
   min_people: number;
   other_info: string | null;
   status: AdventureStatus;
@@ -96,6 +98,7 @@ function toAdventure(
     distanceKm: r.distance_km === null ? null : Number(r.distance_km),
     elevationGainM: r.elevation_gain_m,
     estDurationMinutes: r.est_duration_minutes,
+    climbGrade: r.climb_grade,
     minPeople: r.min_people,
     otherInfo: r.other_info,
     status: r.status,
@@ -135,11 +138,11 @@ export type AdventureFeedback = {
 export async function getAdventureCatalog(): Promise<AdventureCatalog> {
   const { supabase, user } = await authed();
   const [advRes, preRes, doneRes, statsRes, profRes, condRes, fbRes] = await Promise.all([
-    supabase.from("adventures").select(ADV_COLS).order("name"),
+    allRows((from, to) => supabase.from("adventures").select(ADV_COLS).order("name").order("id").range(from, to)),
     supabase.from("adventure_prerequisites").select("adventure_id, requires_id, kind"),
     supabase
       .from("adventure_completions")
-      .select("id, adventure_id, completed_on, time_sec, rating, review")
+      .select("id, adventure_id, completed_on, time_sec, jumps, freefall_sec, rating, review")
       .order("completed_on", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase.rpc("get_adventure_stats"),
@@ -173,11 +176,21 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
     adventure_id: string;
     completed_on: string;
     time_sec: number | null;
+    jumps: number | null;
+    freefall_sec: number | null;
     rating: number | null;
     review: string | null;
   }>) {
     const list = outingsBy.get(d.adventure_id) ?? [];
-    list.push({ id: d.id, on: d.completed_on, timeSec: d.time_sec, rating: d.rating, review: d.review });
+    list.push({
+      id: d.id,
+      on: d.completed_on,
+      timeSec: d.time_sec,
+      jumps: d.jumps,
+      freefallSec: d.freefall_sec,
+      rating: d.rating,
+      review: d.review,
+    });
     outingsBy.set(d.adventure_id, list);
   }
   const statsBy = new Map(
@@ -295,6 +308,7 @@ function toRow(a: AdventureInput) {
     distance_km: a.distanceKm,
     elevation_gain_m: a.elevationGainM,
     est_duration_minutes: a.estDurationMinutes,
+    climb_grade: a.category === "climb" ? a.climbGrade : null,
     min_people: a.minPeople,
     other_info: a.otherInfo,
   };
@@ -397,6 +411,9 @@ export async function getPendingAdventureCount(): Promise<number> {
 export type OutingInput = {
   on: string;
   timeSec: number | null;
+  /** Drop zones only. */
+  jumps?: number | null;
+  freefallSec?: number | null;
   rating: number | null;
   review: string;
   condition: { hazards: string[]; body: string } | null;
@@ -421,9 +438,17 @@ export async function saveOuting(
   if (rating !== null && !(rating >= 1 && rating <= 5)) return { error: "Pick 1–5 stars." };
   if (review && rating === null) return { error: "Add a star rating to post your review." };
   const t = input.timeSec;
+  const jumps = input.jumps ?? null;
+  const freefall = input.freefallSec || null;
+  if (jumps !== null && !(Number.isInteger(jumps) && jumps >= 1 && jumps <= 100))
+    return { error: "Jumps must be a whole number from 1 to 100." };
+  if (freefall !== null && !(freefall > 0 && freefall <= (jumps ?? 1) * 300))
+    return { error: "That's over 5 minutes of freefall a jump. Check the numbers." };
   const row = {
     completed_on: input.on,
     time_sec: typeof t === "number" && t > 0 && t <= CARDIO_LIMITS.timeSec ? Math.round(t) : null,
+    jumps,
+    freefall_sec: freefall === null ? null : Math.round(freefall),
     rating,
     review,
     updated_at: new Date().toISOString(),

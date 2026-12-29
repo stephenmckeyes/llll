@@ -90,20 +90,21 @@ Hardest outdoor route climbed without falling or resting on the rope, past year.
 - In one [forum sample of 650 climbers](https://www.mountainproject.com/forum/message/106352085), 70% had climbed 5.10a, 38% 5.11a and
   12% 5.12a. People who log climbs online are stronger than average.
 - Gym grades vary by gym, so they'd set only "at least".
-- **A grade says nothing about safety skills.** Leading, anchors and belaying need their own
-  yes / no checks before the app says "Ready" for a climb. This is the main reason it's last.
+- **A grade says nothing about safety skills** (leading, anchors, belaying). The app assumes you have them
+  (user, Dec 28) and compares climbs by grade.
 
 ## What each one feeds
 
 | Skill | Ability |
 |---|---|
 | Cycling, swimming, skiing | Aerobic endurance, as a floor only ("at least") |
-| Climbing | Strength (back, arms), as a floor only |
+| Swimming | Anaerobic endurance too, as a floor |
+| Climbing | Listed under strength, muscular endurance, mobility and balance, without a number |
 
 Running [transfers best to other sports and swimming least](https://pubmed.ncbi.nlm.nih.gov/7871294/), so a swim
 should never raise someone's running level.
 
 ## Still open
 
-1. Are the cycling rows above 50 about right?
-2. Climbing safety checks (belaying, leading, anchors) before an adventure can say Ready.
+1. The cycling rows above 50. Every table is an estimate, but running's rests on millions of published race
+   times, while the longest solo rides have no such record, so those rows are drawn between a few known points.

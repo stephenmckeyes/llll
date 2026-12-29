@@ -97,7 +97,18 @@ describe("the sports next to running and hiking", () => {
     expect(abilityStanding([r({})], "aerobic", today)).toBeNull();
     expect(abilityStanding([r({ timeSec: 5400 })], "power", today)).toBeNull();
   });
-  it("compare rides with rides, and never judge a climb", () => {
+  it("a swim shows some anaerobic endurance, never power", () => {
+    const s = abilityStanding([r({ kind: "swim", distanceM: 100, timeSec: 70 })], "anaerobic", today)!;
+    expect(s.state).toBe("at_least");
+    expect(s.level).toBeGreaterThan(30);
+    expect(s.level).toBeLessThan(55);
+    // A slow swim says nothing, rather than "weak".
+    expect(abilityStanding([r({ kind: "swim", distanceM: 100, timeSec: 150 })], "anaerobic", today)).toBeNull();
+    // A lake swim is an outing, not a timed result.
+    expect(abilityStanding([r({ kind: "swim", distanceM: 1500, timeSec: 1500, source: "adventure" })], "aerobic", today)).toBeNull();
+    expect(abilityStanding([r({ kind: "swim", distanceM: 100, timeSec: 60 })], "power", today)).toBeNull();
+  });
+  it("compare rides with rides, and need a grade to judge a climb", () => {
     const fit = fitnessFrom([r({ distanceM: 60000, climbM: 500, timeSec: 10800 })], today);
     const adv = { category: "bike", distanceKm: 50, elevationGainM: 300, estDurationMinutes: 180 };
     expect(outlook(adv, fit)).toMatchObject({ kind: "bike", verdict: "ready" });

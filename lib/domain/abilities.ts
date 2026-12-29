@@ -6,8 +6,11 @@
 //     was at least that fast;
 //   - a timed hike is at least as good as covering its effort distance on the
 //     flat in the same time;
-//   - a ride, swim or ski counts as a careful share of its distance on foot. A
-//     swim or ride never raises a running level, only this floor.
+//   - a ride, swim or ski counts as a careful share of its distance on foot, and
+//     a swim's pace over 100 m as a hard 400 m. A swim or ride never raises a
+//     running level, only this floor.
+// Rides can't show anaerobic endurance or power: without a power meter, a short
+// one says more about the hill, the wind and the drafting than the rider.
 // Strength and muscular endurance come from lifts instead (strength.ts).
 // Pure and computed on read, like levels.ts.
 // ---------------------------------------------------------------------------
@@ -48,7 +51,7 @@ export type Ability = {
   name: string;
   emoji: string;
   covers: string;
-  /** Skills that draw on it, the best test first. Empty = nothing measures it yet. */
+  /** Skills that draw on it, the best test first. Mobility and balance have no test yet. */
   skills: SkillKey[];
   train: string | null;
 };
@@ -67,7 +70,7 @@ export const ABILITIES: Ability[] = [
     name: "Anaerobic endurance",
     emoji: "🔥",
     covers: "Hard efforts of about 30 seconds to 2 minutes",
-    skills: ["middle", "sprint"],
+    skills: ["middle", "sprint", "swimming"],
     train: "Hard repeats of 200 to 400 m with full rests, once a week.",
   },
   {
@@ -78,10 +81,10 @@ export const ABILITIES: Ability[] = [
     skills: ["sprint"],
     train: "Short, all-out sprints with full rests, once or twice a week.",
   },
-  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: [], train: TRAIN_ENDURANCE },
+  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: ["climbing"], train: TRAIN_ENDURANCE },
   { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: ["climbing"], train: TRAIN_STRENGTH },
-  { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: [], train: null },
-  { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: [], train: null },
+  { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: ["climbing"], train: null },
+  { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: ["climbing", "skiing"], train: null },
 ];
 
 export const abilityFor = (key: string): Ability | null => ABILITIES.find((a) => a.key === key) ?? null;
@@ -101,6 +104,10 @@ function onFootM(r: LevelResult): number | null {
 function evidence(r: LevelResult, key: AbilityKey): { level: number; direct: boolean } | null {
   const scored = (level: number | null, direct: boolean) => (level === null ? null : { level, direct });
   if (!r.timeSec || r.estimated) return null;
+  if (r.kind === "swim" && key === "anaerobic") {
+    // 4 m of running per m swum, at the average pace: 100 m in 1:00 is worth a 60-second 400 m.
+    return resultLevel(r, "swimming") === null ? null : scored(runLevel(400, (r.timeSec * 100) / r.distanceM), false);
+  }
   if (r.kind !== "run") {
     const flatM = key === "aerobic" ? onFootM(r) : null;
     return flatM === null || flatM < 1500 ? null : scored(runLevel(flatM, r.timeSec), false);

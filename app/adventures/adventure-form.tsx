@@ -22,7 +22,7 @@ import {
   type AdventureCategory,
   type AdventureSkill,
 } from "@/lib/domain/adventures";
-import { hasLevel } from "@/lib/domain/levels";
+import { GRADES, hasLevel } from "@/lib/domain/levels";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 const inputCls =
@@ -88,6 +88,7 @@ export function AdventureFormModal({
       ? ""
       : String(Math.round(distUnit === "mi" ? existing.elevationGainM * 3.28084 : existing.elevationGainM))
   );
+  const [climbGrade, setClimbGrade] = useState(existing?.climbGrade ?? "");
   const [minPeople, setMinPeople] = useState(String(existing?.minPeople ?? 1));
   const [otherInfo, setOtherInfo] = useState(existing?.otherInfo ?? "");
   const [prereqs, setPrereqs] = useState<Array<{ id: string; kind: "required" | "recommended" }>>(
@@ -165,6 +166,7 @@ export function AdventureFormModal({
       distanceKm: distKm === null ? null : Math.round(distKm * 100) / 100,
       elevationGainM: elevM,
       estDurationMinutes: durMin,
+      climbGrade: category === "climb" ? climbGrade || null : null,
       minPeople: Number(minPeople) || 1,
       otherInfo,
       prerequisites: prereqs,
@@ -308,8 +310,8 @@ export function AdventureFormModal({
           </div>
 
           <div className="flex flex-col gap-1">
-            {/* Hikes and runs get a level from their distance and climb. */}
-            <div className={`grid grid-cols-4 gap-1 ${hasLevel(category) ? "hidden" : ""}`}>
+            {/* Hikes, runs and rides get a level from their distance and climb; a drop zone takes anyone. */}
+            <div className={`grid grid-cols-4 gap-1 ${hasLevel(category) || category === "skydive" ? "hidden" : ""}`}>
               {ADVENTURE_SKILLS.map((s) => (
                 <button
                   key={s}
@@ -376,6 +378,22 @@ export function AdventureFormModal({
               </button>
             </div>
           </div>
+
+          {category === "climb" && (
+            <label className="flex flex-col gap-1">
+              <span className={labelCls}>Hardest grade</span>
+              <select
+                value={climbGrade}
+                onChange={(e) => setClimbGrade(e.target.value)}
+                className={`${inputCls} w-32`}
+              >
+                <option value="">Not said</option>
+                {GRADES.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1">

@@ -40,15 +40,14 @@ export function AbilityView({
         />
       )}
       <CoachLink levelKey={abilityKey} />
-      {ability.skills.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing measures this yet.</p>
-      ) : (
-        <ul className={rowList}>
-          {ability.skills.map((key) => (
-            <SkillRow key={key} skillKey={key} results={results} todayStr={todayStr} unit={unit} from={abilityKey} />
-          ))}
-        </ul>
+      {ability.train === null && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing measures this yet, but these build it.</p>
       )}
+      <ul className={rowList}>
+        {ability.skills.map((key) => (
+          <SkillRow key={key} skillKey={key} results={results} todayStr={todayStr} unit={unit} from={abilityKey} />
+        ))}
+      </ul>
     </div>
   );
 }

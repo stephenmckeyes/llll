@@ -1,4 +1,4 @@
-// Everything under /levels: fitness, sleep, nutrition, an ability, a skill, a
+// Everything under /levels: fitness, sleep, nutrition, skydiving, an ability, a skill, a
 // strength area or an exercise. A skill opened from an ability goes back to it
 // (?from=), and so does an exercise opened from an area.
 
@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 
 import { getHealth } from "@/app/actions/health";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
+import { getMySkydives } from "@/app/actions/skydiving";
 import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
@@ -23,6 +24,7 @@ import { FavoriteStar } from "../favorite-star";
 import { FitnessView } from "../fitness-view";
 import { NutritionView } from "../nutrition-view";
 import { SkillView } from "../skill-view";
+import { SkydivingView } from "../skydiving-view";
 import { SleepView } from "../sleep-view";
 import { AreaView, EnduranceView, LiftView, StrengthView } from "../strength-view";
 
@@ -39,7 +41,7 @@ export default async function LevelPage({
   const skill = isSkillKey(key) ? key : null;
   const area = areaFor(key);
   const lift = liftFor(key);
-  if (!ability && !health && !skill && !area && !lift && key !== "fitness") notFound();
+  if (!ability && !health && !skill && !area && !lift && key !== "fitness" && key !== "skydiving") notFound();
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
 
@@ -64,6 +66,8 @@ export default async function LevelPage({
       ) : (
         <NutritionView data={data} result={planResult(data.plan, data.followed, todayStr)} todayStr={todayStr} />
       );
+  } else if (key === "skydiving") {
+    body = <SkydivingView log={await getMySkydives()} todayStr={todayStr} />;
   } else if (skill) {
     body = <SkillView skillKey={skill} results={await getMyLevelResults()} todayStr={todayStr} />;
   } else if (area || lift || key === "strength" || key === "muscular") {
@@ -75,7 +79,7 @@ export default async function LevelPage({
     ) : key === "strength" ? (
       <StrengthView {...props} results={await getMyLevelResults()} />
     ) : (
-      <EnduranceView {...props} />
+      <EnduranceView {...props} results={await getMyLevelResults()} />
     );
   } else if (ability) {
     body = <AbilityView abilityKey={ability.key} results={await getMyLevelResults()} todayStr={todayStr} />;

@@ -42,8 +42,9 @@ import {
   type Outing,
 } from "@/lib/domain/adventures";
 import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
-import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { hasLevel, outlook, skillOfKind, type Fitness } from "@/lib/domain/levels";
+import { linkParts, type Invitation, type InvitationCommunity } from "@/lib/domain/invitations";
+import { hasLevel, outlook, type Fitness } from "@/lib/domain/levels";
+import { describeRecord, type SkydiveRecord } from "@/lib/domain/skydiving";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
@@ -101,6 +102,7 @@ function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | un
 export function AdventureDetail({
   adventure: a,
   fitness,
+  skydiving,
   terrain,
   road,
   adventures,
@@ -122,6 +124,8 @@ export function AdventureDetail({
   invitations: Invitation[];
   adventure: Adventure;
   fitness: Fitness;
+  /** The viewer's own license, jumps and freefall time. */
+  skydiving: SkydiveRecord | null;
   terrain: TerrainBundle;
   /** The suggested way up to this one. */
   road: Road;
@@ -221,7 +225,10 @@ export function AdventureDetail({
         ? `${Math.round(a.elevationGainM * 3.28084).toLocaleString()} ft`
         : `${a.elevationGainM.toLocaleString()} m`,
     ]);
-  facts.push(["People", a.minPeople > 1 ? `${a.minPeople}+ needed` : "Solo OK"]);
+  if (a.climbGrade) facts.push(["Hardest grade", a.climbGrade]);
+  // Nobody saying how many people doesn't make a climb fine alone.
+  if (a.minPeople > 1) facts.push(["People", `${a.minPeople}+ needed`]);
+  else if (a.category !== "skydive" && a.category !== "climb") facts.push(["People", "Solo OK"]);
 
   return (
     <div
@@ -242,7 +249,7 @@ export function AdventureDetail({
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-              {!hasLevel(a.category) && (
+              {!hasLevel(a.category) && !a.climbGrade && a.category !== "skydive" && (
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
               )}
               {a.status !== "approved" && (
@@ -282,7 +289,15 @@ export function AdventureDetail({
           )}
           <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
           <InvitationsSection invitations={invitations} minPeople={a.minPeople} onJoin={setJoining} />
-          {size && <OutlookSection outlook={size} adventure={a} />}
+          {size && <OutlookSection outlook={size} adventure={a} distUnit={distUnit} />}
+          {a.category === "skydive" && (
+            <p className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              {skydiving ? `You have: ${describeRecord(skydiving)}. ` : "Never jumped? A tandem jump needs no license. "}
+              <Link href="/levels/skydiving" className="underline underline-offset-2">
+                {skydiving ? "Your log" : "Already have jumps? Add them"}
+              </Link>
+            </p>
+          )}
           {a.status === "approved" && hasTerrain(a.category) && (
             <TerrainSection
               adventureId={a.id}
@@ -374,13 +389,29 @@ export function AdventureDetail({
           {a.otherInfo && (
             <section>
               <h3 className="text-xs text-zinc-500">Good to know</h3>
-              <p className="mt-1 whitespace-pre-wrap">{a.otherInfo}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words">
+                {linkParts(a.otherInfo).map((p, i) =>
+                  p.href ? (
+                    <a
+                      key={i}
+                      href={p.href}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="underline underline-offset-2"
+                    >
+                      {p.text}
+                    </a>
+                  ) : (
+                    p.text
+                  )
+                )}
+              </p>
             </section>
           )}
 
           {a.status === "approved" && (
             <>
-              <ConditionsSection key={version} adventureId={a.id} userId={userId} isAdmin={isAdmin} todayStr={todayStr} />
+              <ConditionsSection key={version} adventureId={a.id} category={a.category} userId={userId} isAdmin={isAdmin} todayStr={todayStr} />
             </>
           )}
 
@@ -555,7 +586,7 @@ export function AdventureDetail({
                 notes: adventureInvitationNotes(a),
                 locationName: a.locationLabel,
                 coords: { lat: a.lat, lng: a.lng },
-                minLevel: size ? { skill: skillOfKind(size.kind), level: size.needs } : undefined,
+                minLevel: size?.skill && size.needs ? { skill: size.skill, level: size.needs } : undefined,
                 startDate: todayStr,
                 endDate,
                 startTime: "09:00",

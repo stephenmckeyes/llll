@@ -3,7 +3,7 @@
 // What you ran into that day. Any number of hazards, or "No hazards seen";
 // nothing picked = not reporting.
 
-import { HAZARDS, toggleHazard, type Hazard } from "@/lib/domain/adventures";
+import { hazardsFor, toggleHazard, type AdventureCategory, type Hazard } from "@/lib/domain/adventures";
 
 const chip = (on: boolean) =>
   `min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium ${
@@ -13,11 +13,13 @@ const chip = (on: boolean) =>
   }`;
 
 export function HazardPicker({
+  category,
   value,
   onChange,
   note,
   onNote,
 }: {
+  category: AdventureCategory;
   value: Hazard[] | null;
   onChange: (v: Hazard[] | null) => void;
   note: string;
@@ -27,7 +29,7 @@ export function HazardPicker({
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
-        {HAZARDS.map((h) => {
+        {hazardsFor(category).map((h) => {
           const on = !!value?.includes(h.key);
           return (
             <button

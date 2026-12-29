@@ -11,6 +11,7 @@ import {
   hikeLevel,
   levelMeaning,
   outlook,
+  outlookChip,
   runLevel,
   runSkill,
   standing,
@@ -108,7 +109,8 @@ describe("standing", () => {
 
 describe("outlook", () => {
   const adv = { category: "hike", distanceKm: 12.87, elevationGainM: 610, estDurationMinutes: 300 };
-  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: { level: null, effortPerHour: null }, bike: { level: null, effortPerHour: null } });
+  const none = { level: null, effortPerHour: null };
+  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: none, bike: none, ski: none, climb: { level: null, grade: null }, swim: { longestM: null, secPerM: null } });
   it("says ready, stretch or not yet", () => {
     const o = outlook(adv, fit(35))!;
     expect(o.needs).toBe(35);
@@ -123,6 +125,46 @@ describe("outlook", () => {
     expect(outlook({ ...adv, category: "paddle" }, fit(50))).toBeNull();
     expect(outlook({ ...adv, distanceKm: null }, fit(50))).toBeNull();
     expect(outlook({ ...adv, estDurationMinutes: 2880 }, fit(50))!.needs).toBeLessThan(30);
+  });
+  it("compares a climb by grade, and its walk in as a hike", () => {
+    const route = { category: "climb", distanceKm: null, elevationGainM: null, estDurationMinutes: null };
+    const climber = (grade: string, hiking: number | null = null) => {
+      const f = fitnessFrom([r({ kind: "climb", distanceM: 0, timeSec: null, grade })], today);
+      return { ...f, hike: { level: hiking, effortPerHour: null } };
+    };
+    const v = (g: string, mine: string) => outlook({ ...route, climbGrade: g }, climber(mine))!.verdict;
+    expect(v("5.9", "5.10a")).toBe("ready");
+    expect(v("5.10a", "5.10a")).toBe("ready");
+    expect(v("5.10b", "5.10a")).toBe("stretch");
+    expect(v("5.11a", "5.10a")).toBe("not_yet");
+    expect(outlook({ ...route, climbGrade: "5.9" }, fit(50))!.verdict).toBeNull();
+    expect(outlook(route, climber("5.12a"))).toBeNull();
+    // The harder half decides.
+    const far = { ...route, climbGrade: "5.6", distanceKm: 20, elevationGainM: 1200 };
+    expect(outlook(far, climber("5.10a", 60))!.verdict).toBe("ready");
+    expect(outlook(far, climber("5.10a", 10))!.verdict).toBe("not_yet");
+    expect(outlook(far, climber("5.10a"))!.verdict).toBeNull();
+    expect(outlookChip(outlook(far, climber("5.10a"))!)).toBe("5.6");
+  });
+  it("compares a swim with your longest, and a ski with your skis", () => {
+    const f = fitnessFrom(
+      [
+        r({ kind: "swim", distanceM: 1500, timeSec: 1800 }),
+        r({ kind: "swim", distanceM: 5000, timeSec: 7200, date: "2020-01-01" }),
+        r({ kind: "ski", distanceM: 20000, timeSec: 7200, climbM: 200 }),
+      ],
+      today
+    );
+    const at = (category: string, distanceKm: number) =>
+      outlook({ category, distanceKm, elevationGainM: null, estDurationMinutes: null }, f)!;
+    expect(at("swim", 1.8).verdict).toBe("ready");
+    expect(at("swim", 2.5).verdict).toBe("stretch");
+    expect(at("swim", 4).verdict).toBe("not_yet");
+    expect(at("swim", 1).expectedSec).toBe(1200);
+    expect(outlookChip(at("swim", 1))).toBeNull();
+    expect(at("ski", 20).verdict).toBe("ready");
+    expect(at("ski", 60).verdict).toBe("not_yet");
+    expect(at("hike", 10).verdict).toBeNull();
   });
   it("judges a run adventure on runs only", () => {
     const f = fitnessFrom([r({ kind: "hike", distanceM: 30000, timeSec: 20000 })], today);

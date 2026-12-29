@@ -52,7 +52,7 @@ and anything that measures mobility or balance.
 
 ## The pages (built)
 
-Levels (Fitness, Sleep, Nutrition) → ability → skill → results. Fitness is **one list of
+Levels (Fitness, Sleep, Nutrition, Skydiving) → ability → skill → results. Fitness is **one list of
 abilities** (user, Dec 27), never one merged number (see below). Any ability, skill, strength
 area or exercise can be starred onto the first page. Every page has "Find a coach", which opens
 the coaches for that thing (`lib/domain/coach-specialties.ts`). An ability's level comes from the same results
@@ -61,10 +61,12 @@ the coaches for that thing (`lib/domain/coach-specialties.ts`). An ability's lev
 | Ability | Tested by | Skills listed |
 |---|---|---|
 | Aerobic endurance | Runs from about a mile up | Distance, Ultra, Middle distance, Hiking |
-| Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint |
+| Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint, Swimming |
 | Power | Runs up to 200 m | Sprint |
-| Muscular endurance | Lifting sets over 10 reps | Exercises |
-| Strength | Lifting sets of any length | Areas, then exercises |
+| Muscular endurance | Lifting sets over 10 reps | Exercises, Climbing |
+| Strength | Lifting sets of any length | Areas, then exercises, Climbing |
+| Mobility | Nothing yet | Climbing |
+| Balance | Nothing yet | Climbing, Skiing |
 
 Muscular endurance is about lifting (user, Dec 27), so hikes and ultras no longer feed it.
 
@@ -292,12 +294,21 @@ Tables, sources and how sure each one is: [SKILL-BASELINES.md](SKILL-BASELINES.m
 - **Swimming** is pool only, typed in metres or yards. A short pool is 1 to 2% faster; not corrected.
 - **Skiing** counts from 5 km. Shorter races are compared with 50 km using pace × (distance ratio)^0.06.
   Classic counts as it is, so it reads a little lower than skating.
-- **Climbing** is logged by grade. A gym climb shows as "Estimated". A climb adventure never says
-  Ready / Stretch / Not yet: a grade says nothing about belaying or anchors.
-- **What they feed:** only a floor under aerobic endurance. 4 km of riding, 1.5 km of skiing or a third of
-  a km of swimming count as 1 km on foot, rounded against you. They never touch running or hiking.
-- **Bike adventures** are compared with your cycling level. Swim and ski adventures aren't: those are
-  open water and mountains.
+- **Climbing** is logged by grade. A gym climb shows as "Estimated". Rope skills are assumed (user, Dec 28).
+- **What they feed:** a floor under aerobic endurance: 4 km of riding, 1.5 km of skiing or a third of
+  a km of swimming count as 1 km on foot, rounded against you. A swim is also a floor under anaerobic
+  endurance: 100 m of swimming is worth 400 m of running in the same time. They never touch running or hiking.
+- **Why rides stop at aerobic:** a hard minute on a bike depends on hills, wind and drafting, so without a
+  power meter two people's numbers can't be compared. Climbing and skiing are listed under the other
+  abilities they train, without a number.
+
+## Skydiving (built, migration 0122)
+
+No 1–99 (user, Dec 28): your license, jumps and freefall time (`lib/domain/skydiving.ts`). Totals add up what
+you enter on /levels/skydiving and days logged at a drop zone in Adventures. Progress to the next license uses
+[USPA's US minimums](https://www.uspa.org/SIM/3-1): A 25 jumps; B 50 and 30 minutes; C 200 and 1 hour; D 500 and
+3 hours. Each also needs skill checks and a test. Drop zones: `scripts/data/dropzones.json`, only ones whose own
+website was up in December 2026.
 
 ## Predicting adventures, and starting from nothing 
 
@@ -311,6 +322,16 @@ Predicting whether someone can do an adventure is the main job of levels.
 - **Verdict on each hike or run**: Ready (up to 3 levels above yours), Stretch (up to
   12), Not yet. Never locked. Run adventures are judged on runs only. Expected time comes
   from your median pace over the past year. Trips over a day are judged per day.
+- **Rides** are compared with your cycling level, and the others like this:
+
+| Adventure | Compared with | Ready / Stretch |
+|---|---|---|
+| Climb with a grade | Your hardest clean climb, plus the walk in as a hike; the harder one decides | Up to 3 / 12 levels above yours |
+| Swim | Your longest swim this past year | Up to 1.25 × / 2 × as far |
+| Ski | Your own skis, as effort on the hiking scale (distance ÷ 1.5 + climb) | Up to 3 / 12 levels above yours |
+
+  Swims say that cold, waves and currents aren't counted. The swim shares and the ski conversion are
+  my judgment, not published figures.
 - **Current means the past 365 days.** Older results show as "Proven 2024" or a past best.
 - **Confidence is always visible**: estimated, proven, or proven a while ago.
 

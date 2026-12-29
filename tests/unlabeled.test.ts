@@ -33,4 +33,9 @@ describe("areaOf", () => {
     expect(at("Glen Alps trailhead, Anchorage", 61.1, -149.7)).toBe("Alaska");
     expect(at("Somewhere", 48, 2)).toBe("Elsewhere");
   });
+  it("reads the country everywhere else", () => {
+    expect(at("Empuriabrava, Spain", 42, 3)).toBe("Spain");
+    expect(at("Gimli, Manitoba, Canada", 50, -97)).toBe("Canada");
+    expect(at("Main Street 12, 60311", 50, 8)).toBe("Elsewhere");
+  });
 });

@@ -22,7 +22,7 @@ export const abilityState = (s: AbilityStanding): string =>
 
 export const PLAIN_BAR = "bg-zinc-900 dark:bg-zinc-100";
 
-function Bar({ share, color }: { share: number; color: string }) {
+export function Bar({ share, color }: { share: number; color: string }) {
   return (
     <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
       <span
