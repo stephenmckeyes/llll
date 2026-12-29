@@ -17,13 +17,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { reviewAdventureSubmission, type AdventureCatalog } from "@/app/actions/adventures";
+import { CityButton, CityPicker } from "@/app/_components/city-picker";
 import { LevelSlider } from "@/app/_components/level-slider";
 import { MultiPinMapLazy } from "@/app/_components/multi-pin-map-lazy";
-import {
-  NearPointPicker,
-  RememberLocationPrompt,
-  getBrowserCoords,
-} from "@/app/_components/near-point";
 import {
   ADVENTURE_CATEGORIES,
   CATEGORY_LABEL,
@@ -43,6 +39,7 @@ import {
   type HazardReport,
   type AdventureCategory,
 } from "@/lib/domain/adventures";
+import type { City } from "@/lib/domain/city";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
 import { gearFor, gearName, missingGear, type Certificate } from "@/lib/domain/kit";
 import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, ownScale, type Fitness } from "@/lib/domain/levels";
@@ -53,14 +50,6 @@ import { MyRoads } from "./road";
 import { hasTerrain, TerrainLine } from "./terrain-section";
 import type { TagMap } from "@/lib/domain/tags";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
-import {
-  clearSavedLocation,
-  getRememberLocationPref,
-  getSavedLocation,
-  saveLocation,
-  setRememberLocationPref,
-  type SavedLocation,
-} from "@/lib/ui/saved-location-client";
 
 import { AdventureDetail } from "./adventure-detail";
 import { FeedbackQueue, InvitationsLine } from "./adventure-extras";
@@ -109,6 +98,7 @@ export function AdventuresView({
   initialCategory,
   initialFit,
   initialMyGear,
+  initialCity,
   gear,
   certificates,
   tagMap,
@@ -126,6 +116,8 @@ export function AdventuresView({
   /** ?fit=mine and ?gear=mine: those filters on. */
   initialFit: boolean;
   initialMyGear: boolean;
+  /** Their saved city; distances go from here. */
+  initialCity: City | null;
   /** What the viewer has. */
   gear: string[];
   certificates: Certificate[];
@@ -161,7 +153,7 @@ export function AdventuresView({
   const [myGearOnly, setMyGearOnly] = useState(initialMyGear);
   const [maxHours, setMaxHours] = useState<number | null>(null);
   const [maxAwayKm, setMaxAwayKm] = useState<number | null>(null);
-  const [sort, setSort] = useState<Sort>("name");
+  const [sort, setSort] = useState<Sort>(initialCity ? "nearest" : "name");
   // Which state to show ("" = all), remembered in this browser.
   const [area, setArea] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -175,48 +167,14 @@ export function AdventuresView({
   const [suggesting, setSuggesting] = useState<Adventure | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
-  // Location stamp (never watched).
-  const [here, setHere] = useState<SavedLocation | null>(null);
+  const [here, setHere] = useState(initialCity);
   const [picking, setPicking] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [locError, setLocError] = useState<string | null>(null);
-  const [askRemember, setAskRemember] = useState<SavedLocation | null>(null);
-
-  function applyPoint(p: SavedLocation, restored = false) {
-    setHere(p);
+  function changeCity(next: City | null) {
+    setHere(next);
     setPicking(false);
-    setLocError(null);
-    if (!restored) {
-      const pref = getRememberLocationPref();
-      if (pref === "yes") saveLocation(p);
-      else if (pref === null) setAskRemember(p);
-    }
-    setSort((s) => (s === "name" ? "nearest" : s));
+    if (!next) setMaxAwayKm(null);
+    setSort((s) => (next && s === "name" ? "nearest" : !next && s === "nearest" ? "name" : s));
   }
-  async function locateOnce() {
-    setLocError(null);
-    setLocating(true);
-    try {
-      const c = await getBrowserCoords();
-      applyPoint({ ...c, label: null, source: "device" });
-    } catch (e) {
-      setLocError((e as Error).message);
-    } finally {
-      setLocating(false);
-    }
-  }
-  function clearPoint() {
-    setHere(null);
-    setMaxAwayKm(null);
-    setSort((s) => (s === "nearest" ? "name" : s));
-    clearSavedLocation();
-  }
-  useEffect(() => {
-    const saved = getSavedLocation();
-    if (!saved) return;
-    const t = setTimeout(() => applyPoint(saved, true), 0);
-    return () => clearTimeout(t);
-  }, []);
 
   const areas = useMemo(
     () => [...new Set(adventures.filter((a) => a.status === "approved").map(areaOf))].sort(),
@@ -453,15 +411,7 @@ export function AdventuresView({
             className={inputCls}
             aria-label="Search adventures"
           />
-          {here ? (
-            <button type="button" onClick={() => setPicking((p) => !p)} className={`${smallBtn} max-w-32 shrink-0 truncate`}>
-              📍 {here.label ? here.label.split(",")[0] : here.source === "device" ? "Near you" : "Chosen spot"}
-            </button>
-          ) : (
-            <button type="button" onClick={() => void locateOnce()} disabled={locating} className={`${smallBtn} shrink-0`}>
-              {locating ? "Locating…" : "📍 Near me"}
-            </button>
-          )}
+          <CityButton city={here} open={picking} onToggle={() => setPicking((p) => !p)} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -500,21 +450,7 @@ export function AdventuresView({
             </select>
           )}
         </div>
-        {locError && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-            {locError}
-          </p>
-        )}
-        {picking && (
-          <NearPointPicker
-            initial={here ? { lat: here.lat, lng: here.lng } : null}
-            initialLabel={here?.label ?? null}
-            radiusKm={maxAwayKm}
-            applyLabel="Use this spot"
-            onApply={(c, label, source) => applyPoint({ ...c, label, source })}
-            onCancel={() => setPicking(false)}
-          />
-        )}
+        {picking && <CityPicker city={here} onChange={changeCity} />}
 
         {showFilters && (
           <div className="flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 px-3 text-xs dark:divide-zinc-800 dark:border-zinc-800">
@@ -671,33 +607,24 @@ export function AdventuresView({
               </select>
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={selectCls} aria-label="Sort">
                 <option value="name">Sort A–Z</option>
-                <option value="nearest" disabled={!here}>Nearest first</option>
+                {here && <option value="nearest">Nearest first</option>}
                 <option value="rating">Top rated first</option>
                 <option value="newest">Newest first</option>
               </select>
-              <select
-                value={maxAwayKm ?? ""}
-                onChange={(e) => setMaxAwayKm(e.target.value === "" ? null : Number(e.target.value))}
-                disabled={!here}
-                className={selectCls}
-                aria-label="Maximum distance away"
-                title={here ? undefined : "Choose a location first"}
-              >
-                <option value="">Any distance away</option>
-                {awayOptions.map((n) => (
-                  <option key={n} value={distUnit === "mi" ? n * MI : n}>
-                    Within {n} {distUnit}
-                  </option>
-                ))}
-              </select>
-              {here ? (
-                <button type="button" onClick={clearPoint} className={smallBtn}>
-                  Clear location
-                </button>
-              ) : (
-                <button type="button" onClick={() => setPicking((p) => !p)} className={smallBtn}>
-                  Choose on map
-                </button>
+              {here && (
+                <select
+                  value={maxAwayKm ?? ""}
+                  onChange={(e) => setMaxAwayKm(e.target.value === "" ? null : Number(e.target.value))}
+                  className={selectCls}
+                  aria-label="Maximum distance away"
+                >
+                  <option value="">Any distance away</option>
+                  {awayOptions.map((n) => (
+                    <option key={n} value={distUnit === "mi" ? n * MI : n}>
+                      Within {n} {distUnit}
+                    </option>
+                  ))}
+                </select>
               )}
               <button
                 type="button"
@@ -879,6 +806,7 @@ export function AdventuresView({
           existing={editing === "new" ? null : editing}
           catalog={adventures}
           distUnit={distUnit}
+          near={here}
           onClose={() => setEditing(null)}
           onSaved={(msg) => {
             setEditing(null);
@@ -893,21 +821,11 @@ export function AdventuresView({
           suggesting
           catalog={adventures}
           distUnit={distUnit}
+          near={here}
           onClose={() => setSuggesting(null)}
           onSaved={(msg) => {
             setSuggesting(null);
             setFlash(msg);
-          }}
-        />
-      )}
-      {askRemember && (
-        <RememberLocationPrompt
-          purpose="adventures"
-          point={askRemember}
-          onAnswer={(remember) => {
-            setRememberLocationPref(remember ? "yes" : "no");
-            if (remember) saveLocation(askRemember);
-            setAskRemember(null);
           }}
         />
       )}

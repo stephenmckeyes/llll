@@ -40,9 +40,9 @@ const TILES: TileItem[] = [
     hint: "Light, dark or sleep mode, and calendar display.",
   },
   {
-    href: "/settings/location",
-    label: "Location",
-    hint: "Remember the location you last shared.",
+    href: "/settings/city",
+    label: "City",
+    hint: "Where distances are measured from.",
   },
   {
     href: "/settings/notifications",

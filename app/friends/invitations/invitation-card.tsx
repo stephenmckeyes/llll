@@ -107,6 +107,7 @@ function Linked({ text }: { text: string }) {
 }
 
 export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () => void }) {
+  const unit = useDistanceUnit();
   const times = useTimes(inv);
   const point = pointOf(inv);
   // Links sit above the card-wide button, with room for a thumb.
@@ -134,7 +135,7 @@ export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () =>
         {inv.distanceKm !== null && (
           <span className="shrink-0">
             {inv.locationKind === "private" ? "~" : ""}
-            {formatDistance(inv.distanceKm)}
+            {formatDistance(inv.distanceKm, unit)}
           </span>
         )}
         {point && (
@@ -268,7 +269,7 @@ export function InvitationDetails({
             <p className="text-xs text-zinc-500">
               {kind.label}
               {inv.distanceKm !== null
-                ? ` · ${inv.locationKind === "private" ? "about " : ""}${formatDistance(inv.distanceKm)} away`
+                ? ` · ${inv.locationKind === "private" ? "about " : ""}${formatDistance(inv.distanceKm, unit)} away`
                 : ""}
             </p>
           )}
@@ -310,7 +311,7 @@ export function InvitationDetails({
         {inv.notes && <p className="whitespace-pre-wrap break-words text-sm">{inv.notes}</p>}
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={chip}>{audienceSummary(inv)}</span>
+          <span className={chip}>{audienceSummary(inv, unit)}</span>
           <span className={chip}>{minLevelLabel(inv.minLevel)}</span>
           {inv.byApproval && <span className={chip}>Host approves who joins</span>}
           <span className={chip}>{[`${inv.attendeeCount} going`, spotsLeft(inv)].filter(Boolean).join(" · ")}</span>

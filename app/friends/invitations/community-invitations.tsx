@@ -10,11 +10,13 @@
 
 import { useEffect, useState } from "react";
 
+import { getMyCity } from "@/app/actions/city";
 import {
   getAvailableInvitations,
   getMyInvitationCommunities,
   getMyInvitationTagMap,
 } from "@/app/actions/invitations";
+import type { City } from "@/lib/domain/city";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
 import type { TagMap } from "@/lib/domain/tags";
 
@@ -24,6 +26,7 @@ type Loaded = {
   invitations: Invitation[];
   communities: InvitationCommunity[];
   tagMap: TagMap;
+  city: City | null;
 };
 
 export function CommunityInvitations({
@@ -41,12 +44,13 @@ export function CommunityInvitations({
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      getAvailableInvitations(null),
+      getAvailableInvitations(),
       getMyInvitationCommunities(),
       getMyInvitationTagMap(),
+      getMyCity(),
     ])
-      .then(([invitations, communities, tagMap]) => {
-        if (!cancelled) setData({ invitations, communities, tagMap });
+      .then(([invitations, communities, tagMap, city]) => {
+        if (!cancelled) setData({ invitations, communities, tagMap, city });
       })
       .catch((e: unknown) => {
         if (!cancelled) setError((e as Error).message || "Couldn't load invitations.");
@@ -73,6 +77,7 @@ export function CommunityInvitations({
   return (
     <InvitationsTab
       viewerId={viewerId}
+      initialCity={data.city}
       initialInvitations={data.invitations}
       communities={data.communities}
       tagMap={data.tagMap}

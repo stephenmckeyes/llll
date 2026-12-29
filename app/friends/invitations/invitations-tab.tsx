@@ -6,13 +6,8 @@
 // - List of every invitation the viewer can see (RLS + get_available_
 //   invitations), filtered client-side (search, source, community, skill,
 //   tag, date range, distance) and sorted (soonest / nearest / newest).
-// - "Use my location" takes ONE stamp of the device position (or "Choose on
-//   map" lets the viewer search/tap a spot) and re-queries so distance shows
-//   + Nearby-only invitations within range appear. The device is never
-//   watched or re-read automatically. With the viewer's consent (asked on
-//   their first stamp; Settings → Location), the stamp is remembered on this
-//   device and re-used on later visits until they change it — see
-//   lib/ui/saved-location-client. Never stored server-side.
+// - Distances, and which Nearby invitations are listed, go by the viewer's
+//   saved city (migration 0124). The device is never asked where it is.
 // - "+ New invitation" opens the shared ActivityFormFields plus the
 //   invitation-only fields (host, audience, location, radius, minimum level,
 //   spots). Your own goes straight onto your calendar.
@@ -43,19 +38,16 @@ import {
   type ActivityFormInitial,
 } from "@/app/_components/activity-form-fields";
 import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
+import { CityButton, CityPicker } from "@/app/_components/city-picker";
 import { LevelSlider } from "@/app/_components/level-slider";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
-import {
-  NearPointPicker,
-  RememberLocationPrompt,
-  getBrowserCoords,
-} from "@/app/_components/near-point";
 import { RemindersField } from "@/app/_components/reminders-field";
 import { Segmented } from "@/app/_components/segmented";
 import {
   AUDIENCE_LABEL,
   DEFAULT_INVITATION_FILTERS,
   filterInvitations,
+  formatDistance,
   LOCATION_KIND,
   LOCATION_KINDS,
   type Invitation,
@@ -66,19 +58,12 @@ import {
   type LocationKind,
   type MinLevel,
 } from "@/lib/domain/invitations";
+import type { City } from "@/lib/domain/city";
 import { SKILLS, SPORTS, type MyLevels, type SkillKey } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { zoneName } from "@/lib/domain/time-zones";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
-import {
-  getRememberLocationPref,
-  getSavedLocation,
-  saveLocation,
-  clearSavedLocation,
-  setRememberLocationPref,
-  type SavedLocation,
-} from "@/lib/ui/saved-location-client";
 import type { Reminder } from "@/lib/validators/reminder";
 
 import { InvitationCard, InvitationDetails, whenLabel } from "./invitation-card";
@@ -91,6 +76,9 @@ const primaryBtn =
   "rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
 
 type Coords = { lat: number; lng: number };
+const KM_PER_MILE = 1.609344;
+/** How far a Nearby invitation reaches. It starts from the middle of someone's city, so not shorter. */
+const REACH = [25, 50, 100];
 type SortKey = "soonest" | "nearest" | "newest";
 
 /** Scope the tab to one community (its page's Invitations tab): only
@@ -100,6 +88,7 @@ export type InvitationScope = { communityId: string; communityName: string };
 
 export function InvitationsTab({
   viewerId,
+  initialCity,
   initialInvitations,
   communities,
   tagMap,
@@ -107,6 +96,8 @@ export function InvitationsTab({
   initialOpenId = null,
 }: {
   viewerId: string;
+  /** Distances go from here; it also decides which Nearby ones are listed. */
+  initialCity: City | null;
   initialInvitations: Invitation[];
   communities: InvitationCommunity[];
   tagMap: TagMap;
@@ -115,16 +106,8 @@ export function InvitationsTab({
   initialOpenId?: string | null;
 }) {
   const router = useRouter();
-  const [coords, setCoords] = useState<Coords | null>(null);
-  const [located, setLocated] = useState<Invitation[] | null>(null);
-  const [locError, setLocError] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
-  // The current stamp (device or map) and how to describe it on the button.
-  const [stamp, setStamp] = useState<SavedLocation | null>(null);
-  const [locText, setLocText] = useState("");
+  const [city, setCity] = useState(initialCity);
   const [picking, setPicking] = useState(false);
-  // First stamp ever: ask whether to remember it.
-  const [askRemember, setAskRemember] = useState<SavedLocation | null>(null);
   const [filters, setFilters] = useState<InvitationFilters>(() =>
     scope ? { ...DEFAULT_INVITATION_FILTERS, communityId: scope.communityId } : DEFAULT_INVITATION_FILTERS
   );
@@ -143,76 +126,24 @@ export function InvitationsTab({
   const [joining, setJoining] = useState<Invitation | null>(null);
   const [openId, setOpenId] = useState(initialOpenId);
 
-  // Server data is the source of truth; when location is on, the located
-  // re-query (which includes distance + in-range Nearby invitations) wins.
-  // `refetched` covers surfaces where router.refresh() doesn't reload the
+  // Server data is the source of truth. `refetched` covers surfaces where router.refresh() doesn't reload the
   // list (the community page loads it client-side).
   const [refetched, setRefetched] = useState<Invitation[] | null>(null);
-  const invitations = located ?? refetched ?? initialInvitations;
+  const invitations = refetched ?? initialInvitations;
   const opened = openId ? invitations.find((i) => i.id === openId) : undefined;
 
-  function describe(p: SavedLocation, restored: boolean): string {
-    if (p.label) return `Near ${p.label.split(",")[0]}`;
-    if (p.source === "device") return restored ? "Near your saved location" : "Near you";
-    return "Near chosen spot";
-  }
-
-  async function applyPoint(p: SavedLocation, restored = false) {
-    setLocError(null);
-    const c = { lat: p.lat, lng: p.lng };
-    setCoords(c);
-    setStamp(p);
-    setLocText(describe(p, restored));
-    setPicking(false);
-    if (!restored) {
-      const pref = getRememberLocationPref();
-      if (pref === "yes") saveLocation(p);
-      else if (pref === null) setAskRemember(p);
-    }
-    setLocated(await getAvailableInvitations(c));
-  }
-
-  async function enableLocation() {
-    setLocError(null);
-    setLocating(true);
-    try {
-      const c = await getBrowserCoords();
-      await applyPoint({ ...c, label: null, source: "device" });
-    } catch (e) {
-      setLocError((e as Error).message);
-    } finally {
-      setLocating(false);
-    }
-  }
-  // "Turn off" stops using a location here and forgets the saved stamp (so
-  // it doesn't come back next visit); the remember preference itself stays.
-  function disableLocation() {
-    setCoords(null);
-    setStamp(null);
-    setLocText("");
-    setPicking(false);
-    setLocated(null);
-    setFilters((f) => ({ ...f, maxDistanceKm: null }));
-    setRefetched(null);
-    if (sort === "nearest") setSort("soonest");
-    clearSavedLocation();
-  }
-
-  // Re-use a remembered stamp on mount — never re-reads the device.
-  useEffect(() => {
-    const saved = getSavedLocation();
-    if (!saved) return;
-    // Deferred so the state updates happen outside the effect body.
-    const t = setTimeout(() => void applyPoint(saved, true), 0);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // After a mutation: refresh the server list, and the located copy if on.
   async function refreshAll() {
     router.refresh();
-    if (coords) setLocated(await getAvailableInvitations(coords));
-    else setRefetched(await getAvailableInvitations(null));
+    setRefetched(await getAvailableInvitations());
+  }
+  function changeCity(next: City | null) {
+    setCity(next);
+    setPicking(false);
+    if (!next) {
+      setFilters((f) => ({ ...f, maxDistanceKm: null, source: f.source === "nearby" ? "all" : f.source }));
+      setSort((s) => (s === "nearest" ? "soonest" : s));
+    }
+    void refreshAll();
   }
 
   const allTags = useMemo(
@@ -260,7 +191,7 @@ export function InvitationsTab({
         ["mine", "Mine"],
         ["friends", "Friends"],
         ["communities", "Communities"],
-        ["nearby", "Nearby"],
+        ...(city ? [["nearby", "Nearby"] as const] : []),
         ["public", "Anyone"],
       ];
 
@@ -317,64 +248,18 @@ export function InvitationsTab({
           >
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
           </button>
-          {coords ? (
-            <button
-              type="button"
-              onClick={() => setPicking((p) => !p)}
-              className={`${smallBtn} max-w-[14rem] truncate`}
-              aria-expanded={picking}
-              title="Change location"
-            >
-              📍 {locText}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void enableLocation()}
-              disabled={locating}
-              className={smallBtn}
-            >
-              {locating ? "Locating…" : "📍 Near me"}
-            </button>
-          )}
+          <CityButton city={city} open={picking} onToggle={() => setPicking((p) => !p)} />
         </div>
-        {locError && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-            {locError}
-          </p>
-        )}
-        {picking && (
-          <NearPointPicker
-            initial={coords}
-            initialLabel={stamp?.label ?? null}
-            radiusKm={filters.maxDistanceKm}
-            applyLabel="Search near here"
-            onApply={(c, label, source) => void applyPoint({ ...c, label, source })}
-            onCancel={() => setPicking(false)}
-          />
-        )}
-        {askRemember && (
-          <RememberLocationPrompt
-            purpose="invitations"
-            point={askRemember}
-            onAnswer={(remember) => {
-              setRememberLocationPref(remember ? "yes" : "no");
-              if (remember) saveLocation(askRemember);
-              setAskRemember(null);
-            }}
-          />
-        )}
+        {picking && <CityPicker city={city} onChange={changeCity} />}
         {showFilters && (
           <FiltersPanel
             filters={filters}
             setFilters={setFilters}
             communities={scope ? [] : communities}
             tags={allTags}
-            hasLocation={coords !== null}
+            hasCity={city !== null}
             sort={sort}
             setSort={setSort}
-            onPickOnMap={() => setPicking((p) => !p)}
-            onClearLocation={disableLocation}
           />
         )}
       </div>
@@ -421,6 +306,7 @@ export function InvitationsTab({
           defaults={editing ? undefined : createDefaults}
           communities={communities}
           tagMap={tagMap}
+          near={city}
           onClose={() => {
             setCreating(false);
             setEditing(null);
@@ -455,22 +341,19 @@ function FiltersPanel({
   setFilters,
   communities,
   tags,
-  hasLocation,
+  hasCity,
   sort,
   setSort,
-  onPickOnMap,
-  onClearLocation,
 }: {
   filters: InvitationFilters;
   setFilters: React.Dispatch<React.SetStateAction<InvitationFilters>>;
   communities: InvitationCommunity[];
   tags: string[];
-  hasLocation: boolean;
+  hasCity: boolean;
   sort: SortKey;
   setSort: (sort: SortKey) => void;
-  onPickOnMap: () => void;
-  onClearLocation: () => void;
 }) {
+  const unit = useDistanceUnit();
   const selCls =
     "w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
   return (
@@ -540,40 +423,33 @@ function FiltersPanel({
         Sort
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={selCls}>
           <option value="soonest">Soonest first</option>
-          {hasLocation && <option value="nearest">Nearest first</option>}
+          {hasCity && <option value="nearest">Nearest first</option>}
           <option value="newest">Newest first</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-500">
-        Distance
-        <select
-          value={filters.maxDistanceKm ?? ""}
-          disabled={!hasLocation}
-          onChange={(e) =>
-            setFilters((f) => ({
-              ...f,
-              maxDistanceKm: e.target.value === "" ? null : Number(e.target.value),
-            }))
-          }
-          className={selCls}
-        >
-          <option value="">{hasLocation ? "Any" : "Choose a place first"}</option>
-          {[2, 5, 10, 25, 50, 100, 250].map((km) => (
-            <option key={km} value={km}>
-              Within {km} km
-            </option>
-          ))}
-        </select>
-      </label>
+      {hasCity && (
+        <label className="flex flex-col gap-1 text-xs text-zinc-500">
+          Distance
+          <select
+            value={filters.maxDistanceKm ?? ""}
+            onChange={(e) =>
+              setFilters((f) => ({
+                ...f,
+                maxDistanceKm: e.target.value === "" ? null : Number(e.target.value),
+              }))
+            }
+            className={selCls}
+          >
+            <option value="">Any</option>
+            {[10, 25, 50, 100, 250].map((n) => (
+              <option key={n} value={unit === "mi" ? n * KM_PER_MILE : n}>
+                Within {n} {unit}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="col-span-2 flex flex-wrap gap-2">
-        <button type="button" onClick={onPickOnMap} className={smallBtn}>
-          Choose on map
-        </button>
-        {hasLocation && (
-          <button type="button" onClick={onClearLocation} className={smallBtn}>
-            Clear location
-          </button>
-        )}
         <button
           type="button"
           onClick={() =>
@@ -819,6 +695,7 @@ export function InvitationFormModal({
   defaults,
   communities,
   tagMap,
+  near,
   onClose,
   onSaved,
 }: {
@@ -826,6 +703,8 @@ export function InvitationFormModal({
   defaults?: InvitationFormDefaults;
   communities: InvitationCommunity[];
   tagMap: TagMap;
+  /** Where the map starts before there's a pin. */
+  near?: Coords | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -866,11 +745,11 @@ export function InvitationFormModal({
       ? { lat: existing.latitude, lng: existing.longitude }
       : (existing?.areaPoint ?? defaults?.coords ?? null)
   );
-  const [radiusKm, setRadiusKm] = useState<string>(
-    existing?.radiusKm != null ? String(existing.radiusKm) : "10"
-  );
+  // Saved as whole km; shown in the viewer's unit. An older, shorter reach stays choosable.
+  const reach = REACH.map((n) => Math.round(unit === "mi" ? n * KM_PER_MILE : n));
+  const [radiusKm, setRadiusKm] = useState(String(existing?.radiusKm ?? reach[1]));
+  const reachOptions = [...new Set([...reach, existing?.radiusKm ?? reach[1]])].sort((x, y) => x - y);
   const [locError, setLocError] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
   // A private place from before areas existed has none: start blank.
   const [locationText, setLocationText] = useState(
     existing ? (existing.locationKind === "private" && !existing.areaPoint ? "" : existing.locationName) : (defaults?.locationName ?? "")
@@ -945,18 +824,6 @@ export function InvitationFormModal({
   }
   function toggleCommunity(id: string) {
     setCommunityIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  }
-
-  async function locate() {
-    setLocError(null);
-    setLocating(true);
-    try {
-      setCoords(await getBrowserCoords());
-    } catch (e) {
-      setLocError((e as Error).message);
-    } finally {
-      setLocating(false);
-    }
   }
 
   // Edit the host's own times, not the ones moved to this viewer's zone.
@@ -1127,33 +994,19 @@ export function InvitationFormModal({
               />
               <LocationMapLazy
                 point={coords}
+                near={near}
                 radiusKm={hasAudience("nearby") ? Number(radiusKm) || null : null}
                 onPick={(p) => setCoords(p)}
               />
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              {coords && (
                 <button
                   type="button"
-                  onClick={() => void locate()}
-                  disabled={locating}
-                  className={smallBtn}
+                  onClick={() => setCoords(null)}
+                  className="self-start text-xs text-zinc-500 underline-offset-2 hover:underline"
                 >
-                  {locating ? "Locating…" : coords ? "📍 Update to my current location" : "📍 Use my current location"}
+                  Remove the pin
                 </button>
-                {coords && (
-                  <>
-                    <span className="text-zinc-500">
-                      Pinned at {coords.lat.toFixed(3)}, {coords.lng.toFixed(3)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setCoords(null)}
-                      className="text-zinc-500 underline-offset-2 hover:underline"
-                    >
-                      Clear
-                    </button>
-                  </>
-                )}
-              </div>
+              )}
               {locError && (
                 <p role="alert" className="text-xs text-red-600 dark:text-red-400">
                   {locError}
@@ -1210,17 +1063,19 @@ export function InvitationFormModal({
         )}
         {hasAudience("nearby") && (
           <label className="flex items-center gap-2 text-sm">
-            Within
-            <input
-              type="number"
+            People whose city is within
+            <select
               name="radiusKm"
-              min={1}
-              max={1000}
               value={radiusKm}
               onChange={(e) => setRadiusKm(e.target.value)}
-              className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            km of the {onMap ? "pinned location" : "area"}
+              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              {reachOptions.map((km) => (
+                <option key={km} value={String(km)}>
+                  {formatDistance(km, unit)}
+                </option>
+              ))}
+            </select>
           </label>
         )}
 

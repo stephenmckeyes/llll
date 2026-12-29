@@ -9,6 +9,12 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **One saved city instead of location** (user, Dec 29; migration 0124 `home_cities`, private, follows the account).
+  Replaces "Near me", "My location", "Use my current location", choosing a spot on the map, the "Remember this
+  location?" question and Settings → Location. Code: `lib/domain/city.ts`, `lib/supabase/home-city.ts`,
+  `app/actions/city.ts`, `app/_components/city-picker.tsx`, `findCities` in `geocode.ts`, Settings → City.
+  Used for: nearest first and distances in Adventures and Invitations, which "Nearby" invitations reach you
+  (now 25, 50 or 100, in miles or km), and where an empty map starts.
 - **Skills, certificates, gear** (user, Dec 29; migration 0123; details in docs/LEVELS.md). Code:
   `lib/domain/steps.ts`, `lib/domain/kit.ts`, `app/actions/kit.ts`, `app/adventures/needs.tsx`, `app/adventures/gear`,
   `app/levels/{skills,step,certificates}-view.tsx`. New adventure types: downhill, surf, dive. Adventure columns:

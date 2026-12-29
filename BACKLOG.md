@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0124**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0125**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **1,000 rows:** the database returns at most 1,000 rows per request and drops the rest silently.
   Anything that grows with days × activities, or the adventure catalog, goes through `allRows`
@@ -18,7 +18,8 @@ is done, move its details there and delete it from this page.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
   National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls.
-- **Location:** one-off stamps the person shares, never watched, never sent to the server to keep.
+- **Location:** the device is never asked where it is (blocked in `next.config.ts` too). Distances go from the one
+  city a person saves (`home_cities`, 0124; `readHomeCity`). A pin on an adventure or invitation is that place, not the person.
 - **Outside servers:** Nominatim and the OpenStreetMap ones are for light use: one request at a time, stop
   when they say busy. Push keys live only in `push_private.config`, never in this PUBLIC repo.
 - **Adventures** added or edited by a non-admin always go back to 'pending' (the `adventures_guard`

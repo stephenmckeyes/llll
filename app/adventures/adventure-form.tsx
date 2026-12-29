@@ -49,6 +49,7 @@ export function AdventureFormModal({
   suggesting = false,
   catalog,
   distUnit,
+  near,
   onClose,
   onSaved,
 }: {
@@ -58,6 +59,8 @@ export function AdventureFormModal({
   /** Approved adventures to choose prerequisites from. */
   catalog: Adventure[];
   distUnit: DistUnit;
+  /** Where the map starts before there's a pin. */
+  near: { lat: number; lng: number } | null;
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
@@ -323,7 +326,7 @@ export function AdventureFormModal({
                 ))}
               </ul>
             )}
-            <LocationMapLazy point={point} onPick={setPoint} />
+            <LocationMapLazy point={point} near={near} onPick={setPoint} />
             <span className="text-[11px] text-zinc-500">
               {point ? "Tap the map to move the pin." : "Find the place, or tap the map to drop a pin."}
             </span>

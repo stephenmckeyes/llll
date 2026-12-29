@@ -19,6 +19,7 @@ import { openInvitations } from "@/lib/domain/invitations";
 import { biggestDay, fitnessFrom } from "@/lib/domain/levels";
 import { ADVENTURE_CATEGORIES } from "@/lib/domain/adventures";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { readHomeCity } from "@/lib/supabase/home-city";
 
 import { AdventuresView } from "./adventures-view";
 
@@ -38,17 +39,17 @@ export default async function AdventuresPage({
   const { open, type, fit, gear: gearFilter } = await searchParams;
   const { profile } = await requireOnboardedUser();
   const todayStr = todayIn((profile as { timezone?: string | null }).timezone ?? "UTC");
-  const [catalog, tagMap, communities, results, terrain, invitations, gear, certificates, steps] = await Promise.all([
+  const [catalog, tagMap, communities, results, terrain, invitations, gear, certificates, steps, city] = await Promise.all([
     getAdventureCatalog(),
     getMyInvitationTagMap(),
     getMyInvitationCommunities(),
     getMyLevelResults(),
     getTerrainBundle(),
-    // "Nearby"-only ones need a location, which this tab never sends.
-    getAvailableInvitations(null),
+    getAvailableInvitations(),
     getMyGear(),
     getMyCertificates(),
     getMySteps(),
+    readHomeCity(),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
@@ -56,6 +57,7 @@ export default async function AdventuresPage({
         bell={<NotificationBell />}
         catalog={catalog}
         fitness={fitnessFrom(results, todayStr, steps)}
+        initialCity={city}
         gear={gear}
         certificates={certificates}
         biggestDay={biggestDay(results, todayStr)}

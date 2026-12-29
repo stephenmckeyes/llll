@@ -63,10 +63,11 @@ export function parseMinLevel(skill: unknown, level: unknown): MinLevel | null {
 }
 
 /** Human label for who an invitation is posted to, e.g. "Friends · Run Club ·
- *  Nearby (10 km)". Community names the viewer can't see collapse to
+ *  Nearby (25 mi)". Community names the viewer can't see collapse to
  *  "Community". */
 export function audienceSummary(
-  inv: Pick<Invitation, "audiences" | "audienceCommunityNames" | "radiusKm">
+  inv: Pick<Invitation, "audiences" | "audienceCommunityNames" | "radiusKm">,
+  unit: "km" | "mi" = "km"
 ): string {
   const parts: string[] = [];
   for (const a of INVITATION_AUDIENCES) {
@@ -75,7 +76,7 @@ export function audienceSummary(
       if (inv.audienceCommunityNames.length > 0) parts.push(...inv.audienceCommunityNames);
       else parts.push(AUDIENCE_LABEL.community);
     } else if (a === "nearby" && inv.radiusKm) {
-      parts.push(`Nearby (${inv.radiusKm} km)`);
+      parts.push(`Nearby (${formatDistance(inv.radiusKm, unit)})`);
     } else {
       parts.push(AUDIENCE_LABEL[a]);
     }
@@ -331,10 +332,9 @@ export function filterInvitations(
   });
 }
 
-export function formatDistance(km: number): string {
-  if (km < 1) return `${Math.round(km * 1000)} m`;
-  if (km < 10) return `${km.toFixed(1)} km`;
-  return `${Math.round(km)} km`;
+/** Whole numbers: distances start from the middle of a city. */
+export function formatDistance(km: number, unit: "km" | "mi" = "km"): string {
+  return `${Math.max(1, Math.round(unit === "mi" ? km / 1.609344 : km))} ${unit}`;
 }
 
 /** Notes for an attendee's calendar copy: where (with the link or directions,

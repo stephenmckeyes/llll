@@ -16,6 +16,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { archiveActivity } from "@/app/actions/activities";
+import { readHomeCity } from "@/lib/supabase/home-city";
 import { createClient } from "@/lib/supabase/server";
 import { parseActivityTemplateForm } from "@/lib/domain/activity-template-parse";
 import {
@@ -63,14 +64,13 @@ async function myZone(supabase: Awaited<ReturnType<typeof createClient>>, userId
 
 // --- reads -------------------------------------------------------------------
 
-export async function getAvailableInvitations(
-  coords?: { lat: number; lng: number } | null
-): Promise<Invitation[]> {
+/** Open ones the caller can see. Distances, and which Nearby ones reach them, go by their saved city. */
+export async function getAvailableInvitations(): Promise<Invitation[]> {
   const { supabase, user } = await authed();
-  const lat = coords && Number.isFinite(coords.lat) ? coords.lat : null;
-  const lng = coords && Number.isFinite(coords.lng) ? coords.lng : null;
   const [{ data, error }, zone] = await Promise.all([
-    supabase.rpc("get_available_invitations", { p_lat: lat, p_lng: lng }),
+    readHomeCity().then((c) =>
+      supabase.rpc("get_available_invitations", { p_lat: c?.lat ?? null, p_lng: c?.lng ?? null })
+    ),
     myZone(supabase, user.id),
   ]);
   if (error) {
@@ -293,7 +293,7 @@ function parseInvitationForm(
     }
     const r = Number(String(formData.get("radiusKm") ?? ""));
     if (!Number.isFinite(r) || r <= 0 || r > 1000) {
-      return { error: "Pick a radius between 1 and 1000 km." };
+      return { error: "Pick how far away people can be." };
     }
     radiusKm = r;
   }

@@ -24,11 +24,14 @@ const ATTRIBUTION =
 
 export default function LocationMap({
   point,
+  near,
   radiusKm,
   onPick,
   height = 180,
 }: {
   point: LatLng | null;
+  /** Where to start looking while there's no pin (the viewer's city). */
+  near?: LatLng | null;
   radiusKm?: number | null;
   onPick?: (p: LatLng) => void;
   height?: number;
@@ -50,8 +53,8 @@ export default function LocationMap({
       if (cancelled || !el.current || map.current) return;
       lib.current = leaflet;
       const m = leaflet.map(el.current, {
-        center: point ? [point.lat, point.lng] : [20, 0],
-        zoom: point ? 14 : 2,
+        center: point ? [point.lat, point.lng] : near ? [near.lat, near.lng] : [20, 0],
+        zoom: point ? 14 : near ? 10 : 2,
         scrollWheelZoom: false,
         attributionControl: true,
       });
