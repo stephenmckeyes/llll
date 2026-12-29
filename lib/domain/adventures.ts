@@ -530,7 +530,7 @@ export function unmetPrereqs(
 
 type Packed = Pick<
   Adventure,
-  "category" | "gear" | "equipment" | "estDurationMinutes" | "climbGrade" | "skillMin"
+  "category" | "gear" | "equipment" | "estDurationMinutes" | "climbGrade" | "skillMax"
 >;
 /** The big things and the small ones: "Tent or shelter, Camp stove, headlamp". */
 const packing = (a: Packed): string => [...gearFor(a).map(gearName), ...a.equipment].join(", ");

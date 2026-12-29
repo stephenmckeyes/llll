@@ -47,11 +47,11 @@ describe("gear", () => {
     expect(trip("ski")).toEqual(["xc_skis"]);
     expect(trip("downhill")).toEqual(["downhill"]);
     expect(trip("bike")).toEqual(["bike"]);
-    expect(trip("bike", { skillMin: 3 })).toEqual(["mtb"]);
+    expect(trip("bike", { skillMax: 3 })).toEqual(["mtb"]);
     expect(trip("climb")).toEqual([]);
     expect(trip("climb", { climbGrade: "5.6" })).toContain("rope");
-    expect(trip("paddle", { skillMin: 1 })).toEqual(["boat", "pfd"]);
-    expect(trip("paddle", { skillMin: 3 })).toEqual(["ww_boat", "pfd"]);
+    expect(trip("paddle", { skillMax: 1 })).toEqual(["boat", "pfd"]);
+    expect(trip("paddle", { skillMax: 3 })).toEqual(["ww_boat", "pfd"]);
     expect(trip("skydive")).toEqual([]);
   });
   it("lets an entry say otherwise, including nothing at all", () => {

@@ -32,7 +32,13 @@ describe("steps", () => {
 
 describe("a place next to your step", () => {
   const surf = (skillMin: number, skillMax: number) => ({ category: "surf", skillMin, skillMax });
-  it("goes by its easiest part", () => {
+  it("goes by a river's or a trail's hardest part, which can't be skipped", () => {
+    const v = (category: string, key: "whitewater" | "mtb", mine: number) =>
+      stepMatch({ category, skillMin: 2, skillMax: 4 }, { [key]: mine })!.verdict;
+    expect([2, 3, 4, 5].map((n) => v("paddle", "whitewater", n))).toEqual(["not_yet", "stretch", "ready", "ready"]);
+    expect([2, 3, 4].map((n) => v("bike", "mtb", n))).toEqual(["not_yet", "stretch", "ready"]);
+  });
+  it("goes by a ski area's or a beach's easiest part", () => {
     const v = (min: number, mine: number) => stepMatch(surf(min, 5), { surfing: mine })!.verdict;
     expect([v(2, 2), v(1, 4), v(3, 2), v(4, 2)]).toEqual(["ready", "ready", "stretch", "not_yet"]);
     expect(stepMatch(surf(1, 2), {})!.verdict).toBeNull();

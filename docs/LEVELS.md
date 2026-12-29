@@ -52,7 +52,7 @@ and anything that measures mobility or balance.
 
 ## The pages (built)
 
-Levels (Fitness, Sleep, Nutrition, Skydiving) → ability → skill → results. Fitness is **one list of
+Levels (Fitness, Sleep, Nutrition, Skills) → ability → skill → results. Fitness is **one list of
 abilities** (user, Dec 27), never one merged number (see below). Any ability, skill, strength
 area or exercise can be starred onto the first page. Every page has "Find a coach", which opens
 the coaches for that thing (`lib/domain/coach-specialties.ts`). An ability's level comes from the same results
@@ -302,13 +302,25 @@ Tables, sources and how sure each one is: [SKILL-BASELINES.md](SKILL-BASELINES.m
   power meter two people's numbers can't be compared. Climbing and skiing are listed under the other
   abilities they train, without a number.
 
-## Skydiving (built, migration 0122)
+## Skills, certificates and gear (built, migration 0123)
 
-No 1–99 (user, Dec 28): your license, jumps and freefall time (`lib/domain/skydiving.ts`). Totals add up what
-you enter on /levels/skydiving and days logged at a drop zone in Adventures. Progress to the next license uses
-[USPA's US minimums](https://www.uspa.org/SIM/3-1): A 25 jumps; B 50 and 30 minutes; C 200 and 1 hour; D 500 and
-3 hours. Each also needs skill checks and a test. Drop zones: `scripts/data/dropzones.json`, only ones whose own
-website was up in December 2026.
+Asked for by the user, Dec 29: things that take knowledge and practice, not only fitness, and that decide what
+you can do outdoors. Skydiving was removed as a level the same day (it doesn't unlock much); its drop zones stay
+in Adventures.
+
+- **Five steps, not 1–99** (`lib/domain/steps.ts`): downhill skiing, snowboarding, surfing, whitewater, mountain
+  biking. One tap to pick the hardest you can do on an ordinary day, nothing to log. The steps are the ratings
+  already posted at places (run colors, river classes, trail colors), so a place and a person compare directly.
+  Surfing has no standard chart, so those five are our own wording. Sources: SKILL-BASELINES.md.
+- **What decides "Ready":** at a ski area or beach you choose what to ride, so the easiest part. A river or bike
+  trail comes whole, so the hardest part. A rated bike trail also needs the Cycling level for its size.
+- **To add a skill:** only when places are already rated for it and adventures of that type exist.
+- **Certificates** (`lib/domain/kit.ts`): have it or don't, with an optional last day. A notice in the app from
+  60 days before. Only names and dates, never card numbers. The date is filled in only where the length is
+  confirmed (first aid, wilderness first responder, drone: two years).
+- **Gear** (My gear, /adventures/gear): about 25 big things worth owning or renting, not a packing list. Each
+  type of adventure implies its usual gear (a night out adds camping gear), so nobody fills in 256 entries;
+  an entry can say otherwise. Small things go under "Also bring".
 
 ## Predicting adventures, and starting from nothing 
 

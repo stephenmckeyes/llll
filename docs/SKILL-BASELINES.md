@@ -104,6 +104,28 @@ Hardest outdoor route climbed without falling or resting on the rope, past year.
 Running [transfers best to other sports and swimming least](https://pubmed.ncbi.nlm.nih.gov/7871294/), so a swim
 should never raise someone's running level.
 
+## Five-step skills (Dec 29, 2026)
+
+| Skill | Steps | Where they come from |
+|---|---|---|
+| Downhill skiing, snowboarding | Learner, green, blue, black, double black | Run signs. Each mountain rates [its own runs against each other](https://skis.com/blog/12/ski-slope-ratings-explained-how-to-read-ski-trail-difficulty-levels); Europe's [red is a hard blue or easy black](https://en.wikipedia.org/wiki/Piste) |
+| Whitewater | Class I to V | [American Whitewater](https://americanwhitewater.org/content/Wiki/safety:internation_scale_of_river_difficulty), [Minnesota DNR](https://www.dnr.state.mn.us/state-water-trails/rapids-ratings.html) |
+| Mountain biking | White, green, blue, black, double black | [IMBA Canada](https://imbacanada.com/trail-difficulty-rating-system/) |
+| Surfing | Learner, small, head-high, overhead, heavy | Our own wording: there is no standard, and schools use [three to five loose tiers](https://www.surfertoday.com/surfing/14133-what-level-surfer-are-you) |
+
+Certificate lengths: first aid and CPR [two years](https://www.redcross.org/content/dam/redcross/training-services/licensed-training-provider/FACPRAED-FactSheet-2017.10.20.pdf);
+wilderness first responder [two years](https://www.nols.edu/courses/wilderness-first-responder-wfr); drone
+[every 24 months](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-107/subpart-C/section-107.65);
+diving cards [don't expire](https://blog.padi.com/do-scuba-certifications-expire/); Avalanche Canada's course
+[doesn't expire](https://avalanche.ca/training). Not confirmed, so not filled in: wilderness first aid, swiftwater,
+lifeguard, US avalanche courses.
+
+Starter places (`scripts/data/skill-places.json`): 33 ski areas (runs and drop from Wikipedia, expert runs also
+from OnTheSnow and [NBC](https://www.nbcnews.com/news/amp/wbna17286320)), 12 surf spots (mostly
+[AFAR](https://www.afar.com/magazine/best-us-beaches-for-beginning-surfers)), 12 rivers (National Park Service,
+Colorado and Pennsylvania state parks, American Whitewater). Positions from OpenStreetMap and Wikipedia. Sources
+disagree by a few points on how a ski area's runs split.
+
 ## Still open
 
 1. The cycling rows above 50. Every table is an estimate, but running's rests on millions of published race

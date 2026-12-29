@@ -167,7 +167,8 @@ export function AdventuresView({
   const [limit, setLimit] = useState(PAGE);
   const [showFilters, setShowFilters] = useState(false);
 
-  const [confirmAll, setConfirmAll] = useState(false);
+  // The type whose waiting drafts are about to be published together.
+  const [confirmType, setConfirmType] = useState<AdventureCategory | null>(null);
   const [approving, startApprove] = useTransition();
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [editing, setEditing] = useState<Adventure | "new" | null>(null);
@@ -296,16 +297,19 @@ export function AdventuresView({
   const disputed = isAdmin
     ? adventures.filter((a) => (terrain.byAdventure[a.id]?.disputed.length ?? 0) > 0)
     : [];
-  function approveAll() {
+  const waitingTypes = ADVENTURE_CATEGORIES.map((c) => ({ c, n: toReview.filter((a) => a.category === c).length })).filter(
+    (t) => t.n > 0
+  );
+  function approveType(c: AdventureCategory) {
     startApprove(async () => {
-      const ids = toReview.map((a) => a.id);
+      const ids = toReview.filter((a) => a.category === c).map((a) => a.id);
       let failed = 0;
       for (let i = 0; i < ids.length; i += 5) {
         const rs = await Promise.all(ids.slice(i, i + 5).map((id) => reviewAdventureSubmission(id, "approved")));
         failed += rs.filter((r) => "error" in r).length;
       }
       setFlash(failed ? `${failed} couldn't be approved.` : `Approved ${ids.length}.`);
-      setConfirmAll(false);
+      setConfirmType(null);
       router.refresh();
     });
   }
@@ -377,16 +381,21 @@ export function AdventuresView({
           </ul>
           {toReview.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={approving}
-                onClick={() => (confirmAll ? approveAll() : setConfirmAll(true))}
-                className={smallBtn}
-              >
-                {approving ? "Approving…" : confirmAll ? `Yes, publish all ${toReview.length}` : "Approve all"}
-              </button>
-              {confirmAll && !approving && (
-                <button type="button" onClick={() => setConfirmAll(false)} className={smallBtn}>
+              {waitingTypes
+                .filter((t) => !confirmType || t.c === confirmType)
+                .map(({ c, n }) => (
+                  <button
+                    key={c}
+                    type="button"
+                    disabled={approving}
+                    onClick={() => (confirmType ? approveType(c) : setConfirmType(c))}
+                    className={smallBtn}
+                  >
+                    {approving ? "Approving…" : `${confirmType ? "Yes, publish" : "Approve"} ${n} ${CATEGORY_LABEL[c]}`}
+                  </button>
+                ))}
+              {confirmType && !approving && (
+                <button type="button" onClick={() => setConfirmType(null)} className={smallBtn}>
                   Cancel
                 </button>
               )}
@@ -569,7 +578,8 @@ export function AdventuresView({
                   {stepSkills.length > 0 ? (
                     myStep ? (
                       <>
-                        Places that have {rangeText(myStep, fitness.steps[myStep.key]!)}, your level in {myStep.name.toLowerCase()}.
+                        {category === "paddle" ? "Rivers up to" : "Places that have"} {rangeText(myStep, fitness.steps[myStep.key]!)}, your level in{" "}
+                        {myStep.name.toLowerCase()}.
                       </>
                     ) : (
                       <>

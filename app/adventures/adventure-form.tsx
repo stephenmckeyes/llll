@@ -159,7 +159,7 @@ export function AdventureFormModal({
     category,
     estDurationMinutes: durMin,
     climbGrade: category === "climb" ? climbGrade || null : null,
-    skillMin: rated ? skillMin : null,
+    skillMax: rated ? (skillMax ?? skillMin) : null,
   });
   const gear = ownGear ?? usual;
 

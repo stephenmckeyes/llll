@@ -86,7 +86,7 @@ type Trip = {
   category: AdventureCategory;
   estDurationMinutes: number | null;
   climbGrade?: string | null;
-  skillMin?: number | null;
+  skillMax?: number | null;
 };
 
 /** What this type of outing usually takes, so nobody has to fill it in for every one. */
@@ -98,7 +98,7 @@ export function usualGear(a: Trip): string[] {
 function own(a: Trip): string[] {
   switch (a.category) {
     case "bike":
-      return [a.skillMin && a.skillMin >= 3 ? "mtb" : "bike"];
+      return [a.skillMax && a.skillMax >= 3 ? "mtb" : "bike"];
     case "ski":
       return ["xc_skis"];
     case "downhill":
@@ -106,7 +106,7 @@ function own(a: Trip): string[] {
     case "climb":
       return a.climbGrade ? ["climb_shoes", "harness", "helmet", "rope"] : [];
     case "paddle":
-      return [a.skillMin && a.skillMin >= 2 ? "ww_boat" : "boat", "pfd"];
+      return [a.skillMax && a.skillMax >= 2 ? "ww_boat" : "boat", "pfd"];
     case "surf":
       return ["surfboard"];
     case "dive":

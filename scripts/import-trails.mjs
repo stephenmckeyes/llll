@@ -3,6 +3,8 @@
 // within ~2 km is skipped.   node scripts/import-trails.mjs scripts/data/x.json [--dry]
 // Files come from scripts/measure-trails.mjs. `note` is an optional extra sentence.
 // Drop zones (cat "skydive") are a name, a place and a website instead.
+// Ski areas, surf spots and rivers (scripts/data/skill-places.json) have a rating from
+// 1 to 5 (lib/domain/steps.ts) and where it came from.
 // `official` marks one taken from a park's own page instead: gainM null = not listed.
 import fs from "fs";
 import postgres from "postgres";
@@ -43,8 +45,34 @@ const dropZone = (t) => ({
   other_info: `Prices, opening days, and age and weight limits are on its website: https://${t.site}\nCheck it's open before you travel: many close for winter and stay on the ground in wind or low cloud.`,
 });
 
+// Rated places: nothing measured, so the entry says who rated it and what can change it.
+const HOW = {
+  downhill: (t) =>
+    `The runs and drop are from Wikipedia and shift a little each year. Snow, hours, tickets, lessons and rentals are on its website: https://${t.site}`,
+  surf: () => "The rating is for an ordinary day. Wind, tide and swell change it, so check the forecast and ask locally before you paddle out.",
+  paddle: () =>
+    "The class is for normal water levels and for steering your own boat. High or cold water makes it harder. Check the level that day and never go alone.",
+};
+const rated = (t) => ({
+  name: t.name,
+  category: t.cat,
+  location_label: t.place,
+  lat: t.lat,
+  lng: t.lng,
+  skill_level: "beginner",
+  skill_min: t.min,
+  skill_max: t.max,
+  gear: t.gear ?? null,
+  equipment: t.equipment ?? [],
+  distance_km: t.miles ? Math.round(t.miles * MI * 100) / 100 : null,
+  description:
+    t.about ?? `A ski area with about ${t.dropFt.toLocaleString("en-US")} ft from top to bottom. Its runs: ${t.runs}.`,
+  other_info: `${t.sources ? `Based on what ${t.sources.join(" and ")} ${t.sources.length > 1 || /parks$/i.test(t.sources[0]) ? "say" : "says"} about it. ` : ""}${HOW[t.cat](t)}`,
+});
+
 export function draft(t) {
   if (t.cat === "skydive") return dropZone(t);
+  if (t.min) return rated(t);
   const effort = t.km + t.gainM / 100;
   // A mile by bike is far less work than one on foot.
   const hard = t.cat === "bike" ? effort / 3 : effort;
@@ -84,7 +112,8 @@ export function draft(t) {
 const rows = JSON.parse(fs.readFileSync(file, "utf8")).map(draft);
 if (dry) {
   for (const r of rows)
-    if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
+    if (r.skill_min) console.log(r.category, r.skill_min, r.skill_max, "|", r.name, "|", r.location_label, "|", r.description, "|", r.other_info);
+    else if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
     else console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
 } else {
   const sql = postgres(env.DATABASE_URL || env.DIRECT_URL, { prepare: false, max: 1, ssl: "require" });

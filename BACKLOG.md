@@ -17,7 +17,7 @@ is done, move its details there and delete it from this page.
   `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
-  National Park for headings, `DateField` for every date, the `tap` class for small controls.
+  National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls.
 - **Location:** one-off stamps the person shares, never watched, never sent to the server to keep.
 - **Outside servers:** Nominatim and the OpenStreetMap ones are for light use: one request at a time, stop
   when they say busy. Push keys live only in `push_private.config`, never in this PUBLIC repo.
@@ -33,13 +33,15 @@ is done, move its details there and delete it from this page.
   private or public. Every group has the same standard pages for now.
 - "Plans" and the jump master idea are a separate product (docs/PLANS-2026-12-28.md).
 - Home-made skills are wanted: each person picks a number or words. Not built.
-- Live weather on adventures: dropped.
+- Live weather on adventures: dropped. Skydiving as a level: dropped for now; the drop zones stay in Adventures.
+- Levels has four areas: Fitness, Sleep, Nutrition, Skills. Skills have five steps, not 1–99, and only exist where
+  places are already rated for them.
 
 ## Waiting for the user's say
 
-- 191 drop zones wait for "Approve all" on Adventures.
+- Drafts waiting on Adventures, one approve button per type: 191 drop zones, 33 ski areas, 12 surf spots, 12 rivers.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
-- Deleting unused database leftovers: XP and tag skills (0099, 0104), old single-activity coach
+- Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
   templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.

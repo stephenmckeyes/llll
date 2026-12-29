@@ -82,7 +82,7 @@ export const STEP_SKILLS: StepSkill[] = [
       { short: "IV", can: "I can scout powerful rapids and make precise moves in them." },
       { short: "V", can: "I can run long, violent rapids where a mistake is dangerous." },
     ],
-    note: "This is for steering your own boat. Guided raft trips take beginners down harder water. Cold, high or remote water is harder than its class.",
+    note: "A river counts as its hardest rapid. This is for steering your own boat. Guided raft trips take beginners down harder water. Cold, high or remote water is harder than its class.",
   },
   {
     key: "mtb",
@@ -140,7 +140,13 @@ export type StepMatch = {
   verdict: "ready" | "stretch" | "not_yet" | null;
 };
 
-/** How a place's easiest and hardest steps compare with the person's. Null when it has no rating. */
+/**
+ * At a ski area or a beach you choose what to ride, so its easiest part decides.
+ * A river or a bike trail comes whole, so its hardest part does.
+ */
+const chooses = (category: string) => category === "downhill" || category === "surf";
+
+/** How a place's rating compares with the person's step. Null when it has no rating. */
 export function stepMatch(
   a: { category: string; skillMin?: number | null; skillMax?: number | null },
   mine: MySteps
@@ -149,7 +155,7 @@ export function stepMatch(
   if (skills.length === 0 || !a.skillMin || !a.skillMax) return null;
   const best = skills.reduce((x, y) => ((mine[y.key] ?? 0) > (mine[x.key] ?? 0) ? y : x));
   const step = mine[best.key] ?? null;
-  const short = a.skillMin - (step ?? 0);
+  const short = (chooses(a.category) ? a.skillMin : a.skillMax) - (step ?? 0);
   return {
     skill: best,
     min: a.skillMin,

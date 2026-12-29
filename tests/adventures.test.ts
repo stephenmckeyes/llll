@@ -40,7 +40,7 @@ describe("adventures", () => {
   });
 
   it("invitation notes list gear then description", () => {
-    const hike = { category: "hike" as const, gear: null, estDurationMinutes: 180, climbGrade: null, skillMin: null };
+    const hike = { category: "hike" as const, gear: null, estDurationMinutes: 180, climbGrade: null, skillMax: null };
     expect(adventureInvitationNotes({ ...hike, equipment: ["Headlamp", "Water"], description: "Up." })).toBe(
       "Bring: Headlamp, Water\n\nUp."
     );

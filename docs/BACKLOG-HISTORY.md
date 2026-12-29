@@ -9,6 +9,14 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Skills, certificates, gear** (user, Dec 29; migration 0123; details in docs/LEVELS.md). Code:
+  `lib/domain/steps.ts`, `lib/domain/kit.ts`, `app/actions/kit.ts`, `app/adventures/needs.tsx`, `app/adventures/gear`,
+  `app/levels/{skills,step,certificates}-view.tsx`. New adventure types: downhill, surf, dive. Adventure columns:
+  `gear` (null = the usual for its type), `certificates`, `skill_min`, `skill_max`. Links `?fit=mine` and `?gear=mine`
+  switch filters on. 57 starter places went in as drafts (`scripts/data/skill-places.json`, import-trails.mjs).
+- **Approving drafts** is one button per type, so one kind can go live without the others.
+- **Skydiving as a level** (0122) was removed; the unused table and columns are still in the database.
+
 ---
 
 

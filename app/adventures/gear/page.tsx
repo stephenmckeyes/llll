@@ -21,7 +21,7 @@ export default async function GearPage() {
       </div>
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">My gear</h1>
-        <p className="mt-1 text-sm text-zinc-500">Tick what you own or can easily borrow. Only you see this.</p>
+        <p className="mt-1 text-sm text-zinc-500">Tick what you own, or can easily borrow or rent. Only you see this.</p>
       </div>
       <GearView initial={gear} />
     </main>
