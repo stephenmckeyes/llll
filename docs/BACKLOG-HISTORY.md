@@ -9,6 +9,14 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Supabase security check** (user, Dec 29; migration 0125, `lib/auth/leaked-password.ts`). 133 warnings, all read
+  against the code. Fixed: anyone signed in could ask whether two people are friends or whether someone is in a private
+  group; any member could mark a group's future as done; a rank could give itself every power (ranks are now up to
+  leaders and co-leaders); public group calendars exposed the maker's account id; functions nothing uses, and triggers,
+  were callable; leaked passwords are refused at sign-up and when changing one (Supabase's own switch needs the Pro
+  plan). **Expected to stay on that page:** about 96 "SECURITY DEFINER can be executed" (the app's own functions, each
+  checks who's asking), 4 for `anon` (calendar links, public group page, push sender, each needs a secret or a
+  published group), `pg_net` in public (it can't be moved, and its tables aren't there), and leaked passwords (Pro).
 - **One saved city instead of location** (user, Dec 29; migration 0124 `home_cities`, private, follows the account).
   Replaces "Near me", "My location", "Use my current location", choosing a spot on the map, the "Remember this
   location?" question and Settings → Location. Code: `lib/domain/city.ts`, `lib/supabase/home-city.ts`,

@@ -111,7 +111,7 @@ export const COMMUNITY_PERMISSION_META: Record<
   },
   can_edit_settings: {
     label: "Edit settings",
-    help: "Change settings, homepage, and ranks.",
+    help: "Change settings and the homepage.",
   },
   can_promote: {
     label: "Assign roles",

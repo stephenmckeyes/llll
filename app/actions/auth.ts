@@ -16,6 +16,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/auth/leaked-password";
 import { createClient } from "@/lib/supabase/server";
 
 const credentialsSchema = z.object({
@@ -52,6 +53,7 @@ export async function signUp(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   }
+  if (await isLeakedPassword(parsed.data.password)) return { error: LEAKED_PASSWORD };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

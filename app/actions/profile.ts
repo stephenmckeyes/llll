@@ -18,6 +18,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
+import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/auth/leaked-password";
 import { checkPassword } from "@/lib/supabase/check-password";
 import { createClient } from "@/lib/supabase/server";
 
@@ -176,6 +177,7 @@ export async function updateAuthPassword(
   const current = String(formData.get("current") ?? "");
   const wrong = await checkPassword(user.email ?? "", current);
   if (wrong) return { error: wrong };
+  if (await isLeakedPassword(password)) return { error: LEAKED_PASSWORD };
 
   // Sent along so Supabase's own "Require current password" setting can be on.
   const { error } = await supabase.auth.updateUser({ password, current_password: current });

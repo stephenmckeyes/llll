@@ -958,8 +958,8 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
       {/* Invite */}
       {perms.can_invite && <InviteCombobox communityId={detail.id} />}
 
-      {/* Ranks */}
-      {perms.can_edit_settings && <RanksEditor detail={detail} />}
+      {/* Leaders and co-leaders only: a rank could otherwise give itself every power. */}
+      {canSetLeadership && <RanksEditor detail={detail} />}
 
       {perms.can_edit_settings && (canSetLeadership || detail.visibility === "public") && (
         <section className="flex flex-col gap-2">

@@ -6,8 +6,12 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0125**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0126**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
+- **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
+  check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
+  `can_manage_invitation`, `_invitation_audience_grants` and `_invitation_invited` are decided in schema `private`; the
+  `public` ones only pass the question on.
 - **1,000 rows:** the database returns at most 1,000 rows per request and drops the rest silently.
   Anything that grows with days × activities, or the adventure catalog, goes through `allRows`
   (`lib/supabase/all-rows.ts`) with an order that ends in a unique column.
