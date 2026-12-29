@@ -19,7 +19,6 @@ import { checkTerrain } from "@/app/actions/terrain";
 import { TimeBoxes } from "@/app/_components/cardio-fields";
 import type { Adventure, Hazard, Outing } from "@/lib/domain/adventures";
 import { cardioToDraft, draftTime, formatClock } from "@/lib/domain/cardio";
-import { formatFreefall, formatJumps } from "@/lib/domain/skydiving";
 import { TERRAIN_KEYS, terrainSchema, type Terrain } from "@/lib/domain/terrain";
 
 import { HazardPicker } from "./hazard-picker";
@@ -70,9 +69,8 @@ export function OutingModal({
     const { h, m, s } = cardioToDraft({ timeSec: outing?.timeSec ?? null }, "km", "kg");
     return { h, m, s };
   });
-  const skydive = a.category === "skydive";
-  const [jumps, setJumps] = useState(String(outing?.jumps ?? 1));
-  const [freefall, setFreefall] = useState(outing?.freefallSec ? String(Math.round(outing.freefallSec / 6) / 10) : "");
+  // How long a day at a ski area, beach or drop zone took says nothing.
+  const timed = !["downhill", "surf", "dive", "skydive"].includes(a.category);
   const [rating, setRating] = useState<number | null>(outing?.rating ?? null);
   const [review, setReview] = useState(outing?.review ?? "");
   const [hazards, setHazards] = useState<Hazard[] | null>(null);
@@ -121,8 +119,7 @@ export function OutingModal({
     start(async () => {
       const r = await saveOuting(a.id, outing?.id ?? null, {
         on: day,
-        timeSec: skydive ? null : draftTime(time),
-        ...(skydive ? { jumps: Number(jumps), freefallSec: Math.round(Number(freefall) * 60) } : {}),
+        timeSec: timed ? draftTime(time) : null,
         rating,
         review,
         condition: hazards ? { hazards, body: note } : null,
@@ -170,30 +167,7 @@ export function OutingModal({
                 className={`${inputCls} !w-40 text-zinc-900 dark:text-zinc-50`}
               />
             </label>
-            {skydive ? (
-              <>
-                <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
-                  Jumps
-                  <input
-                    value={jumps}
-                    onChange={(e) => setJumps(e.target.value)}
-                    inputMode="numeric"
-                    className={`${inputCls} !w-20 text-zinc-900 dark:text-zinc-50`}
-                  />
-                </label>
-                <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
-                  Freefall, minutes
-                  <input
-                    value={freefall}
-                    onChange={(e) => setFreefall(e.target.value)}
-                    inputMode="decimal"
-                    className={`${inputCls} !w-24 text-zinc-900 dark:text-zinc-50`}
-                  />
-                </label>
-              </>
-            ) : (
-              <TimeBoxes value={time} onChange={setTime} label="Time it took" />
-            )}
+            {timed && <TimeBoxes value={time} onChange={setTime} label="Time it took" />}
           </div>
           {sameDay && (
             <p className="-mt-3 text-xs text-amber-700 dark:text-amber-300">
@@ -248,7 +222,7 @@ export function OutingModal({
             </div>
           )}
           <p className="text-xs text-zinc-500">
-            Only the date is needed. Reviews, hazards and terrain are shown to everyone; your {skydive ? "jumps stay" : "time stays"} private.
+            Only the date is needed. Reviews, hazards and terrain are shown to everyone{timed ? "; your time stays private" : ""}.
           </p>
         </div>
 
@@ -300,12 +274,6 @@ export function MyOutings({
           <li key={o.id} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center gap-x-2">
               <span className="font-medium">{outingDate(o.on)}</span>
-              {o.jumps !== null && (
-                <span className="tabular-nums text-zinc-500">
-                  {formatJumps(o.jumps)}
-                  {o.freefallSec ? `, ${formatFreefall(o.freefallSec)} of freefall` : ""}
-                </span>
-              )}
               {o.timeSec !== null && <span className="tabular-nums text-zinc-500">{formatClock(o.timeSec)}</span>}
               {o.rating !== null && <Stars rating={o.rating} />}
               <span className="ml-auto flex gap-3 text-xs text-zinc-500">

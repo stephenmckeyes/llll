@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0123**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0124**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **1,000 rows:** the database returns at most 1,000 rows per request and drops the rest silently.
   Anything that grows with days × activities, or the adventure catalog, goes through `allRows`

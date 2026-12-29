@@ -4,6 +4,7 @@
 import { abilityFor } from "./abilities";
 import { healthFor } from "./health";
 import { isSkillKey, skillFor } from "./levels";
+import { stepSkillFor } from "./steps";
 import { areaFor, liftFor } from "./strength";
 
 export const SPECIALTIES = [
@@ -25,7 +26,7 @@ export const specialtyName = (key: Specialty): string => SPECIALTIES.find((s) =>
 
 /** The name of a page under /levels, or null when there is none. */
 export const levelName = (key: string): string | null =>
-  (isSkillKey(key) ? skillFor(key) : (abilityFor(key) ?? healthFor(key) ?? areaFor(key) ?? liftFor(key)))?.name ?? null;
+  (isSkillKey(key) ? skillFor(key) : (abilityFor(key) ?? healthFor(key) ?? areaFor(key) ?? liftFor(key) ?? stepSkillFor(key)))?.name ?? null;
 
 /** Anything with its own level can be starred; sleep and nutrition are always on the first page. */
 export const canFavorite = (key: string): boolean => levelName(key) !== null && !healthFor(key);

@@ -38,13 +38,14 @@ import {
   adventureInvitationNotes,
   formatDistance,
   formatDuration,
+  neverSolo,
   type Adventure,
   type Outing,
 } from "@/lib/domain/adventures";
 import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
 import { linkParts, type Invitation, type InvitationCommunity } from "@/lib/domain/invitations";
-import { hasLevel, outlook, type Fitness } from "@/lib/domain/levels";
-import { describeRecord, type SkydiveRecord } from "@/lib/domain/skydiving";
+import type { Certificate } from "@/lib/domain/kit";
+import { hasLevel, outlook, ownScale, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
@@ -53,6 +54,7 @@ import { ConditionsSection, FeedbackSection, InvitationsSection } from "./advent
 import { MyOutings, OutingModal, Stars, outingDate } from "./outings";
 import type { TerrainBundle } from "@/app/actions/terrain";
 import type { Road } from "@/lib/domain/road";
+import { NeedsSection } from "./needs";
 import { OutlookSection } from "./outlook";
 import { RoadSection } from "./road";
 import { hasTerrain, TerrainSection } from "./terrain-section";
@@ -102,7 +104,8 @@ function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | un
 export function AdventureDetail({
   adventure: a,
   fitness,
-  skydiving,
+  gear,
+  certificates,
   terrain,
   road,
   adventures,
@@ -124,8 +127,9 @@ export function AdventureDetail({
   invitations: Invitation[];
   adventure: Adventure;
   fitness: Fitness;
-  /** The viewer's own license, jumps and freefall time. */
-  skydiving: SkydiveRecord | null;
+  /** What the viewer has. */
+  gear: string[];
+  certificates: Certificate[];
   terrain: TerrainBundle;
   /** The suggested way up to this one. */
   road: Road;
@@ -228,7 +232,7 @@ export function AdventureDetail({
   if (a.climbGrade) facts.push(["Hardest grade", a.climbGrade]);
   // Nobody saying how many people doesn't make a climb fine alone.
   if (a.minPeople > 1) facts.push(["People", `${a.minPeople}+ needed`]);
-  else if (a.category !== "skydive" && a.category !== "climb") facts.push(["People", "Solo OK"]);
+  else if (!neverSolo(a.category)) facts.push(["People", "Solo OK"]);
 
   return (
     <div
@@ -249,7 +253,7 @@ export function AdventureDetail({
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-              {!hasLevel(a.category) && !a.climbGrade && a.category !== "skydive" && (
+              {!ownScale(a.category) && !a.climbGrade && (
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
               )}
               {a.status !== "approved" && (
@@ -290,14 +294,7 @@ export function AdventureDetail({
           <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
           <InvitationsSection invitations={invitations} minPeople={a.minPeople} onJoin={setJoining} />
           {size && <OutlookSection outlook={size} adventure={a} distUnit={distUnit} />}
-          {a.category === "skydive" && (
-            <p className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-              {skydiving ? `You have: ${describeRecord(skydiving)}. ` : "Never jumped? A tandem jump needs no license. "}
-              <Link href="/levels/skydiving" className="underline underline-offset-2">
-                {skydiving ? "Your log" : "Already have jumps? Add them"}
-              </Link>
-            </p>
-          )}
+          <NeedsSection adventure={a} gear={gear} certificates={certificates} todayStr={todayStr} />
           {a.status === "approved" && hasTerrain(a.category) && (
             <TerrainSection
               adventureId={a.id}
@@ -337,19 +334,6 @@ export function AdventureDetail({
             <section>
               <h3 className="text-xs text-zinc-500">Skills needed</h3>
               <p className="mt-1 whitespace-pre-wrap">{a.skillNotes}</p>
-            </section>
-          )}
-
-          {a.equipment.length > 0 && (
-            <section>
-              <h3 className="text-xs text-zinc-500">Equipment</h3>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {a.equipment.map((e) => (
-                  <span key={e} className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs dark:bg-zinc-800">
-                    {e}
-                  </span>
-                ))}
-              </div>
             </section>
           )}
 

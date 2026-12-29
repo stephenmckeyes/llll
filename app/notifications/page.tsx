@@ -22,11 +22,13 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview, type SocialEntry } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getMyCertificates } from "@/app/actions/kit";
 import { getStaleLevels } from "@/app/actions/levels";
 import { getNewReviews } from "@/app/actions/reviews";
 import { getSharedInstancesWithMe, getSharedWithMe } from "@/app/actions/sharing";
 import { getWatches } from "@/app/actions/watches";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { toRenew } from "@/lib/domain/kit";
 import { groupOverdue, oldUnlabeled, type PendingRow } from "@/lib/domain/unlabeled";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -43,6 +45,7 @@ import { FriendActivityNotifications } from "./friend-activity-notifications";
 import { InvitationActivity } from "./invitation-activity";
 import { InvitationChanges } from "./invitation-changes";
 import { NewReviews } from "./new-reviews";
+import { CertificatesDue } from "./certificates-due";
 import { StaleLevels } from "./stale-levels";
 import { RequestActions } from "./request-actions";
 import { SharedNotifications } from "./shared-notifications";
@@ -107,6 +110,7 @@ export default async function NotificationsPage() {
     adventuresToReview,
     newReviews,
     staleLevels,
+    certificates,
   ] = await Promise.all([
     getSocialOverview(),
     getSharedWithMe(),
@@ -126,6 +130,7 @@ export default async function NotificationsPage() {
     getPendingAdventureCount(),
     getNewReviews(),
     getStaleLevels(),
+    getMyCertificates(),
   ]);
   const incoming = entries.filter(
     (e) => e.status === "pending" && e.direction === "incoming"
@@ -247,6 +252,9 @@ export default async function NotificationsPage() {
 
         {/* 1a. Levels with no new result for a while (0110) */}
         <StaleLevels levels={staleLevels} />
+
+        {/* 1a. Certificates running out (0123) */}
+        <CertificatesDue due={toRenew(certificates, todayStr)} todayStr={todayStr} />
 
         {/* 1a. Invitations you joined that the host changed / cancelled (0086) */}
         <InvitationChanges notices={invitationNotices} />

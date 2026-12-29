@@ -22,7 +22,9 @@ import {
   type AdventureCategory,
   type AdventureSkill,
 } from "@/lib/domain/adventures";
-import { GRADES, hasLevel } from "@/lib/domain/levels";
+import { CERTIFICATES, GEAR_GROUPS, NEEDS, canTick, certificateName, gearName, usualGear } from "@/lib/domain/kit";
+import { GRADES, ownScale } from "@/lib/domain/levels";
+import { stepRange, stepSkillsOf } from "@/lib/domain/steps";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 const inputCls =
@@ -73,6 +75,11 @@ export function AdventureFormModal({
   const [skillNotes, setSkillNotes] = useState(existing?.skillNotes ?? "");
   const [equipment, setEquipment] = useState<string[]>(existing?.equipment ?? []);
   const [equipDraft, setEquipDraft] = useState("");
+  // null = the usual gear for its type, which follows the type until it's changed.
+  const [ownGear, setOwnGear] = useState<string[] | null>(existing?.gear ?? null);
+  const [certificates, setCertificates] = useState<string[]>(existing?.certificates ?? []);
+  const [skillMin, setSkillMin] = useState<number | null>(existing?.skillMin ?? null);
+  const [skillMax, setSkillMax] = useState<number | null>(existing?.skillMax ?? null);
   const initDur = splitDuration(existing?.estDurationMinutes ?? null);
   const [durValue, setDurValue] = useState(initDur.value);
   const [durUnit, setDurUnit] = useState<DurUnit>(initDur.unit);
@@ -142,13 +149,22 @@ export function AdventureFormModal({
     setEquipDraft("");
   }
 
+  const dur = durValue.trim() === "" ? null : Number(durValue);
+  const durMin =
+    dur === null || !Number.isFinite(dur)
+      ? null
+      : Math.round(dur * (durUnit === "days" ? 1440 : durUnit === "h" ? 60 : 1));
+  const rated = stepSkillsOf(category)[0] ?? null;
+  const usual = usualGear({
+    category,
+    estDurationMinutes: durMin,
+    climbGrade: category === "climb" ? climbGrade || null : null,
+    skillMin: rated ? skillMin : null,
+  });
+  const gear = ownGear ?? usual;
+
   function save() {
     setError(null);
-    const dur = durValue.trim() === "" ? null : Number(durValue);
-    const durMin =
-      dur === null || !Number.isFinite(dur)
-        ? null
-        : Math.round(dur * (durUnit === "days" ? 1440 : durUnit === "h" ? 60 : 1));
     const dist = distValue.trim() === "" ? null : Number(distValue);
     const distKm = dist === null || !Number.isFinite(dist) ? null : dUnit === "mi" ? dist * 1.609344 : dist;
     const elev = elevValue.trim() === "" ? null : Number(elevValue);
@@ -163,6 +179,10 @@ export function AdventureFormModal({
       skillLevel: skill,
       skillNotes,
       equipment: equipDraft.trim() ? [...equipment, ...equipDraft.split(",")] : equipment,
+      gear: ownGear && [...ownGear].sort().join() !== [...usual].sort().join() ? ownGear : null,
+      certificates,
+      skillMin: rated ? skillMin : null,
+      skillMax: rated ? skillMax : null,
       distanceKm: distKm === null ? null : Math.round(distKm * 100) / 100,
       elevationGainM: elevM,
       estDurationMinutes: durMin,
@@ -310,8 +330,34 @@ export function AdventureFormModal({
           </div>
 
           <div className="flex flex-col gap-1">
-            {/* Hikes, runs and rides get a level from their distance and climb; a drop zone takes anyone. */}
-            <div className={`grid grid-cols-4 gap-1 ${hasLevel(category) || category === "skydive" ? "hidden" : ""}`}>
+            {rated && (
+              <div className="mb-2 flex flex-wrap gap-3">
+                {(
+                  [
+                    ["Easiest part", skillMin, setSkillMin],
+                    ["Hardest part", skillMax, setSkillMax],
+                  ] as const
+                ).map(([label, value, set]) => (
+                  <label key={label} className="flex flex-col gap-1">
+                    <span className={labelCls}>{label}</span>
+                    <select
+                      value={value ?? ""}
+                      onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))}
+                      className={inputCls}
+                    >
+                      <option value="">Not rated</option>
+                      {rated.steps.map((s, i) => (
+                        <option key={s.short} value={i + 1}>
+                          {stepRange(rated, i + 1)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+            {/* The rest say how hard they are some other way; a drop zone takes anyone. */}
+            <div className={`grid grid-cols-4 gap-1 ${ownScale(category) ? "hidden" : ""}`}>
               {ADVENTURE_SKILLS.map((s) => (
                 <button
                   key={s}
@@ -338,8 +384,28 @@ export function AdventureFormModal({
             />
           </div>
 
+          <PickList
+            label="Gear"
+            add="+ Add gear"
+            picked={gear}
+            nameOf={gearName}
+            groups={[
+              { name: "Any of these", items: NEEDS.filter((n) => !canTick(n.key)) },
+              ...GEAR_GROUPS,
+            ]}
+            onChange={setOwnGear}
+          />
+          <PickList
+            label="Certificates"
+            add="+ Add a certificate"
+            picked={certificates}
+            nameOf={(kind) => certificateName({ kind })}
+            groups={[{ name: "Certificates", items: CERTIFICATES }]}
+            onChange={setCertificates}
+          />
+
           <div className="flex flex-col gap-1">
-            <span className={labelCls}>Equipment</span>
+            <span className={labelCls}>Also bring</span>
             {equipment.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {equipment.map((e) => (
@@ -370,7 +436,7 @@ export function AdventureFormModal({
                     addEquipment();
                   }
                 }}
-                placeholder="e.g. Rope, harness, headlamp"
+                placeholder="e.g. Headlamp, bear spray, sunscreen"
                 className={inputCls}
               />
               <button type="button" onClick={addEquipment} className={`${smallBtn} mt-1 shrink-0 self-start`}>
@@ -569,6 +635,63 @@ export function AdventureFormModal({
             {pending ? "Saving…" : suggesting ? "Send suggestion" : existing ? "Save" : "Submit"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** What's picked as chips with an ×, and a menu to add more. */
+function PickList({
+  label,
+  add,
+  picked,
+  nameOf,
+  groups,
+  onChange,
+}: {
+  label: string;
+  add: string;
+  picked: string[];
+  nameOf: (key: string) => string;
+  groups: ReadonlyArray<{ name: string; items: ReadonlyArray<{ key: string; name: string }> }>;
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={labelCls}>{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {picked.map((k) => (
+          <span key={k} className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-xs dark:bg-zinc-800">
+            {nameOf(k)}
+            <button
+              type="button"
+              onClick={() => onChange(picked.filter((x) => x !== k))}
+              aria-label={`Remove ${nameOf(k)}`}
+              className="tap text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <select
+          value=""
+          aria-label={add}
+          onChange={(e) => e.target.value && onChange([...picked, e.target.value])}
+          className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">{add}</option>
+          {groups.map((g) => (
+            <optgroup key={g.name} label={g.name}>
+              {g.items
+                .filter((i) => !picked.includes(i.key))
+                .map((i) => (
+                  <option key={i.key} value={i.key}>
+                    {i.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
     </div>
   );

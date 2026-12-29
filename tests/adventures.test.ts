@@ -40,10 +40,15 @@ describe("adventures", () => {
   });
 
   it("invitation notes list gear then description", () => {
-    expect(adventureInvitationNotes({ equipment: ["Rope", "Helmet"], description: "Up." })).toBe(
-      "Bring: Rope, Helmet\n\nUp."
+    const hike = { category: "hike" as const, gear: null, estDurationMinutes: 180, climbGrade: null, skillMin: null };
+    expect(adventureInvitationNotes({ ...hike, equipment: ["Headlamp", "Water"], description: "Up." })).toBe(
+      "Bring: Headlamp, Water\n\nUp."
     );
-    expect(adventureInvitationNotes({ equipment: [], description: null })).toBe("");
+    expect(adventureInvitationNotes({ ...hike, equipment: [], description: null })).toBe("");
+    // The big things come first, from the type.
+    expect(adventureInvitationNotes({ ...hike, category: "ski", equipment: ["Wax"], description: null })).toBe(
+      "Bring: Cross-country skis, Wax"
+    );
   });
 
   it("only required, not-done prerequisites block", () => {
@@ -69,6 +74,35 @@ describe("adventures", () => {
   });
 });
 
+describe("gear, certificates and ratings on an entry", () => {
+  const base = {
+    name: "Beach", category: "surf", locationLabel: "Bay", lat: 1, lng: 1,
+    skillLevel: "beginner", equipment: [], minPeople: 1, prerequisites: [],
+  };
+  const parse = (extra: object) => {
+    const r = parseAdventureInput({ ...base, ...extra });
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  };
+  it("drops anything not on the lists", () => {
+    const v = parse({ gear: ["wetsuit", "jetpack", "surfboard"], certificates: ["open_water", "wizard"] });
+    expect(v.gear).toEqual(["surfboard", "wetsuit"]);
+    expect(v.certificates).toEqual(["open_water"]);
+    expect(parse({}).gear).toBeNull();
+    expect(parse({ gear: [] }).gear).toEqual([]);
+  });
+  it("puts a rating in order, fills in a missing end, and drops it where it means nothing", () => {
+    const range = (extra: object) => {
+      const v = parse(extra);
+      return [v.skillMin, v.skillMax];
+    };
+    expect(range({ skillMin: 4, skillMax: 2 })).toEqual([2, 4]);
+    expect(range({ skillMin: 3 })).toEqual([3, 3]);
+    expect(range({ category: "hike", skillMin: 3, skillMax: 3 })).toEqual([null, null]);
+    expect(parseAdventureInput({ ...base, skillMin: 6 }).ok).toBe(false);
+  });
+});
+
 describe("suggested edits", () => {
   const base = {
     name: "Loop",
@@ -80,10 +114,14 @@ describe("suggested edits", () => {
     skillLevel: "beginner" as const,
     skillNotes: null,
     equipment: ["Boots"],
+    gear: null,
+    certificates: [],
     distanceKm: 5,
     elevationGainM: 100,
     climbGrade: null,
-  estDurationMinutes: 125,
+    skillMin: null,
+    skillMax: null,
+    estDurationMinutes: 125,
     minPeople: 1,
     otherInfo: null,
     prerequisites: [{ id: "a", kind: "required" as const }],
@@ -106,8 +144,17 @@ describe("suggested edits", () => {
   it("describes changes for the reviewer", () => {
     const rows = describeAdventureChanges(base, { minPeople: 3, equipment: [] }, () => "X");
     expect(rows).toEqual([
-      { label: "Equipment", from: "Boots", to: "—" },
+      { label: "Also bring", from: "Boots", to: "—" },
       { label: "People needed", from: "1", to: "3" },
+    ]);
+  });
+  it("moves a rating as one and says it in words", () => {
+    const surf = { ...base, category: "surf" as const, skillMin: 1, skillMax: 2 };
+    const changes = diffAdventureInput(surf, { ...surf, skillMax: 3, gear: [] });
+    expect(changes).toEqual({ skillMin: 1, skillMax: 3, gear: [] });
+    expect(describeAdventureChanges(surf, changes, () => "X")).toEqual([
+      { label: "Gear", from: "—", to: "None" },
+      { label: "Rating", from: "Learner to small waves", to: "Learner to head-high waves" },
     ]);
   });
   it("labels report age across a month boundary", () => {

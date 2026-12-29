@@ -6,8 +6,8 @@
 // ---------------------------------------------------------------------------
 
 import { getAdventureCatalog } from "@/app/actions/adventures";
+import { getMyCertificates, getMyGear, getMySteps } from "@/app/actions/kit";
 import { getMyLevelResults } from "@/app/actions/levels";
-import { getMySkydives } from "@/app/actions/skydiving";
 import { getTerrainBundle } from "@/app/actions/terrain";
 import {
   getAvailableInvitations,
@@ -18,7 +18,6 @@ import { NotificationBell } from "@/app/_components/notification-bell";
 import { openInvitations } from "@/lib/domain/invitations";
 import { biggestDay, fitnessFrom } from "@/lib/domain/levels";
 import { ADVENTURE_CATEGORIES } from "@/lib/domain/adventures";
-import { skydiveRecord } from "@/lib/domain/skydiving";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { AdventuresView } from "./adventures-view";
@@ -34,12 +33,12 @@ function todayIn(tz: string): string {
 export default async function AdventuresPage({
   searchParams,
 }: {
-  searchParams: Promise<{ open?: string | string[]; type?: string | string[] }>;
+  searchParams: Promise<Record<"open" | "type" | "fit" | "gear", string | string[] | undefined>>;
 }) {
-  const { open, type } = await searchParams;
+  const { open, type, fit, gear: gearFilter } = await searchParams;
   const { profile } = await requireOnboardedUser();
   const todayStr = todayIn((profile as { timezone?: string | null }).timezone ?? "UTC");
-  const [catalog, tagMap, communities, results, terrain, invitations, skydives] = await Promise.all([
+  const [catalog, tagMap, communities, results, terrain, invitations, gear, certificates, steps] = await Promise.all([
     getAdventureCatalog(),
     getMyInvitationTagMap(),
     getMyInvitationCommunities(),
@@ -47,21 +46,26 @@ export default async function AdventuresPage({
     getTerrainBundle(),
     // "Nearby"-only ones need a location, which this tab never sends.
     getAvailableInvitations(null),
-    getMySkydives(),
+    getMyGear(),
+    getMyCertificates(),
+    getMySteps(),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <AdventuresView
         bell={<NotificationBell />}
         catalog={catalog}
-        fitness={fitnessFrom(results, todayStr)}
-        skydiving={skydiveRecord(skydives)}
+        fitness={fitnessFrom(results, todayStr, steps)}
+        gear={gear}
+        certificates={certificates}
         biggestDay={biggestDay(results, todayStr)}
         terrain={terrain}
         communities={communities}
         invitations={openInvitations(invitations, todayStr)}
         initialOpenId={typeof open === "string" ? open : null}
         initialCategory={ADVENTURE_CATEGORIES.find((c) => c === type) ?? ""}
+        initialFit={fit === "mine"}
+        initialMyGear={gearFilter === "mine"}
         tagMap={tagMap}
         todayStr={todayStr}
       />

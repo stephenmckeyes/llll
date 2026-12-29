@@ -24,7 +24,7 @@ export function StaleLevels({ levels }: { levels: StaleLevel[] }) {
           return (
             <li
               key={l.skill}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-4 py-3 dark:border-zinc-800"
+              className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 px-4 py-3 dark:border-zinc-800"
             >
               <span className="min-w-0 text-sm">
                 <span className="block font-medium">
@@ -35,7 +35,7 @@ export function StaleLevels({ levels }: { levels: StaleLevel[] }) {
                   {new Date(`${l.lastOn}T12:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" })}
                 </span>
               </span>
-              <span className="flex gap-2">
+              <span className="flex shrink-0 gap-2">
                 <button
                   type="button"
                   onClick={async () => {

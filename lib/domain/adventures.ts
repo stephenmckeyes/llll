@@ -7,7 +7,9 @@
 import { z } from "zod";
 
 import { formatClimb } from "./cardio";
+import { certificateName, cleanCertificates, cleanNeeds, gearFor, gearName } from "./kit";
 import { GRADES } from "./sports";
+import { stepRange, stepSkillsOf } from "./steps";
 
 export const ADVENTURE_CATEGORIES = [
   "hike",
@@ -17,6 +19,9 @@ export const ADVENTURE_CATEGORIES = [
   "paddle",
   "swim",
   "ski",
+  "downhill",
+  "surf",
+  "dive",
   "skydive",
   "camp",
   "wildlife",
@@ -32,7 +37,10 @@ export const CATEGORY_LABEL: Record<AdventureCategory, string> = {
   bike: "🚴 Bike",
   paddle: "🛶 Paddle",
   swim: "🏊 Swim",
-  ski: "⛷ Ski",
+  ski: "🎿 Cross-country ski",
+  downhill: "⛷️ Ski or snowboard",
+  surf: "🏄 Surf",
+  dive: "🤿 Dive",
   skydive: "🪂 Skydiving",
   camp: "🏕 Camp",
   wildlife: "🦬 Wildlife",
@@ -89,9 +97,20 @@ export const HAZARDS = [
   { key: "other", emoji: "⚠️", name: "Something else" },
 ] as const;
 export type Hazard = (typeof HAZARDS)[number]["key"];
-/** The ones to ask about: trail hazards mean nothing at a drop zone. */
-export const hazardsFor = (category: AdventureCategory) =>
-  category === "skydive" ? HAZARDS.filter((h) => h.key === "closed" || h.key === "other") : HAZARDS;
+const HERE: Partial<Record<AdventureCategory, string[]>> = {
+  skydive: ["closed", "other"],
+  surf: ["closed", "wildlife", "water", "other"],
+  dive: ["closed", "wildlife", "water", "other"],
+  downhill: ["closed", "avalanche", "rockfall", "ice", "other"],
+};
+/** The ones to ask about: trail hazards mean nothing at a beach or a drop zone. */
+export const hazardsFor = (category: AdventureCategory) => {
+  const only = HERE[category];
+  return only ? HAZARDS.filter((h) => only.includes(h.key)) : HAZARDS;
+};
+/** Going alone is a bad idea or not possible, whatever the entry says. */
+export const neverSolo = (category: AdventureCategory) =>
+  ["climb", "paddle", "surf", "dive", "downhill", "skydive"].includes(category);
 export const hazardLabel = (k: Hazard) => {
   const h = HAZARDS.find((x) => x.key === k)!;
   return `${h.emoji} ${h.name}`;
@@ -172,9 +191,6 @@ export type Outing = {
   /** YYYY-MM-DD */
   on: string;
   timeSec: number | null;
-  /** Drop zones only. */
-  jumps: number | null;
-  freefallSec: number | null;
   rating: number | null;
   review: string | null;
 };
@@ -190,12 +206,20 @@ export type Adventure = {
   lng: number;
   skillLevel: AdventureSkill;
   skillNotes: string | null;
+  /** Small things to bring, in the submitter's words. */
   equipment: string[];
+  /** The big things (kit.ts); null = the usual ones for its type. */
+  gear: string[] | null;
+  /** Certificates it takes (kit.ts). */
+  certificates: string[];
   distanceKm: number | null;
   elevationGainM: number | null;
   estDurationMinutes: number | null;
   /** Climbs only: the hardest part, 5.4 to 5.15d. */
   climbGrade: string | null;
+  /** The easiest and hardest step it offers (steps.ts). */
+  skillMin: number | null;
+  skillMax: number | null;
   minPeople: number;
   otherInfo: string | null;
   status: AdventureStatus;
@@ -256,6 +280,10 @@ export const adventureInputSchema = z.object({
     v === null ? null : Math.round(v)
   ),
   climbGrade: z.enum(GRADES).nullable(),
+  gear: z.array(z.string()).nullable().transform((xs) => (xs === null ? null : cleanNeeds(xs))),
+  certificates: z.array(z.string()).transform(cleanCertificates),
+  skillMin: z.number().int().min(1).max(5).nullable(),
+  skillMax: z.number().int().min(1).max(5).nullable(),
   minPeople: z.coerce.number().int().min(1).max(100),
   otherInfo: optionalText(2000),
   prerequisites: z
@@ -269,6 +297,18 @@ export const adventureInputSchema = z.object({
 });
 export type AdventureInput = z.infer<typeof adventureInputSchema>;
 
+/** A rating only on a type that has one, both ends set, easiest first. */
+export function cleanRange(
+  category: AdventureCategory,
+  min: number | null,
+  max: number | null
+): { skillMin: number | null; skillMax: number | null } {
+  const a = min ?? max;
+  const b = max ?? min;
+  if (a === null || b === null || stepSkillsOf(category).length === 0) return { skillMin: null, skillMax: null };
+  return { skillMin: Math.min(a, b), skillMax: Math.max(a, b) };
+}
+
 export function parseAdventureInput(
   raw: unknown
 ): { ok: true; value: AdventureInput } | { ok: false; error: string } {
@@ -280,10 +320,15 @@ export function parseAdventureInput(
     elevationGainM: null,
     estDurationMinutes: null,
     climbGrade: null,
+    gear: null,
+    certificates: [],
+    skillMin: null,
+    skillMax: null,
     otherInfo: null,
     ...(raw && typeof raw === "object" ? raw : {}),
   });
-  if (r.success) return { ok: true, value: r.data };
+  if (r.success)
+    return { ok: true, value: { ...r.data, ...cleanRange(r.data.category, r.data.skillMin, r.data.skillMax) } };
   const issue = r.error.issues[0];
   const field = issue?.path?.[0];
   const label: Record<string, string> = {
@@ -322,6 +367,10 @@ export function adventureToInput(a: Adventure): AdventureInput {
     elevationGainM: a.elevationGainM,
     estDurationMinutes: a.estDurationMinutes,
     climbGrade: a.climbGrade,
+    gear: a.gear,
+    certificates: a.certificates,
+    skillMin: a.skillMin,
+    skillMax: a.skillMax,
     minPeople: a.minPeople,
     otherInfo: a.otherInfo,
     prerequisites: a.prerequisites.map((p) => ({ id: p.id, kind: p.kind })),
@@ -362,6 +411,11 @@ export function diffAdventureInput(
     out.lat = next.lat;
     out.lng = next.lng;
   }
+  // So does the rating: one end alone could cross the other.
+  if ("skillMin" in out || "skillMax" in out) {
+    out.skillMin = next.skillMin;
+    out.skillMax = next.skillMax;
+  }
   return out as Partial<AdventureInput>;
 }
 
@@ -379,6 +433,8 @@ export function describeAdventureChanges(
     if (key === "elevationGainM") return `${v} m`;
     if (key === "estDurationMinutes") return formatDuration(Number(v)) ?? "—";
     if (key === "equipment") return (v as string[]).join(", ") || "—";
+    if (key === "gear") return (v as string[]).map(gearName).join(", ") || "None";
+    if (key === "certificates") return (v as string[]).map((kind) => certificateName({ kind })).join(", ") || "—";
     if (key === "prerequisites")
       return (
         (v as AdventureInput["prerequisites"]).map((p) => `${nameOf(p.id)} (${p.kind})`).join(", ") || "—"
@@ -392,7 +448,9 @@ export function describeAdventureChanges(
     locationLabel: "Where",
     skillLevel: "Skill level",
     skillNotes: "Skills needed",
-    equipment: "Equipment",
+    gear: "Gear",
+    equipment: "Also bring",
+    certificates: "Certificates",
     distanceKm: "Distance",
     elevationGainM: "Elevation gain",
     estDurationMinutes: "Length",
@@ -404,6 +462,17 @@ export function describeAdventureChanges(
   const rows: Array<{ label: string; from: string; to: string }> = [];
   for (const [key, label] of Object.entries(labels) as Array<[keyof AdventureInput, string]>) {
     if (key in changes) rows.push({ label, from: text(key, current[key]), to: text(key, changes[key]) });
+  }
+  if (changes.skillMin !== undefined && changes.skillMax !== undefined) {
+    const range = (i: Pick<AdventureInput, "category" | "skillMin" | "skillMax">) => {
+      const skill = stepSkillsOf(i.category)[0];
+      return skill && i.skillMin && i.skillMax ? stepRange(skill, i.skillMin, i.skillMax) : "—";
+    };
+    rows.push({
+      label: "Rating",
+      from: range(current),
+      to: range({ category: changes.category ?? current.category, skillMin: changes.skillMin, skillMax: changes.skillMax }),
+    });
   }
   if (changes.lat !== undefined && changes.lng !== undefined) {
     const at = (p: { lat: number; lng: number }) => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
@@ -459,22 +528,26 @@ export function unmetPrereqs(
   return adv.prerequisites.filter((p) => p.kind === "required" && !doneIds.has(p.id));
 }
 
-/** Notes for the calendar copy: description + where + what to bring. */
-export function adventureCalendarNotes(a: Pick<
+type Packed = Pick<
   Adventure,
-  "description" | "locationLabel" | "equipment" | "lat" | "lng"
->): string {
+  "category" | "gear" | "equipment" | "estDurationMinutes" | "climbGrade" | "skillMin"
+>;
+/** The big things and the small ones: "Tent or shelter, Camp stove, headlamp". */
+const packing = (a: Packed): string => [...gearFor(a).map(gearName), ...a.equipment].join(", ");
+
+/** Notes for the calendar copy: description + where + what to bring. */
+export function adventureCalendarNotes(a: Packed & Pick<Adventure, "description" | "locationLabel">): string {
   const parts = [`📍 ${a.locationLabel}`];
-  if (a.equipment.length > 0) parts.push(`Bring: ${a.equipment.join(", ")}`);
+  if (packing(a)) parts.push(`Bring: ${packing(a)}`);
   if (a.description) parts.push(a.description);
   return parts.join("\n\n").slice(0, 2000);
 }
 
 /** Notes for an invitation: like the calendar notes, minus the place (an
  *  invitation has its own location field). */
-export function adventureInvitationNotes(a: Pick<Adventure, "description" | "equipment">): string {
+export function adventureInvitationNotes(a: Packed & Pick<Adventure, "description">): string {
   const parts: string[] = [];
-  if (a.equipment.length > 0) parts.push(`Bring: ${a.equipment.join(", ")}`);
+  if (packing(a)) parts.push(`Bring: ${packing(a)}`);
   if (a.description) parts.push(a.description);
   return parts.join("\n\n").slice(0, 2000);
 }

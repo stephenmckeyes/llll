@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// /levels — starred skills, then Fitness, Sleep, Nutrition and Skydiving (docs/LEVELS.md).
+// /levels — starred skills, then Fitness, Sleep, Nutrition and Skills (docs/LEVELS.md).
 // Tapping goes Fitness → ability → skill → the results that prove it.
 // ---------------------------------------------------------------------------
 
 import { getHealth } from "@/app/actions/health";
+import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
-import { getMySkydives } from "@/app/actions/skydiving";
 import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -17,12 +17,13 @@ import { LevelsHome } from "./levels-home";
 export default async function LevelsPage() {
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
-  const [results, lifts, favorites, health, skydives] = await Promise.all([
+  const [results, lifts, favorites, health, steps, certificates] = await Promise.all([
     getMyLevelResults(),
     getMyLifts(),
     getFavoriteSkills(),
     getHealth(todayStr),
-    getMySkydives(),
+    getMySteps(),
+    getMyCertificates(),
   ]);
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
@@ -36,7 +37,8 @@ export default async function LevelsPage() {
         favorites={favorites}
         health={health}
         nutrition={planResult(health.plan, health.followed, todayStr)}
-        skydives={skydives}
+        steps={steps}
+        certificates={certificates}
         todayStr={todayStr}
       />
     </main>

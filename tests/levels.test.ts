@@ -110,7 +110,7 @@ describe("standing", () => {
 describe("outlook", () => {
   const adv = { category: "hike", distanceKm: 12.87, elevationGainM: 610, estDurationMinutes: 300 };
   const none = { level: null, effortPerHour: null };
-  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: none, bike: none, ski: none, climb: { level: null, grade: null }, swim: { longestM: null, secPerM: null } });
+  const fit = (level: number | null) => ({ hike: { level, effortPerHour: 5 }, run: none, bike: none, ski: none, climb: { level: null, grade: null }, swim: { longestM: null, secPerM: null }, steps: {} });
   it("says ready, stretch or not yet", () => {
     const o = outlook(adv, fit(35))!;
     expect(o.needs).toBe(35);

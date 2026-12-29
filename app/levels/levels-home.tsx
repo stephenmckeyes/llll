@@ -1,6 +1,6 @@
 "use client";
 
-// The first Levels page: what you starred, then Fitness, Sleep, Nutrition and Skydiving.
+// The first Levels page: what you starred, then Fitness, Sleep, Nutrition and Skills.
 // Fitness shows endurance and strength, never one merged number: an average
 // would hide what needs work.
 
@@ -10,8 +10,9 @@ import { ABILITIES, fitness, type AbilityKey, type Lifts } from "@/lib/domain/ab
 import type { HealthData } from "@/app/actions/health";
 import type { PlanResult } from "@/lib/data/foods";
 import type { LevelResult } from "@/lib/domain/levels";
-import { describeRecord, skydiveRecord, type Skydive } from "@/lib/domain/skydiving";
+import { toRenew, type Certificate } from "@/lib/domain/kit";
 import { sleepStatus } from "@/lib/domain/sleep";
+import { STEP_SKILLS, rangeText, type MySteps } from "@/lib/domain/steps";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
 import { DayDots } from "./day-dots";
@@ -30,7 +31,8 @@ export function LevelsHome({
   favorites,
   health,
   nutrition,
-  skydives,
+  steps,
+  certificates,
   todayStr,
 }: {
   results: LevelResult[];
@@ -38,7 +40,8 @@ export function LevelsHome({
   favorites: string[];
   health: HealthData;
   nutrition: PlanResult | null;
-  skydives: Skydive[];
+  steps: MySteps;
+  certificates: Certificate[];
   todayStr: string;
 }) {
   const unit = useDistanceUnit();
@@ -46,7 +49,8 @@ export function LevelsHome({
   const { all: abilities, weakest } = fitness(results, lifts, todayStr);
   const headline = HEADLINE.map((h) => ({ ...h, s: abilities.find((x) => x.a.key === h.key)!.s }));
   const sleep = sleepStatus(health.logs, health.target, todayStr);
-  const jumped = skydiveRecord(skydives);
+  const picked = STEP_SKILLS.filter((s) => steps[s.key]);
+  const renew = toRenew(certificates, todayStr).length;
   const loggedToday = health.logs.some((l) => l.day === todayStr && l.asleep);
   return (
     <div className="flex flex-col gap-6">
@@ -55,7 +59,7 @@ export function LevelsHome({
           <h2 className="text-sm font-medium text-zinc-500">Favorites</h2>
           <ul className={rowList}>
             {(all ? favorites : favorites.slice(0, ALWAYS_SHOWN)).map((key) => (
-              <FavoriteRow key={key} levelKey={key} results={results} lifts={lifts} todayStr={todayStr} unit={unit} />
+              <FavoriteRow key={key} levelKey={key} results={results} lifts={lifts} steps={steps} todayStr={todayStr} unit={unit} />
             ))}
           </ul>
           {favorites.length > ALWAYS_SHOWN && (
@@ -126,10 +130,15 @@ export function LevelsHome({
           <Row href="/levels/nutrition" emoji="🥦" name="Nutrition" detail="Put in a week of meals to get a level" />
         )}
         <Row
-          href="/levels/skydiving"
-          emoji="🪂"
-          name="Skydiving"
-          detail={jumped ? describeRecord(jumped) : "License, jumps and freefall time"}
+          href="/levels/skills"
+          emoji="🎯"
+          name="Skills"
+          badge={renew ? `${renew} certificate${renew === 1 ? "" : "s"} to renew` : undefined}
+          detail={
+            picked.length
+              ? picked.map((s) => `${s.name}: ${rangeText(s, steps[s.key]!)}`).join(", ")
+              : "Skiing, surfing, whitewater, mountain biking, certificates"
+          }
         />
       </ul>
     </div>

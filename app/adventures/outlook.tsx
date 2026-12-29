@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { formatDistance, type Adventure } from "@/lib/domain/adventures";
 import { SKILL_NAME, VERDICT_LABEL, type Outlook, type Verdict } from "@/lib/domain/levels";
+import { rangeText, stepRange, type StepMatch } from "@/lib/domain/steps";
 
 const TONE: Record<Verdict, string> = {
   ready: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
@@ -25,6 +26,12 @@ function about(sec: number): string {
   return `${Math.round(min / 30) / 2} h`;
 }
 
+/** "Small to head-high waves. You're at small waves." */
+function compareSteps({ skill, min, max, mine }: StepMatch): string {
+  const you = mine === null ? "" : ` You're at ${rangeText(skill, mine)}${max < mine ? ", so expect it to feel easy" : ""}.`;
+  return `${stepRange(skill, min, max)}.${you}`;
+}
+
 /** What it takes and what you've done, in one or two short sentences. */
 function compare(o: Outlook, distUnit: "km" | "mi"): string {
   const you = (text: string | null) => (text ? ` ${text}` : "");
@@ -37,6 +44,7 @@ function compare(o: Outlook, distUnit: "km" | "mi"): string {
       (walk ? ` The walking: ${day(walk.needs).charAt(0).toLowerCase()}${day(walk.needs).slice(1)}` + you(walk.mine !== null ? `You're ${walk.mine}.` : null) : "")
     );
   }
+  if (o.kind === "steps") return compareSteps(o.steps!);
   if (o.kind === "swim")
     return o.longestM
       ? `Your longest swim this past year is ${formatDistance(o.longestM / 1000, distUnit)}. Cold, waves and currents make open water harder than a pool.`
@@ -58,6 +66,8 @@ function missing(o: Outlook): { href: string; text: string } | null {
       return o.mine === null ? { href: "/levels/distance", text: "Log a run to compare" } : null;
     case "ski":
       return o.mine === null ? { href: "/levels/skiing", text: "Log a ski to compare" } : null;
+    case "steps":
+      return null; // said on its own below
     default:
       return o.mine === null ? { href: `/levels/${o.skill}`, text: "Find your level" } : null;
   }
@@ -82,7 +92,10 @@ export function OutlookSection({
             <VerdictChip verdict={o.verdict} />
           </span>
         )}
-        <span>{compare(o, distUnit)}</span>
+        <span>
+          {compare(o, distUnit)}
+          {o.steps && o.kind !== "steps" ? ` ${compareSteps(o.steps)}` : ""}
+        </span>
       </p>
       {o.expectedSec !== null && (
         <p className="text-zinc-600 dark:text-zinc-400">
@@ -94,7 +107,17 @@ export function OutlookSection({
           {need.text}
         </Link>
       )}
-      {a.skillNotes && o.kind !== "climb" && (
+      {o.steps && o.steps.mine === null && (
+        // Skis and a snowboard share the runs, so there the person picks which.
+        <Link
+          href={o.steps.skill.category === "downhill" ? "/levels/skills" : `/levels/${o.steps.skill.key}`}
+          className="self-start underline underline-offset-2"
+        >
+          Pick your {o.steps.skill.category === "downhill" ? "skiing or snowboarding" : o.steps.skill.name.toLowerCase()} level
+        </Link>
+      )}
+      {o.steps && <p className="text-zinc-600 dark:text-zinc-400">{o.steps.skill.note}</p>}
+      {a.skillNotes && o.kind !== "climb" && o.kind !== "steps" && (
         <p className="text-zinc-600 dark:text-zinc-400">
           That&rsquo;s fitness only; see the skills needed below.
         </p>

@@ -1,12 +1,12 @@
-// Everything under /levels: fitness, sleep, nutrition, skydiving, an ability, a skill, a
-// strength area or an exercise. A skill opened from an ability goes back to it
+// Everything under /levels: fitness, sleep, nutrition, an ability, a sport, a strength
+// area, an exercise, and Skills with its five-step skills and certificates. A skill opened from an ability goes back to it
 // (?from=), and so does an exercise opened from an area.
 
 import { notFound } from "next/navigation";
 
 import { getHealth } from "@/app/actions/health";
+import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
-import { getMySkydives } from "@/app/actions/skydiving";
 import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
@@ -16,16 +16,19 @@ import { planResult } from "@/lib/data/foods";
 import { canFavorite } from "@/lib/domain/coach-specialties";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
+import { stepSkillFor } from "@/lib/domain/steps";
 import { areaFor, liftFor } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { AbilityView } from "../ability-view";
+import { CertificatesView } from "../certificates-view";
 import { FavoriteStar } from "../favorite-star";
 import { FitnessView } from "../fitness-view";
 import { NutritionView } from "../nutrition-view";
 import { SkillView } from "../skill-view";
-import { SkydivingView } from "../skydiving-view";
+import { SkillsView } from "../skills-view";
 import { SleepView } from "../sleep-view";
+import { StepView } from "../step-view";
 import { AreaView, EnduranceView, LiftView, StrengthView } from "../strength-view";
 
 export default async function LevelPage({
@@ -41,7 +44,9 @@ export default async function LevelPage({
   const skill = isSkillKey(key) ? key : null;
   const area = areaFor(key);
   const lift = liftFor(key);
-  if (!ability && !health && !skill && !area && !lift && key !== "fitness" && key !== "skydiving") notFound();
+  const step = stepSkillFor(key);
+  if (!ability && !health && !skill && !area && !lift && !step && !["fitness", "skills", "certificates"].includes(key))
+    notFound();
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
 
@@ -50,6 +55,7 @@ export default async function LevelPage({
   const parent = skill && typeof from === "string" ? abilityFor(from) : null;
   if (parent) back = { href: `/levels/${parent.key}`, name: parent.name };
 
+  if (step || key === "certificates") back = { href: "/levels/skills", name: "Skills" };
   if (area) back = { href: "/levels/strength", name: "Strength" };
   if (lift) {
     const on = (typeof from === "string" ? areaFor(from) : null) ?? areaFor(lift.main[0])!;
@@ -66,8 +72,13 @@ export default async function LevelPage({
       ) : (
         <NutritionView data={data} result={planResult(data.plan, data.followed, todayStr)} todayStr={todayStr} />
       );
-  } else if (key === "skydiving") {
-    body = <SkydivingView log={await getMySkydives()} todayStr={todayStr} />;
+  } else if (step) {
+    body = <StepView skillKey={step.key} initial={(await getMySteps())[step.key] ?? null} />;
+  } else if (key === "certificates") {
+    body = <CertificatesView certificates={await getMyCertificates()} todayStr={todayStr} />;
+  } else if (key === "skills") {
+    const [steps, certificates] = await Promise.all([getMySteps(), getMyCertificates()]);
+    body = <SkillsView steps={steps} certificates={certificates} todayStr={todayStr} />;
   } else if (skill) {
     body = <SkillView skillKey={skill} results={await getMyLevelResults()} todayStr={todayStr} />;
   } else if (area || lift || key === "strength" || key === "muscular") {

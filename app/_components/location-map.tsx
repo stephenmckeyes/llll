@@ -61,7 +61,7 @@ export default function LocationMap({
       });
       map.current = m;
       // Modals/expanders lay out after mount — re-measure once settled.
-      setTimeout(() => m.invalidateSize(), 50);
+      setTimeout(() => !cancelled && m.invalidateSize(), 50);
       sync();
     });
     return () => {

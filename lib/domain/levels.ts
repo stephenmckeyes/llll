@@ -26,6 +26,7 @@ import {
   tooFastSki,
   tooFastSwim,
 } from "./sports";
+import { rangeText, stepMatch, stepRange, stepSkillsOf, type MySteps, type StepMatch } from "./steps";
 
 type RunSkill = "sprint" | "middle" | "distance" | "ultra";
 export type SkillKey = "hiking" | RunSkill | "cycling" | "swimming" | "skiing" | "climbing";
@@ -406,6 +407,9 @@ export function levelsFrom(results: LevelResult[], today: string): MyLevels {
 /** Adventures whose distance and climb alone say how hard they are. */
 export type LeveledKind = "hike" | "run" | "bike";
 export const hasLevel = (c: string): c is LeveledKind => c === "hike" || c === "run" || c === "bike";
+/** Types that say how hard they are better than Beginner to Expert does; a dive goes by its certificate. */
+export const ownScale = (c: string): boolean =>
+  hasLevel(c) || stepSkillsOf(c).length > 0 || c === "dive" || c === "skydive";
 /** The skill an adventure's size is given in. Runs use hiking's: both are days on foot. */
 export const skillOfKind = (k: LeveledKind): "hiking" | "cycling" => (k === "bike" ? "cycling" : "hiking");
 /** Distance and climb as one number, on that skill's scale. */
@@ -417,6 +421,8 @@ export type Fitness = Record<LeveledKind | "ski", Capacity> & {
   climb: { level: number | null; grade: string | null };
   /** The longest swim in the last year, and the usual pace. */
   swim: { longestM: number | null; secPerM: number | null };
+  /** Skills with steps instead of a number (steps.ts). */
+  steps: MySteps;
 };
 
 const median = (xs: number[]): number | null => {
@@ -439,7 +445,7 @@ function capacity(kind: LeveledKind, results: LevelResult[], today: string): Cap
   return { level: standing(results, skill, today)?.level ?? null, effortPerHour: median(paces) };
 }
 
-export function fitnessFrom(results: LevelResult[], today: string): Fitness {
+export function fitnessFrom(results: LevelResult[], today: string, steps: MySteps = {}): Fitness {
   const runs = results.filter((r) => r.kind === "run");
   const hikes = results.filter((r) => r.kind === "hike");
   const recent = (kind: LevelResult["kind"]) =>
@@ -465,6 +471,7 @@ export function fitnessFrom(results: LevelResult[], today: string): Fitness {
       longestM: swims.length ? Math.max(...swims.map((r) => r.distanceM)) : null,
       secPerM: median(swims.flatMap((r) => (r.timeSec ? [r.timeSec / r.distanceM] : []))),
     },
+    steps,
   };
 }
 
@@ -484,7 +491,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 };
 
 export type Outlook = {
-  kind: LeveledKind | "ski" | "climb" | "swim";
+  kind: LeveledKind | "ski" | "climb" | "swim" | "steps";
   /** What the levels are in; a swim is compared by distance alone. */
   skill: SkillKey | null;
   needs: number | null;
@@ -495,6 +502,8 @@ export type Outlook = {
   approach?: { needs: number; mine: number | null };
   /** Swims: the viewer's longest in the last year, in metres. */
   longestM?: number | null;
+  /** Ski areas, surf spots, rivers and mountain bike trails: the steps it offers. */
+  steps?: StepMatch;
   verdict: Verdict | null;
   /** At the viewer's usual pace; null when unknown or more than one day. */
   expectedSec: number | null;
@@ -513,17 +522,29 @@ export type Sized = {
   elevationGainM: number | null;
   estDurationMinutes: number | null;
   climbGrade?: string | null;
+  skillMin?: number | null;
+  skillMax?: number | null;
 };
 
 /** How an adventure compares with what the viewer has done. Null when its kind
  *  can't be compared or its distance or grade isn't known. Never terrain. */
 export function outlook(a: Sized, fitness: Fitness): Outlook | null {
+  const steps = stepMatch(a, fitness.steps);
+  if (!steps) return sized(a, fitness);
+  // A rated mountain bike trail takes the legs and the riding.
+  const legs = sized(a, fitness);
+  if (legs) return { ...legs, steps, verdict: worse(legs.verdict, steps.verdict) };
+  return { kind: "steps", skill: null, needs: null, mine: null, steps, verdict: steps.verdict, expectedSec: null };
+}
+
+/** The part that comes from distance, climb and grade. */
+function sized(a: Sized, fitness: Fitness): Outlook | null {
   const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));
   if (a.category === "climb") {
     const needs = gradeLevel(a.climbGrade ?? null);
     if (needs === null) return null;
     const me = fitness.climb;
-    const walk = a.distanceKm ? outlook({ ...a, category: "hike" }, fitness) : null;
+    const walk = a.distanceKm ? sized({ ...a, category: "hike" }, fitness) : null;
     const clean = verdictOf(needs, me.level);
     return {
       kind: "climb",
@@ -567,6 +588,10 @@ export function outlook(a: Sized, fitness: Fitness): Outlook | null {
   };
 }
 
-/** For a card: "Hiking 35", "5.10a". Null when there's nothing short to say. */
-export const outlookChip = (o: Outlook): string | null =>
-  o.grade ? o.grade.needs : o.skill && o.needs !== null ? `${SKILL_NAME[o.skill]} ${o.needs}` : null;
+/** For a card: "Hiking 35", "5.10a", "Class III", "Cycling 30, blue trails". Null when there's nothing short to say. */
+export function outlookChip(o: Outlook): string | null {
+  const size = o.grade ? o.grade.needs : o.skill && o.needs !== null ? `${SKILL_NAME[o.skill]} ${o.needs}` : null;
+  if (!o.steps) return size;
+  const { skill, min, max } = o.steps;
+  return size ? `${size}, ${rangeText(skill, min, max)}` : stepRange(skill, min, max);
+}

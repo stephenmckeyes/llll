@@ -44,8 +44,9 @@ import {
   type AdventureCategory,
 } from "@/lib/domain/adventures";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, type Fitness } from "@/lib/domain/levels";
-import type { SkydiveRecord } from "@/lib/domain/skydiving";
+import { gearFor, gearName, missingGear, type Certificate } from "@/lib/domain/kit";
+import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, ownScale, type Fitness } from "@/lib/domain/levels";
+import { atMyStep, rangeText, stepSkillsOf } from "@/lib/domain/steps";
 import { roadTo, type RoadCandidate } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
 import { MyRoads } from "./road";
@@ -64,6 +65,7 @@ import {
 import { AdventureDetail } from "./adventure-detail";
 import { FeedbackQueue, InvitationsLine } from "./adventure-extras";
 import { AdventureFormModal } from "./adventure-form";
+import { NeedsLine, lackingCertificates } from "./needs";
 import { VerdictChip } from "./outlook";
 
 const inputCls =
@@ -105,7 +107,10 @@ export function AdventuresView({
   invitations,
   initialOpenId,
   initialCategory,
-  skydiving,
+  initialFit,
+  initialMyGear,
+  gear,
+  certificates,
   tagMap,
   todayStr,
 }: {
@@ -116,10 +121,14 @@ export function AdventuresView({
   invitations: Invitation[];
   /** ?open=<id>: open this adventure on arrival (links from invitations). */
   initialOpenId: string | null;
-  /** ?type=skydive: only that type on arrival. */
+  /** ?type=surf: only that type on arrival. */
   initialCategory: AdventureCategory | "";
-  /** The viewer's license, jumps and freefall time. */
-  skydiving: SkydiveRecord | null;
+  /** ?fit=mine and ?gear=mine: those filters on. */
+  initialFit: boolean;
+  initialMyGear: boolean;
+  /** What the viewer has. */
+  gear: string[];
+  certificates: Certificate[];
   catalog: AdventureCatalog;
   /** What the viewer can do on foot and by bike, from their own logged results. */
   fitness: Fitness;
@@ -139,13 +148,17 @@ export function AdventuresView({
   // Rides and climbs have their own scales, so the level filters switch to them with the type.
   const levelSkill = category === "bike" ? "cycling" : category === "climb" ? "climbing" : "hiking";
   const myLevel = fitness[category === "bike" || category === "climb" ? category : "hike"].level;
+  // Ski areas, surf spots and rivers have steps instead of a level.
+  const stepSkills = hasLevel(category) ? [] : stepSkillsOf(category);
+  const myStep = stepSkills.filter((s) => fitness.steps[s.key]).sort((x, y) => fitness.steps[y.key]! - fitness.steps[x.key]!)[0];
   const [minLevel, setMinLevel] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState<number | null>(null);
   // The map dot tapped, as the id of the first outing there.
   const [dot, setDot] = useState<string | null>(null);
   const [doneFilter, setDoneFilter] = useState<DoneFilter>("all");
   const [readyOnly, setReadyOnly] = useState(false);
-  const [fitOnly, setFitOnly] = useState(false);
+  const [fitOnly, setFitOnly] = useState(initialFit);
+  const [myGearOnly, setMyGearOnly] = useState(initialMyGear);
   const [maxHours, setMaxHours] = useState<number | null>(null);
   const [maxAwayKm, setMaxAwayKm] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("name");
@@ -252,13 +265,18 @@ export function AdventuresView({
       }
       if (doneFilter === "done" && !a.doneOn) return false;
       if (doneFilter === "todo" && a.doneOn) return false;
-      if (readyOnly && unmetPrereqs(a, doneIds).length > 0) return false;
-      if (fitOnly && !(a.doneOn && hasLevel(a.category)) && outlook(a, fitness)?.verdict !== "ready") return false;
+      if (readyOnly && unmetPrereqs(a, doneIds).length + lackingCertificates(a, certificates, todayStr).length > 0)
+        return false;
+      if (myGearOnly && missingGear(gearFor(a), gear).length > 0) return false;
+      if (fitOnly && !(a.doneOn && hasLevel(a.category))) {
+        const size = outlook(a, fitness);
+        if (size?.verdict !== "ready" || (size.kind === "steps" && !atMyStep(size.steps!))) return false;
+      }
       if (maxHours !== null && (a.estDurationMinutes === null || a.estDurationMinutes > maxHours * 60))
         return false;
       if (maxAwayKm !== null && here && haversineKm(here, a) > maxAwayKm) return false;
       if (needle) {
-        const hay = `${a.name} ${a.locationLabel} ${a.description ?? ""} ${a.equipment.join(" ")}`.toLowerCase();
+        const hay = `${a.name} ${a.locationLabel} ${a.description ?? ""} ${[...a.equipment, ...gearFor(a).map(gearName)].join(" ")}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
       return true;
@@ -269,7 +287,7 @@ export function AdventuresView({
       if (sort === "newest") return y.createdAt.localeCompare(x.createdAt);
       return x.name.localeCompare(y.name);
     });
-  }, [adventures, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
+  }, [adventures, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, myGearOnly, gear, certificates, todayStr, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
 
   const candidates = useMemo(
     () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain)),
@@ -315,6 +333,7 @@ export function AdventuresView({
     (doneFilter !== "all" ? 1 : 0) +
     (readyOnly ? 1 : 0) +
     (fitOnly ? 1 : 0) +
+    (myGearOnly ? 1 : 0) +
     (maxHours !== null ? 1 : 0) +
     (maxAwayKm !== null ? 1 : 0);
   const awayOptions = distUnit === "mi" ? [5, 10, 25, 50, 100, 250] : [10, 25, 50, 100, 250, 500];
@@ -492,7 +511,18 @@ export function AdventuresView({
           <div className="flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 px-3 text-xs dark:divide-zinc-800 dark:border-zinc-800">
             <div className="flex flex-wrap gap-1.5 py-3">
               {ADVENTURE_CATEGORIES.map((c) => (
-                <FilterChip key={c} on={category === c} onClick={() => setCategory(category === c ? "" : c)}>
+                <FilterChip
+                  key={c}
+                  on={category === c}
+                  onClick={() => {
+                    setCategory(category === c ? "" : c);
+                    // These have steps, so a level range left on would hide them all.
+                    if (!hasLevel(c) && stepSkillsOf(c).length) {
+                      setMinLevel(null);
+                      setMaxLevel(null);
+                    }
+                  }}
+                >
                   {CATEGORY_LABEL[c]}
                 </FilterChip>
               ))}
@@ -508,20 +538,27 @@ export function AdventuresView({
                 >
                   My level
                 </FilterChip>
-                <FilterChip
-                  on={minLevel !== null}
-                  onClick={() => setMinLevel(minLevel === null ? Math.min(myLevel ?? 20, maxLevel ?? 99) : null)}
-                >
-                  Min level
-                </FilterChip>
-                <FilterChip
-                  on={maxLevel !== null}
-                  onClick={() => {
-                    setMaxLevel(maxLevel === null ? Math.max(myLevel ?? 40, minLevel ?? 1) : null);
-                    if (maxLevel === null) setFitOnly(false);
-                  }}
-                >
-                  Max level
+                {stepSkills.length === 0 && (
+                  <>
+                    <FilterChip
+                      on={minLevel !== null}
+                      onClick={() => setMinLevel(minLevel === null ? Math.min(myLevel ?? 20, maxLevel ?? 99) : null)}
+                    >
+                      Min level
+                    </FilterChip>
+                    <FilterChip
+                      on={maxLevel !== null}
+                      onClick={() => {
+                        setMaxLevel(maxLevel === null ? Math.max(myLevel ?? 40, minLevel ?? 1) : null);
+                        if (maxLevel === null) setFitOnly(false);
+                      }}
+                    >
+                      Max level
+                    </FilterChip>
+                  </>
+                )}
+                <FilterChip on={myGearOnly} onClick={() => setMyGearOnly((g) => !g)}>
+                  My gear
                 </FilterChip>
                 <FilterChip on={readyOnly} onClick={() => setReadyOnly((r) => !r)}>
                   Prerequisites done
@@ -529,7 +566,23 @@ export function AdventuresView({
               </div>
               {fitOnly && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  {myLevel === null ? (
+                  {stepSkills.length > 0 ? (
+                    myStep ? (
+                      <>
+                        Places that have {rangeText(myStep, fitness.steps[myStep.key]!)}, your level in {myStep.name.toLowerCase()}.
+                      </>
+                    ) : (
+                      <>
+                        You haven&rsquo;t picked your level yet.{" "}
+                        <Link
+                          href={stepSkills.length > 1 ? "/levels/skills" : `/levels/${stepSkills[0].key}`}
+                          className="underline underline-offset-2"
+                        >
+                          Pick it
+                        </Link>
+                      </>
+                    )
+                  ) : myLevel === null ? (
                     <>
                       You don&rsquo;t have a {SKILL_NAME[levelSkill]} level yet.{" "}
                       <Link href={`/levels/${levelSkill}`} className="underline underline-offset-2">
@@ -568,7 +621,15 @@ export function AdventuresView({
                   unit={distUnit}
                 />
               )}
-              {fitOnly && <p className="text-zinc-500">Only hikes, runs, rides, climbs, swims and skis can be compared, so other types are hidden.</p>}
+              {fitOnly && !category && <p className="text-zinc-500">Only places that can be compared with your levels are shown.</p>}
+              {myGearOnly && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  {gear.length ? "Only what your gear covers, or that needs none." : "You haven't said what you own yet, so only outings that need nothing special are shown."}{" "}
+                  <Link href="/adventures/gear" className="underline underline-offset-2">
+                    {gear.length ? "Change my gear" : "Add my gear"}
+                  </Link>
+                </p>
+              )}
               {!fitOnly && (minLevel !== null || maxLevel !== null) && (
                 <p className="text-zinc-500">
                   {levelSkill === "cycling"
@@ -646,6 +707,7 @@ export function AdventuresView({
                     setDoneFilter("all");
                     setReadyOnly(false);
                     setFitOnly(false);
+                    setMyGearOnly(false);
                     setMaxHours(null);
                     setMaxAwayKm(null);
                   }}
@@ -743,7 +805,7 @@ export function AdventuresView({
                   </span>
                   <span className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
-                    {(chip || (!hasLevel(a.category) && a.category !== "skydive")) && (
+                    {(chip || !ownScale(a.category)) && (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
                         {chip ?? SKILL_LABEL[a.skillLevel]}
                       </span>
@@ -754,9 +816,7 @@ export function AdventuresView({
                   <InvitationsLine invitations={invitesBy.get(a.id) ?? []} todayStr={todayStr} />
                   {hasTerrain(a.category) && <TerrainLine state={terrain.byAdventure[a.id]} done={terrain.done} />}
                   <HazardLine reports={a.hazardReports} todayStr={todayStr} />
-                  {a.equipment.length > 0 && (
-                    <span className="truncate text-xs text-zinc-500">Gear: {a.equipment.join(", ")}</span>
-                  )}
+                  <NeedsLine adventure={a} gear={gear} certificates={certificates} todayStr={todayStr} />
                   {locked.length > 0 && (
                     <span className="text-xs text-amber-700 dark:text-amber-300">
                       Do first: {locked.map((p) => p.name).join(", ")}
@@ -779,7 +839,8 @@ export function AdventuresView({
           key={open.id}
           adventure={open}
           fitness={fitness}
-          skydiving={skydiving}
+          gear={gear}
+          certificates={certificates}
           terrain={terrain}
           road={roadTo(roadCandidate(open, terrain), candidates, { effort: biggestDay, terrain: terrain.done })}
           adventures={adventures}

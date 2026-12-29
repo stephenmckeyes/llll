@@ -61,7 +61,7 @@ export default function MultiPinMap({
       layer.current = leaflet.layerGroup().addTo(m);
       m.on("click", () => selectRef.current(null));
       map.current = m;
-      setTimeout(() => m.invalidateSize(), 50);
+      setTimeout(() => !cancelled && m.invalidateSize(), 50);
       draw();
       fit();
     });
