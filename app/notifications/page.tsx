@@ -215,9 +215,7 @@ export default async function NotificationsPage() {
           You&rsquo;re all caught up.
         </p>
 
-        {/* 0. Timeline conflicts — high urgency; surfaced first so users
-            who haven't opened Timeline today still see them. Persist
-            server-side via conflict_acknowledgements (migration 0036). */}
+        {/* 0. Things at the same time today: the most urgent, so first. */}
         <ConflictsList conflicts={conflicts} />
 
         {/* 1. Social */}

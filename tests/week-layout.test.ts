@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layoutWeek, spanFields, type WeekItem } from "@/lib/domain/week-layout";
 
 const mk = (p: Partial<WeekItem> & { id: string; date: string }): WeekItem => ({
-  activityId: p.id, name: p.id, time: null, tags: [], status: "pending", priority: 2, ...p,
+  activityId: p.id, name: p.id, time: null, slots: [], tags: [], status: "pending", priority: 2, ...p,
 });
 
 describe("layoutWeek", () => {

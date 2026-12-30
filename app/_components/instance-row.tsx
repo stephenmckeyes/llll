@@ -22,6 +22,7 @@ import {
 } from "@/app/actions/activities";
 import { rhythmCategoryLabel } from "@/lib/domain/rhythm-summary";
 import { coerceCompletionMode } from "@/lib/domain/completion-mode";
+import type { Slot } from "@/lib/domain/day-hours";
 import type { TagMap } from "@/lib/domain/tags";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
@@ -67,6 +68,8 @@ export type AggregateHandlers = {
 
 export function InstanceRow({
   instance,
+  times,
+  compact = false,
   todayStr,
   onOpen,
   onResolve,
@@ -78,6 +81,11 @@ export function InstanceRow({
   aggregate,
 }: {
   instance: DayInstance;
+  /** The times to show under the name (see `timesOn`). */
+  times: Slot[];
+  /** Beside its time in the Hours view: tag names, and on a phone the Missed
+   *  button, are left to the opened activity. */
+  compact?: boolean;
   todayStr: string;
   onOpen: () => void;
   /**
@@ -413,7 +421,7 @@ export function InstanceRow({
         className="flex min-w-0 flex-1 cursor-pointer touch-manipulation items-start gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-50"
       >
         {/* The first tag's color, as on the Week and Month banners. */}
-        {instance.tags.length > 0 && (
+        {instance.tags.length > 0 && !compact && (
           <TagDot name={instance.tags[0]} tags={tagMap} className="mt-2 h-2 w-2 shrink-0" />
         )}
         <div className="min-w-0 flex-1">
@@ -430,11 +438,9 @@ export function InstanceRow({
           </div>
           {/* When, then how often: "7:00 AM  Daily". */}
           <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-zinc-500">
-            {activity.scheduled_times.length > 0 && (
+            {times.length > 0 && (
               <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                {activity.scheduled_times
-                  .map((t, i) => formatTimeRange(t, activity.scheduled_end_times?.[i], timeFormat))
-                  .join(", ")}
+                {times.map((t) => formatTimeRange(t.start, t.end, timeFormat)).join(", ")}
               </span>
             )}
             <span>{rhythmCategory}</span>
@@ -458,7 +464,7 @@ export function InstanceRow({
                 .join(" · ")}
             </p>
           )}
-          {instance.tags.length > 0 && (
+          {instance.tags.length > 0 && !compact && (
             // Per-instance tag snapshot — frozen at generation time.
             // Editing the activity's tags via Edit Activity won't
             // change what's drawn here.
@@ -690,7 +696,7 @@ export function InstanceRow({
           <button
             type="button"
             onClick={handleMissed}
-            className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            className={`${compact ? "hidden sm:block" : ""} min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900`}
           >
             Missed
           </button>

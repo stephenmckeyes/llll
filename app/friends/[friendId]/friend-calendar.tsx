@@ -38,7 +38,9 @@ import {
   summarizeOverflow,
   type MonthBanner,
 } from "@/app/_components/month-cell";
+import { HoursSwitch } from "@/app/_components/hours-switch";
 import { WeekBoard } from "@/app/_components/week-board";
+import { timesOn } from "@/lib/domain/day-hours";
 import { YearMiniMonths } from "@/app/_components/year-mini-months";
 import {
   isPastDuePending,
@@ -154,6 +156,7 @@ export function FriendCalendar({
           todayStr={todayStr}
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
+          chipsSlot={<HoursSwitch />}
           readOnly
           fillHeight={fillHeight}
           collective={collective}
@@ -345,12 +348,17 @@ function WeekGrid({
     if (i.scheduledFor < weekStartStr || i.scheduledFor > weekEndStr) continue;
     const a = byId.get(i.activityId);
     if (!a) continue;
+    const slots = timesOn(
+      { activity: { scheduled_times: a.scheduledTimes, scheduled_end_times: a.scheduledEndTimes } },
+      i.scheduledFor
+    );
     items.push({
       id: i.instanceId,
       date: i.scheduledFor,
       activityId: i.activityId,
       name: a.name,
-      time: a.scheduledTimes[0] ?? null,
+      time: slots[0]?.start ?? null,
+      slots,
       tags: a.defaultSkillTags,
       status: weekStatus(i.status),
       priority: a.priority ?? 2,
@@ -368,6 +376,9 @@ function WeekGrid({
         onNext={() => move(7)}
         onToday={() => setRefDate(todayStr)}
       />
+      <div className="flex justify-end">
+        <HoursSwitch />
+      </div>
       <WeekBoard
         weekStart={weekStartStr}
         todayStr={todayStr}

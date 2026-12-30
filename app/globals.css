@@ -417,3 +417,18 @@ html[data-title-display="shrink"] .activity-title {
     inset: -8px -3px;
   }
 }
+
+/* A bar that keeps moving while something loads (the List | Hours switch). */
+.loading-bar {
+  background: linear-gradient(90deg, transparent, #d97706, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: loading-bar 0.9s ease-in-out infinite;
+}
+@keyframes loading-bar {
+  from { background-position: -100% 0; }
+  to { background-position: 200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar { animation: none; background: #d97706; }
+}

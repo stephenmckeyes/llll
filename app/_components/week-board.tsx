@@ -3,7 +3,8 @@
 // ---------------------------------------------------------------------------
 // WeekBoard — THE Week view body, shared by every calendar (personal, friend,
 // community). Phones get stacked days (one row per day, full names + times);
-// wider screens get the 7-column grid with multi-day bars across it.
+// wider screens get the 7-column grid with multi-day bars across it. By the
+// hour, both get HoursWeek.
 //
 // Surfaces only say what a tap does:
 //   - personal: `linkDays` → a day opens that day's Day view.
@@ -14,6 +15,7 @@
 import { addDays, format } from "date-fns";
 import Link from "next/link";
 
+import { HoursWeek, type WeekViewProps } from "@/app/_components/hours-week";
 import { SwipeNav } from "@/app/_components/swipe-nav";
 import { TagDotRow } from "@/app/_components/tag-chip";
 import { WeekBannerPill } from "@/app/_components/week-banner";
@@ -21,12 +23,17 @@ import type { TagMap } from "@/lib/domain/tags";
 import { layoutWeek, type WeekItem } from "@/lib/domain/week-layout";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
+import { useHours } from "@/lib/ui/hours-mode";
 
 const LANE_H = 18; // px per multi-day lane (bar + gap)
 const LANES_TOP = 44; // px: weekday + date header above the lanes
 const STACK_MAX = 3; // items per stacked day before "+N more"
 
-export function WeekBoard({
+export function WeekBoard(props: WeekViewProps) {
+  return useHours() ? <HoursWeek {...props} /> : <WeekList {...props} />;
+}
+
+function WeekList({
   weekStart,
   todayStr,
   items,
@@ -36,20 +43,7 @@ export function WeekBoard({
   onDay,
   onPrev,
   onNext,
-}: {
-  /** First day shown, yyyy-MM-dd. */
-  weekStart: string;
-  todayStr: string;
-  items: WeekItem[];
-  tagMap: TagMap;
-  linkDays?: boolean;
-  /** Open an occurrence. `whole` = tapped a multi-day bar, not one day of it. */
-  onOpen?: (item: WeekItem, whole: boolean) => void;
-  onDay?: (date: string) => void;
-  /** Swipe handlers; without them a swipe clicks the DateNavigator arrows. */
-  onPrev?: () => void;
-  onNext?: () => void;
-}) {
+}: WeekViewProps) {
   const timeFormat = useTimeFormat();
   const { days, spans, laneCount } = layoutWeek(weekStart, items);
   const first = parse(weekStart);

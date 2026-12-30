@@ -1,0 +1,61 @@
+"use client";
+
+// "⋯" beside Day / Week / Month / Year: the pages you only need now and then.
+
+import { useEffect, useRef, useState } from "react";
+
+import { PendingLink } from "./pending-link";
+
+export function SectionMenu({ date }: { date: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node))
+        setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="More views"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="tap flex h-full min-h-9 w-11 touch-manipulation items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute bottom-full right-0 z-30 mb-2 w-60 divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-white shadow-lg dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
+          {[
+            { href: "/activities", name: "Total View", about: "Everything you've added, in one list" },
+            { href: `/?view=grid&date=${date}`, name: "Streaks", about: "How often you've kept each one up" },
+          ].map((s) => (
+            <PendingLink
+              key={s.name}
+              href={s.href}
+              className="flex min-h-14 flex-col justify-center px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              <span className="text-sm font-semibold">{s.name}</span>
+              <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.about}</span>
+            </PendingLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

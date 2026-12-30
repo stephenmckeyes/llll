@@ -6,6 +6,7 @@
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 
 import type { OccurrenceStatus } from "@/lib/domain/calendar-view";
+import type { Slot } from "@/lib/domain/day-hours";
 
 export type WeekItem = {
   id: string;
@@ -14,6 +15,8 @@ export type WeekItem = {
   name: string;
   /** First scheduled time, "HH:MM", or null. */
   time: string | null;
+  /** Every time it has that day (see `timesOn`). */
+  slots: Slot[];
   tags: string[];
   status: OccurrenceStatus;
   priority: number;

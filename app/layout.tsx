@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { BottomNav } from "./_components/bottom-nav";
 import { MigrationCheckBanner } from "./_components/migration-check-banner";
 import { TodayNotices } from "./_components/today-notices";
+import { HOURS_COOKIE } from "@/lib/ui/hours-cookie";
+import { HoursProvider } from "@/lib/ui/hours-mode";
 import { ThemeApplier } from "./_components/theme-applier";
 
 // Lock the viewport: no pinch / double-tap zoom, no accidental rescaling on
@@ -146,7 +148,7 @@ export default async function RootLayout({
             required so the flex child can actually shrink below its
             content's natural height. */}
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-          {children}
+          <HoursProvider initial={cookieStore.get(HOURS_COOKIE)?.value === "1"}>{children}</HoursProvider>
         </div>
         {/* Persistent 5-slot bottom nav. Now an in-flow flex sibling
             (was fixed before the app-shell refactor) so it always sits

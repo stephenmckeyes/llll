@@ -78,14 +78,13 @@ import {
 import { MonthList } from "./_components/month-list";
 import { YearList } from "./_components/year-list";
 import type { MonthBannersByDate, YearCountsByDate } from "./actions/calendar-fetch";
-import { readTimelinePref } from "./actions/timeline-pref";
+import { SectionMenu } from "./_components/section-menu";
+import { plannedFrom, timesOn } from "@/lib/domain/day-hours";
 import { SectionTabs } from "./_components/section-tabs";
 import { StarterCard } from "./_components/starter-card";
 import { WeekBoard } from "./_components/week-board";
 import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
 import { TabPending } from "./_components/tab-pending";
-import { listAcknowledgedPairKeys } from "./actions/conflicts";
-import { TimelineWeek } from "./_components/timeline-week";
 
 // Force a fresh server render on every request. The dashboard is a
 // per-user personalized page anyway — nothing about it is meaningfully
@@ -160,10 +159,6 @@ export default async function HomePage({
     from?: string;
     /** Custom-range end (YYYY-MM-DD). Used only when range=custom. */
     to?: string;
-    /** Timeline overlay toggle ("1" / "true"). Only meaningful on
-     *  view=day today; drives whether we render TimelineView or
-     *  DayView. Legacy ?view=timeline still resolves the same way. */
-    timeline?: string;
     /** Calendar tag filter (migration 0034). Comma-separated tag
      *  names to hide; empty string / absent = use user's profile
      *  default. The special sentinel "none" means "user explicitly
@@ -195,14 +190,6 @@ export default async function HomePage({
   if (isColdOpen && hasStaleParams) redirect("/");
 
   const view = parseView(params.view);
-  // Timeline is a sticky user preference (cookie), NOT a per-URL flag.
-  // Turning it on in Day view keeps it on when the user drills into
-  // Month or clicks a specific day. URL param `&timeline=1` still
-  // wins if present (for the legacy `/?view=timeline` shape and for
-  // shareable links), otherwise fall back to the cookie.
-  const urlTimeline = parseTimelineFlag(params.view, params.timeline);
-  const timelineOn = urlTimeline || (await readTimelinePref());
-
   // Note: `range` gets its FINAL value AFTER the profile fetch below,
   // because when the URL doesn't carry ?range we fall back to the
   // user's default_streaks_range preference (migration 0029).
@@ -221,7 +208,7 @@ export default async function HomePage({
     supabase
       .from("profiles")
       .select(
-        "timezone, onboarded_at, add_activity_fields, calendar_filters, plan_prompt, default_streaks_range, default_calendar_hidden_tags, default_untimed_open"
+        "timezone, onboarded_at, add_activity_fields, calendar_filters, plan_prompt, default_streaks_range, default_calendar_hidden_tags"
       )
       .eq("id", user.id)
       .maybeSingle(),
@@ -261,7 +248,7 @@ export default async function HomePage({
   // (which is the state right after a cold-open strips params, or on a
   // fresh visit), fall back to the profile default. The special value
   // ?hideTags=none means "user explicitly cleared" and skips the
-  // default. Applied to Day / Week / Month / Year / Timeline data on
+  // default. Applied to Day / Week / Month / Year data on
   // the fetch path below; Grid has its own tag filter.
   const activeHiddenTags: string[] = (() => {
     const raw = params.hideTags;
@@ -282,10 +269,6 @@ export default async function HomePage({
   // keys off this single value, threaded into every view + helper.
   const todayStr = todayInTimeZone(profile.timezone ?? "UTC");
   const date = parseDateParam(params.date, todayStr);
-  const untimedOpenDefault: boolean = Boolean(
-    (profile as { default_untimed_open?: boolean } | null)
-      ?.default_untimed_open ?? false
-  );
 
   // Streak-on-calendar display (Settings → Streaks, migration 0082). When ON,
   // the Day view annotates each row with its current streak value, using the
@@ -358,6 +341,15 @@ export default async function HomePage({
     usageByName
   );
 
+  const chips = (
+    <CalendarModifierChips
+      hours={view === "day" || view === "week"}
+      filters={profile.calendar_filters ?? false}
+      allTagNames={Object.keys(tagMap).sort()}
+      activeHiddenTags={activeHiddenTags}
+    />
+  );
+
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       {/* App-shell: this <main> is bounded to the app-shell scroll
@@ -384,48 +376,19 @@ export default async function HomePage({
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
-          timelineMode={timelineOn}
-          untimedOpenDefault={untimedOpenDefault}
+          planPrompt={profile.plan_prompt ?? false}
           streakCalendar={streakCalendar}
-          chipsNode={
-            <CalendarModifierChips
-              timelineOn={timelineOn}
-              allTagNames={Object.keys(tagMap).sort()}
-              activeHiddenTags={activeHiddenTags}
-            />
-          }
+          chipsNode={chips}
         />
       )}
-      {view === "week" && !timelineOn && (
+      {view === "week" && (
         <WeekView
           weekDate={date}
           todayStr={todayStr}
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
-          chipsNode={
-            <CalendarModifierChips
-              timelineOn={timelineOn}
-              allTagNames={Object.keys(tagMap).sort()}
-              activeHiddenTags={activeHiddenTags}
-            />
-          }
-        />
-      )}
-      {view === "week" && timelineOn && (
-        <TimelineWeekView
-          weekDate={date}
-          todayStr={todayStr}
-          tagMap={tagMap}
-          hiddenTags={hiddenTagsSet}
-          untimedOpenDefault={untimedOpenDefault}
-          chipsNode={
-            <CalendarModifierChips
-              timelineOn={timelineOn}
-              allTagNames={Object.keys(tagMap).sort()}
-              activeHiddenTags={activeHiddenTags}
-            />
-          }
+          chipsNode={chips}
         />
       )}
       {view === "month" && (
@@ -435,13 +398,7 @@ export default async function HomePage({
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
-          chipsNode={
-            <CalendarModifierChips
-              timelineOn={timelineOn}
-              allTagNames={Object.keys(tagMap).sort()}
-              activeHiddenTags={activeHiddenTags}
-            />
-          }
+          chipsNode={chips}
         />
       )}
       {view === "year" && (
@@ -450,13 +407,7 @@ export default async function HomePage({
           todayStr={todayStr}
           incompleteInfo={incompleteInfo}
           hiddenTags={hiddenTagsSet}
-          chipsNode={
-            <CalendarModifierChips
-              timelineOn={timelineOn}
-              allTagNames={Object.keys(tagMap).sort()}
-              activeHiddenTags={activeHiddenTags}
-            />
-          }
+          chipsNode={chips}
         />
       )}
       {view === "grid" && (
@@ -486,7 +437,6 @@ export default async function HomePage({
           currentView={view}
           range={range}
           date={date}
-          timelineOn={timelineOn}
           bottomAnchored
         />
       </div>
@@ -651,22 +601,7 @@ function parseView(raw: string | undefined): ViewKind {
   ) {
     return raw;
   }
-  // Legacy "?view=timeline" from before the toggle refactor still resolves
-  // to the Day view — page.tsx pairs it with `timeline=1` in the caller
-  // so the timeline overlay renders.
-  if (raw === "timeline") return "day";
   return "day";
-}
-
-// True when the URL asks for the Timeline visualization. Only meaningful
-// when the current view is "day" for now (Week/Month/Year timeline
-// variants are not built yet).
-function parseTimelineFlag(
-  rawView: string | undefined,
-  rawTimeline: string | undefined
-): boolean {
-  if (rawView === "timeline") return true;
-  return rawTimeline === "1" || rawTimeline === "true";
 }
 
 function parseGridRange(
@@ -745,14 +680,12 @@ function ViewSwitcher({
   currentView,
   range,
   date,
-  timelineOn,
   bottomAnchored = false,
 }: {
   section: Section;
   currentView: ViewKind;
   range: GridRange;
   date: string;
-  timelineOn: boolean;
   /** When true, render as a bottom-anchored control strip: the row
    *  order and each row's inner order are reversed (per user spec:
    *  "invert them bottom to top and left to right"). Left-to-right
@@ -768,31 +701,30 @@ function ViewSwitcher({
     : "flex flex-col gap-1";
   return (
     <div className={outerCol}>
-      {/* Section tabs (Calendar / Streaks / Total View) — shared with
-          the Total View page via SectionTabs. In bottom-anchored mode
-          this row ends up VISUALLY at the very bottom of the block
-          (because of flex-col-reverse above) and its inner items also
-          flip via `flipRow`. */}
-      <SectionTabs active={section} date={date} />
+      {/* Streaks and Total View show these tabs to get around. The Calendar
+          keeps them behind "⋯", since they're rarely needed there. */}
+      {section !== "calendar" && <SectionTabs active={section} date={date} />}
 
       {/* Sub-tabs row + calendar's modifier chips. flipRow reverses
           Day/Week/Month/Year visually when bottom-anchored. */}
       {section === "calendar" ? (
+        <div className="flex gap-1">
         <nav
-          className={`flex gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800 ${flipRow}`}
+          className={`flex min-w-0 flex-1 gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800 ${flipRow}`}
           aria-label="Calendar view"
         >
           {CALENDAR_SUB_OPTIONS.map((opt) => (
             <SubTab
               key={opt.value}
               label={opt.label}
-              href={`/?view=${opt.value}&date=${date}${
-                timelineOn ? "&timeline=1" : ""
-              }`}
+              href={`/?view=${opt.value}&date=${date}`}
+              tall
               active={opt.value === currentView}
             />
           ))}
         </nav>
+        <SectionMenu date={date} />
+        </div>
       ) : (
         <nav
           className={`flex gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800 ${flipRow}`}
@@ -843,16 +775,20 @@ function SubTab({
   label,
   href,
   active,
+  tall = false,
 }: {
   label: string;
   href: string;
   active: boolean;
+  /** The only row of tabs on the screen, so it gets the room of two. */
+  tall?: boolean;
 }) {
   return (
     <Link
       href={href}
-      // py tightened from py-1 → py-0.5.
-      className={`flex flex-1 items-center justify-center rounded px-3 py-0.5 text-center text-xs font-medium transition-colors ${
+      className={`flex flex-1 items-center justify-center rounded text-center transition-colors ${
+        tall ? "min-h-10 px-1 text-sm font-semibold" : "px-3 py-0.5 text-xs font-medium"
+      } ${
         active
           ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
           : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
@@ -876,8 +812,7 @@ async function DayView({
   tagMap,
   hiddenTags,
   chipsNode,
-  timelineMode = false,
-  untimedOpenDefault = false,
+  planPrompt,
   streakCalendar,
 }: {
   startDate: string;
@@ -897,13 +832,8 @@ async function DayView({
     globalMode: StreakMode;
     globalGoal: number | null;
   };
-  /** Timeline overlay on/off. Same fetch either way — DayList swaps
-   *  the per-day middle render (hour grid for timed pending + row
-   *  list for untimed) via its own `timelineMode` prop. */
-  timelineMode?: boolean;
-  /** Default open/collapsed state for the per-day untimed dropdown
-   *  inside Timeline mode (migration 0037). */
-  untimedOpenDefault?: boolean;
+  /** Offer times for today's things once a day (Settings → Calendar). */
+  planPrompt: boolean;
 }) {
   const supabase = await createClient();
 
@@ -945,6 +875,9 @@ async function DayView({
         notes,
         priority,
         comment,
+        planned_on,
+        planned_time,
+        planned_end_time,
         activities (
           id,
           name,
@@ -996,6 +929,9 @@ async function DayView({
     notes: string | null;
     priority: number | null;
     comment: string | null;
+    planned_on: string | null;
+    planned_time: string | null;
+    planned_end_time: string | null;
     activities: DayInstance["activity"] | null;
     completion_instances: RawCompletionLink[] | null;
   };
@@ -1022,6 +958,7 @@ async function DayView({
     overrideNotes: r.notes ?? null,
     overridePriority: r.priority ?? null,
     comment: r.comment ?? null,
+    planned: plannedFrom(r),
     activity: r.activities,
     completionCount: liveCompletionCount(r.completion_instances),
   });
@@ -1183,22 +1120,8 @@ async function DayView({
     isNew = !error && count === 0;
   }
 
-  // Only fetch the ack set when timeline is on; wasted round-trip
-  // otherwise (non-timeline mode ignores it).
-  const acknowledgedPairKeys = timelineMode
-    ? await listAcknowledgedPairKeys()
-    : [];
-
   return (
     <DayList
-      // No `key` here on purpose: reconciling across the Timeline
-      // toggle is what keeps the transition snappy on desktop and
-      // avoids tearing down / rebuilding every DaySection (the
-      // "flash" the user reported after the earlier iOS fix).
-      // DayList's initial-scroll useLayoutEffect now depends on
-      // BOTH `initialDate` and `timelineMode`, so it explicitly
-      // resets scrollTop and re-anchors to `initialDate` when the
-      // mode flips — no remount needed to get the same guarantee.
       initialDate={startDate}
       instances={instances}
       completedByDate={completedByDate}
@@ -1208,140 +1131,8 @@ async function DayView({
       tagMap={tagMap}
       chipsSlot={chipsNode}
       topSlot={isNew ? <StarterCard /> : null}
-      timelineMode={timelineMode}
-      untimedOpenDefault={untimedOpenDefault}
-      acknowledgedPairKeys={acknowledgedPairKeys}
+      planPrompt={planPrompt}
       fillHeight
-    />
-  );
-}
-
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Timeline (Week) — 7 side-by-side day columns, each a mini vertical
-// hour grid. Fetches instances across the whole visible week and hands
-// them to the client TimelineWeek component to render + own the
-// ActivityModal + overlap layout.
-// ---------------------------------------------------------------------------
-
-async function TimelineWeekView({
-  weekDate,
-  todayStr,
-  tagMap,
-  hiddenTags,
-  chipsNode,
-  untimedOpenDefault = false,
-}: {
-  weekDate: string;
-  todayStr: string;
-  tagMap: TagMap;
-  hiddenTags: ReadonlySet<string>;
-  chipsNode?: React.ReactNode;
-  untimedOpenDefault?: boolean;
-}) {
-  const supabase = await createClient();
-
-  const refDate = parseDate(weekDate);
-  const weekStart = startOfWeek(refDate, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(refDate, { weekStartsOn: 1 });
-  const weekStartStr = format(weekStart, "yyyy-MM-dd");
-  const weekEndStr = format(weekEnd, "yyyy-MM-dd");
-  const weekDates = Array.from({ length: 7 }, (_, i) =>
-    format(addDays(weekStart, i), "yyyy-MM-dd")
-  );
-
-  // Fetch the same shape DayView uses, scoped to the week window,
-  // so TimelineWeek can pass full DayInstances to the ActivityModal.
-  const { data } = await supabase
-    .from("activity_instances")
-    .select(
-      `
-      id,
-      scheduled_for,
-      status,
-      tags,
-      name,
-      notes,
-      priority,
-      comment,
-      activities (
-        id,
-        name,
-        notes,
-        rhythm,
-        priority,
-        scheduled_times,
-        scheduled_end_times,
-        default_skill_tags,
-        start_date,
-        end_date,
-        archived_at,
-        reminders,
-        track_on_grid,
-        rollover_missed_days,
-        rollover_change_rhythm,
-        auto_archive,
-        auto_resolve,
-        completion_mode,
-        entry_kind
-      ),
-      completion_instances (
-        completion_id,
-        completions ( occurred_at, deleted_at )
-      )
-    `
-    )
-    .gte("scheduled_for", weekStartStr)
-    .lte("scheduled_for", weekEndStr);
-
-  type Row = {
-    id: string;
-    scheduled_for: string;
-    status: string;
-    tags: string[] | null;
-    name: string | null;
-    notes: string | null;
-    priority: number | null;
-    comment: string | null;
-    activities: DayInstance["activity"] | null;
-    completion_instances: Array<{
-      completion_id: string;
-      completions: { occurred_at: string; deleted_at: string | null } | null;
-    }> | null;
-  };
-
-  const rows = ((data ?? []) as unknown as Row[]).filter(
-    (r): r is Row & { activities: DayInstance["activity"] } => {
-      if (!r.activities) return false;
-      if (r.activities.archived_at) return false;
-      if (!keepForCalendar(r.activities.default_skill_tags ?? [], hiddenTags))
-        return false;
-      return true;
-    }
-  );
-
-  const instances: DayInstance[] = rows.map((r) => ({
-    id: r.id,
-    scheduled_for: r.scheduled_for,
-    status:
-      r.status === "completed" || r.status === "missed" ? r.status : "pending",
-    tags: r.tags ?? [],
-    overrideName: r.name ?? null,
-    overrideNotes: r.notes ?? null,
-    overridePriority: r.priority ?? null,
-    comment: r.comment ?? null,
-    activity: r.activities,
-    completionCount: liveCompletionCount(r.completion_instances),
-  }));
-
-  return (
-    <TimelineWeek
-      weekDates={weekDates}
-      todayStr={todayStr}
-      instances={instances}
-      tagMap={tagMap}
-      chipsSlot={chipsNode}
-      untimedOpenDefault={untimedOpenDefault}
     />
   );
 }
@@ -1382,8 +1173,11 @@ async function WeekView({
       scheduled_for,
       status,
       tags,
+      planned_on,
+      planned_time,
+      planned_end_time,
       activities (
-        id, name, rhythm, priority, scheduled_times, default_skill_tags, start_date, end_date, archived_at
+        id, name, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at
       )
     `
     )
@@ -1398,12 +1192,16 @@ async function WeekView({
      *  current tags) into WeekBoard so a tag change via Edit Activity
      *  doesn't retroactively reshuffle the dots on past banners. */
     tags: string[] | null;
+    planned_on: string | null;
+    planned_time: string | null;
+    planned_end_time: string | null;
     activities: {
       id: string;
       name: string;
       rhythm: Rhythm;
       priority: number;
       scheduled_times: string[];
+      scheduled_end_times: string[] | null;
       default_skill_tags: string[];
       start_date: string;
       end_date: string | null;
@@ -1417,12 +1215,14 @@ async function WeekView({
     const a = i.activities;
     if (!a || a.archived_at) continue;
     if (!keepForCalendar(a.default_skill_tags ?? [], hiddenTags)) continue;
+    const slots = timesOn({ planned: plannedFrom(i), activity: a }, i.scheduled_for);
     weekItems.push({
       id: i.id,
       date: i.scheduled_for,
       activityId: a.id,
       name: a.name,
-      time: a.scheduled_times?.[0] ?? null,
+      time: slots[0]?.start ?? null,
+      slots,
       tags: i.tags ?? [],
       status: weekStatus(i.status),
       priority: a.priority ?? 2,

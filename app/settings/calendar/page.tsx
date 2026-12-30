@@ -26,7 +26,7 @@ export default async function CalendarSettingsPage() {
           {
             id: "plan",
             title: "Plan my day",
-            hint: "The first time you open a day, pick times for what has none, or push it off.",
+            hint: "Once a day, be asked to pick times for what has none, or push it off.",
           },
           {
             id: "filters",

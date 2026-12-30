@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { serializeHideTags } from "@/lib/domain/calendar-filter";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
-// A tick takes the funnel's place while a filter is on, like the Timeline pill.
+// A tick takes the funnel's place while a filter is on.
 function CheckSquare() {
   return (
     <span
@@ -125,7 +125,7 @@ function FiltersModal({
 
   function apply() {
     // Overwrite ?hideTags in the current URL; keep everything else so
-    // date / view / timeline toggle survive.
+    // date / view survive.
     const qs = new URLSearchParams(params);
     qs.set("hideTags", serializeHideTags(Array.from(hidden)));
     router.push(`?${qs.toString()}`, { scroll: false });

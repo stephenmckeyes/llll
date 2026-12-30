@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Calendar filter — shared helpers for the "hide by tag" affordance on
-// the Calendar section (Day / Week / Month / Year / Timeline).
+// the Calendar section (Day / Week / Month / Year).
 //
 // URL contract: `?hideTags=tag1,tag2` — comma-separated list of tag
 // NAMES to hide. Absent or empty = no filter. The special value

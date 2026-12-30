@@ -34,7 +34,7 @@ export function DateNavigator({
   nextDate: string;
   label: string;
   incompleteInfo: IncompleteInfo;
-  /** Optional accessory node — the Calendar's Timeline + Filters
+  /** Optional accessory node — the Calendar's List | Hours + Filters
    *  chips get rendered here so they sit on the same visual line
    *  as the date + Today button ("space is better used" per user
    *  spec). Right-aligned via ml-auto within the control row. */
@@ -114,8 +114,7 @@ export function DateNavigator({
         </Link>
         <IncompleteButton info={incompleteInfo} />
         {/* Chips slot — right-aligned via ml-auto so the date controls
-            keep their left grouping and Timeline/Filters float to the
-            end of the same row. */}
+            keep their left grouping. */}
         {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
     </div>
   );

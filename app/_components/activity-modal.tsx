@@ -38,6 +38,8 @@ import type { TagMap } from "@/lib/domain/tags";
 
 import { normalizeReminder } from "@/lib/validators/reminder";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { formatTimeRange } from "@/lib/ui/format-time";
+import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
 
@@ -359,6 +361,7 @@ function DetailsBody({
 }) {
   // Effective per-occurrence values (override wins over series).
   const effectiveNotes = instance.overrideNotes ?? activity.notes;
+  const timeFormat = useTimeFormat();
   return (
     <div className="flex-1 overflow-y-auto px-5 py-4">
       <dl className="flex flex-col gap-2 text-sm">
@@ -368,6 +371,16 @@ function DetailsBody({
         {activity.scheduled_times.length > 0 && (
           <DetailRow label="Time">
             {summarizeScheduledTimes(activity.scheduled_times)}
+          </DetailRow>
+        )}
+        {instance.planned && (
+          <DetailRow label="Planned">
+            {new Date(`${instance.planned.on}T00:00`).toLocaleDateString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+            })}
+            , {formatTimeRange(instance.planned.start, instance.planned.end, timeFormat)}
           </DetailRow>
         )}
         <DetailRow label={isSingle ? "Scheduled" : "Range"}>

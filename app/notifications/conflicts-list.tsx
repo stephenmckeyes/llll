@@ -1,10 +1,8 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// ConflictsList — /notifications section that surfaces today's
-// unacknowledged Timeline conflicts. Ack persists cross-device via
-// the conflict_acknowledgements table (migration 0036); once ack'd,
-// the row disappears from both this list AND the Timeline banner.
+// ConflictsList — /notifications section listing things at the same time today.
+// "Got it" is remembered on every device (conflict_acknowledgements, 0036).
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
@@ -17,6 +15,7 @@ import {
 } from "@/app/actions/conflicts";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
+import { useHoursSwitch } from "@/lib/ui/hours-mode";
 
 export function ConflictsList({
   conflicts,
@@ -27,6 +26,7 @@ export function ConflictsList({
   const timeFormat = useTimeFormat();
   const [locallyAcked, setLocallyAcked] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
+  const { pick } = useHoursSwitch();
 
   const visible = conflicts.filter((c) => !locallyAcked.has(c.pairKey));
 
@@ -66,10 +66,11 @@ export function ConflictsList({
             </p>
             <div className="mt-2 flex items-center justify-between gap-2">
               <Link
-                href={`/?view=day&date=${c.date}&timeline=1`}
+                href={`/?view=day&date=${c.date}`}
+                onClick={() => pick(true)}
                 className="text-xs font-medium text-amber-900 underline underline-offset-2 dark:text-amber-100"
               >
-                Open Timeline →
+                See the day by the hour
               </Link>
               <button
                 type="button"

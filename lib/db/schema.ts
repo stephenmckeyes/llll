@@ -208,6 +208,9 @@ export const activities = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    // The event's id in the calendar it was brought in from (migration 0126),
+    // so bringing the same calendar in again skips it. Unique per person.
+    importUid: text("import_uid"),
     // Array of { amount, unit } reminders. unit ∈ {minutes,hours,days,weeks}.
     // Notification *delivery* is a separate concern (cron + email/push); this
     // column is the user's persisted preferences.
@@ -301,6 +304,11 @@ export const activityInstances = pgTable(
     // override) and activities.notes (the rhythm's defaults). Shared
     // with friends who have share_progress=true. Migration 0020.
     comment: text("comment"),
+    // The time picked for this occurrence on one day ("HH:MM", migration
+    // 0126). Only counts on `planned_on`; see timesOn in lib/domain/day-hours.
+    plannedOn: date("planned_on"),
+    plannedTime: text("planned_time"),
+    plannedEndTime: text("planned_end_time"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

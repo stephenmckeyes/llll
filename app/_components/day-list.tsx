@@ -29,15 +29,14 @@ import {
 } from "react";
 
 import { unlabelInstance } from "@/app/actions/activities";
-import { acknowledgeConflict } from "@/app/actions/conflicts";
 import {
   frequencyDueDay,
   frequencyPeriodEnd,
 } from "@/lib/domain/frequency-period";
+import { timesOn, type Planned } from "@/lib/domain/day-hours";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
-import { formatTimeRange } from "@/lib/ui/format-time";
-import { useTimeFormat } from "@/lib/ui/format-time-client";
+import { useHours } from "@/lib/ui/hours-mode";
 import { type Rhythm } from "@/lib/validators/rhythm";
 
 import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
@@ -45,6 +44,7 @@ import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
 import { DateField } from "./date-field";
 import { ActivityModal } from "./activity-modal";
 import { CommentModal } from "./comment-modal";
+import { HoursDay } from "./hours-day";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { InlineAddRow } from "./inline-add-row";
 import {
@@ -53,20 +53,11 @@ import {
   type AggregateHandlers,
 } from "./instance-row";
 import { NewActivityModal } from "./new-activity-modal";
-import {
-  conflictKey,
-  detectConflicts,
-  effectiveEndMinutes,
-  HOUR_PX,
-  HOURS_END,
-  HOURS_START,
-  layoutEvents,
-  minutesFromHhmm,
-  type Conflict,
-  type TimelineEvent,
-} from "./timeline-shared";
+import { PlanDaySheet } from "./plan-day-sheet";
 
 const TOTAL_DAYS = DAY_VIEW_BACK + 1 + DAY_VIEW_AHEAD;
+/** Remembers, on this device, the last day "Plan my day" was offered. */
+const PLANNED_KEY = "mission-planned";
 
 export type DayInstance = {
   id: string;
@@ -93,6 +84,8 @@ export type DayInstance = {
    *  the modal. NULL / empty = no comment. Shared with friends who have
    *  share_progress on the parent activity. */
   comment: string | null;
+  /** The time picked for this occurrence on one day (migration 0126). */
+  planned?: Planned | null;
   /** Opt-in streak label for the calendar day list (Settings → Streaks →
    *  "Show streaks on the calendar"). Pre-formatted server-side via
    *  formatStreakDisplay (🔥5w / Σ12 / "3 to go"); null / undefined = show
@@ -184,9 +177,7 @@ export function DayList({
   onUnlabeledJump,
   chipsSlot,
   topSlot,
-  timelineMode = false,
-  acknowledgedPairKeys = [],
-  untimedOpenDefault = false,
+  planPrompt = false,
   fillHeight = false,
   collective,
   aggregate,
@@ -199,27 +190,14 @@ export function DayList({
   incompleteInfo: IncompleteInfo;
   tagMap: TagMap;
   /** Optional accessory rendered at the far right of the date-input
-   *  row (same line as ← input → Today Unlabeled). The dashboard passes
-   *  the Calendar's Timeline + Filters chips here so they sit next to
-   *  the Today button per user spec. */
+   *  row (same line as ← input → Today Unlabeled): the List | Hours
+   *  switch, and Filters if it's turned on. */
   chipsSlot?: React.ReactNode;
   /** Shown between the date controls and the list. */
   topSlot?: React.ReactNode;
-  /** When true, each DaySection swaps its middle render: timed
-   *  pending instances plot into an hour grid, untimed pending render
-   *  as regular InstanceRow rows below the grid. Completed/Missed
-   *  dropdown, InlineAdd, and every other DayList capability stay the
-   *  same — Timeline is a display variant, not a parallel system. */
-  timelineMode?: boolean;
-  /** Cross-device conflict-ack pair keys from migration 0036. When
-   *  set + timelineMode, DayList detects today's overlapping timed
-   *  pairs and surfaces an ack banner at the top of the scroll
-   *  container. Client-side ack calls the acknowledgeConflict
-   *  server action. */
-  acknowledgedPairKeys?: readonly string[];
-  /** Migration 0037. Whether the per-day untimed dropdown starts
-   *  expanded. Only meaningful in timelineMode. */
-  untimedOpenDefault?: boolean;
+  /** Settings → Calendar → "Plan my day": offer times for today's things
+   *  the first time today is opened. */
+  planPrompt?: boolean;
   /** Dashboard-only: fill the bounded parent (root flex-1, list flex-1)
    *  so the date navigator pins and only the day list scrolls. Left
    *  false for the friend view, which renders DayList inside an
@@ -253,6 +231,9 @@ export function DayList({
   // Which day's "+ Add activity" placeholder was tapped (null = closed).
   // Opens NewActivityModal pre-dated to that day.
   const [addDay, setAddDay] = useState<string | null>(null);
+  // The day whose things are being given times (null = closed).
+  const [planFor, setPlanFor] = useState<string | null>(null);
+  const hours = useHours();
 
   // "I just resolved this" map: instanceId → "completed" | "missed".
   //
@@ -336,7 +317,7 @@ export function DayList({
       const dateStr = format(date, "yyyy-MM-dd");
       const visible = live
         .filter((inst) => visibleOnDay(inst, dateStr, todayStr))
-        .sort(compareForDay);
+        .sort((a, b) => compareForDay(a, b, dateStr));
       return { date, dateStr, visible };
     });
   }, [initialDate, live, todayStr]);
@@ -344,10 +325,27 @@ export function DayList({
   const windowStart = days[0]?.dateStr ?? initialDate;
   const windowEnd = days[days.length - 1]?.dateStr ?? initialDate;
 
-  // Snap the scroll to `initialDate` on mount. Because DayList gets
-  // a `key={timelineMode ? "timeline" : "normal"}` from its parent,
-  // toggling Timeline REMOUNTS this component — so this effect
-  // always sees a fresh container with scrollTop=0.
+  // Ask once a day, when today opens with something that has no time yet.
+  const untimedToday =
+    planPrompt &&
+    initialDate === todayStr &&
+    (days[DAY_VIEW_BACK]?.visible.some((i) => timesOn(i, todayStr).length === 0) ?? false);
+  useEffect(() => {
+    if (!untimedToday) return;
+    const t = setTimeout(() => {
+      try {
+        if (localStorage.getItem(PLANNED_KEY) === todayStr) return;
+        localStorage.setItem(PLANNED_KEY, todayStr);
+      } catch {
+        return; // Can't remember having asked, so don't ask on every visit.
+      }
+      setPlanFor(todayStr);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [untimedToday, todayStr]);
+
+  // Snap the scroll to `initialDate` on mount, and back to the day being
+  // looked at when the List | Hours switch changes every day's height.
   //
   // iOS Safari specifically:
   //   - scrollTop assignments can be silently dropped on freshly-
@@ -360,12 +358,16 @@ export function DayList({
   //   - Layout of ~200,000 px of hour-grid DOM streams in over
   //     many more frames than on desktop.
   const isFirstMountRef = useRef(true);
+  const lastHoursRef = useRef(hours);
+  const currentDateRef = useRef(initialDate);
   useLayoutEffect(() => {
     let cancelled = false;
     const container = containerRef.current;
     if (!container) return;
+    const anchor = lastHoursRef.current === hours ? initialDate : currentDateRef.current;
+    lastHoursRef.current = hours;
 
-    // Hard-reset scroll only on subsequent runs (Timeline toggle,
+    // Hard-reset scroll only on subsequent runs (List | Hours,
     // initialDate change). On the FIRST mount the pre-hydration
     // <script> serialized after the container has already set
     // scrollTop to today's offsetTop — undoing that here would
@@ -388,7 +390,7 @@ export function DayList({
     let settled = false;
     let userTook = false;
 
-    const targetSelector = `#day-${cssEscape(initialDate)}`;
+    const targetSelector = `#day-${cssEscape(anchor)}`;
 
     const isTargetAtTop = (): boolean => {
       const target = container.querySelector<HTMLElement>(targetSelector);
@@ -421,7 +423,7 @@ export function DayList({
         if (cancelled || userTook) return;
         if (!isTargetAtTop()) {
           lastProgrammaticScrollAt = performance.now();
-          scrollContainerTo(container, initialDate);
+          scrollContainerTo(container, anchor);
         }
         // Verify one more frame later — if we landed, mark settled
         // so nothing else retries.
@@ -507,12 +509,7 @@ export function DayList({
       container.removeEventListener("touchstart", onTouch);
       container.removeEventListener("wheel", onTouch);
     };
-    // `timelineMode` is in deps so toggling the mode re-runs the
-    // initial-scroll flow: DayList is NOT remounted on toggle
-    // (that caused a 271-section tear-down flash on desktop), so
-    // we rely on this effect firing to reset scrollTop and re-
-    // anchor to `initialDate` when the sections' heights change.
-  }, [initialDate, timelineMode]);
+  }, [initialDate, hours]);
 
   // Sync the date input with the URL's initial date if it changes
   // externally (e.g., the user used the View Switcher to navigate and
@@ -531,9 +528,7 @@ export function DayList({
   // ?date=<currentDate>. Uses history.replaceState (no navigation,
   // no re-render, no new history entry) — the URL just tracks where
   // the user is looking so:
-  //   - The Timeline / Filters chips can generate hrefs that PRESERVE
-  //     the current day when toggled, instead of always jumping to
-  //     today.
+  //   - Filters can keep the current day instead of jumping to today.
   //   - Refresh / share URL includes the current day (bookmarkable).
   //
   // Cold-open protection is upstream in page.tsx: `sec-fetch-site ===
@@ -541,7 +536,7 @@ export function DayList({
   // dates don't outlive a cold open — user still lands on today when
   // they open the app fresh.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    currentDateRef.current = currentDate;
     const url = new URL(window.location.href);
     if (url.searchParams.get("date") === currentDate) return;
     url.searchParams.set("date", currentDate);
@@ -609,11 +604,7 @@ export function DayList({
           return;
         }
         // Out of pre-rendered window — full navigation reload.
-        // Preserve the timeline flag so the Today button doesn't
-        // silently exit Timeline mode when today happens to fall
-        // outside the current initialDate's ±window.
-        const suffix = timelineMode ? "&timeline=1" : "";
-        router.push(`/?view=day&date=${dateStr}${suffix}`);
+        router.push(`/?view=day&date=${dateStr}`);
         return;
       }
       // Use container.scrollTo on the actual scroll element. iOS Safari
@@ -621,7 +612,7 @@ export function DayList({
       // does not always animate / scroll inside an internal container.
       scrollContainerTo(containerRef.current, dateStr, "smooth");
     },
-    [router, windowStart, windowEnd, timelineMode, readOnly, onUnlabeledJump]
+    [router, windowStart, windowEnd, readOnly, onUnlabeledJump]
   );
 
   function shiftDays(delta: number) {
@@ -698,8 +689,7 @@ export function DayList({
           <IncompleteButton info={incompleteInfo} />
         )}
         {/* Chips slot — right-aligned via ml-auto so the date
-            controls keep their left grouping and Timeline/Filters
-            float to the end of the same row. */}
+            controls keep their left grouping. */}
         {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
       </div>
 
@@ -719,13 +709,10 @@ export function DayList({
         // scrolls the list left/right.
         //
         // `overflow-anchor: none` disables the browser's scroll-
-        // anchoring heuristic. Without this, when Timeline toggles and
-        // section heights change ~4×, iOS Safari (and Chrome to a
-        // lesser extent) tries to preserve the user's viewing position
-        // by adjusting scrollTop — which lands them on the wrong date
-        // proportional to the layout ratio (e.g. Jan 4 → July 14 on
-        // enter-timeline; July 10 → Dec 24 on exit). We want the
-        // initial-scroll effect to place the user, not the browser.
+        // anchoring heuristic. Without this, when List | Hours changes
+        // every section's height, the browser adjusts scrollTop itself
+        // and lands on the wrong date. The scroll effect above places
+        // the user, not the browser.
         style={{ overflowAnchor: "none" }}
         // fillHeight (dashboard): fill the bounded parent so only this
         // list scrolls. Otherwise (friend view, unbounded page): keep
@@ -735,16 +722,6 @@ export function DayList({
         }`}
       >
         <div className="flex flex-col gap-4">
-          {timelineMode && (
-            <TimelineConflictBanners
-              todayStr={todayStr}
-              instances={live}
-              acknowledgedPairKeys={acknowledgedPairKeys}
-              onOpenInstance={
-                readOnly ? onReadOnlyOpen ?? (() => {}) : setOpenInstance
-              }
-            />
-          )}
           <MoreDays onClick={() => jumpTo(addDaysToYmd(windowStart, -1))}>Earlier days</MoreDays>
           {days.map((d) => (
             <DaySection
@@ -765,8 +742,8 @@ export function DayList({
               onAdd={setAddDay}
               readOnly={readOnly}
               tagMap={tagMap}
-              timelineMode={timelineMode}
-              untimedOpenDefault={untimedOpenDefault}
+              hours={hours}
+              onPlan={setPlanFor}
               collective={collective} aggregate={aggregate}
             />
           ))}
@@ -814,6 +791,17 @@ export function DayList({
           onClose={() => setAddDay(null)}
         />
       )}
+
+      {!readOnly && planFor && (
+        <PlanDaySheet
+          day={planFor}
+          title={planFor === todayStr ? "Plan today" : `Plan ${labelShort(planFor)}`}
+          instances={(days.find((d) => d.dateStr === planFor)?.visible ?? []).filter(
+            (i) => !resolved.has(i.id)
+          )}
+          onClose={() => setPlanFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -835,8 +823,8 @@ function DaySection({
   onAdd,
   readOnly,
   tagMap,
-  timelineMode = false,
-  untimedOpenDefault = false,
+  hours,
+  onPlan,
   collective,
   aggregate,
 }: {
@@ -854,19 +842,32 @@ function DaySection({
   onAdd: (dateStr: string) => void;
   readOnly: boolean;
   tagMap: TagMap;
-  /** Timeline variant — replaces the flat instance-row list with an
-   *  hour-grid for timed pending instances + a row list for the
-   *  untimed remainder. Completed/Missed dropdown, day header, and
-   *  the InlineAdd row are unchanged. */
-  timelineMode?: boolean;
-  /** Initial open/closed state for the untimed <details> (only used
-   *  in timelineMode). Migration 0037 → Settings picker. */
-  untimedOpenDefault?: boolean;
+  /** By the hour instead of a list. */
+  hours: boolean;
+  onPlan: (dateStr: string) => void;
   collective?: CollectiveHandlers;
   aggregate?: AggregateHandlers;
 }) {
   const isToday = dateStr === todayStr;
   const totalMarked = completed.length + missed.length;
+  // `timed`: beside its time in the Hours view, so the row leaves the time out.
+  const row = (inst: DayInstance, timed: boolean) => (
+    <InstanceRow
+      key={inst.id}
+      instance={inst}
+      times={timed ? [] : timesOn(inst, dateStr)}
+      compact={timed}
+      todayStr={todayStr}
+      onOpen={() => onOpenInstance(inst)}
+      resolution={resolved.get(inst.id) ?? null}
+      onResolve={onResolve}
+      onUnresolve={onUnresolve}
+      readOnly={readOnly}
+      tagMap={tagMap}
+      collective={collective}
+      aggregate={aggregate}
+    />
+  );
   return (
     <section
       id={`day-${dateStr}`}
@@ -913,42 +914,22 @@ function DaySection({
           />
         </div>
       </details>
-      {/* Timeline variant: split visible into TIMED (has scheduled
-          start times → hour-grid blocks) and UNTIMED (no time → row
-          list). Both open the SAME ActivityModal via onOpenInstance,
-          so Complete/Missed/Unlabel/Comment all work identically.
-          Non-timeline: unchanged flat instance-row list. */}
-      {timelineMode ? (
-        <TimelineDayBody
-          visible={visible}
-          resolved={resolved}
-          onOpenInstance={onOpenInstance}
-          onResolve={onResolve}
-          onUnresolve={onUnresolve}
-          readOnly={readOnly}
-          tagMap={tagMap}
+      {hours ? (
+        <HoursDay
+          dateStr={dateStr}
           todayStr={todayStr}
-          untimedOpenDefault={untimedOpenDefault}
-          collective={collective} aggregate={aggregate}
+          visible={visible}
+          completed={completed}
+          missed={missed}
+          tagMap={tagMap}
+          readOnly={readOnly}
+          onOpen={onOpenInstance}
+          onPlan={!readOnly && dateStr >= todayStr ? () => onPlan(dateStr) : undefined}
+          renderRow={(inst, timed) => row(inst, timed)}
         />
       ) : (
         visible.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {visible.map((inst) => (
-              <InstanceRow
-                key={inst.id}
-                instance={inst}
-                todayStr={todayStr}
-                onOpen={() => onOpenInstance(inst)}
-                resolution={resolved.get(inst.id) ?? null}
-                onResolve={onResolve}
-                onUnresolve={onUnresolve}
-                readOnly={readOnly}
-                tagMap={tagMap}
-                collective={collective} aggregate={aggregate}
-              />
-            ))}
-          </div>
+          <ul className="flex flex-col gap-2">{visible.map((inst) => row(inst, false))}</ul>
         )
       )}
 
@@ -1274,314 +1255,13 @@ function visibleOnDay(
   return dayStr <= dueDay;
 }
 
-function compareForDay(a: DayInstance, b: DayInstance): number {
-  const ta = a.activity.scheduled_times[0] ?? "99:99";
-  const tb = b.activity.scheduled_times[0] ?? "99:99";
+function compareForDay(a: DayInstance, b: DayInstance, day: string): number {
+  const ta = timesOn(a, day)[0]?.start ?? "99:99";
+  const tb = timesOn(b, day)[0]?.start ?? "99:99";
   if (ta !== tb) return ta.localeCompare(tb);
   const pa = a.activity.priority ?? 2;
   const pb = b.activity.priority ?? 2;
   if (pa !== pb) return pa - pb;
   return a.activity.name.localeCompare(b.activity.name);
-}
-
-// ---------------------------------------------------------------------------
-// TimelineDayBody — the middle-of-day render used when DayList is in
-// timelineMode. Splits the pending `visible` list into TIMED (has
-// scheduled_times → hour-grid blocks) and UNTIMED (no time → row list
-// below the grid). Everything else in the DaySection (day header,
-// Completed/Missed dropdown, InlineAdd row) stays exactly the same as
-// the non-timeline variant — click semantics + resolved-in-place +
-// InstanceRow behavior are all shared.
-// ---------------------------------------------------------------------------
-
-function TimelineDayBody({
-  visible,
-  resolved,
-  onOpenInstance,
-  onResolve,
-  onUnresolve,
-  readOnly,
-  tagMap,
-  todayStr,
-  untimedOpenDefault,
-  collective,
-  aggregate,
-}: {
-  visible: DayInstance[];
-  resolved: ReadonlyMap<string, "completed" | "missed">;
-  onOpenInstance: (inst: DayInstance) => void;
-  onResolve: (id: string, status: "completed" | "missed") => void;
-  onUnresolve: (id: string) => void;
-  readOnly: boolean;
-  tagMap: TagMap;
-  todayStr: string;
-  untimedOpenDefault: boolean;
-  collective?: CollectiveHandlers;
-  aggregate?: AggregateHandlers;
-}) {
-  const timeFormat = useTimeFormat();
-
-  // Split by presence of scheduled_times. An activity with N times
-  // yields N events on the day (Multi-Daily / frequency rhythms).
-  const { events, untimed } = useMemo(() => {
-    const events: Array<TimelineEvent<DayInstance>> = [];
-    const untimed: DayInstance[] = [];
-    for (const inst of visible) {
-      const starts = inst.activity.scheduled_times ?? [];
-      const ends = inst.activity.scheduled_end_times ?? [];
-      if (starts.length === 0) {
-        untimed.push(inst);
-        continue;
-      }
-      for (let i = 0; i < starts.length; i++) {
-        events.push({
-          key: `${inst.id}:${i}`,
-          data: inst,
-          start: starts[i],
-          end: ends[i] ?? "",
-        });
-      }
-    }
-    return { events, untimed };
-  }, [visible]);
-
-  const layout = useMemo(() => layoutEvents(events), [events]);
-
-  // Timeline mode ALWAYS renders the hour rail + grid — even when
-  // there are no timed events — so the user gets a visual signal
-  // that the timeline overlay is on. Days with no untimed items
-  // just show the empty hour column (matches Week view's behavior).
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="relative flex gap-2">
-          <div className="w-12 shrink-0">
-            {Array.from({ length: HOURS_END - HOURS_START }, (_, i) => {
-              const hour = HOURS_START + i;
-              const hhmm = `${String(hour).padStart(2, "0")}:00`;
-              return (
-                <div
-                  key={hour}
-                  style={{ height: HOUR_PX }}
-                  className="flex items-start justify-end pr-1 text-[11px] tabular-nums text-zinc-500"
-                >
-                  {formatTimeRange(hhmm, "", timeFormat)}
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            className="relative flex-1 rounded-md border border-zinc-200 dark:border-zinc-800"
-            style={{ height: (HOURS_END - HOURS_START) * HOUR_PX }}
-          >
-            {Array.from({ length: HOURS_END - HOURS_START }, (_, i) => (
-              <div
-                key={i}
-                style={{ top: i * HOUR_PX, height: HOUR_PX }}
-                className="absolute inset-x-0 border-t border-dashed border-zinc-200 first:border-t-0 dark:border-zinc-800"
-              />
-            ))}
-            {events.map((ev) => {
-              const startMin = minutesFromHhmm(ev.start);
-              const endMin = effectiveEndMinutes(ev);
-              if (endMin <= HOURS_START * 60) return null;
-              if (startMin >= HOURS_END * 60) return null;
-              const gridTop = ((startMin - HOURS_START * 60) / 60) * HOUR_PX;
-              const gridHeight = Math.max(
-                18,
-                ((endMin - startMin) / 60) * HOUR_PX
-              );
-              const slot = layout.get(ev.key) ?? { col: 0, cols: 1 };
-              const widthPct = 100 / slot.cols;
-              const leftPct = slot.col * widthPct;
-
-              const inst = ev.data;
-              // Prefer the client-side "just resolved" status so a
-              // block completed from ActivityModal / InstanceRow's
-              // inline button shows the resolved styling instantly.
-              const displayStatus = resolved.get(inst.id) ?? inst.status;
-              const isDone = displayStatus === "completed";
-              const isMissed = displayStatus === "missed";
-              const borderClass = isDone
-                ? "border-emerald-500"
-                : isMissed
-                  ? "border-red-500"
-                  : "border-zinc-400 dark:border-zinc-600";
-              const bgClass =
-                slot.col % 2 === 0
-                  ? "bg-zinc-100 dark:bg-zinc-800"
-                  : "bg-white dark:bg-zinc-900";
-              const name = inst.overrideName ?? inst.activity.name;
-              return (
-                <button
-                  key={ev.key}
-                  type="button"
-                  onClick={() => onOpenInstance(inst)}
-                  title={`${name} · ${formatTimeRange(ev.start, ev.end, timeFormat)}`}
-                  style={{
-                    top: Math.max(0, gridTop),
-                    height: gridHeight,
-                    left: `calc(${leftPct}% + 2px)`,
-                    width: `calc(${widthPct}% - 4px)`,
-                  }}
-                  className={`absolute overflow-hidden rounded border-l-4 px-2 py-1 text-left text-[11px] font-medium text-zinc-900 shadow-sm ring-1 ring-black/5 transition-colors hover:brightness-95 dark:text-zinc-100 dark:ring-white/10 ${bgClass} ${borderClass} ${
-                    isDone ? "opacity-70 line-through" : ""
-                  }`}
-                >
-                  <div className="truncate">{name}</div>
-                  <div className="truncate text-[10px] text-zinc-700 dark:text-zinc-300">
-                    {formatTimeRange(ev.start, ev.end, timeFormat)}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-      {/* Untimed pending → collapsible <details>. Default open state
-          comes from profiles.default_untimed_open (migration 0037,
-          user-configurable via Settings → Appearance). Rows inside
-          are the SAME InstanceRow used in non-timeline mode, so
-          Complete / Missed / Unlabel / Comment all still work. */}
-      {untimed.length > 0 && (
-        <details
-          className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"
-          open={untimedOpenDefault}
-        >
-          <summary className="cursor-pointer text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            Untimed ({untimed.length})
-          </summary>
-          <div className="mt-2 flex flex-col gap-2">
-            {untimed.map((inst) => (
-              <InstanceRow
-                key={inst.id}
-                instance={inst}
-                todayStr={todayStr}
-                onOpen={() => onOpenInstance(inst)}
-                resolution={resolved.get(inst.id) ?? null}
-                onResolve={onResolve}
-                onUnresolve={onUnresolve}
-                readOnly={readOnly}
-                tagMap={tagMap}
-                collective={collective} aggregate={aggregate}
-              />
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// TimelineConflictBanners — surfaces today's overlapping timed pairs at
-// the top of the scroll container when DayList is in timelineMode.
-// Ack persists cross-device via acknowledgeConflict (migration 0036).
-// ---------------------------------------------------------------------------
-
-function TimelineConflictBanners({
-  todayStr,
-  instances,
-  acknowledgedPairKeys,
-  onOpenInstance,
-}: {
-  todayStr: string;
-  instances: DayInstance[];
-  acknowledgedPairKeys: readonly string[];
-  onOpenInstance: (inst: DayInstance) => void;
-}) {
-  const timeFormat = useTimeFormat();
-  const [locallyAcked, setLocallyAcked] = useState<Set<string>>(new Set());
-  const [, startTransition] = useTransition();
-
-  const todayEvents = useMemo(() => {
-    const events: Array<TimelineEvent<DayInstance>> = [];
-    for (const inst of instances) {
-      if (inst.scheduled_for !== todayStr) continue;
-      const starts = inst.activity.scheduled_times ?? [];
-      const ends = inst.activity.scheduled_end_times ?? [];
-      for (let i = 0; i < starts.length; i++) {
-        events.push({
-          key: `${inst.id}:${i}`,
-          data: inst,
-          start: starts[i],
-          end: ends[i] ?? "",
-        });
-      }
-    }
-    return events;
-  }, [instances, todayStr]);
-
-  const conflicts = useMemo(() => detectConflicts(todayEvents), [todayEvents]);
-  const dismissed = useMemo(() => {
-    const s = new Set(acknowledgedPairKeys);
-    for (const k of locallyAcked) s.add(k);
-    return s;
-  }, [acknowledgedPairKeys, locallyAcked]);
-  const visible = conflicts.filter(
-    (c) => !dismissed.has(conflictKey(todayStr, c.a, c.b))
-  );
-
-  function ack(c: Conflict<DayInstance>) {
-    const key = conflictKey(todayStr, c.a, c.b);
-    setLocallyAcked((prev) => {
-      if (prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.add(key);
-      return next;
-    });
-    startTransition(async () => {
-      await acknowledgeConflict(key);
-    });
-  }
-
-  if (visible.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-2">
-      {visible.map((c) => {
-        const nameA = c.a.data.overrideName ?? c.a.data.activity.name;
-        const nameB = c.b.data.overrideName ?? c.b.data.activity.name;
-        return (
-          <li
-            key={conflictKey(todayStr, c.a, c.b)}
-            className="rounded-md border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950"
-          >
-            <p className="font-semibold text-amber-900 dark:text-amber-200">
-              Scheduling conflict today
-            </p>
-            <p className="mt-1 text-amber-900/90 dark:text-amber-100">
-              <button
-                type="button"
-                onClick={() => onOpenInstance(c.a.data)}
-                className="underline underline-offset-2"
-              >
-                {nameA}
-              </button>{" "}
-              ({formatTimeRange(c.a.start, c.a.end, timeFormat)}) overlaps
-              with{" "}
-              <button
-                type="button"
-                onClick={() => onOpenInstance(c.b.data)}
-                className="underline underline-offset-2"
-              >
-                {nameB}
-              </button>{" "}
-              ({formatTimeRange(c.b.start, c.b.end, timeFormat)}).
-            </p>
-            <div className="mt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => ack(c)}
-                className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700"
-              >
-                Got it
-              </button>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 

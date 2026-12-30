@@ -1,17 +1,11 @@
 // ---------------------------------------------------------------------------
-// Server actions for timeline conflict acknowledgements (migration 0036).
+// Overlapping times today, and which of them someone said are fine
+// (migration 0036). Listed on /notifications.
 //
 // A user acknowledges an overlapping-schedule pair by inserting a row
 // keyed by `${date}|${eventKey1}|${eventKey2}` (lex-sorted so the same
-// pair collapses to one row regardless of detection order). The
-// Timeline + /notifications page both read this set and hide any pair
-// already in it — persistence is server-side, so ack'ing on one
-// device drops it everywhere.
-//
-// Detection itself lives client-side in `timeline-shared.ts` for the
-// Timeline views. For /notifications we also compute conflicts
-// server-side against today's instances so the page can list
-// unacknowledged ones without needing the user to open Timeline.
+// pair collapses to one row regardless of detection order). Saying it's
+// fine on one device drops it everywhere.
 // ---------------------------------------------------------------------------
 
 "use server";
@@ -20,13 +14,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import {
-  detectConflicts,
-  type TimelineEvent,
-} from "@/app/_components/timeline-shared";
-
-// The acknowledge / list pair, plus a computed "conflicts still open
-// for TODAY" helper used by the notifications page.
+import { findOverlaps, plannedFrom, timesOn, type HourItem } from "@/lib/domain/day-hours";
 
 export async function acknowledgeConflict(
   pairKey: string
@@ -53,21 +41,6 @@ export async function acknowledgeConflict(
   return { ok: true };
 }
 
-export async function listAcknowledgedPairKeys(): Promise<string[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data, error } = await supabase
-    .from("conflict_acknowledgements")
-    .select("pair_key")
-    .eq("user_id", user.id);
-  if (error || !data) return [];
-  return (data as Array<{ pair_key: string }>).map((r) => r.pair_key);
-}
-
 export type NotificationConflict = {
   pairKey: string;
   date: string;
@@ -76,9 +49,7 @@ export type NotificationConflict = {
 };
 
 // Compute today's conflicts (from ALL of the user's active scheduled
-// activities for the day), minus anything already acknowledged. Used
-// by /notifications so the user sees the same list Timeline surfaces
-// even without opening Timeline.
+// activities for the day), minus anything already acknowledged.
 export async function getUnacknowledgedConflictsForDate(
   date: string
 ): Promise<NotificationConflict[]> {
@@ -92,7 +63,7 @@ export async function getUnacknowledgedConflictsForDate(
     supabase
       .from("activity_instances")
       .select(
-        `id,
+        `id, planned_on, planned_time, planned_end_time,
          activities (
            id, name, scheduled_times, scheduled_end_times, archived_at
          )`
@@ -106,6 +77,9 @@ export async function getUnacknowledgedConflictsForDate(
 
   type Row = {
     id: string;
+    planned_on: string | null;
+    planned_time: string | null;
+    planned_end_time: string | null;
     activities: {
       id: string;
       name: string;
@@ -115,23 +89,16 @@ export async function getUnacknowledgedConflictsForDate(
     } | null;
   };
 
-  type EventData = { name: string };
-  const events: TimelineEvent<EventData>[] = [];
+  const events: HourItem<{ name: string }>[] = [];
   for (const r of ((instRows ?? []) as unknown as Row[])) {
     if (!r.activities || r.activities.archived_at) continue;
-    const starts = r.activities.scheduled_times ?? [];
-    const ends = r.activities.scheduled_end_times ?? [];
-    for (let i = 0; i < starts.length; i++) {
-      events.push({
-        key: `${r.id}:${i}`,
-        data: { name: r.activities.name },
-        start: starts[i],
-        end: ends[i] ?? "",
-      });
-    }
+    const { name } = r.activities;
+    timesOn({ planned: plannedFrom(r), activity: r.activities }, date).forEach((slot, i) =>
+      events.push({ ...slot, key: `${r.id}:${i}`, data: { name } })
+    );
   }
 
-  const conflicts = detectConflicts(events);
+  const conflicts = findOverlaps(events);
   const acknowledged = new Set(
     ((ackRows ?? []) as Array<{ pair_key: string }>).map((r) => r.pair_key)
   );

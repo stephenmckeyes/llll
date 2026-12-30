@@ -65,7 +65,7 @@ export async function disableIcsToken(): Promise<
     .eq("id", user.id);
   if (error) return { error: error.message };
 
-  revalidatePath("/settings/appearance");
+  revalidatePath("/settings/calendar");
   return { ok: true };
 }
 
@@ -153,7 +153,7 @@ export async function updateDefaultCalendarHiddenTags(
     .eq("id", user.id);
   if (error) return { error: error.message };
 
-  revalidatePath("/settings/appearance");
+  revalidatePath("/settings/calendar");
   revalidatePath("/"); // Home reads it as the cold-open filter default.
   return { ok: true };
 }
