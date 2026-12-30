@@ -37,6 +37,31 @@ export function invalidateBackfillCache(userId: string): void {
   lastBackfillByUser.delete(userId);
 }
 
+/** The dates an activity is missing between its last one ahead and `through`. */
+export function datesToAdd(
+  activity: { rhythm: Rhythm; start_date: string; end_date: string | null },
+  latestFuture: string | null,
+  todayStr: string,
+  through: string
+): string[] {
+  const to = activity.end_date && activity.end_date < through ? activity.end_date : through;
+  if (latestFuture && latestFuture >= to) return []; // covered
+  // With nothing ahead, start at today (past days stay as they are) or at the
+  // start date if that's still to come.
+  const from = latestFuture
+    ? addOneDay(latestFuture)
+    : activity.start_date > todayStr
+      ? activity.start_date
+      : todayStr;
+  if (from > to) return [];
+  return generateInstances(
+    activity.rhythm,
+    { from, to },
+    // Keep the beat: the day after the last one isn't a new start.
+    { anchor: latestFuture ?? activity.start_date }
+  ).map((i) => i.scheduledFor);
+}
+
 export async function ensureInstancesBackfilled(
   supabase: SupabaseClient,
   userId: string,
@@ -88,32 +113,14 @@ export async function ensureInstancesBackfilled(
     end_date: string | null;
     default_skill_tags: string[] | null;
   }>) {
-    const effectiveEnd =
-      activity.end_date && activity.end_date < throughDateStr
-        ? activity.end_date
-        : throughDateStr;
-
-    const latestFuture = latestFutureByActivity.get(activity.id);
-    if (latestFuture && latestFuture >= effectiveEnd) continue; // covered
-
-    // If we have no future instances at all, start either at today (so we
-    // don't recreate already-completed past instances) or at start_date if
-    // it's in the future.
-    let fromDate: string;
-    if (latestFuture) {
-      fromDate = addOneDay(latestFuture);
-    } else {
-      fromDate =
-        activity.start_date > todayStr ? activity.start_date : todayStr;
-    }
-    if (fromDate > effectiveEnd) continue;
-
-    let toGenerate: { scheduledFor: string }[] = [];
+    let toGenerate: string[] = [];
     try {
-      toGenerate = generateInstances(activity.rhythm, {
-        from: fromDate,
-        to: effectiveEnd,
-      });
+      toGenerate = datesToAdd(
+        activity,
+        latestFutureByActivity.get(activity.id) ?? null,
+        todayStr,
+        throughDateStr
+      );
     } catch {
       continue;
     }
@@ -126,9 +133,9 @@ export async function ensureInstancesBackfilled(
     // empty tags. From here on Edit Activity changes don't propagate
     // backward through these rows.
     const tagsSnapshot = activity.default_skill_tags ?? [];
-    const rows = toGenerate.map((i) => ({
+    const rows = toGenerate.map((date) => ({
       activity_id: activity.id,
-      scheduled_for: i.scheduledFor,
+      scheduled_for: date,
       status: "pending" as const,
       tags: tagsSnapshot,
     }));

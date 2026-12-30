@@ -1171,7 +1171,9 @@ async function backfillCommunityCalendar(
     if (from > to) continue;
     let dates: string[] = [];
     try {
-      dates = generateInstances(a.rhythm, { from, to }).map((i) => i.scheduledFor);
+      dates = generateInstances(a.rhythm, { from, to }, { anchor: a.start_date }).map(
+        (i) => i.scheduledFor
+      );
     } catch {
       continue;
     }
@@ -1357,7 +1359,7 @@ export async function updateCommunityCalendarActivity(input: {
       const dates = (
         isSpan
           ? generateInstances({ type: "daily" }, { from, to })
-          : generateInstances(parsed.data, { from, to })
+          : generateInstances(parsed.data, { from, to }, { anchor: input.startDate })
       ).map((i) => i.scheduledFor);
       if (dates.length > 0) {
         await supabase.rpc("insert_community_instances", {

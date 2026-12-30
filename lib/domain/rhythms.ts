@@ -54,8 +54,10 @@ const toString = (d: Date): DateString => format(d, "yyyy-MM-dd");
  * @param rhythm  the recurrence rule (validated by rhythmSchema before call)
  * @param range   inclusive date window: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }
  * @param context optional:
- *                  - anchor: last-occurrence date for interval rhythms.
- *                    Defaults to range.from when omitted.
+ *                  - anchor: a date the rhythm falls on, for "every N days"
+ *                    and "N times per period". Without it they count from
+ *                    range.from, so pass it whenever range.from is just
+ *                    "today" or "the day after the last one".
  */
 export function generateInstances(
   rhythm: Rhythm,
@@ -91,7 +93,7 @@ export function generateInstances(
       // instance per period of length (perCount * perUnit). Old data may
       // still have `period` (single unit, count=1), so normalize.
       const { perCount, perUnit } = normalizeFrequencyPeriod(rhythm);
-      return generateFrequency(perCount, perUnit, from, to);
+      return generateFrequency(perCount, perUnit, from, to, context.anchor ? toDate(context.anchor) : from);
     }
 
     default: {
@@ -142,13 +144,15 @@ function generateFrequency(
   perCount: number,
   perUnit: PeriodUnit,
   from: Date,
-  to: Date
+  to: Date,
+  anchor: Date
 ): Instance[] {
-  // Anchor periods to `from` (i.e. the activity's start_date) — not to
+  // Anchor periods to the activity's start_date — not to
   // Mon-of-week or 1st-of-month. So if the user starts a "3× per week"
   // activity on a Wednesday, the periods are Wed → Tue, not Mon → Sun.
   const out: Instance[] = [];
-  let cursor = from;
+  let cursor = anchor;
+  while (isBefore(cursor, from)) cursor = advancePeriod(cursor, perCount, perUnit);
   while (!isAfter(cursor, to)) {
     out.push({ scheduledFor: toString(cursor) });
     cursor = advancePeriod(cursor, perCount, perUnit);
