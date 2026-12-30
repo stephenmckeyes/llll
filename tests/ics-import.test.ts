@@ -46,7 +46,8 @@ describe("one-off events", () => {
       event("past", `${NY}20261201T090000`),
       event("off", "STATUS:CANCELLED", `${NY}20270105T090000`),
       event("bad", "DTSTART:20271399T090000"),
-      event("none", "SUMMARY:No date")
+      event("none", "SUMMARY:No date"),
+      event("instance-1-0900@mission", `${NY}20270105T090000`)
     ))).toEqual([]);
     expect(read("not a calendar")).toEqual([]);
   });

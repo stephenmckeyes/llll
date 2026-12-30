@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0126**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0128**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -18,7 +18,10 @@ is done, move its details there and delete it from this page.
 - **Speed:** `createClient` is shared within one page load (`lib/supabase/server.ts`). The Day view renders
   91 days (`lib/domain/day-window.ts`), Month 31 months, Year 9 years.
 - **One calendar base:** personal, friend and community calendars share components (`WeekBoard`,
-  `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
+  `HoursWeek`, `HoursDay`, `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
+- **Topping up repeats** counts on from the last one or the start date (`datesToAdd`), never from today, or they drift.
+- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field goes behind "More options" and gets a
+  switch in Settings. A field that's in use always shows.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
   National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls.
@@ -47,13 +50,17 @@ is done, move its details there and delete it from this page.
 - Drafts waiting on Adventures, one approve button per type: 191 drop zones, 33 ski areas, 12 surf spots, 12 rivers.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
-  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`.
+  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, goals (`goal_target`,
+  `goal_period`, `goal_metric`), `add_activity_density`, `default_untimed_open`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.
 - An email sender in Supabase, needed for "forgot password".
 
 ## Next up
 
+- From docs/REPORT-2026-12-30.md, if you agree: "Next up" with a tiny first step, and "Glad I did it?" shown back next time.
+- Hours by tag in the weekly review; if that doesn't make tags useful, cut them down to a color.
+- Refreshing a linked calendar daily, once someone brings theirs in twice.
 - Home-made skills (number or words).
 - Pasting between Mission and any AI, then a connector that can only suggest (docs/PLANS-2026-12-28.md).
 - Trails: 55 specs still unmeasured (`"osm": true` in `scripts/data/specs`), and five held back for a wrong route
@@ -70,7 +77,6 @@ is done, move its details there and delete it from this page.
   Lock Screen widget and dropping "from Mission" on iPhone need a native app.
 - **Workouts and forms:** supersets, effort per set, plate math; conditional questions, edit history, a page
   of charts with date and tag filters.
-- **Goals:** tint the bar by tag; friends' goals on their shared calendar.
 - **Grid:** "2/3 done" per week for "3 times a week"; one column per week for long ranges; other pictures (river
   with dams, a line for numbers, one calendar with dots).
 - **Groups:** members and activity feed as page sections, what outsiders see per section, a public page at

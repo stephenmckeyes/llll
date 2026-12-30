@@ -9,6 +9,28 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Bringing in a calendar** (user, Dec 30; `activities.import_uid` from 0126; 0127 keeps imports out of the outgoing
+  feed, where they'd show twice). Settings → Calendar → Bring in your calendar, a second button at sign-up, and a row on
+  the starter card. Code: `lib/domain/ics-import.ts` (reads .ics; only what's to come, at most 300 at a time),
+  `calendar-link.ts` (the only hosts the server opens: Google, Outlook, iCloud), `import-rows.ts`,
+  `app/actions/import-calendar.ts`, `app/settings/calendar/import/`. Files are read in the browser; links are opened once
+  and never stored or logged. Repeats Mission lacks (the 2nd Tuesday, yearly) become one activity per date for a year.
+  Imports complete themselves (`completion_mode` auto) and have no reminders, so a phone doesn't buzz twice.
+- **Repeats kept drifting** (found Dec 30). Topping up the calendar restarted "every N days" and "N times per period"
+  from the day after the last one, and in groups from today. Now `datesToAdd` in `backfill.ts`. Rows made before the fix
+  were left as they are.
+- **Hours** (user, Dec 30) replaces Timeline: a large List | Hours switch that answers at once (`lib/ui/hours-mode.tsx`, a
+  cookie, no page load), a loading bar, colors by tag, a now line, free gaps and overlaps. `lib/domain/day-hours.ts`,
+  `hours-day.tsx`, `hours-week.tsx`. Used by the personal, friend and group calendars.
+- **Plan my day** (user, Dec 30; 0126 `planned_on/_time/_end_time` on occurrences). "Set times" on a day, or a question
+  once a day if switched on. One day's time never changes the activity's usual one. "Not today" uses the activity's own
+  missed rule. `plan-day-sheet.tsx`, `app/actions/plan.ts`.
+- **A shorter Add Activity** (user, Dec 30; 0126 `add_activity_fields`): once, daily or days of the week, times and
+  reminders. The rest is behind "More options"; Settings → Add Activity picks what shows from the start.
+- **Goals removed** (user, Dec 30). "Complete N per week" is gone from the form, Day, Week, Month and Grid. Columns stay.
+- **Quieter calendar** (user, Dec 30): Total View and Streaks moved into the ⋯ menu; Filters is off until switched on in
+  Settings → Calendar. The friend page keeps its three tabs, since Total is what it opens on.
+
 - **Supabase security check** (user, Dec 29; migration 0125, `lib/auth/leaked-password.ts`). 133 warnings, all read
   against the code. Fixed: anyone signed in could ask whether two people are friends or whether someone is in a private
   group; any member could mark a group's future as done; a rank could give itself every power (ranks are now up to

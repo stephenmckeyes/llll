@@ -353,6 +353,8 @@ export function readCalendar(
     const from = when(b.one("DTSTART"));
     // Some are very long; their ends are what tell them apart.
     const uid = b.one("UID")?.value.trim().slice(-400);
+    // Mission's own events, in a calendar that shows Mission.
+    if (uid?.endsWith("@mission")) continue;
     if (!from || !uid || b.one("STATUS")?.value.trim().toUpperCase() === "CANCELLED") continue;
 
     // How long it is: whole days for all-day things, minutes otherwise.
