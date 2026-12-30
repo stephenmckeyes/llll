@@ -11,8 +11,6 @@
 // ---------------------------------------------------------------------------
 
 import { StructuredCompleteModal } from "@/app/_components/entry-modals";
-import { GoalBar } from "@/app/_components/goal-bar";
-import { inGoalPeriod } from "@/lib/domain/goal-progress";
 import { useRef, useState, useTransition } from "react";
 
 import {
@@ -396,17 +394,6 @@ export function InstanceRow({
       )
     : null;
 
-  // The goal moves the moment you finish one (a logged-number goal waits for a reload).
-  const g = instance.goalProgress;
-  const goal =
-    g && g.target > 0
-      ? resolution === "completed" &&
-        g.unit === undefined &&
-        inGoalPeriod(instance.scheduled_for, g.period, todayStr)
-        ? { ...g, completed: g.completed + 1 }
-        : g
-      : null;
-
   return (
     <li
       ref={rowRef}
@@ -494,12 +481,11 @@ export function InstanceRow({
               {hint.text}
             </p>
           )}
-          {resolution === "completed" && doneThisWeek !== null && !isAccumulating && !goal && (
+          {resolution === "completed" && doneThisWeek !== null && !isAccumulating && (
             <span className="mt-0.5 block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               {doneThisWeek === 1 ? "First one this week" : `${doneThisWeek} this week`}
             </span>
           )}
-          {goal && <GoalBar progress={goal} />}
         </div>
       </button>
 

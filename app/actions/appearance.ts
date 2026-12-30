@@ -1,9 +1,4 @@
-// ---------------------------------------------------------------------------
-// Server actions for /settings/appearance.
-//
-// Currently just the Add Activity form-density preference; other appearance
-// options (theme, sleep mode) live entirely client-side in localStorage.
-// ---------------------------------------------------------------------------
+// How the app looks and what it shows: the Appearance, Calendar and Add Activity settings.
 
 "use server";
 
@@ -12,10 +7,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import {
-  isAddActivityDensity,
-  type AddActivityDensity,
-} from "@/lib/domain/add-activity-density";
+import { parseFormParts } from "@/lib/domain/form-parts";
 import {
   isStreaksRange,
   type StreaksRange,
@@ -27,31 +19,6 @@ import { isTimeFormat, type TimeFormat } from "@/lib/ui/format-time";
 // (32 bytes → 43 base64url chars = ~256 bits of entropy).
 function newIcsToken(): string {
   return randomBytes(32).toString("base64url");
-}
-
-export async function updateAddActivityDensity(
-  density: AddActivityDensity
-): Promise<{ error: string } | { ok: true }> {
-  if (!isAddActivityDensity(density)) return { error: "Invalid density." };
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { error } = await supabase
-    .from("profiles")
-    .update({ add_activity_density: density })
-    .eq("id", user.id);
-  if (error) return { error: error.message };
-
-  // Both the settings page + the Add Activity page depend on this
-  // value; revalidate the routes that read it so the next render
-  // reflects the new preference immediately.
-  revalidatePath("/settings/appearance");
-  revalidatePath("/activities/new");
-  return { ok: true };
 }
 
 /**
@@ -75,7 +42,7 @@ export async function enableIcsToken(): Promise<
     .eq("id", user.id);
   if (error) return { error: error.message };
 
-  revalidatePath("/settings/appearance");
+  revalidatePath("/settings/calendar");
   return { ok: true, token };
 }
 
@@ -124,8 +91,9 @@ export async function updateDefaultStreaksRange(
   return { ok: true };
 }
 
-export async function updateDefaultUntimedOpen(
-  open: boolean
+/** Which parts the Add Activity form always shows (0126). */
+export async function updateAddActivityFields(
+  parts: string[]
 ): Promise<{ error: string } | { ok: true }> {
   const supabase = await createClient();
   const {
@@ -135,12 +103,30 @@ export async function updateDefaultUntimedOpen(
 
   const { error } = await supabase
     .from("profiles")
-    .update({ default_untimed_open: Boolean(open) })
+    .update({ add_activity_fields: parseFormParts(parts) })
     .eq("id", user.id);
   if (error) return { error: error.message };
+  revalidatePath("/", "layout"); // Every page with an add or edit form.
+  return { ok: true };
+}
 
-  revalidatePath("/settings/appearance");
-  revalidatePath("/");
+/** The Calendar settings that are off until someone turns them on (0126). */
+export async function updateCalendarSwitches(
+  on: string[]
+): Promise<{ error: string } | { ok: true }> {
+  if (!Array.isArray(on)) return { error: "Invalid setting." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ calendar_filters: on.includes("filters"), plan_prompt: on.includes("plan") })
+    .eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

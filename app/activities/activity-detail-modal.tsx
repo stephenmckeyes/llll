@@ -33,7 +33,6 @@ import { EditRhythmBody } from "@/app/_components/activity-modal";
 import { ActivityHistoryModal } from "@/app/_components/activity-history-modal";
 import type { ActivityFormInitial } from "@/app/_components/activity-form-fields";
 import { TagChipList } from "@/app/_components/tag-chip";
-import { type AddActivityDensity } from "@/lib/domain/add-activity-density";
 import {
   summarizeDateRange,
   summarizeRhythm,
@@ -74,14 +73,10 @@ export function ActivityDetailModal({
   activity,
   tagMap,
   onClose,
-  density = "compact",
 }: {
   activity: ActivityRow;
   tagMap: TagMap;
   onClose: () => void;
-  /** Applies the profile's Add Activity form-density preference to
-   *  the nested Edit Rhythm body when the user opens it. */
-  density?: AddActivityDensity;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("details");
@@ -324,7 +319,6 @@ export function ActivityDetailModal({
           <EditRhythmBody
             activity={activity}
             tagMap={tagMap}
-            density={density}
             onDone={() => {
               onClose();
               router.refresh();
@@ -352,7 +346,6 @@ export function ActivityDetailModal({
         <UnarchiveModal
           activity={activity}
           tagMap={tagMap}
-          density={density}
           onClose={() => {
             setUnarchiveOpen(false);
             // The unarchive action revalidates /activities; close the

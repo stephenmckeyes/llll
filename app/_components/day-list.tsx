@@ -30,7 +30,6 @@ import {
 
 import { unlabelInstance } from "@/app/actions/activities";
 import { acknowledgeConflict } from "@/app/actions/conflicts";
-import { type AddActivityDensity } from "@/lib/domain/add-activity-density";
 import {
   frequencyDueDay,
   frequencyPeriodEnd,
@@ -99,16 +98,6 @@ export type DayInstance = {
    *  formatStreakDisplay (🔥5w / Σ12 / "3 to go"); null / undefined = show
    *  nothing. Only the personal day view sets it. */
   streakDisplay?: string | null;
-  /** Calendar goal progress (migration 0083). Present only on the personal
-   *  Day view when the activity has a goal; drives a thin progress bar on the
-   *  row. null / undefined = no bar. */
-  goalProgress?: {
-    completed: number;
-    target: number;
-    period: "week" | "month" | "total";
-    /** Value goals (0093): the summed metric's unit. Absent = a count. */
-    unit?: string;
-  } | null;
   activity: {
     id: string;
     name: string;
@@ -153,13 +142,6 @@ export type DayInstance = {
     /** Completion mode (migration 0065): 'mark' (must mark), 'auto'
      *  (comment-only; auto-completes once past), 'both'. Undefined = 'mark'. */
     completion_mode?: "mark" | "auto" | "both";
-    /** Calendar progress-bar goal (migration 0083). goal_target null/undefined
-     *  = no goal. goal_period is the window the target counts in. */
-    goal_target?: number | null;
-    goal_period?: string | null;
-    /** Value goal (0093): 'f:<fieldId>' / 'x:<exerciseId>' sums that logged
-     *  number instead of counting completions. null = count. */
-    goal_metric?: string | null;
     /** Structured completion (migration 0092): 'form' / 'workout' swap the
      *  one-tap Complete for a form or a guided workout. null/undefined =
      *  plain Complete. The schema itself is loaded on demand. */
@@ -200,7 +182,6 @@ export function DayList({
   readOnly = false,
   onReadOnlyOpen,
   onUnlabeledJump,
-  density = "compact",
   chipsSlot,
   topSlot,
   timelineMode = false,
@@ -257,12 +238,6 @@ export function DayList({
    *  callback (their friend view keeps sub + date as client state
    *  rather than URL params, so a Link won't reach it). */
   onUnlabeledJump?: (date: string) => void;
-  /** Add Activity form density (migration 0023). Applied to the two
-   *  mutation modals below (NewActivityModal + ActivityModal's edit
-   *  bodies) so a user who picked Compact sees the condensed form
-   *  everywhere Add-Activity happens, not just on /activities/new.
-   *  Optional — read-only friend contexts leave it default. */
-  density?: AddActivityDensity;
   /** Collective-completion handlers (community-owned calendar). When set,
    *  rows render inline Complete/Missed wired to these instead of the
    *  personal path or the read-only static badge. */
@@ -829,7 +804,6 @@ export function DayList({
           todayStr={todayStr}
           onClose={() => setOpenInstance(null)}
           tagMap={tagMap}
-          density={density}
         />
       )}
 
@@ -838,7 +812,6 @@ export function DayList({
           startDate={addDay}
           tagMap={tagMap}
           onClose={() => setAddDay(null)}
-          density={density}
         />
       )}
     </div>

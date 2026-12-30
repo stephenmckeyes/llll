@@ -19,7 +19,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import { asCompletionEntry, metricValue, planDistUnit, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
+import { asCompletionEntry, planDistUnit, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
 import { isPastDuePending } from "@/lib/domain/frequency-period";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -92,9 +92,6 @@ export type ReviewData = {
     rhythm: Rhythm;
     startDate: string;
     mode: string;
-    goalTarget: number | null;
-    goalPeriod: string | null;
-    goalMetric: string | null;
   }>;
   /** [activityId, date, status, tags] */
   rows: Array<[string, string, string, string[] | null]>;
@@ -138,7 +135,6 @@ export type Review = {
   slipping: ActivityLine[];
   tags: Array<{ name: string; done: number; prev: number }>;
   numbers: NumberLine[];
-  goals: Array<{ id: string; name: string; hit: number; of: number; per: "week" | "month" }>;
   adventures: Array<{ name: string; date: string }>;
 };
 
@@ -256,7 +252,6 @@ export function buildReview(data: ReviewData, period: Period, today: string): Re
     slipping,
     tags,
     numbers: buildNumbers(data, acts, inPeriod),
-    goals: buildGoals(data, period, today),
     adventures: data.adventures.slice(0, 8),
   };
 }
@@ -375,40 +370,6 @@ function buildNumbers(
       value: reduce(a.kind, a.now),
       prev: a.before.length > 0 ? reduce(a.kind, a.before) : null,
     }));
-}
-
-// ---- Goals ----------------------------------------------------------------------
-
-/** Weekly / monthly goals: how many of the weeks (months) that finished inside
- *  the period met the target. */
-function buildGoals(data: ReviewData, period: Period, today: string): Review["goals"] {
-  const out: Review["goals"] = [];
-  for (const a of data.activities) {
-    if (!a.goalTarget || a.goalPeriod === "total") continue;
-    const per = a.goalPeriod === "month" ? "month" : "week";
-    let hit = 0;
-    let of = 0;
-    let p = periodOf(per, period.start);
-    while (p.end <= period.end) {
-      if (p.end < today && p.end >= a.startDate) {
-        const inside = (d: string) => d >= p.start && d <= p.end;
-        const got = a.goalMetric
-          ? data.entries.reduce((sum, e) => {
-              if (e.activityId !== a.id || !inside(e.date)) return sum;
-              const entry = asCompletionEntry(e.entry);
-              return sum + ((entry && metricValue(entry, a.goalMetric!)) ?? 0);
-            }, 0)
-          : data.rows.filter((r) => r[0] === a.id && r[2] === "completed" && inside(r[1])).length;
-        of++;
-        if (got >= a.goalTarget) hit++;
-      }
-      p = periodOf(per, ymd(addDays(parseYmd(p.end), 1)));
-    }
-    if (of > 0) out.push({ id: a.id, name: a.name, hit, of, per });
-  }
-  return out
-    .sort((a, b) => b.hit / b.of - a.hit / a.of || b.of - a.of || a.name.localeCompare(b.name))
-    .slice(0, 8);
 }
 
 // ---- Lists ----------------------------------------------------------------------

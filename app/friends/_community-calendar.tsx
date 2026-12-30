@@ -899,6 +899,7 @@ export function ActivityFormModal({
           <input type="hidden" name="adventureId" value={defaults.adventureId} />
         )}
         <ActivityFormFields
+          full
           initialValues={initialValues}
           tagMap={tagMap}
           showCompletionType
@@ -908,7 +909,6 @@ export function ActivityFormModal({
           showSelection={!existing}
           showCompletionMode={false}
           showAutoResolve
-          showGoal={false}
         />
 
         {state && "error" in state && (

@@ -164,20 +164,10 @@ summary,
 }
 
 /* ---------------------------------------------------------------------------
-   Add Activity form density (migration 0023)
+   Activity forms: tight enough to fit a phone
    ---------------------------------------------------------------------------
-   The /activities/new form's root <form> stamps a `data-density` attribute.
-   These rules cascade to EVERY descendant fieldset / input / button
-   without touching each one individually — the alternative was threading
-   the density preset into every section as a prop. The container gap
-   between top-level sections is set inline (see activity-form.tsx)
-   because it's the most noticeable lever; everything else is tuned here.
-
-   The `default` mode intentionally has NO overrides — it inherits the
-   Tailwind utility classes exactly, so existing users see zero change.
+   Every add and edit form has data-density="compact" on its <form>.
    --------------------------------------------------------------------- */
-
-/* ============ COMPACT: pack the form to fit a phone screen ============ */
 form[data-density="compact"] fieldset,
 form[data-density="compact"] .rounded-md.border {
   padding: 0.375rem;
@@ -279,45 +269,6 @@ form[data-density="compact"] .grid.grid-cols-7 {
   gap: 1px;
 }
 
-/* Compact — restructure the Rhythm picker into a 2-column grid.
-   Halves the rhythm section's height (5-6 stacked full-width buttons
-   → 3-4 rows of 2). The legend spans both columns so it still reads
-   as a section header. Any hint paragraphs inside also span. */
-form[data-density="compact"] [data-form-section="rhythm"] {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  align-items: stretch;
-}
-form[data-density="compact"] [data-form-section="rhythm"] > legend {
-  grid-column: 1 / -1;
-  margin-bottom: 0.25rem;
-}
-form[data-density="compact"] [data-form-section="rhythm"] > p {
-  grid-column: 1 / -1;
-}
-form[data-density="compact"] [data-form-section="rhythm"] > button {
-  min-height: 2.25rem;
-  padding: 0.375rem 0.5rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  /* Hint text ("Several one-offs, shared details") crowds the label at
-     column width; hide it in Compact — the label alone is enough
-     signal, and the setting picker preview shows the density will be
-     tight. */
-}
-form[data-density="compact"] [data-form-section="rhythm"] > button > span.text-xs {
-  display: none;
-}
-/* The radio-dot decoration is decorative; shrink it so it doesn't
-   crowd the label at column width. Selector works for both button
-   shapes (standalone form wraps dot+label inside a flex span, the
-   shared ActivityFormFields renders the dot as a direct child). */
-form[data-density="compact"] [data-form-section="rhythm"] button [aria-hidden] {
-  height: 0.75rem;
-  width: 0.75rem;
-}
-
 /* Compact — shrink the calendar preview: smaller cells, tighter gaps,
    smaller legend/text. The 5-week grid stays intact so the user still
    sees the preview; it just takes ~40% less vertical space. */
@@ -334,52 +285,6 @@ form[data-density="compact"] [data-form-section="calendar-preview"] .grid.grid-c
 }
 form[data-density="compact"] [data-form-section="calendar-preview"] p {
   font-size: 0.6875rem;
-}
-
-/* ============ EXPANDED: roomier for desktop ============ */
-form[data-density="expanded"] fieldset,
-form[data-density="expanded"] .rounded-md.border {
-  padding: 1rem;
-}
-form[data-density="expanded"] .mt-3,
-form[data-density="expanded"] .mt-4 {
-  margin-top: 1.5rem;
-}
-form[data-density="expanded"] fieldset + fieldset,
-form[data-density="expanded"] fieldset + label,
-form[data-density="expanded"] label + fieldset,
-form[data-density="expanded"] fieldset + div,
-form[data-density="expanded"] div + fieldset {
-  margin-top: 1.25rem;
-}
-form[data-density="expanded"] input[type="text"],
-form[data-density="expanded"] input[type="date"],
-form[data-density="expanded"] input[type="time"],
-form[data-density="expanded"] input[type="number"],
-form[data-density="expanded"] textarea,
-form[data-density="expanded"] select {
-  padding-top: 0.625rem;
-  padding-bottom: 0.625rem;
-}
-
-/* Expanded — subtle background wash on each fieldset so sections read
-   as distinct cards rather than one long scroll. Keeps borders visible
-   (still identifies "section"), just adds a small elevation cue. In
-   dark mode we go slightly LIGHTER than the surrounding zinc-950
-   background for the same effect. */
-form[data-density="expanded"] fieldset {
-  background: var(--color-zinc-50);
-}
-.dark form[data-density="expanded"] fieldset {
-  background: var(--color-zinc-900);
-}
-form[data-density="expanded"] fieldset > legend {
-  font-size: 0.9375rem;
-  padding: 0 0.375rem;
-}
-form[data-density="expanded"] [data-form-section="calendar-preview"] {
-  padding: 1.25rem;
-  gap: 1rem;
 }
 
 /* ---------------------------------------------------------------------------

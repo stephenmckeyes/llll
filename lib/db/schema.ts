@@ -100,6 +100,11 @@ export const profiles = pgTable("profiles", {
   // 'default' for anything unrecognized, no CHECK constraint so we
   // can add more modes later without a migration.
   addActivityDensity: text("add_activity_density").notNull().default("default"),
+  // Migration 0126. Which extra parts the Add Activity form always shows (see
+  // lib/domain/form-parts.ts), and two calendar settings that start off.
+  addActivityFields: text("add_activity_fields").array().notNull().default(sql`'{}'::text[]`),
+  calendarFilters: boolean("calendar_filters").notNull().default(false),
+  planPrompt: boolean("plan_prompt").notNull().default(false),
   // Time-format preference (migration 0024). One of 'auto' | '12h' |
   // '24h'; 'auto' delegates to the browser locale (existing behavior).
   timeFormat: text("time_format").notNull().default("auto"),

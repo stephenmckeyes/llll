@@ -909,15 +909,14 @@ export function InvitationFormModal({
         )}
 
         <ActivityFormFields
+          full
           initialValues={initialValues}
           tagMap={tagMap}
-          showPriority={false}
           showStreaks={false}
           showPinned={false}
           showReminders={false}
           showRollover={false}
           showCompletionMode={false}
-          showGoal={false}
         />
 
         {existing?.hostSchedule && existing.timeZone && (

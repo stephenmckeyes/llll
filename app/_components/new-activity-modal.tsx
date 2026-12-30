@@ -14,7 +14,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { createActivity } from "@/app/actions/activities";
-import { type AddActivityDensity } from "@/lib/domain/add-activity-density";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
@@ -23,7 +22,7 @@ import {
   type ActivityFormInitial,
 } from "./activity-form-fields";
 
-function blankActivity(startDate: string): ActivityFormInitial {
+export function blankActivity(startDate: string): ActivityFormInitial {
   return {
     name: "",
     notes: null,
@@ -54,7 +53,6 @@ export function NewActivityModal({
   startDate,
   tagMap,
   onClose,
-  density = "compact",
   initial,
   title = "Add activity",
   hidden,
@@ -68,9 +66,6 @@ export function NewActivityModal({
   startDate: string;
   tagMap: TagMap;
   onClose: () => void;
-  /** Applies the profile's Add Activity form-density preference to
-   *  this modal's form (see globals.css → form[data-density=…]). */
-  density?: AddActivityDensity;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -138,7 +133,7 @@ export function NewActivityModal({
 
         <form
           ref={formRef}
-          data-density={density}
+          data-density="compact"
           onKeyDown={(e) => {
             const target = e.target as HTMLElement;
             if (
@@ -159,7 +154,6 @@ export function NewActivityModal({
             <ActivityFormFields
               initialValues={{ ...blankActivity(startDate), ...initial }}
               tagMap={tagMap}
-              density={density}
               showEntry
             />
 

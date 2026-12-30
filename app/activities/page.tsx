@@ -11,10 +11,8 @@
 // ---------------------------------------------------------------------------
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import {
-  isAddActivityDensity,
-  type AddActivityDensity,
-} from "@/lib/domain/add-activity-density";
+import { FormPartsProvider } from "@/app/_components/form-parts-context";
+import { parseFormParts } from "@/lib/domain/form-parts";
 import { buildTagMap, computeTagUsage, type TagMap } from "@/lib/domain/tags";
 
 import { DashboardHeader } from "@/app/_components/dashboard-header";
@@ -142,12 +140,6 @@ export default async function ActivitiesPage() {
   );
 
   const todayStr = todayInTimeZone(profile.timezone ?? "UTC");
-  const density: AddActivityDensity = isAddActivityDensity(
-    (profile as { add_activity_density?: string }).add_activity_density
-  )
-    ? ((profile as { add_activity_density: AddActivityDensity })
-        .add_activity_density)
-    : "compact";
 
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
@@ -167,12 +159,13 @@ export default async function ActivitiesPage() {
           {liveCount} active · {pastCount} past · {keptCount} archived · {all.length} total
         </p>
 
-        <TotalView
-          activities={all}
-          tagMap={tagMap}
-          density={density}
-          completedByActivityId={completedByActivityId}
-        />
+        <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
+          <TotalView
+            activities={all}
+            tagMap={tagMap}
+            completedByActivityId={completedByActivityId}
+          />
+        </FormPartsProvider>
       </div>
 
       <div className="shrink-0 border-t border-zinc-200 bg-white pt-2 dark:border-zinc-800 dark:bg-zinc-950 pb-3">

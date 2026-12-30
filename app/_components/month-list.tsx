@@ -80,7 +80,6 @@ export function MonthList({
   tagMap,
   hiddenTags,
   chipsSlot,
-  goalsSlot,
   loadMonth,
   onDaySelect,
   syncUrl = true,
@@ -97,8 +96,6 @@ export function MonthList({
   /** Applied to lazy fetches too. */
   hiddenTags: string[];
   chipsSlot?: React.ReactNode;
-  /** Goal progress strip (GoalStrip) shown under the header; non-scrolling. */
-  goalsSlot?: React.ReactNode;
   // --- Surface adapters. All optional; defaults reproduce the
   // personal dashboard exactly (URL-driven nav + Link drill-up +
   // fetchMonthActivities loader). The community/friend calendars pass
@@ -473,7 +470,6 @@ export function MonthList({
           {incompleteInfo && <IncompleteButton info={incompleteInfo} />}
           {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
         </div>
-        {goalsSlot}
       </div>
 
       {/* Scrollable list of months. Same height + touch config as

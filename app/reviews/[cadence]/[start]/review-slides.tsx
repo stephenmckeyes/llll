@@ -57,25 +57,6 @@ function slidesOf(r: Review): Slide[] {
   if (r.slipping.length > 0) {
     out.push({ key: "slip", title: "Needs attention", body: <Lines lines={r.slipping} last={last} /> });
   }
-  if (r.goals.length > 0) {
-    out.push({
-      key: "goals",
-      title: "Goals",
-      body: (
-        <Rows>
-          {r.goals.map((g) => (
-            <Row
-              key={g.id}
-              label={g.name}
-              value={`${g.hit} of ${g.of}`}
-              sub={g.of === 1 ? (g.hit ? `Hit this ${g.per}` : `Missed this ${g.per}`) : `${g.per}s hit`}
-              share={g.hit / g.of}
-            />
-          ))}
-        </Rows>
-      ),
-    });
-  }
   if (r.numbers.length > 0) {
     out.push({
       key: "numbers",

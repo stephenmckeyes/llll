@@ -7,10 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   asCompletionEntry,
-  entryMetrics,
   formatAnswer,
   formatTarget,
-  metricValue,
   parseEntrySchema,
   parseFormAnswers,
   parseWorkoutLog,
@@ -165,19 +163,6 @@ describe("workouts", () => {
     expect(formatTarget(plan.exercises[0], "kg")).toBe("3 × 10 @ 60 kg");
     expect(formatTarget(plan.exercises[1], "kg")).toBe("2 × 45s");
   });
-
-  it("goal metrics sum a form number or an exercise's done reps/seconds", () => {
-    expect(entryMetrics("form", form)).toEqual([{ key: "f:f_dist", label: "Distance", unit: "km" }]);
-    expect(entryMetrics("workout", plan).map((m) => [m.key, m.unit])).toEqual([
-      ["x:x_squat", "reps"],
-      ["x:x_plank", "s"],
-    ]);
-    expect(metricValue(entry, "x:x_squat")).toBe(18);
-    expect(metricValue(entry, "x:x_plank")).toBe(45);
-    expect(metricValue(entry, "f:f_dist")).toBe(null);
-    const formEntry = { kind: "form" as const, schema: form, answers: { f_dist: 5.2 } };
-    expect(metricValue(formEntry, "f:f_dist")).toBe(5.2);
-  });
 });
 
 describe("display + narrowing", () => {
@@ -218,7 +203,6 @@ describe("duration fields", () => {
     expect(formatMinutes(45)).toBe("45m");
     expect(formatMinutes(120)).toBe("2h");
     expect(formatAnswer(schema.fields[0], 75)).toBe("1h 15m");
-    expect(entryMetrics("form", schema)).toEqual([{ key: "f:f_med", label: "Meditated", unit: "min" }]);
   });
 });
 
@@ -266,14 +250,7 @@ describe("runs and hikes in a workout", () => {
     expect(back.sets[0]).toMatchObject({ distanceM: 9656.1, timeSec: 7200, packKg: 15.88 });
     expect(formatTarget(hikePlan.exercises[0], "lb", "mi")).toBe("6 mi · 800 ft up · 35 lb pack");
   });
-  it("adds up only finished distance, in the goal's unit", () => {
-    expect(entryMetrics("workout", raw)).toEqual([
-      { key: "x:x_ruck", label: "Ruck", unit: "mi" },
-      { key: "x:x_squat", label: "Squat", unit: "reps" },
-    ]);
-    expect(metricValue(entry, "x:x_ruck")).toBeCloseTo(6, 3);
-    expect(metricValue(entry, "x:x_ruck", "km")).toBeCloseTo(9.656, 3);
-    expect(metricValue(entry, "x:x_squat", "reps")).toBe(5);
+  it("adds up only finished distance", () => {
     expect(summarizeWorkout(entry).map((r) => r.distance)).toEqual([6, null]);
   });
   it("refuses unknown types and impossible numbers", () => {

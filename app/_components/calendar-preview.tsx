@@ -21,9 +21,9 @@ import type { Rhythm } from "@/lib/validators/rhythm";
 
 const WINDOW_DAYS = 35; // 5 weeks
 const WEEK_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const TODAY_STR = new Date().toISOString().slice(0, 10);
 
 export function CalendarPreview({
+  todayStr,
   rhythm,
   startDate,
   endDate,
@@ -31,6 +31,8 @@ export function CalendarPreview({
   reminders = [],
   extraDates = [],
 }: {
+  /** Today in the person's own time zone. */
+  todayStr: string;
   rhythm: Rhythm | null;
   startDate: string; // YYYY-MM-DD
   endDate: string | null; // YYYY-MM-DD or null = open-ended
@@ -143,7 +145,7 @@ export function CalendarPreview({
         dateStr >= startDate && (endDate === null || dateStr <= endDate),
       hasInstance: instanceDays.has(dateStr),
       hasReminder: reminderDays.has(dateStr),
-      isToday: dateStr === TODAY_STR,
+      isToday: dateStr === todayStr,
       isStartDate: dateStr === startDate,
     };
   });
@@ -155,7 +157,7 @@ export function CalendarPreview({
       <Header
         count={instances.length}
         endDate={endDate}
-        startedAlready={!endDate && startDate < TODAY_STR}
+        startedAlready={!endDate && startDate < todayStr}
       />
       <div className="grid w-full min-w-0 grid-cols-7 gap-1">
         {WEEK_HEADERS.map((d) => (

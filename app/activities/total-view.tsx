@@ -22,7 +22,6 @@ import type { TagMap } from "@/lib/domain/tags";
 
 import { TagChipList } from "@/app/_components/tag-chip";
 
-import { type AddActivityDensity } from "@/lib/domain/add-activity-density";
 
 import { ControlRow, Segmented } from "@/app/_components/segmented";
 
@@ -44,14 +43,10 @@ type Group = { key: string; label: string; items: ActivityRow[] };
 export function TotalView({
   activities,
   tagMap,
-  density = "compact",
   completedByActivityId = {},
 }: {
   activities: ActivityRow[];
   tagMap: TagMap;
-  /** Add Activity form-density preference, forwarded to
-   *  ActivityDetailModal so Edit Rhythm shares the setting. */
-  density?: AddActivityDensity;
   /** activityId → ISO timestamp of the LATEST completion for that
    *  activity. Only populated for auto-archived rows (see
    *  /activities/page.tsx). Used by the Past-filter cards to render
@@ -184,7 +179,6 @@ export function TotalView({
           activity={openActivity}
           tagMap={tagMap}
           onClose={() => setOpenId(null)}
-          density={density}
         />
       )}
     </div>

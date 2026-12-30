@@ -5,7 +5,7 @@ import {
 
 const act = (id: string, x: Partial<ReviewData["activities"][number]> = {}) => ({
   id, name: id, rhythm: { type: "daily" } as never, startDate: "2026-01-01", mode: "mark",
-  goalTarget: null, goalPeriod: null, goalMetric: null, ...x,
+  ...x,
 });
 const base: ReviewData = { activities: [], rows: [], entries: [], adventures: [] };
 const WEEK = periodOf("week", "2026-12-16"); // Dec 14–20
@@ -89,14 +89,12 @@ describe("buildReview", () => {
     expect(by.Mood).toMatchObject({ kind: "average", value: 3.5, unit: "/ 5" });
   });
 
-  it("checks weekly goals over each finished week of a month", () => {
+  it("adds up a month by week and by weekday", () => {
     const days = ["2026-11-03", "2026-11-04", "2026-11-10", "2026-11-17", "2026-11-18"];
     const r = buildReview({
-      ...base, activities: [act("g", { goalTarget: 2, goalPeriod: "week" })],
+      ...base, activities: [act("g")],
       rows: days.map((d) => ["g", d, "completed", []] as ReviewData["rows"][number]),
     }, periodOf("month", "2026-11-01"), "2026-12-24");
-    // Weeks ending in November: Oct 26–Nov 1, Nov 2–8, 9–15, 16–22, 23–29.
-    expect(r.goals).toEqual([{ id: "g", name: "g", hit: 2, of: 5, per: "week" }]);
     expect(r.trend.bars.reduce((n, b) => n + b.done, 0)).toBe(5);
     expect(r.weekdays.map((b) => b.done)).toEqual([0, 3, 2, 0, 0, 0, 0]);
   });

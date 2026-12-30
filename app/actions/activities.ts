@@ -12,10 +12,8 @@ import { z } from "zod";
 
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
 import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
-import { weekOf } from "@/lib/domain/goal-progress";
+import { weekOf } from "@/lib/domain/week";
 import {
-  entryMetrics,
-  GOAL_METRIC_RE,
   isEntryKind,
   parseEntrySchema,
 } from "@/lib/domain/entries";
@@ -34,44 +32,6 @@ export type ActivityFormState = { error: string } | null;
 // today view rarely needs to backfill; small enough that recurrence edits
 // don't strand many "stale" future instances.
 const INSTANCE_HORIZON_DAYS = 30;
-
-// Parse the calendar-goal fields (migration 0083) from FormData into the
-// activities-row shape. Blank / invalid target → no goal (both NULL). Local
-// (non-exported) so this "use server" file stays async-exports-only.
-function parseGoalFromForm(formData: FormData): {
-  goal_target: number | null;
-  goal_period: string | null;
-  goal_metric?: string | null;
-} {
-  const raw = String(formData.get("goalTarget") ?? "").trim();
-  const n = raw === "" ? NaN : Number(raw);
-  // goalMetric (0093) is only rendered alongside the entry builder; when
-  // absent, the stored metric is left untouched.
-  const hasMetric = formData.has("goalMetric");
-  if (!Number.isFinite(n) || n < 1) {
-    return { goal_target: null, goal_period: null, ...(hasMetric ? { goal_metric: null } : {}) };
-  }
-  const period = String(formData.get("goalPeriod") ?? "week");
-  const goal_period =
-    period === "month" || period === "total" ? period : "week";
-  const out = { goal_target: Math.min(Math.floor(n), 100000), goal_period };
-  if (!hasMetric) return out;
-  return { ...out, goal_metric: parseGoalMetric(formData) };
-}
-
-// A value-goal metric must name a number the submitted form / workout logs.
-function parseGoalMetric(formData: FormData): string | null {
-  const key = String(formData.get("goalMetric") ?? "");
-  if (!GOAL_METRIC_RE.test(key)) return null;
-  const kind = String(formData.get("entryKind") ?? "");
-  if (!isEntryKind(kind)) return null;
-  try {
-    const schema = JSON.parse(String(formData.get("entrySchema") ?? "null"));
-    return entryMetrics(kind, schema).some((m) => m.key === key) ? key : null;
-  } catch {
-    return null;
-  }
-}
 
 // Parse the Form / Workout entry fields (migration 0092). The builder only
 // renders its hidden inputs where it's shown (personal forms) and once an
@@ -366,7 +326,6 @@ export async function createActivity(
         pinned,
         auto_resolve: autoResolve,
         completion_mode: completionMode,
-        ...parseGoalFromForm(formData),
         ...entryParsed.fields,
         ...adventureLink,
       })
@@ -516,7 +475,6 @@ export async function createDraftActivity(
     pinned: String(formData.get("pinned")) === "true",
     auto_resolve: coerceCompletionMode(formData.get("completionMode")) === "auto",
     completion_mode: coerceCompletionMode(formData.get("completionMode")),
-    ...parseGoalFromForm(formData),
     ...(() => {
       const e = parseEntryFromForm(formData);
       return "error" in e ? {} : e.fields;
@@ -853,7 +811,6 @@ export async function updateActivityRhythm(
       pinned: String(formData.get("pinned")) === "true",
       auto_resolve: completionMode === "auto",
       completion_mode: completionMode,
-      ...parseGoalFromForm(formData),
       ...entryParsed.fields,
     })
     .eq("id", activityId);

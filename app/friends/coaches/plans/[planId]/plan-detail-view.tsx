@@ -374,15 +374,14 @@ function PlanActivityFormModal({
           {existing ? "Edit activity" : "Add activity"}
         </h2>
         <ActivityFormFields
+          full
           initialValues={initialValues}
           tagMap={{}}
-          showPriority={false}
           showStreaks={false}
           showPinned={false}
           showReminders={false}
           showRollover={false}
           showCompletionMode={false}
-          showGoal={false}
         />
         {state && "error" in state && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">

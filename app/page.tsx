@@ -11,8 +11,6 @@
 // ---------------------------------------------------------------------------
 
 import { isEntryKind } from "@/lib/domain/entries";
-import { loadGoalProgress, type GoalProgress } from "@/lib/domain/goal-progress";
-import { GoalStrip, type GoalStripItem } from "./_components/goal-strip";
 import {
   addDays,
   addMonths,
@@ -28,10 +26,8 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  isAddActivityDensity,
-  type AddActivityDensity,
-} from "@/lib/domain/add-activity-density";
+import { parseFormParts } from "@/lib/domain/form-parts";
+import { FormPartsProvider } from "./_components/form-parts-context";
 import {
   keepForCalendar,
   parseHideTags as parseHideTagsParam,
@@ -225,7 +221,7 @@ export default async function HomePage({
     supabase
       .from("profiles")
       .select(
-        "timezone, onboarded_at, add_activity_density, default_streaks_range, default_calendar_hidden_tags, default_untimed_open"
+        "timezone, onboarded_at, add_activity_fields, calendar_filters, plan_prompt, default_streaks_range, default_calendar_hidden_tags, default_untimed_open"
       )
       .eq("id", user.id)
       .maybeSingle(),
@@ -325,17 +321,6 @@ export default async function HomePage({
     globalGoal: streakProfile.streak_goal ?? null,
   };
 
-  // Add Activity form density — shapes every "Add / Edit activity"
-  // surface that renders under this page. Threaded into DayView (and
-  // its DayList/modal children) so a user who picked Compact sees the
-  // condensed form both on /activities/new AND in the day-list "+"
-  // modal + Edit Rhythm + Edit Activity — one setting, uniform effect.
-  const addActivityDensity: AddActivityDensity = isAddActivityDensity(
-    profile.add_activity_density
-  )
-    ? profile.add_activity_density
-    : "compact";
-
   // Top up the user's activity_instances out to ~1 year ahead of whatever
   // they're looking at. Indefinite rhythms (no end_date) only get N days
   // of instances generated up front; without this, the calendar "runs
@@ -389,6 +374,7 @@ export default async function HomePage({
         <DashboardHeader />
       </header>
 
+      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
       {view === "day" && (
         <DayView
@@ -397,7 +383,6 @@ export default async function HomePage({
           timezone={profile.timezone ?? "UTC"}
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
-          density={addActivityDensity}
           hiddenTags={hiddenTagsSet}
           timelineMode={timelineOn}
           untimedOpenDefault={untimedOpenDefault}
@@ -487,6 +472,7 @@ export default async function HomePage({
         />
       )}
       </div>
+      </FormPartsProvider>
 
       {/* Bottom-anchored view controls — section tabs / sub-tabs /
           modifier chips, all rendered "flipped": modifier chips first
@@ -888,7 +874,6 @@ async function DayView({
   timezone,
   incompleteInfo,
   tagMap,
-  density,
   hiddenTags,
   chipsNode,
   timelineMode = false,
@@ -900,7 +885,6 @@ async function DayView({
   timezone: string;
   incompleteInfo: IncompleteInfo;
   tagMap: TagMap;
-  density: AddActivityDensity;
   hiddenTags: ReadonlySet<string>;
   chipsNode?: React.ReactNode;
   /** Streak-on-calendar display settings (Settings → Streaks, migration
@@ -982,9 +966,6 @@ async function DayView({
           completion_mode,
           streak_mode,
           streak_goal,
-          goal_target,
-          goal_period,
-          goal_metric,
           entry_kind
         ),
         completion_instances (
@@ -1193,24 +1174,6 @@ async function DayView({
     }
   }
 
-  // ---- Goal progress bars (migrations 0083 + 0093) ----------------------
-  // Activities with a goal get a progress bar on their day row: completed
-  // occurrences — or, for a value goal, the summed logged number — in the
-  // current period vs the target. Shared loader with the Grid; it only
-  // queries when a shown activity actually has a goal.
-  {
-    const goalById = await loadGoalProgress(
-      supabase,
-      live.map((r) => r.activities as DayInstance["activity"]),
-      todayStr
-    );
-    if (goalById.size > 0) {
-      for (const inst of instances) {
-        inst.goalProgress = goalById.get(inst.activity.id) ?? null;
-      }
-    }
-  }
-
   // An empty calendar might be a brand-new account: point at a first step.
   let isNew = false;
   if (instances.length === 0 && hiddenTags.size === 0) {
@@ -1243,7 +1206,6 @@ async function DayView({
       todayStr={todayStr}
       incompleteInfo={incompleteInfo}
       tagMap={tagMap}
-      density={density}
       chipsSlot={chipsNode}
       topSlot={isNew ? <StarterCard /> : null}
       timelineMode={timelineMode}
@@ -1321,9 +1283,6 @@ async function TimelineWeekView({
         auto_archive,
         auto_resolve,
         completion_mode,
-        goal_target,
-        goal_period,
-        goal_metric,
         entry_kind
       ),
       completion_instances (
@@ -1391,60 +1350,6 @@ async function TimelineWeekView({
 // Week view — 7 columns. Each column = a Link to that day's Day view.
 // Banners inside each column show that day's activities.
 // ---------------------------------------------------------------------------
-
-// Activities with a goal (not archived, started by `startedBy`, not hidden by
-// the tag filter) + their progress in the period containing `refStr`.
-async function loadGoalStrip(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  refStr: string,
-  todayStr: string,
-  startedBy: string,
-  hiddenTags: ReadonlySet<string>
-): Promise<GoalStripItem[]> {
-  const { data } = await supabase
-    .from("activities")
-    .select("id, name, default_skill_tags, goal_target, goal_period, goal_metric")
-    .is("archived_at", null)
-    .not("goal_target", "is", null)
-    .lte("start_date", startedBy)
-    .order("name");
-  type Row = {
-    id: string;
-    name: string;
-    default_skill_tags: string[] | null;
-    goal_target: number | null;
-    goal_period: string | null;
-    goal_metric: string | null;
-  };
-  const acts = ((data ?? []) as Row[]).filter((a) =>
-    keepForCalendar(a.default_skill_tags ?? [], hiddenTags)
-  );
-  if (acts.length === 0) return [];
-  const progress = await loadGoalProgress(supabase, acts, refStr);
-  const ref = parseDate(refStr);
-  const today = parseDate(todayStr);
-  const sameWeek =
-    format(startOfWeek(ref, { weekStartsOn: 1 }), "yyyy-MM-dd") ===
-    format(startOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd");
-  const sameMonth = refStr.slice(0, 7) === todayStr.slice(0, 7);
-  const items: GoalStripItem[] = [];
-  for (const a of acts) {
-    const p = progress.get(a.id);
-    if (!p) continue;
-    const periodLabel =
-      p.period === "total"
-        ? "Total"
-        : p.period === "week"
-          ? sameWeek
-            ? "This week"
-            : `Wk of ${format(startOfWeek(ref, { weekStartsOn: 1 }), "MMM d")}`
-          : sameMonth
-            ? "This month"
-            : format(ref, "MMMM");
-    items.push({ activityId: a.id, name: a.name, progress: p, periodLabel });
-  }
-  return items;
-}
 
 async function WeekView({
   weekDate,
@@ -1528,12 +1433,6 @@ async function WeekView({
   const prevDate = format(addDays(weekStart, -7), "yyyy-MM-dd");
   const nextDate = format(addDays(weekStart, 7), "yyyy-MM-dd");
 
-  // Goal progress for the week being viewed (a past week shows how that
-  // week ended; a future one its week so far → usually 0).
-  const goalRef =
-    todayStr < weekStartStr ? weekStartStr : todayStr > weekEndStr ? weekEndStr : todayStr;
-  const goalItems = await loadGoalStrip(supabase, goalRef, todayStr, weekEndStr, hiddenTags);
-
   return (
     <div className="flex flex-col gap-3">
       <StickyNav>
@@ -1547,8 +1446,6 @@ async function WeekView({
           chipsSlot={chipsNode}
         />
       </StickyNav>
-
-      <GoalStrip items={goalItems} />
 
       <WeekBoard
         weekStart={weekStartStr}
@@ -1700,19 +1597,8 @@ async function MonthView({
   // inner month body scrolls. Wrapping it in a fixed-height sticky block
   // was what made the whole view overflow the page and scroll the date /
   // "‹ YYYY" controls off the top.
-  // Goal progress as of today (the Month view scrolls across months, so the
-  // strip tracks the current week / month rather than one scrolled-to month).
-  const goalItems = await loadGoalStrip(
-    supabase,
-    todayStr,
-    todayStr,
-    format(endOfMonth(parseDate(todayStr)), "yyyy-MM-dd"),
-    hiddenTags
-  );
-
   return (
     <MonthList
-      goalsSlot={goalItems.length > 0 ? <GoalStrip items={goalItems} /> : undefined}
       initialMonth={initialMonthKey}
       initialData={initialData}
       todayStr={todayStr}
@@ -1904,9 +1790,6 @@ async function GridView({
     rollover_change_rhythm: boolean;
     auto_resolve: boolean;
     completion_mode: string | null;
-    goal_target: number | null;
-    goal_period: string | null;
-    goal_metric?: string | null;
     entry_kind?: string | null;
   };
   // Grid only DISPLAYS activities the user opted into (track_on_grid).
@@ -2153,8 +2036,6 @@ async function GridView({
   }
 
   // ---- 6. Build row data -------------------------------------------------
-  // Goal progress per row (counts or summed values) — same loader as Day.
-  const gridGoals = await loadGoalProgress(supabase, rhythmicActivities, todayStr);
   const rows: GridTableRow[] = rhythmicActivities.map((act) => {
     const byDate = instancesByActivityDate.get(act.id);
 
@@ -2232,7 +2113,6 @@ async function GridView({
     const history = streakByActivity.get(act.id) ?? [];
     const streak = computeStreakValue(effectiveMode, history, todayStr);
 
-    const goal: GoalProgress | null = gridGoals.get(act.id) ?? null;
 
     return {
       activity: {
@@ -2254,7 +2134,6 @@ async function GridView({
       streak,
       streakMode: effectiveMode,
       streakGoal,
-      goal,
     };
   });
 
@@ -2397,7 +2276,6 @@ type GridTableRow = {
   streak: number;
   streakMode: StreakMode;
   streakGoal: number | null;
-  goal?: GoalProgress | null;
 };
 
 function makeNonInstanceCell(
@@ -2459,9 +2337,6 @@ function toDayInstance(
     auto_archive?: boolean;
     auto_resolve?: boolean;
     completion_mode?: string | null;
-    goal_target?: number | null;
-    goal_period?: string | null;
-    goal_metric?: string | null;
     entry_kind?: string | null;
   }
 ): DayInstance {
@@ -2503,9 +2378,6 @@ function toDayInstance(
       auto_archive: act.auto_archive ?? false,
       auto_resolve: act.auto_resolve ?? false,
       completion_mode: coerceCompletionMode(act.completion_mode),
-      goal_target: act.goal_target ?? null,
-      goal_period: act.goal_period ?? null,
-      goal_metric: act.goal_metric ?? null,
       entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },
   };

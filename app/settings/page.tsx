@@ -37,7 +37,17 @@ const TILES: TileItem[] = [
   {
     href: "/settings/appearance",
     label: "Appearance",
-    hint: "Light, dark or sleep mode, and calendar display.",
+    hint: "Light, dark or sleep mode, and how things look.",
+  },
+  {
+    href: "/settings/add-activity",
+    label: "Add Activity",
+    hint: "How much the form shows before \"+ More options\".",
+  },
+  {
+    href: "/settings/calendar",
+    label: "Calendar",
+    hint: "Planning your day, filters, and other calendars.",
   },
   {
     href: "/settings/city",

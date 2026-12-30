@@ -29,7 +29,7 @@ export async function requireOnboardedUser() {
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "timezone, display_name, username, onboarded_at, add_activity_density"
+      "timezone, display_name, username, onboarded_at, add_activity_fields, calendar_filters"
     )
     .eq("id", user.id)
     .maybeSingle();

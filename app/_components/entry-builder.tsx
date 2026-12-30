@@ -14,7 +14,7 @@
 // stored form/workout untouched instead of wiping it.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { getActivityEntrySchema } from "@/app/actions/entries";
 import {
@@ -226,14 +226,10 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 export function EntryBuilder({
   activityId,
   initialWorkout,
-  onSchemaChange,
 }: {
   activityId?: string;
   /** Start a new activity on this workout (e.g. an adventure's hike). */
   initialWorkout?: WorkoutPlan;
-  /** Fires with the current kind + schema once loaded and on every edit
-   *  (lets the Goal field offer this activity's numbers as goal metrics). */
-  onSchemaChange?: (kind: EntryKind | null, schema: unknown) => void;
 }) {
   const [loaded, setLoaded] = useState(!activityId);
   const [kind, setKind] = useState<EntryKind | null>(
@@ -276,22 +272,6 @@ export function EntryBuilder({
       cancelled = true;
     };
   }, [activityId]);
-
-  // Report changes upward (after load, so an unloaded edit form reports nothing).
-  const reportRef = useRef(onSchemaChange);
-  useEffect(() => {
-    reportRef.current = onSchemaChange;
-  }, [onSchemaChange]);
-  const schemaKey =
-    kind === "form"
-      ? JSON.stringify(toFormSchema(fields))
-      : kind === "workout"
-        ? JSON.stringify(toWorkoutPlan(exercises, unit, distUnit))
-        : "";
-  useEffect(() => {
-    if (!loaded) return;
-    reportRef.current?.(kind, schemaKey ? JSON.parse(schemaKey) : null);
-  }, [loaded, kind, schemaKey]);
 
   const schemaJson =
     kind === "form"
