@@ -1,6 +1,7 @@
 // /settings/calendar — what the calendar shows, and connecting it to other calendars.
 
 import { updateCalendarSwitches } from "@/app/actions/appearance";
+import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { SettingsShell } from "../_settings-shell";
@@ -40,6 +41,17 @@ export default async function CalendarSettingsPage() {
         ]}
         save={updateCalendarSwitches}
       />
+
+      <PendingLink
+        href="/settings/calendar/import"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-zinc-200 px-4 py-2 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Bring in your calendar</span>
+          <span className="block text-xs text-zinc-500 dark:text-zinc-400">From Google, Outlook, Apple or a file.</span>
+        </span>
+        <span aria-hidden className="text-zinc-400">›</span>
+      </PendingLink>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">Tags to hide</h2>

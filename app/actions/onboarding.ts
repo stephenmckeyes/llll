@@ -85,5 +85,5 @@ export async function completeOnboarding(
   // Done — bounce to the app. The next page-load's
   // requireOnboardedUser will see onboarded_at and let the user
   // through without redirecting again.
-  redirect("/");
+  redirect(formData.get("next") === "import" ? "/settings/calendar/import" : "/");
 }

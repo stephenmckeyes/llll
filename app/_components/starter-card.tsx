@@ -4,6 +4,7 @@ import { PendingLink } from "./pending-link";
 
 const STARTS = [
   { href: "/activities/new", emoji: "🔁", text: "Add something you do every week" },
+  { href: "/settings/calendar/import", emoji: "📅", text: "Bring in your Google, Outlook or Apple calendar" },
   { href: "/adventures", emoji: "🥾", text: "Find a hike, run or ride" },
   { href: "/friends", emoji: "👋", text: "Add a friend" },
 ];
