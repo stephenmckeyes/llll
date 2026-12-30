@@ -17,6 +17,11 @@
 // existing keys are stable so older DB rows keep working.
 // ---------------------------------------------------------------------------
 
+/** Tags are out of the app for now (user, Dec 30). This hides them everywhere
+ *  and stops them filtering anything; everyone's tags stay saved. When they
+ *  come back, each skill on Levels should be a ready-made tag. */
+export const TAGS_ON: boolean = false;
+
 export const TAG_COLORS = [
   "emerald",
   "sky",

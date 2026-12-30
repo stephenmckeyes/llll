@@ -4,18 +4,23 @@
 
 import { useState, useTransition } from "react";
 
+import { SwitchMark } from "@/app/_components/option-rows";
+
 export type SwitchRow = { id: string; title: string; hint: string };
 
 export function SwitchList({
   rows,
   initialOn,
   save,
+  onChange,
   allLabel,
 }: {
   rows: readonly SwitchRow[];
   initialOn: readonly string[];
   /** Gets every row that's on after the tap. */
   save: (on: string[]) => Promise<{ error: string } | { ok: true }>;
+  /** Told what's on, right away and again if saving fails. */
+  onChange?: (on: readonly string[]) => void;
   /** Adds one button that turns everything on or off. */
   allLabel?: string;
 }) {
@@ -27,11 +32,13 @@ export function SwitchList({
   function change(next: string[]) {
     const prev = on;
     setOn(next);
+    onChange?.(next);
     setError(null);
     startTransition(async () => {
       const res = await save(next);
       if ("error" in res) {
         setOn(prev);
+        onChange?.(prev);
         setError(res.error);
       }
     });
@@ -56,14 +63,7 @@ export function SwitchList({
                   <span className="block text-sm font-medium">{r.title}</span>
                   <span className="block text-xs text-zinc-500 dark:text-zinc-400">{r.hint}</span>
                 </span>
-                <span
-                  aria-hidden
-                  className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                    checked ? "justify-end bg-emerald-700 dark:bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
-                  }`}
-                >
-                  <span className="h-5 w-5 rounded-full bg-white dark:bg-zinc-950" />
-                </span>
+                <SwitchMark on={checked} />
               </button>
             </li>
           );

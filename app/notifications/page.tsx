@@ -32,7 +32,7 @@ import { toRenew } from "@/lib/domain/kit";
 import { groupOverdue, oldUnlabeled, type PendingRow } from "@/lib/domain/unlabeled";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 
 import { buildFriendActivityNotifications } from "./friend-activity";
 import { CommunityAutoAdd } from "./community-auto-add";
@@ -201,12 +201,7 @@ export default async function NotificationsPage() {
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 bg-white p-6 dark:bg-zinc-950">
       <header className="flex flex-col gap-1">
-        <PendingLink
-          href="/"
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Mission
-        </PendingLink>
+        <BackButton href="/" label="Calendar" />
         <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
       </header>
 

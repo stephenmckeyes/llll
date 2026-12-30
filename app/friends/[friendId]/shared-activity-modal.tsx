@@ -8,6 +8,7 @@
 // Copy to my schedule. View-only — no editing a friend's activity.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { shareBucket } from "./share-bucket";
 import { useEffect } from "react";
 
@@ -151,7 +152,7 @@ export function SharedActivityModal({
             )}
           </div>
 
-          {share.defaultSkillTags.length > 0 && (
+          {TAGS_ON && share.defaultSkillTags.length > 0 && (
             <div className="mt-5">
               <h3 className="mb-2 text-xs font-medium text-zinc-500">
                 Tags

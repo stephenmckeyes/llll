@@ -18,6 +18,14 @@ describe("layoutWeek", () => {
     expect(days[1].items[0].spanLabel).toBe("Day 2 of 4");
   });
 
+  it("puts the one priority first, whatever its time", () => {
+    const { days } = layoutWeek("2026-12-21", [
+      mk({ id: "early", date: "2026-12-22", time: "06:00" }),
+      mk({ id: "mine", date: "2026-12-22", top: true }),
+    ]);
+    expect(days[1].items.map((i) => i.id)).toEqual(["mine", "early"]);
+  });
+
   it("puts overlapping multi-day events in separate lanes and reuses free ones", () => {
     const span = (id: string, from: string, to: string, dates: string[]) =>
       dates.map((date) => mk({ id: `${id}${date}`, activityId: id, date, ...spanFields("single", from, to) }));

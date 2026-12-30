@@ -110,29 +110,23 @@ export default async function FriendsPage() {
         </Link>
       )}
 
-      {friends.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <FriendsList friends={friends} unread={unread} todayTotals={todayTotals} />
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Add a friend</h2>
+        <FriendSearch />
+        {friends.length > 0 ? (
           <AskForHelpButton
             friends={friendOptions}
             activities={myActivities}
             sharedActivityIdsByFriendId={sharedActivityIdsByFriendId}
           />
-        </section>
-      )}
-
-      {/* Find people */}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-          Add a friend
-        </h2>
-        <FriendSearch />
-        {!friends.length && (
+        ) : (
           <p className="text-sm text-zinc-500">
             Friends can find you by your username, set in Settings → Account.
           </p>
         )}
       </section>
+
+      {friends.length > 0 && <FriendsList friends={friends} unread={unread} todayTotals={todayTotals} />}
 
       {/* Sent (pending) requests */}
       {outgoing.length > 0 && (

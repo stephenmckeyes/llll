@@ -9,7 +9,7 @@ import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
 import { NotificationBell } from "@/app/_components/notification-bell";
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { abilityFor } from "@/lib/domain/abilities";
 import { planResult } from "@/lib/data/foods";
@@ -101,12 +101,7 @@ export default async function LevelPage({
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">
       <div className="flex items-center justify-between gap-3">
-        <PendingLink
-          href={back.href}
-          className="inline-flex min-h-11 items-center text-sm text-zinc-500 hover:underline"
-        >
-          ← {back.name}
-        </PendingLink>
+        <BackButton href={back.href} label={back.name} />
         <div className="flex items-center gap-1">
           {favorites && <FavoriteStar key={key} levelKey={key} favorite={(await favorites).includes(key)} />}
           <NotificationBell />

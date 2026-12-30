@@ -110,7 +110,7 @@ export async function updateAddActivityFields(
   return { ok: true };
 }
 
-/** The Calendar settings that are off until someone turns them on (0126). */
+/** The Calendar settings that are off until someone turns them on. */
 export async function updateCalendarSwitches(
   on: string[]
 ): Promise<{ error: string } | { ok: true }> {
@@ -123,7 +123,7 @@ export async function updateCalendarSwitches(
 
   const { error } = await supabase
     .from("profiles")
-    .update({ calendar_filters: on.includes("filters"), plan_prompt: on.includes("plan") })
+    .update({ calendar_filters: on.includes("filters") })
     .eq("id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");

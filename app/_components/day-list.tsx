@@ -56,8 +56,6 @@ import { NewActivityModal } from "./new-activity-modal";
 import { PlanDaySheet } from "./plan-day-sheet";
 
 const TOTAL_DAYS = DAY_VIEW_BACK + 1 + DAY_VIEW_AHEAD;
-/** Remembers, on this device, the last day "Plan my day" was offered. */
-const PLANNED_KEY = "mission-planned";
 
 export type DayInstance = {
   id: string;
@@ -79,6 +77,10 @@ export type DayInstance = {
   overrideName: string | null;
   overrideNotes: string | null;
   overridePriority: number | null;
+  /** Where this one happens, if it's different from usual. */
+  overridePlace?: string | null;
+  /** The one thing marked as the priority (private; never on a friend's view). */
+  isPriority?: boolean;
   /** Post-hoc reflection about THIS occurrence — freely editable via the
    *  Comment button on the row's resolved state, the dropdown row, and
    *  the modal. NULL / empty = no comment. Shared with friends who have
@@ -95,6 +97,8 @@ export type DayInstance = {
     id: string;
     name: string;
     notes: string | null;
+    /** Where it happens, in the person's own words. Only ever their own. */
+    place?: string | null;
     rhythm: Rhythm;
     priority: number;
     scheduled_times: string[];
@@ -177,7 +181,6 @@ export function DayList({
   onUnlabeledJump,
   chipsSlot,
   topSlot,
-  planPrompt = false,
   fillHeight = false,
   collective,
   aggregate,
@@ -195,9 +198,6 @@ export function DayList({
   chipsSlot?: React.ReactNode;
   /** Shown between the date controls and the list. */
   topSlot?: React.ReactNode;
-  /** Settings → Calendar → "Plan my day": offer times for today's things
-   *  the first time today is opened. */
-  planPrompt?: boolean;
   /** Dashboard-only: fill the bounded parent (root flex-1, list flex-1)
    *  so the date navigator pins and only the day list scrolls. Left
    *  false for the friend view, which renders DayList inside an
@@ -231,7 +231,7 @@ export function DayList({
   // Which day's "+ Add activity" placeholder was tapped (null = closed).
   // Opens NewActivityModal pre-dated to that day.
   const [addDay, setAddDay] = useState<string | null>(null);
-  // The day whose things are being given times (null = closed).
+  // The day being planned (null = closed).
   const [planFor, setPlanFor] = useState<string | null>(null);
   const hours = useHours();
 
@@ -325,25 +325,6 @@ export function DayList({
   const windowStart = days[0]?.dateStr ?? initialDate;
   const windowEnd = days[days.length - 1]?.dateStr ?? initialDate;
 
-  // Ask once a day, when today opens with something that has no time yet.
-  const untimedToday =
-    planPrompt &&
-    initialDate === todayStr &&
-    (days[DAY_VIEW_BACK]?.visible.some((i) => timesOn(i, todayStr).length === 0) ?? false);
-  useEffect(() => {
-    if (!untimedToday) return;
-    const t = setTimeout(() => {
-      try {
-        if (localStorage.getItem(PLANNED_KEY) === todayStr) return;
-        localStorage.setItem(PLANNED_KEY, todayStr);
-      } catch {
-        return; // Can't remember having asked, so don't ask on every visit.
-      }
-      setPlanFor(todayStr);
-    }, 500);
-    return () => clearTimeout(t);
-  }, [untimedToday, todayStr]);
-
   // Snap the scroll to `initialDate` on mount, and back to the day being
   // looked at when the List | Hours switch changes every day's height.
   //
@@ -390,10 +371,14 @@ export function DayList({
     let settled = false;
     let userTook = false;
 
-    const targetSelector = `#day-${cssEscape(anchor)}`;
+    // By the hour, today opens a few hours back once the morning is behind you.
+    const findTarget = () =>
+      (hours && anchor === todayStr
+        ? container.querySelector<HTMLElement>("[data-now-anchor]")
+        : null) ?? container.querySelector<HTMLElement>(`#day-${cssEscape(anchor)}`);
 
     const isTargetAtTop = (): boolean => {
-      const target = container.querySelector<HTMLElement>(targetSelector);
+      const target = findTarget();
       if (!target) return false;
       const rect = target.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
@@ -402,7 +387,7 @@ export function DayList({
 
     const doScroll = () => {
       if (cancelled || settled || userTook) return;
-      const target = container.querySelector<HTMLElement>(targetSelector);
+      const target = findTarget();
       if (!target) return;
 
       // iOS layer-promotion: force reflow before the write.
@@ -423,7 +408,7 @@ export function DayList({
         if (cancelled || userTook) return;
         if (!isTargetAtTop()) {
           lastProgrammaticScrollAt = performance.now();
-          scrollContainerTo(container, anchor);
+          container.scrollTop += target.getBoundingClientRect().top - container.getBoundingClientRect().top;
         }
         // Verify one more frame later — if we landed, mark settled
         // so nothing else retries.
@@ -509,7 +494,7 @@ export function DayList({
       container.removeEventListener("touchstart", onTouch);
       container.removeEventListener("wheel", onTouch);
     };
-  }, [initialDate, hours]);
+  }, [initialDate, hours, todayStr]);
 
   // Sync the date input with the URL's initial date if it changes
   // externally (e.g., the user used the View Switcher to navigate and
@@ -690,7 +675,24 @@ export function DayList({
         )}
         {/* Chips slot — right-aligned via ml-auto so the date
             controls keep their left grouping. */}
-        {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
+        {(chipsSlot || !readOnly) && (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  // In the evening, today is nearly done: plan tomorrow.
+                  const next = new Date().getHours() >= 20 ? addDaysToYmd(todayStr, 1) : todayStr;
+                  setPlanFor(currentDate > next ? currentDate : next);
+                }}
+                className="min-h-10 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              >
+                Plan
+              </button>
+            )}
+            {chipsSlot}
+          </div>
+        )}
       </div>
 
       {topSlot}
@@ -743,7 +745,6 @@ export function DayList({
               readOnly={readOnly}
               tagMap={tagMap}
               hours={hours}
-              onPlan={setPlanFor}
               collective={collective} aggregate={aggregate}
             />
           ))}
@@ -795,10 +796,14 @@ export function DayList({
       {!readOnly && planFor && (
         <PlanDaySheet
           day={planFor}
-          title={planFor === todayStr ? "Plan today" : `Plan ${labelShort(planFor)}`}
-          instances={(days.find((d) => d.dateStr === planFor)?.visible ?? []).filter(
-            (i) => !resolved.has(i.id)
-          )}
+          days={[...new Set([todayStr, addDaysToYmd(todayStr, 1), planFor])].map((d, i) => ({
+            day: d,
+            label: ["Today", "Tomorrow"][i] ?? labelShort(d),
+          }))}
+          onDay={setPlanFor}
+          instances={live
+            .filter((i) => !resolved.has(i.id) && visibleOnDay(i, planFor, todayStr))
+            .sort((a, b) => compareForDay(a, b, planFor))}
           onClose={() => setPlanFor(null)}
         />
       )}
@@ -824,7 +829,6 @@ function DaySection({
   readOnly,
   tagMap,
   hours,
-  onPlan,
   collective,
   aggregate,
 }: {
@@ -844,19 +848,16 @@ function DaySection({
   tagMap: TagMap;
   /** By the hour instead of a list. */
   hours: boolean;
-  onPlan: (dateStr: string) => void;
   collective?: CollectiveHandlers;
   aggregate?: AggregateHandlers;
 }) {
   const isToday = dateStr === todayStr;
   const totalMarked = completed.length + missed.length;
-  // `timed`: beside its time in the Hours view, so the row leaves the time out.
-  const row = (inst: DayInstance, timed: boolean) => (
+  const row = (inst: DayInstance) => (
     <InstanceRow
       key={inst.id}
       instance={inst}
-      times={timed ? [] : timesOn(inst, dateStr)}
-      compact={timed}
+      times={timesOn(inst, dateStr)}
       todayStr={todayStr}
       onOpen={() => onOpenInstance(inst)}
       resolution={resolved.get(inst.id) ?? null}
@@ -921,15 +922,14 @@ function DaySection({
           visible={visible}
           completed={completed}
           missed={missed}
+          resolved={resolved}
           tagMap={tagMap}
           readOnly={readOnly}
           onOpen={onOpenInstance}
-          onPlan={!readOnly && dateStr >= todayStr ? () => onPlan(dateStr) : undefined}
-          renderRow={(inst, timed) => row(inst, timed)}
         />
       ) : (
         visible.length > 0 && (
-          <ul className="flex flex-col gap-2">{visible.map((inst) => row(inst, false))}</ul>
+          <ul className="flex flex-col gap-2">{visible.map(row)}</ul>
         )
       )}
 
@@ -1256,6 +1256,7 @@ function visibleOnDay(
 }
 
 function compareForDay(a: DayInstance, b: DayInstance, day: string): number {
+  if (!!a.isPriority !== !!b.isPriority) return a.isPriority ? -1 : 1;
   const ta = timesOn(a, day)[0]?.start ?? "99:99";
   const tb = timesOn(b, day)[0]?.start ?? "99:99";
   if (ta !== tb) return ta.localeCompare(tb);

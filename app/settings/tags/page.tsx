@@ -10,12 +10,16 @@
 // count. Archived section is a compact list with restore buttons.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
+import { redirect } from "next/navigation";
+
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { SettingsShell } from "../_settings-shell";
 import { TagList } from "./tag-list";
 
 export default async function TagsSettingsPage() {
+  if (!TAGS_ON) redirect("/settings");
   const { supabase, user } = await requireOnboardedUser();
 
   // Tags (active + archived) + per-name usage across the user's

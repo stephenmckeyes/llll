@@ -4,29 +4,22 @@
 // Activity-details modal. Opened by tapping a Day-view row. Shows the
 // activity in full (no truncation) with a sticky bottom action bar.
 //
-// Modes:
-//   - 'details'       — read-only view + action bar (Complete/Missed/Edit/Drop)
-//   - 'edit-activity' — inline form for name + notes + tags + priority
-// Rhythm editing still links out to the dedicated /edit?section=rhythm page
-// because changing the rhythm requires regenerating future instances, which
-// is its own focused turn.
+// Edit opens the edit page (/activities/[id]/edit), which can change just this
+// day or every one.
 //
 // Closes on: outside click, Escape, or the explicit ×.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { LoggedEntries, StructuredCompleteModal } from "@/app/_components/entry-modals";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import {
   archiveActivity,
   completeInstance,
   missInstance,
   unlabelInstance,
-  updateInstanceFields,
-  updateActivityRhythm,
-  type UpdateActivityRhythmState,
-  type UpdateActivityState,
 } from "@/app/actions/activities";
 import { DropChoiceModal } from "./drop-choice-modal";
 import {
@@ -43,18 +36,12 @@ import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
 
-import { ActivityFormFields } from "./activity-form-fields";
 import { ActivityHistoryModal } from "./activity-history-modal";
 import { CommentModal } from "./comment-modal";
 import type { DayInstance } from "./day-list";
+import { editHref } from "@/lib/ui/edit-href";
 import { formatReminder } from "./reminders-field";
 import { TagChipList } from "./tag-chip";
-import { TagPicker } from "./tag-picker";
-
-type Mode = "details" | "edit-activity" | "edit-rhythm";
-
-const inputClasses =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50 dark:disabled:bg-zinc-950";
 
 export function ActivityModal({
   instance,
@@ -71,7 +58,6 @@ export function ActivityModal({
   tagMap: TagMap;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("details");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
   // Form / Workout activities (0092): Complete opens the form / session.
@@ -157,6 +143,11 @@ export function ActivityModal({
     });
   }
 
+  const [opening, startOpening] = useTransition();
+  function openEdit() {
+    startOpening(() => router.push(editHref(activity.id, instance)));
+  }
+
   // Drop → choose Past (done with it) or Archive (to come back to) —
   // migration 0094. Cancel is the default.
   const [dropOpen, setDropOpen] = useState(false);
@@ -186,46 +177,20 @@ export function ActivityModal({
             id="activity-modal-title"
             className="break-words text-xl font-semibold tracking-tight"
           >
-            {mode === "edit-activity"
-              ? "Edit activity"
-              : mode === "edit-rhythm"
-                ? "Edit rhythm"
-                : effectiveName}
+            {effectiveName}
           </h2>
           <button
             type="button"
-            onClick={mode !== "details" ? () => setMode("details") : onClose}
-            aria-label={mode !== "details" ? "Cancel edit" : "Close"}
+            onClick={onClose}
+            aria-label="Close"
             className="-mr-1 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
           >
             <span className="text-xl leading-none">×</span>
           </button>
         </div>
 
-        {mode === "details" ? (
-          <DetailsBody
-            activity={activity}
-            instance={instance}
-            isSingle={isSingle}
-            tagMap={tagMap}
-          />
-        ) : mode === "edit-activity" ? (
-          <EditActivityBody
-            instance={instance}
-            tagMap={tagMap}
-            onDone={() => onClose()}
-            onCancel={() => setMode("details")}
-          />
-        ) : (
-          <EditRhythmBody
-            activity={activity}
-            tagMap={tagMap}
-            onDone={() => onClose()}
-            onCancel={() => setMode("details")}
-          />
-        )}
+        <DetailsBody activity={activity} instance={instance} isSingle={isSingle} tagMap={tagMap} />
 
-        {mode === "details" && (
           <div className="flex flex-wrap gap-2 border-t border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
             {/* Verdict buttons are status-aware: a row already marked
                 completed/missed swaps that verdict's button for
@@ -273,16 +238,7 @@ export function ActivityModal({
               disabled={isPending}
               onClick={() => setCommentOpen(true)}
             />
-            <Secondary
-              label="Edit activity"
-              disabled={isPending}
-              onClick={() => setMode("edit-activity")}
-            />
-            <Secondary
-              label="Edit rhythm"
-              disabled={isPending}
-              onClick={() => setMode("edit-rhythm")}
-            />
+            <Secondary label={opening ? "Opening…" : "Edit"} disabled={isPending || opening} onClick={openEdit} />
             <Secondary
               label="History"
               disabled={isPending}
@@ -294,7 +250,6 @@ export function ActivityModal({
               onClick={() => setDropOpen(true)}
             />
           </div>
-        )}
       </div>
 
       {dropOpen && (
@@ -361,6 +316,7 @@ function DetailsBody({
 }) {
   // Effective per-occurrence values (override wins over series).
   const effectiveNotes = instance.overrideNotes ?? activity.notes;
+  const place = instance.overridePlace ?? activity.place;
   const timeFormat = useTimeFormat();
   return (
     <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -383,6 +339,7 @@ function DetailsBody({
             , {formatTimeRange(instance.planned.start, instance.planned.end, timeFormat)}
           </DetailRow>
         )}
+        {place && <DetailRow label="Where">{place}</DetailRow>}
         <DetailRow label={isSingle ? "Scheduled" : "Range"}>
           {summarizeDateRange(
             activity.start_date,
@@ -440,7 +397,7 @@ function DetailsBody({
           </div>
         )}
 
-      {instance.tags.length > 0 && (
+      {TAGS_ON && instance.tags.length > 0 && (
         <div className="mt-5">
           <h3 className="mb-2 text-xs font-medium text-zinc-500">
             Tags
@@ -470,280 +427,6 @@ function DetailsBody({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Edit-activity body — edits ONLY this single occurrence.
-//
-// Per-occurrence writable fields: name, notes, priority, tags, AND date
-// (scheduled_for). "Everything about this instance" — no other
-// occurrence of the series is touched. Series-wide edits (rhythm,
-// schedule range, times of day, reminders) go through Edit Rhythm.
-//
-// Date semantics:
-//   - Move this instance's scheduled_for to any date.
-//   - Non-single rhythms: the parent rhythm keeps generating on its
-//     normal schedule; only this one row moves. Two rows on a day are
-//     visually fine (the day list renders them both). A collision on
-//     the target date (another occurrence of THIS activity already
-//     there) is caught server-side and surfaced as a clear error.
-//   - Single rhythms: server-side ALSO updates activity.start_date +
-//     end_date so backfill doesn't regenerate the old date.
-// ---------------------------------------------------------------------------
-
-function EditActivityBody({
-  instance,
-  tagMap,
-  onDone,
-  onCancel,
-}: {
-  instance: DayInstance;
-  tagMap: TagMap;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  const activity = instance.activity;
-  // Bind to the INSTANCE id — updateInstanceFields writes per-occurrence
-  // override columns on activity_instances, not the shared activity row.
-  const boundAction = updateInstanceFields.bind(null, instance.id);
-  const [state, formAction, isPending] = useActionState<
-    UpdateActivityState,
-    FormData
-  >(boundAction, null);
-
-  // Prefill with this occurrence's EFFECTIVE values (its override if it
-  // has one, else the series value).
-  const [scheduledFor, setScheduledFor] = useState<string>(
-    instance.scheduled_for
-  );
-
-  // If the action returns ok, close the modal so the user sees the refreshed
-  // data when they reopen it.
-  useEffect(() => {
-    if (state && "ok" in state && state.ok) {
-      onDone();
-    }
-  }, [state, onDone]);
-
-  return (
-    <form
-      action={formAction}
-      data-density="compact"
-      onKeyDown={(e) => {
-        // Don't let Enter auto-submit (consistent with the create form).
-        const target = e.target as HTMLElement;
-        if (
-          e.key === "Enter" &&
-          target.tagName !== "TEXTAREA" &&
-          target.tagName !== "BUTTON"
-        ) {
-          e.preventDefault();
-        }
-      }}
-      className="flex flex-1 flex-col overflow-hidden"
-    >
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        <input type="hidden" name="priority" value={instance.overridePriority ?? activity.priority} />
-
-        {/* Scope notice — these edits are per-occurrence only. */}
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <strong>Notice:</strong> These edits apply only to this single
-          activity. To change future activities within this rhythm, use{" "}
-          <em>Edit Rhythm</em>.
-        </p>
-
-        <label className="block">
-          <span className="text-sm font-medium">Activity</span>
-          <input
-            type="text"
-            name="name"
-            required
-            maxLength={120}
-            defaultValue={instance.overrideName ?? activity.name}
-            className={inputClasses}
-          />
-        </label>
-
-        <label className="mt-4 block">
-          <span className="text-sm font-medium">Date</span>
-          <input
-            type="date"
-            name="scheduledFor"
-            required
-            value={scheduledFor}
-            onChange={(e) => setScheduledFor(e.target.value)}
-            className={inputClasses}
-          />
-          {/* Date change nudge — non-single rhythms will still generate
-              their normal occurrences on the ORIGINAL day; only this row
-              moves. Singles keep the activity's start/end in sync. */}
-          {scheduledFor !== instance.scheduled_for && (
-            <p className="mt-1 text-xs text-zinc-500">
-              {activity.rhythm.type === "single"
-                ? "This one-off task will move to the new date."
-                : "Only this occurrence moves. Future occurrences keep their normal schedule."}
-            </p>
-          )}
-        </label>
-
-        <label className="mt-4 block">
-          <span className="text-sm font-medium">
-            Notes <span className="font-normal text-zinc-500">(optional)</span>
-          </span>
-          <textarea
-            name="notes"
-            rows={3}
-            maxLength={2000}
-            defaultValue={instance.overrideNotes ?? activity.notes ?? ""}
-            className={`${inputClasses} resize-none`}
-          />
-        </label>
-
-        <div className="mt-4">
-          <p className="mb-1 text-sm font-medium">Tags</p>
-          {/* Tags are already per-instance (snapshotted). Editing here
-              writes this occurrence's `tags` only. */}
-          <TagPicker
-            initialSelected={instance.tags}
-            initialTagMap={tagMap}
-          />
-        </div>
-
-        {state && "error" in state && (
-          <p
-            role="alert"
-            className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
-          >
-            {state.error}
-          </p>
-        )}
-      </div>
-
-      {/* Edit-mode action bar replaces the details one. */}
-      <div className="flex gap-2 border-t border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isPending}
-          className="flex-1 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="flex-1 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          {isPending ? "Saving…" : "Save changes"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Edit-rhythm body — full rhythm picker UI inline in the modal. On save,
-// regenerates pending future instances via the updateActivityRhythm action.
-// ---------------------------------------------------------------------------
-
-export function EditRhythmBody({
-  activity,
-  tagMap,
-  onDone,
-  onCancel,
-}: {
-  activity: DayInstance["activity"];
-  tagMap: TagMap;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  // Edit-rhythm is now the "full reset" path — it edits every
-  // future-facing field (name, notes, tags, priority, dates, reminders,
-  // rhythm, scheduled times) AND regenerates the pending instance set.
-  // Edit-activity remains the lighter touch (metadata only, no regen).
-  //
-  // All the field UI lives in ActivityFormFields (shared with the
-  // unarchive-with-edit flow). This function just wires the form action,
-  // the destructive-confirm prompt, and the submit-button bar.
-  const boundAction = updateActivityRhythm.bind(null, activity.id);
-  const [state, formAction, isPending] = useActionState<
-    UpdateActivityRhythmState,
-    FormData
-  >(boundAction, null);
-
-  useEffect(() => {
-    if (state && "ok" in state && state.ok) onDone();
-  }, [state, onDone]);
-
-  return (
-    <form
-      data-density="compact"
-      action={(fd) => {
-        // Confirmation popup before destructive regenerate.
-        const ok = window.confirm(
-          "Changing the rhythm will replace all future pending occurrences for this activity. Past occurrences and their completions are kept. Continue?"
-        );
-        if (!ok) return;
-        return formAction(fd);
-      }}
-      onKeyDown={(e) => {
-        const target = e.target as HTMLElement;
-        if (
-          e.key === "Enter" &&
-          target.tagName !== "TEXTAREA" &&
-          target.tagName !== "BUTTON"
-        ) {
-          e.preventDefault();
-        }
-      }}
-      className="flex flex-1 flex-col overflow-hidden"
-    >
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        <ActivityFormFields
-          initialValues={activity}
-          tagMap={tagMap}
-          showEntry
-          activityId={activity.id}
-        />
-
-        <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-          Saving these edits will change this activity and all future
-          activities made by this rhythm/schedule. Past occurrences
-          remain unchanged. You will be asked to confirm before changes
-          apply.
-        </p>
-
-        {state && "error" in state && (
-          <p
-            role="alert"
-            className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
-          >
-            {state.error}
-          </p>
-        )}
-      </div>
-
-      <div className="flex gap-2 border-t border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isPending}
-          className="flex-1 touch-manipulation rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="flex-1 touch-manipulation rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          {isPending ? "Saving…" : "Save & regenerate"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
 
 function DetailRow({
   label,

@@ -8,6 +8,7 @@
 // written on or beside every bar, so nothing depends on color or hovering.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -81,7 +82,7 @@ function slidesOf(r: Review): Slide[] {
       ),
     });
   }
-  if (r.tags.length > 0) {
+  if (TAGS_ON && r.tags.length > 0) {
     const max = Math.max(...r.tags.map((t) => t.done));
     out.push({
       key: "tags",

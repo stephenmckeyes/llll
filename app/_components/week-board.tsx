@@ -1,8 +1,8 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// WeekBoard — THE Week view body, shared by every calendar (personal, friend,
-// community). Phones get stacked days (one row per day, full names + times);
+// WeekBoard — one week, shared by every calendar (personal, friend, community).
+// WeekScroll stacks them. Phones get stacked days (one row per day, full names + times);
 // wider screens get the 7-column grid with multi-day bars across it. By the
 // hour, both get HoursWeek.
 //
@@ -14,9 +14,9 @@
 
 import { addDays, format } from "date-fns";
 import Link from "next/link";
+import { memo } from "react";
 
-import { HoursWeek, type WeekViewProps } from "@/app/_components/hours-week";
-import { SwipeNav } from "@/app/_components/swipe-nav";
+import { HoursWeek } from "@/app/_components/hours-week";
 import { TagDotRow } from "@/app/_components/tag-chip";
 import { WeekBannerPill } from "@/app/_components/week-banner";
 import type { TagMap } from "@/lib/domain/tags";
@@ -29,9 +29,21 @@ const LANE_H = 18; // px per multi-day lane (bar + gap)
 const LANES_TOP = 44; // px: weekday + date header above the lanes
 const STACK_MAX = 3; // items per stacked day before "+N more"
 
-export function WeekBoard(props: WeekViewProps) {
+export type WeekViewProps = {
+  /** First day shown, yyyy-MM-dd. */
+  weekStart: string;
+  todayStr: string;
+  items: WeekItem[];
+  tagMap: TagMap;
+  linkDays?: boolean;
+  /** Open an occurrence. `whole` = tapped a multi-day bar, not one day of it. */
+  onOpen?: (item: WeekItem, whole: boolean) => void;
+  onDay?: (date: string) => void;
+};
+
+export const WeekBoard = memo(function WeekBoard(props: WeekViewProps) {
   return useHours() ? <HoursWeek {...props} /> : <WeekList {...props} />;
-}
+});
 
 function WeekList({
   weekStart,
@@ -41,18 +53,15 @@ function WeekList({
   linkDays = false,
   onOpen,
   onDay,
-  onPrev,
-  onNext,
 }: WeekViewProps) {
   const timeFormat = useTimeFormat();
   const { days, spans, laneCount } = layoutWeek(weekStart, items);
   const first = parse(weekStart);
-  const swipe = { clickNav: !onPrev, onPrev, onNext };
 
   return (
     <>
       {/* Phones: stacked days. */}
-      <SwipeNav {...swipe} className="flex flex-col sm:hidden">
+      <div className="flex flex-col sm:hidden">
         {days.map((d, i) => {
           const date = addDays(first, i);
           const isToday = d.date === todayStr;
@@ -131,11 +140,11 @@ function WeekList({
             </div>
           );
         })}
-      </SwipeNav>
+      </div>
 
       {/* Wider screens: 7 columns, multi-day bars overlaid across them. */}
       <div className="relative hidden sm:block">
-        <SwipeNav {...swipe} className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-1">
           {days.map((d, i) => {
             const date = addDays(first, i);
             const isToday = d.date === todayStr;
@@ -171,6 +180,7 @@ function WeekList({
                           firstTime={it.time && formatTime(it.time, timeFormat)}
                           tags={it.tags}
                           status={it.status}
+                          top={it.top}
                           tagMap={tagMap}
                         />
                       );
@@ -223,7 +233,7 @@ function WeekList({
               </div>
             );
           })}
-        </SwipeNav>
+        </div>
 
         {spans.length > 0 && (
           <div
@@ -275,7 +285,7 @@ function StackLine({
   const missed = item.status === "missed";
   const right = missed ? "Missed" : item.spanLabel ?? time;
   return (
-    <span className="flex min-h-6 items-center gap-2 text-sm">
+    <span className={`flex min-h-6 items-center gap-2 text-sm ${item.top && !done ? "border-l-4 border-sky-500 pl-2" : ""}`}>
       <span
         className={`activity-title min-w-0 break-words ${
           done

@@ -16,6 +16,7 @@
 //   reminders (RSVP); "Leave" undoes that.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import {
   useActionState,
   useEffect,
@@ -25,6 +26,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 
+import { BackButton } from "@/app/_components/back-button";
 import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevels } from "@/app/actions/levels";
 import {
@@ -147,7 +149,7 @@ export function InvitationsTab({
   }
 
   const allTags = useMemo(
-    () => Array.from(new Set(invitations.flatMap((i) => i.tags))).sort(),
+    () => (TAGS_ON ? Array.from(new Set(invitations.flatMap((i) => i.tags))).sort() : []),
     [invitations]
   );
 
@@ -861,13 +863,7 @@ export function InvitationFormModal({
         // height on phones) unless they're told not to.
         className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto p-6 [&>*]:shrink-0"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="self-start text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Back
-        </button>
+        <BackButton onClick={onClose} label="Back" />
         <h2 className="text-2xl font-semibold tracking-tight">
           {existing ? "Edit invitation" : "New invitation"}
         </h2>

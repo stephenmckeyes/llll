@@ -12,6 +12,7 @@
 // friend shared with you. "Copy to my schedule" creates YOUR own activity.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useMemo, useState } from "react";
 
 import type { SharedActivity, SharedInstance } from "@/app/actions/sharing";
@@ -216,7 +217,7 @@ export function TotalReadOnly({
     occurrence: Occurrence | null
   ) => void;
 }) {
-  const [groupBy, setGroupBy] = useState<GroupBy>("tag");
+  const [groupBy, setGroupBy] = useState<GroupBy>(TAGS_ON ? "tag" : "rhythm");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
 
   const filtered = useMemo(() => {
@@ -236,7 +237,7 @@ export function TotalReadOnly({
           <Segmented
             options={[
               ["status", "Status"],
-              ["tag", "Tag"],
+              ...(TAGS_ON ? ([["tag", "Tag"]] as const) : []),
               ["rhythm", "Rhythm"],
             ]}
             value={groupBy}

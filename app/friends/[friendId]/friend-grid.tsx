@@ -8,6 +8,7 @@
 // occurrences instead of the owner's own data.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import {
   addDays,
   addMonths,
@@ -198,7 +199,7 @@ export function FriendGrid({
             </span>
           )}
         </div>
-        <TagFilterPopover
+        {TAGS_ON && <TagFilterPopover
           tagNames={allTagNames}
           hiddenTags={hiddenTags}
           tagMap={tagMap}
@@ -214,7 +215,7 @@ export function FriendGrid({
           onDeselectAll={() =>
             setHiddenTags(new Set([...allTagNames, "__none__"]))
           }
-        />
+        />}
       </div>
 
       <GridTable

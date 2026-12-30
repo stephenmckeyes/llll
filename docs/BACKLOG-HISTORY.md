@@ -9,6 +9,29 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **A real hour grid** (user, Dec 30) replaces the first Hours view: to scale, so free time is empty space. Day is 48 px an
+  hour, Week is seven columns at 36 px, both 6 AM to 10 PM and further when something needs it (`gridHours`). Overlaps sit
+  side by side (`layoutLanes`, which gives short things room), a line for now, and today opens three hours back once it's
+  past 1 PM. Hours is for planning, List for marking: a block opens the activity. Tapping an empty hour (your own calendar
+  only) puts one of the day's untimed things there, or something new (`slot-sheet.tsx`). `hour-grid.tsx` has the shared look.
+- **Endless weeks** (user, Dec 30): `week-scroll.tsx` for the personal, friend and group calendars, 6 weeks back and 12
+  ahead in one query. It opens where it should with `lib/ui/use-land-on.ts`. The old DateNavigator is gone.
+- **Plan button** (user, Dec 30) beside List | Hours; replaces "Set times" and the once-a-day question with its setting.
+  Today or tomorrow (tomorrow after 8 PM), a time, how long, and where.
+- **Where** (user, Dec 30; 0128 `place` on activities and occurrences): a few words the person types, never a location from
+  the device. An occurrence's own place wins. Not in any sharing function.
+- **One priority** (user, Dec 30; 0128 `profiles.priority_activity_id`): first and blue on every day in List, Week and Total
+  View. Setting a new one replaces the old. Separate from Pinned, which is about finding things in Total View.
+- **Editing is Add Activity** (user, Dec 30): `/activities/[id]/edit`, "Just Wed, Jan 6 | Every time" (`?on=`), one Edit
+  button instead of two pop-ups. What only makes sense for the series isn't offered for one day; changing one day's
+  reminders, missed rule, completion or form makes that day its own activity (`lib/domain/edit-one-day.ts`).
+- **Add Activity, calmer** (user, Dec 30): the extras are plain rows that open in place, and "More options" stays put as
+  "Fewer options". Settings → Add Activity shows a live copy of the form.
+- **Tags switched off** (user, Dec 30): `TAGS_ON`. Every saved tag is still there.
+- **Days that had already drifted, put right** (user approved, Dec 30): extra days removed and the rest moved back on their
+  beat. The cause was the top-up fixed below; the old editor could do it too, and is now fixed as well.
+- **Friends page:** Add a friend and Ask for help come first.
+
 - **Bringing in a calendar** (user, Dec 30; `activities.import_uid` from 0126; 0127 keeps imports out of the outgoing
   feed, where they'd show twice). Settings → Calendar → Bring in your calendar, a second button at sign-up, and a row on
   the starter card. Code: `lib/domain/ics-import.ts` (reads .ics; only what's to come, at most 300 at a time),

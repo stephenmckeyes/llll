@@ -6,7 +6,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { PendingLink } from "./pending-link";
 
-export function SectionMenu({ date }: { date: string }) {
+const PAGES = [
+  { id: "total", name: "Total View", about: "Everything you've added, in one list" },
+  { id: "grid", name: "Streaks", about: "How often you've kept each one up" },
+];
+
+export function SectionMenu({ date, current }: { date: string; current: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -31,7 +36,11 @@ export function SectionMenu({ date }: { date: string }) {
         aria-label="More views"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="tap flex h-full min-h-9 w-11 touch-manipulation items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+        className={`tap flex h-full min-h-9 w-11 touch-manipulation items-center justify-center rounded-md border ${
+          PAGES.some((p) => p.id === current)
+            ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+            : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+        }`}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5">
           <circle cx="5" cy="12" r="1.8" />
@@ -41,14 +50,13 @@ export function SectionMenu({ date }: { date: string }) {
       </button>
       {open && (
         <div className="absolute bottom-full right-0 z-30 mb-2 w-60 divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-white shadow-lg dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
-          {[
-            { href: "/activities", name: "Total View", about: "Everything you've added, in one list" },
-            { href: `/?view=grid&date=${date}`, name: "Streaks", about: "How often you've kept each one up" },
-          ].map((s) => (
+          {PAGES.map((s) => (
             <PendingLink
               key={s.name}
-              href={s.href}
-              className="flex min-h-14 flex-col justify-center px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              href={s.id === "grid" ? `/?view=grid&date=${date}` : "/activities"}
+              className={`flex min-h-14 flex-col justify-center px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
+                s.id === current ? "bg-zinc-100 dark:bg-zinc-900" : ""
+              }`}
             >
               <span className="text-sm font-semibold">{s.name}</span>
               <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.about}</span>

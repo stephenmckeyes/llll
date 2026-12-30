@@ -16,6 +16,7 @@
 // optimistic local state so each tap feels instant.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import {
@@ -79,7 +80,7 @@ function ShareModal({
   const [items, setItems] = useState<ShareableActivity[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-  const [groupBy, setGroupBy] = useState<GroupBy>("tag");
+  const [groupBy, setGroupBy] = useState<GroupBy>(TAGS_ON ? "tag" : "rhythm");
   const [search, setSearch] = useState("");
   // Daily-total sharing (migration 0079): share the #/# completion count per
   // day without revealing the activities. null = still loading.
@@ -292,7 +293,7 @@ function ShareModal({
                 <Segmented
                   options={[
                     ["status", "Status"],
-                    ["tag", "Tag"],
+                    ...(TAGS_ON ? ([["tag", "Tag"]] as const) : []),
                     ["rhythm", "Rhythm"],
                   ]}
                   value={groupBy}

@@ -20,6 +20,8 @@ export type WeekItem = {
   tags: string[];
   status: OccurrenceStatus;
   priority: number;
+  /** The one thing marked as the priority: first on its day, and highlighted. */
+  top?: boolean;
   /** Set only for multi-day events. */
   spanStart?: string;
   spanEnd?: string;
@@ -59,6 +61,7 @@ function compare(a: WeekItem, b: WeekItem): number {
       a.spanStart.localeCompare(b.spanStart) || a.activityId.localeCompare(b.activityId)
     );
   }
+  if (!!a.top !== !!b.top) return a.top ? -1 : 1;
   // Then time of day (untimed last), pending before done, priority, name.
   const ta = a.time ?? "99:99";
   const tb = b.time ?? "99:99";

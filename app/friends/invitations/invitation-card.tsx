@@ -14,6 +14,7 @@ import {
   getInvitationRequests,
   leaveInvitation,
 } from "@/app/actions/invitations";
+import { BackButton } from "@/app/_components/back-button";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { TagChip } from "@/app/_components/tag-chip";
 import {
@@ -235,13 +236,7 @@ export function InvitationDetails({
       className="fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950"
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6 pb-10">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 self-start text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Back
-        </button>
+        <BackButton onClick={onClose} label="Back" />
         <div>
           <div className="flex items-start justify-between gap-3">
             <h2 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{inv.name}</h2>

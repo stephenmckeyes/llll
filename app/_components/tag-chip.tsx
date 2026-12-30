@@ -8,6 +8,7 @@
 // Server-friendly (no client hooks needed). Pure renderers.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import {
   tagChipClasses,
   tagColorFor,
@@ -31,6 +32,7 @@ export function TagChip({
   tags: TagMap;
   size?: "xs" | "sm";
 }) {
+  if (!TAGS_ON) return null;
   const color = tagColorFor(name, tags);
   const sizeCls =
     size === "xs"
@@ -63,6 +65,7 @@ export function TagDot({
   tags: TagMap;
   className?: string;
 }) {
+  if (!TAGS_ON) return null;
   const color = tagColorFor(name, tags);
   return (
     <span
@@ -86,7 +89,7 @@ export function TagChipList({
   tags: TagMap;
   size?: "xs" | "sm";
 }) {
-  if (names.length === 0) return null;
+  if (!TAGS_ON || names.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap gap-1">
       {names.map((n) => (
@@ -112,7 +115,7 @@ export function TagDotRow({
   dotClassName?: string;
   max?: number;
 }) {
-  if (names.length === 0) return null;
+  if (!TAGS_ON || names.length === 0) return null;
   const shown = names.slice(0, max);
   const extra = names.length - shown.length;
   return (

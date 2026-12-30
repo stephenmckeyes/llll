@@ -226,15 +226,22 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 export function EntryBuilder({
   activityId,
   initialWorkout,
+  onKind,
 }: {
   activityId?: string;
+  /** Told when One tap, Form or Workout is picked. */
+  onKind?: (kind: EntryKind | null) => void;
   /** Start a new activity on this workout (e.g. an adventure's hike). */
   initialWorkout?: WorkoutPlan;
 }) {
   const [loaded, setLoaded] = useState(!activityId);
-  const [kind, setKind] = useState<EntryKind | null>(
+  const [kind, setKindHere] = useState<EntryKind | null>(
     initialWorkout ? "workout" : null
   );
+  function setKind(k: EntryKind | null) {
+    setKindHere(k);
+    onKind?.(k);
+  }
   const [fields, setFields] = useState<FieldDraft[]>(() => [newField()]);
   const [exercises, setExercises] = useState<ExerciseDraft[]>(() =>
     initialWorkout
@@ -262,7 +269,7 @@ export function EntryBuilder({
           setDistUnit(p.distUnit ?? "km");
           setExercises(p.exercises.map((e) => exerciseDraft(e, p)));
         }
-        setKind(res?.kind ?? null);
+        setKindHere(res?.kind ?? null);
         setLoaded(true);
       })
       .catch(() => {

@@ -10,6 +10,7 @@
 //   - Click any day cell in Week or Month → jumps to Day view at that date.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { isEntryKind } from "@/lib/domain/entries";
 import {
   addDays,
@@ -55,12 +56,11 @@ import {
   computeTagUsage,
   type TagMap,
 } from "@/lib/domain/tags";
-import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
+import { DAY_VIEW_AHEAD, DAY_VIEW_BACK, WEEK_VIEW_AHEAD, WEEK_VIEW_BACK } from "@/lib/domain/day-window";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
-import { DateNavigator } from "./_components/date-navigator";
 import {
   DayList,
   type DayInstance,
@@ -78,13 +78,11 @@ import {
 import { MonthList } from "./_components/month-list";
 import { YearList } from "./_components/year-list";
 import type { MonthBannersByDate, YearCountsByDate } from "./actions/calendar-fetch";
-import { SectionMenu } from "./_components/section-menu";
 import { plannedFrom, timesOn } from "@/lib/domain/day-hours";
-import { SectionTabs } from "./_components/section-tabs";
 import { StarterCard } from "./_components/starter-card";
-import { WeekBoard } from "./_components/week-board";
+import { WeekScroll } from "./_components/week-scroll";
 import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
-import { TabPending } from "./_components/tab-pending";
+import { ViewBar, ViewTab } from "./_components/view-bar";
 
 // Force a fresh server render on every request. The dashboard is a
 // per-user personalized page anyway — nothing about it is meaningfully
@@ -102,17 +100,6 @@ type GridRange = "week" | "month" | "total" | "custom";
 // picked an explicit `from` / `to`. 30 days lets first-time visitors
 // see a useful window without forcing them to pick dates first.
 const CUSTOM_DEFAULT_DAYS = 30;
-
-// Top-level "section" tab — Calendar groups the day/week/month/year
-// views; Grid groups the habit-tracker week/month/total ranges.
-type Section = "calendar" | "grid";
-
-const CALENDAR_SUB_OPTIONS: ReadonlyArray<{ value: ViewKind; label: string }> = [
-  { value: "day", label: "Day" },
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-  { value: "year", label: "Year" },
-];
 
 const GRID_SUB_OPTIONS: ReadonlyArray<{ value: GridRange; label: string }> = [
   { value: "week", label: "Week" },
@@ -208,7 +195,7 @@ export default async function HomePage({
     supabase
       .from("profiles")
       .select(
-        "timezone, onboarded_at, add_activity_fields, calendar_filters, plan_prompt, default_streaks_range, default_calendar_hidden_tags"
+        "timezone, onboarded_at, add_activity_fields, calendar_filters, priority_activity_id, default_streaks_range, default_calendar_hidden_tags"
       )
       .eq("id", user.id)
       .maybeSingle(),
@@ -257,7 +244,7 @@ export default async function HomePage({
     }
     const stored = (profile as { default_calendar_hidden_tags?: string[] })
       .default_calendar_hidden_tags;
-    return Array.isArray(stored) ? stored : [];
+    return TAGS_ON && Array.isArray(stored) ? stored : [];
   })();
   const hiddenTagsSet = new Set(activeHiddenTags);
 
@@ -352,16 +339,7 @@ export default async function HomePage({
 
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
-      {/* App-shell: this <main> is bounded to the app-shell scroll
-          region in layout.tsx (viewport minus BottomNav). Vertical
-          layout is:
-            [header]
-            [scrollable view body — flex-1 min-h-0 overflow-y-auto]
-            [tabs at the bottom, above the global BottomNav]
-          Per user spec: "move the calendar/streaks/total view and
-          day/week/month/year and other such options to the bottom of
-          the screen and invert them bottom to top and left to right."
-          The ViewSwitcher itself owns the inversion — see its impl. */}
+      {/* The header and the bar at the bottom stay put; the view scrolls between them. */}
       <header className="mb-3 shrink-0">
         <DashboardHeader />
       </header>
@@ -376,7 +354,7 @@ export default async function HomePage({
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
-          planPrompt={profile.plan_prompt ?? false}
+          priorityId={profile.priority_activity_id ?? null}
           streakCalendar={streakCalendar}
           chipsNode={chips}
         />
@@ -388,6 +366,7 @@ export default async function HomePage({
           incompleteInfo={incompleteInfo}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
+          priorityId={profile.priority_activity_id ?? null}
           chipsNode={chips}
         />
       )}
@@ -425,20 +404,24 @@ export default async function HomePage({
       </div>
       </FormPartsProvider>
 
-      {/* Bottom-anchored view controls — section tabs / sub-tabs /
-          modifier chips, all rendered "flipped": modifier chips first
-          (top of the block), then sub-tabs, then section tabs at the
-          very bottom just above the global BottomNav. ViewSwitcher
-          also reverses each row's left-to-right order when the
-          `bottomAnchored` prop is set. */}
-      <div className="shrink-0 border-t border-zinc-200 bg-white pt-2 dark:border-zinc-800 dark:bg-zinc-950 pb-3">
-        <ViewSwitcher
-          section={view === "grid" ? "grid" : "calendar"}
-          currentView={view}
-          range={range}
-          date={date}
-          bottomAnchored
-        />
+      <div className="shrink-0 border-t border-zinc-200 bg-white pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
+        <ViewBar current={view} date={date}>
+          {view === "grid" && (
+            <nav
+              className="flex flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
+              aria-label="Streaks range"
+            >
+              {GRID_SUB_OPTIONS.map((opt) => (
+                <ViewTab
+                  key={opt.value}
+                  label={opt.label}
+                  href={`/?view=grid&range=${opt.value}&date=${date}`}
+                  active={opt.value === range}
+                />
+              ))}
+            </nav>
+          )}
+        </ViewBar>
       </div>
     </main>
   );
@@ -668,138 +651,6 @@ function SignedOutLanding() {
   );
 }
 
-// Two-level view switcher:
-//   Row 1: section tabs       [Calendar] [Grid]
-//   Row 2: sub-tabs            [Day][Week][Month][Year]   when Calendar
-//                              [Week][Month][Total]        when Grid
-// The two-level layout means "what AM I looking at" splits cleanly into
-// "what KIND of view" + "what slice of time," instead of cramming all
-// five buttons onto one row.
-function ViewSwitcher({
-  section,
-  currentView,
-  range,
-  date,
-  bottomAnchored = false,
-}: {
-  section: Section;
-  currentView: ViewKind;
-  range: GridRange;
-  date: string;
-  /** When true, render as a bottom-anchored control strip: the row
-   *  order and each row's inner order are reversed (per user spec:
-   *  "invert them bottom to top and left to right"). Left-to-right
-   *  reversal is done with `flex-row-reverse` so the visual order
-   *  flips but tab order + click semantics stay the same. */
-  bottomAnchored?: boolean;
-}) {
-  const flipRow = bottomAnchored ? "flex-row-reverse" : "";
-  // flex-col-reverse renders children BOTTOM to TOP. Combined with
-  // per-row flip above, the whole block reads inverted both axes.
-  const outerCol = bottomAnchored
-    ? "flex flex-col-reverse gap-1"
-    : "flex flex-col gap-1";
-  return (
-    <div className={outerCol}>
-      {/* Streaks and Total View show these tabs to get around. The Calendar
-          keeps them behind "⋯", since they're rarely needed there. */}
-      {section !== "calendar" && <SectionTabs active={section} date={date} />}
-
-      {/* Sub-tabs row + calendar's modifier chips. flipRow reverses
-          Day/Week/Month/Year visually when bottom-anchored. */}
-      {section === "calendar" ? (
-        <div className="flex gap-1">
-        <nav
-          className={`flex min-w-0 flex-1 gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800 ${flipRow}`}
-          aria-label="Calendar view"
-        >
-          {CALENDAR_SUB_OPTIONS.map((opt) => (
-            <SubTab
-              key={opt.value}
-              label={opt.label}
-              href={`/?view=${opt.value}&date=${date}`}
-              tall
-              active={opt.value === currentView}
-            />
-          ))}
-        </nav>
-        <SectionMenu date={date} />
-        </div>
-      ) : (
-        <nav
-          className={`flex gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800 ${flipRow}`}
-          aria-label="Streaks range"
-        >
-          {GRID_SUB_OPTIONS.map((opt) => (
-            <SubTab
-              key={opt.value}
-              label={opt.label}
-              href={`/?view=grid&range=${opt.value}&date=${date}`}
-              active={opt.value === range}
-            />
-          ))}
-        </nav>
-      )}
-    </div>
-  );
-}
-
-// StickyNav — wrapper that pins each view's date navigator just below
-// the page-level ViewSwitcher (which sticks at top-0).
-//
-// Measured ViewSwitcher height after the tightened spacing: ~80px
-// (section row ~34 + gap-1 4 + sub row ~26 + py-2 16). Setting the
-// Navigator at `top-[5rem]` (80px) makes the two abut exactly. If
-// either nav row's vertical padding changes, retune these together.
-//
-// No negative horizontal margin: the scroll container this sticks in
-// (the app-shell scroll region) already spans exactly the content
-// width, and the page's px-6 gutter lives OUTSIDE it, so a `-mx-6`
-// bleed only made this header 48px wider than the container — which
-// forced a horizontal scrollbar on Week view. Full-width bg (no
-// -mx-6 / px-6) covers the scrolled content just fine.
-function StickyNav({ children }: { children: React.ReactNode }) {
-  // top-0 (was top-[5rem]) since the app-shell refactor moved the
-  // DashboardHeader OUT of the scroll container. The sticky nav now
-  // sits at the top of its own scroll region — a 5rem offset was
-  // leaving the nav parked mid-page and covering the top row of
-  // Week view banners.
-  return (
-    <div className="sticky top-0 z-20 bg-white py-2 dark:bg-zinc-950">
-      {children}
-    </div>
-  );
-}
-
-function SubTab({
-  label,
-  href,
-  active,
-  tall = false,
-}: {
-  label: string;
-  href: string;
-  active: boolean;
-  /** The only row of tabs on the screen, so it gets the room of two. */
-  tall?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex flex-1 items-center justify-center rounded text-center transition-colors ${
-        tall ? "min-h-10 px-1 text-sm font-semibold" : "px-3 py-0.5 text-xs font-medium"
-      } ${
-        active
-          ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-      }`}
-    >
-      {label}
-      <TabPending />
-    </Link>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Day view — target date + the next 6 days stacked. Scroll for more.
 // ---------------------------------------------------------------------------
@@ -812,7 +663,7 @@ async function DayView({
   tagMap,
   hiddenTags,
   chipsNode,
-  planPrompt,
+  priorityId,
   streakCalendar,
 }: {
   startDate: string;
@@ -832,8 +683,8 @@ async function DayView({
     globalMode: StreakMode;
     globalGoal: number | null;
   };
-  /** Offer times for today's things once a day (Settings → Calendar). */
-  planPrompt: boolean;
+  /** The one activity that comes first every day. */
+  priorityId: string | null;
 }) {
   const supabase = await createClient();
 
@@ -873,6 +724,7 @@ async function DayView({
         tags,
         name,
         notes,
+        place,
         priority,
         comment,
         planned_on,
@@ -882,6 +734,7 @@ async function DayView({
           id,
           name,
           notes,
+          place,
           rhythm,
           priority,
           scheduled_times,
@@ -927,6 +780,7 @@ async function DayView({
     // activity's). NULL = inherit from the activity.
     name: string | null;
     notes: string | null;
+    place: string | null;
     priority: number | null;
     comment: string | null;
     planned_on: string | null;
@@ -957,6 +811,8 @@ async function DayView({
     overrideName: r.name ?? null,
     overrideNotes: r.notes ?? null,
     overridePriority: r.priority ?? null,
+    overridePlace: r.place ?? null,
+    isPriority: r.activities.id === priorityId,
     comment: r.comment ?? null,
     planned: plannedFrom(r),
     activity: r.activities,
@@ -1131,15 +987,13 @@ async function DayView({
       tagMap={tagMap}
       chipsSlot={chipsNode}
       topSlot={isNew ? <StarterCard /> : null}
-      planPrompt={planPrompt}
       fillHeight
     />
   );
 }
 
 // ---------------------------------------------------------------------------
-// Week view — 7 columns. Each column = a Link to that day's Day view.
-// Banners inside each column show that day's activities.
+// Week view — weeks one under the other (WeekScroll). A day opens its Day view.
 // ---------------------------------------------------------------------------
 
 async function WeekView({
@@ -1148,6 +1002,7 @@ async function WeekView({
   incompleteInfo,
   tagMap,
   hiddenTags,
+  priorityId,
   chipsNode,
 }: {
   weekDate: string;
@@ -1155,23 +1010,24 @@ async function WeekView({
   incompleteInfo: IncompleteInfo;
   tagMap: TagMap;
   hiddenTags: ReadonlySet<string>;
+  priorityId: string | null;
   chipsNode?: React.ReactNode;
 }) {
   const supabase = await createClient();
 
-  const refDate = parseDate(weekDate);
-  const weekStart = startOfWeek(refDate, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(refDate, { weekStartsOn: 1 });
-  const weekStartStr = format(weekStart, "yyyy-MM-dd");
-  const weekEndStr = format(weekEnd, "yyyy-MM-dd");
+  const weekStart = startOfWeek(parseDate(weekDate), { weekStartsOn: 1 });
+  const from = format(addDays(weekStart, -7 * WEEK_VIEW_BACK), "yyyy-MM-dd");
+  const to = format(addDays(weekStart, 7 * WEEK_VIEW_AHEAD + 6), "yyyy-MM-dd");
 
-  const { data } = await supabase
+  const { data } = await allRows((a, z) =>
+    supabase
     .from("activity_instances")
     .select(
       `
       id,
       scheduled_for,
       status,
+      name,
       tags,
       planned_on,
       planned_time,
@@ -1181,13 +1037,19 @@ async function WeekView({
       )
     `
     )
-    .gte("scheduled_for", weekStartStr)
-    .lte("scheduled_for", weekEndStr);
+    .gte("scheduled_for", from)
+    .lte("scheduled_for", to)
+    .order("scheduled_for")
+    .order("id")
+    .range(a, z)
+  );
 
   type WeekInstance = {
     id: string;
     scheduled_for: string;
     status: string;
+    /** This one's own name, if it has one. */
+    name: string | null;
     /** Per-instance tag snapshot. We pass these (not the activity's
      *  current tags) into WeekBoard so a tag change via Edit Activity
      *  doesn't retroactively reshuffle the dots on past banners. */
@@ -1220,41 +1082,28 @@ async function WeekView({
       id: i.id,
       date: i.scheduled_for,
       activityId: a.id,
-      name: a.name,
+      name: i.name ?? a.name,
       time: slots[0]?.start ?? null,
       slots,
       tags: i.tags ?? [],
       status: weekStatus(i.status),
       priority: a.priority ?? 2,
+      top: a.id === priorityId,
       ...spanFields(a.rhythm.type, a.start_date, a.end_date),
     });
   }
 
-  const prevDate = format(addDays(weekStart, -7), "yyyy-MM-dd");
-  const nextDate = format(addDays(weekStart, 7), "yyyy-MM-dd");
-
   return (
-    <div className="flex flex-col gap-3">
-      <StickyNav>
-        <DateNavigator
-          view="week"
-          currentDate={weekDate}
-          prevDate={prevDate}
-          nextDate={nextDate}
-          label={`${format(weekStart, "MMM d")} – ${format(weekEnd, "MMM d, yyyy")}`}
-          incompleteInfo={incompleteInfo}
-          chipsSlot={chipsNode}
-        />
-      </StickyNav>
-
-      <WeekBoard
-        weekStart={weekStartStr}
-        todayStr={todayStr}
-        items={weekItems}
-        tagMap={tagMap}
-        linkDays
-      />
-    </div>
+    <WeekScroll
+      week={weekDate}
+      items={weekItems}
+      todayStr={todayStr}
+      tagMap={tagMap}
+      incompleteInfo={incompleteInfo}
+      chipsSlot={chipsNode}
+      linkDays
+      fillHeight
+    />
   );
 }
 
@@ -1392,7 +1241,7 @@ async function MonthView({
     initialData[key] = byDate;
   }
 
-  // No StickyNav wrapper here (unlike Week): MonthList fills the outer
+  // MonthList fills the outer
   // scroll region itself — its header is a shrink-0 flex row and only its
   // inner month body scrolls. Wrapping it in a fixed-height sticky block
   // was what made the whole view overflow the page and scroll the date /
@@ -1482,7 +1331,7 @@ async function YearView({
     else if (r.status === "completed") c.completed += 1;
   }
 
-  // No StickyNav wrapper (see MonthView) — YearList fills the outer
+  // YearList fills the outer
   // scroll region and only its inner year body scrolls.
   return (
     <YearList

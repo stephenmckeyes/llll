@@ -16,7 +16,7 @@ import { parseFormParts } from "@/lib/domain/form-parts";
 import { buildTagMap, computeTagUsage, type TagMap } from "@/lib/domain/tags";
 
 import { DashboardHeader } from "@/app/_components/dashboard-header";
-import { SectionTabs } from "@/app/_components/section-tabs";
+import { ViewBar } from "@/app/_components/view-bar";
 
 import type { ActivityRow } from "./activity-detail-modal";
 import { TotalView } from "./total-view";
@@ -37,15 +37,16 @@ function todayInTimeZone(tz: string): string {
 export default async function ActivitiesPage() {
   // requireOnboardedUser handles both the unauthed → /login bounce and
   // the not-yet-onboarded → /onboarding bounce in one call.
-  const { supabase, profile } = await requireOnboardedUser();
+  const { supabase, profile, user } = await requireOnboardedUser();
 
-  const [{ data }, { data: tagRows }] = await Promise.all([
+  const [{ data }, { data: tagRows }, { data: mine }] = await Promise.all([
     supabase
       .from("activities")
       .select(
-        "id, name, notes, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_archive, pinned, keep_archived"
+        "id, name, notes, place, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_archive, pinned, keep_archived"
       ),
     supabase.from("tags").select("id, name, color").is("archived_at", null),
+    supabase.from("profiles").select("priority_activity_id").eq("id", user.id).maybeSingle(),
   ]);
 
   // Bucket by what actually happened (migration 0094): Active = still on
@@ -63,6 +64,7 @@ export default async function ActivitiesPage() {
   const all = ((data ?? []) as unknown as Array<Omit<ActivityRow, "bucket">>).map(
     (a): ActivityRow => ({
       ...a,
+      is_priority: mine?.priority_activity_id === a.id,
       keep_archived: a.keep_archived ?? false,
       bucket:
         a.archived_at !== null
@@ -143,13 +145,7 @@ export default async function ActivitiesPage() {
 
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
-      {/* App-shell for Total View — mirrors Schedule's structure:
-            [header shrink-0]
-            [scrollable middle flex-1]
-            [SectionTabs shrink-0 at bottom]
-          Per user spec: "Total view still has options at the top and
-          not inverted, fix this to keep consistent with calendar and
-          streaks views." */}
+      {/* Same frame as the Calendar and Streaks: a fixed header and bottom bar. */}
       <header className="shrink-0">
         <DashboardHeader />
       </header>
@@ -169,7 +165,7 @@ export default async function ActivitiesPage() {
       </div>
 
       <div className="shrink-0 border-t border-zinc-200 bg-white pt-2 dark:border-zinc-800 dark:bg-zinc-950 pb-3">
-        <SectionTabs active="total" date={todayStr} />
+        <ViewBar current="total" date={todayStr} />
       </div>
     </main>
   );

@@ -69,7 +69,6 @@ export type AggregateHandlers = {
 export function InstanceRow({
   instance,
   times,
-  compact = false,
   todayStr,
   onOpen,
   onResolve,
@@ -83,9 +82,6 @@ export function InstanceRow({
   instance: DayInstance;
   /** The times to show under the name (see `timesOn`). */
   times: Slot[];
-  /** Beside its time in the Hours view: tag names, and on a phone the Missed
-   *  button, are left to the opened activity. */
-  compact?: boolean;
   todayStr: string;
   onOpen: () => void;
   /**
@@ -164,6 +160,7 @@ export function InstanceRow({
   // instance wins; otherwise inherit the series (activity) value.
   const effectiveName = instance.overrideName ?? activity.name;
   const effectiveNotes = instance.overrideNotes ?? activity.notes;
+  const place = instance.overridePlace ?? activity.place;
 
   // Friendly category text ("Once", "Daily", "Mon · Wed · Fri", etc.)
   // shown under the activity name, so the kind of rhythm is clear without
@@ -409,7 +406,9 @@ export function InstanceRow({
       className={`flex w-full min-w-0 items-center justify-between gap-1.5 rounded-md border p-3 transition-colors sm:gap-2 ${
         resolution === "completed"
           ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30"
-          : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+          : instance.isPriority
+            ? "border-sky-500 bg-sky-50 hover:bg-sky-100 dark:border-sky-500 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
+            : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
       } ${resolution === "missed" ? "opacity-60" : ""}`}
     >
       {/* Body — opens the activity. In the dashboard that's the mutation
@@ -421,12 +420,17 @@ export function InstanceRow({
         className="flex min-w-0 flex-1 cursor-pointer touch-manipulation items-start gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-50"
       >
         {/* The first tag's color, as on the Week and Month banners. */}
-        {instance.tags.length > 0 && !compact && (
+        {instance.tags.length > 0 && (
           <TagDot name={instance.tags[0]} tags={tagMap} className="mt-2 h-2 w-2 shrink-0" />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="activity-title min-w-0 truncate font-medium">{effectiveName}</p>
+            {instance.isPriority && (
+              <span className="shrink-0 rounded bg-sky-600 px-1.5 py-0.5 text-[11px] font-semibold text-white dark:bg-sky-400 dark:text-sky-950">
+                Priority
+              </span>
+            )}
             {instance.streakDisplay && (
               <span
                 title="Current streak (Settings → Streaks)"
@@ -443,6 +447,7 @@ export function InstanceRow({
                 {times.map((t) => formatTimeRange(t.start, t.end, timeFormat)).join(", ")}
               </span>
             )}
+            {place && <span className="min-w-0 break-words">{place}</span>}
             <span>{rhythmCategory}</span>
           </p>
           {effectiveNotes && (
@@ -464,7 +469,7 @@ export function InstanceRow({
                 .join(" · ")}
             </p>
           )}
-          {instance.tags.length > 0 && !compact && (
+          {instance.tags.length > 0 && (
             // Per-instance tag snapshot — frozen at generation time.
             // Editing the activity's tags via Edit Activity won't
             // change what's drawn here.
@@ -696,7 +701,7 @@ export function InstanceRow({
           <button
             type="button"
             onClick={handleMissed}
-            className={`${compact ? "hidden sm:block" : ""} min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900`}
+            className={`min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900`}
           >
             Missed
           </button>

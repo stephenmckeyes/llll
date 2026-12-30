@@ -17,7 +17,7 @@ import { TermsModal } from "@/app/_components/agreement-prompts";
 import { COACH_CONDUCT_TERMS, needsAck } from "@/lib/domain/agreements";
 import { SPECIALTIES, type Specialty } from "@/lib/domain/coach-specialties";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 import { CoachStatusBadge, chip } from "../coach-ui";
 import { CoachPlansSection } from "../coach-plans";
 
@@ -84,12 +84,7 @@ export function ApplyCoachView({
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
       <header className="flex flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-        <PendingLink
-          href="/friends/coaches"
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Coaches
-        </PendingLink>
+        <BackButton href="/friends/coaches" label="Coaches" />
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold tracking-tight">
             {myProfile ? "Your coach profile" : "Become a coach"}

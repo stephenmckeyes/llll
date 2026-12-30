@@ -19,6 +19,7 @@
 // Closes on outside click, Escape, or ×.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
@@ -29,7 +30,6 @@ import {
   setTrackOnGrid,
 } from "@/app/actions/activities";
 import { DropChoiceModal } from "@/app/_components/drop-choice-modal";
-import { EditRhythmBody } from "@/app/_components/activity-modal";
 import { ActivityHistoryModal } from "@/app/_components/activity-history-modal";
 import type { ActivityFormInitial } from "@/app/_components/activity-form-fields";
 import { TagChipList } from "@/app/_components/tag-chip";
@@ -43,6 +43,8 @@ import { normalizeReminder } from "@/lib/validators/reminder";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 import { formatReminder } from "@/app/_components/reminders-field";
+
+import { editHref } from "@/lib/ui/edit-href";
 
 import { UnarchiveModal } from "./unarchive-modal";
 
@@ -67,8 +69,6 @@ export type ActivityRow = ActivityFormInitial & {
   bucket: "active" | "past" | "archived";
 };
 
-type Mode = "details" | "edit-rhythm";
-
 export function ActivityDetailModal({
   activity,
   tagMap,
@@ -79,7 +79,7 @@ export function ActivityDetailModal({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("details");
+  const [opening, startOpening] = useTransition();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [unarchiveOpen, setUnarchiveOpen] = useState(false);
   const [dropOpen, setDropOpen] = useState(false);
@@ -156,9 +156,9 @@ export function ActivityDetailModal({
               id="activity-detail-title"
               className="break-words text-xl font-semibold tracking-tight"
             >
-              {mode === "edit-rhythm" ? "Edit rhythm" : activity.name}
+              {activity.name}
             </h2>
-            {mode === "details" && activity.bucket !== "active" && (
+            {activity.bucket !== "active" && (
               <span className="mt-1 inline-block rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 {activity.bucket === "archived" ? "Archived" : "Past"}
               </span>
@@ -166,15 +166,14 @@ export function ActivityDetailModal({
           </div>
           <button
             type="button"
-            onClick={mode !== "details" ? () => setMode("details") : onClose}
-            aria-label={mode !== "details" ? "Cancel edit" : "Close"}
+            onClick={onClose}
+            aria-label="Close"
             className="-mr-1 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
           >
             <span className="text-xl leading-none">×</span>
           </button>
         </div>
 
-        {mode === "details" ? (
           <>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <dl className="flex flex-col gap-2 text-sm">
@@ -186,6 +185,7 @@ export function ActivityDetailModal({
                     {summarizeScheduledTimes(activity.scheduled_times)}
                   </DetailRow>
                 )}
+                {activity.place && <DetailRow label="Where">{activity.place}</DetailRow>}
                 <DetailRow label={isSingle ? "Scheduled" : "Range"}>
                   {summarizeDateRange(
                     activity.start_date,
@@ -236,7 +236,7 @@ export function ActivityDetailModal({
                 </div>
               )}
 
-              {activity.default_skill_tags.length > 0 && (
+              {TAGS_ON && activity.default_skill_tags.length > 0 && (
                 <div className="mt-5">
                   <h3 className="mb-2 text-xs font-medium text-zinc-500">
                     Tags
@@ -268,9 +268,9 @@ export function ActivityDetailModal({
             {/* Action bar */}
             <div className="flex flex-wrap gap-2 border-t border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
               <Secondary
-                label="Edit rhythm"
-                disabled={isPending}
-                onClick={() => setMode("edit-rhythm")}
+                label={opening ? "Opening…" : "Edit"}
+                disabled={isPending || opening}
+                onClick={() => startOpening(() => router.push(editHref(activity.id)))}
               />
               <Secondary
                 label="History"
@@ -315,17 +315,6 @@ export function ActivityDetailModal({
               )}
             </div>
           </>
-        ) : (
-          <EditRhythmBody
-            activity={activity}
-            tagMap={tagMap}
-            onDone={() => {
-              onClose();
-              router.refresh();
-            }}
-            onCancel={() => setMode("details")}
-          />
-        )}
       </div>
 
       {dropOpen && (

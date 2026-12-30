@@ -12,7 +12,6 @@ import {
   addDays,
   addMonths,
   addYears,
-  endOfWeek,
   format,
   startOfMonth,
   startOfWeek,
@@ -39,7 +38,7 @@ import {
   type MonthBanner,
 } from "@/app/_components/month-cell";
 import { HoursSwitch } from "@/app/_components/hours-switch";
-import { WeekBoard } from "@/app/_components/week-board";
+import { WeekScroll } from "@/app/_components/week-scroll";
 import { timesOn } from "@/lib/domain/day-hours";
 import { YearMiniMonths } from "@/app/_components/year-mini-months";
 import {
@@ -175,26 +174,18 @@ export function FriendCalendar({
           onUnlabeledJump={jumpToDay}
         />
       )}
-      {/* Week keeps the single-window grid (both friend + community). In
-          app-shell mode it gets a fill-height scroll wrapper so the sub-tabs
-          below stay pinned. (Day uses the DayList's own fillHeight scroll.) */}
       {sub === "week" && (
-        <div
-          className={
-            fillHeight ? "min-h-0 flex-1 overflow-y-auto overflow-x-hidden" : ""
-          }
-        >
-          <WeekGrid
-            instances={instances}
-            byId={byId}
-            tagMap={tagMap}
-            todayStr={todayStr}
-            refDate={refDate}
-            setRefDate={setRefDate}
-            onOpenActivity={onOpenActivity}
-            onJumpToDay={jumpToDay}
-          />
-        </div>
+        <WeekView
+          instances={instances}
+          byId={byId}
+          tagMap={tagMap}
+          todayStr={todayStr}
+          refDate={refDate}
+          setRefDate={setRefDate}
+          onOpenActivity={onOpenActivity}
+          onJumpToDay={jumpToDay}
+          fillHeight={fillHeight}
+        />
       )}
 
       {/* Month — the SAME endless-scroll engine as the personal dashboard
@@ -314,10 +305,10 @@ export function FriendCalendar({
 type ById = Map<string, SharedActivity>;
 
 // ---------------------------------------------------------------------------
-// Week — the shared WeekBoard, fed from the shared occurrences.
+// Week — the shared WeekScroll, fed from the shared occurrences.
 // ---------------------------------------------------------------------------
 
-function WeekGrid({
+function WeekView({
   instances,
   byId,
   tagMap,
@@ -326,6 +317,7 @@ function WeekGrid({
   setRefDate,
   onOpenActivity,
   onJumpToDay,
+  fillHeight,
 }: {
   instances: SharedInstance[];
   byId: ById;
@@ -335,17 +327,11 @@ function WeekGrid({
   setRefDate: (s: string) => void;
   onOpenActivity: (activityId: string, occurrence: Occurrence | null) => void;
   onJumpToDay: (date: string) => void;
+  fillHeight: boolean;
 }) {
-  const ref = parseYmd(refDate);
-  const weekStart = startOfWeek(ref, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(ref, { weekStartsOn: 1 });
-
-  const weekStartStr = format(weekStart, "yyyy-MM-dd");
-  const weekEndStr = format(weekEnd, "yyyy-MM-dd");
   const instById = new Map(instances.map((i) => [i.instanceId, i]));
   const items: WeekItem[] = [];
   for (const i of instances) {
-    if (i.scheduledFor < weekStartStr || i.scheduledFor > weekEndStr) continue;
     const a = byId.get(i.activityId);
     if (!a) continue;
     const slots = timesOn(
@@ -365,43 +351,30 @@ function WeekGrid({
       ...spanFields(a.rhythm.type, a.startDate, a.endDate),
     });
   }
-  const move = (days: number) =>
-    setRefDate(format(addDays(weekStart, days), "yyyy-MM-dd"));
-
   return (
-    <div className="flex flex-col gap-3">
-      <Nav
-        label={`${format(weekStart, "MMM d")} – ${format(weekEnd, "MMM d, yyyy")}`}
-        onPrev={() => move(-7)}
-        onNext={() => move(7)}
-        onToday={() => setRefDate(todayStr)}
-      />
-      <div className="flex justify-end">
-        <HoursSwitch />
-      </div>
-      <WeekBoard
-        weekStart={weekStartStr}
-        todayStr={todayStr}
-        items={items}
-        tagMap={tagMap}
-        onPrev={() => move(-7)}
-        onNext={() => move(7)}
-        onDay={onJumpToDay}
-        onOpen={(item, whole) => {
-          const inst = instById.get(item.id);
-          onOpenActivity(
-            item.activityId,
-            whole || !inst
-              ? null
-              : {
-                  scheduledFor: inst.scheduledFor,
-                  statusLabel: occurrenceStatusLabel(inst.status, inst.scheduledFor, todayStr),
-                  comment: inst.comment,
-                }
-          );
-        }}
-      />
-    </div>
+    <WeekScroll
+      week={refDate}
+      items={items}
+      todayStr={todayStr}
+      tagMap={tagMap}
+      chipsSlot={<HoursSwitch />}
+      fillHeight={fillHeight}
+      onOutside={setRefDate}
+      onDay={onJumpToDay}
+      onOpen={(item, whole) => {
+        const inst = instById.get(item.id);
+        onOpenActivity(
+          item.activityId,
+          whole || !inst
+            ? null
+            : {
+                scheduledFor: inst.scheduledFor,
+                statusLabel: occurrenceStatusLabel(inst.status, inst.scheduledFor, todayStr),
+                comment: inst.comment,
+              }
+        );
+      }}
+    />
   );
 }
 

@@ -27,10 +27,8 @@ import {
   ActivityFormFields,
   type ActivityFormInitial,
 } from "@/app/_components/activity-form-fields";
-import {
-  createActivity,
-  unarchiveActivityWithEdit,
-} from "@/app/actions/activities";
+import { createActivity } from "@/app/actions/activities";
+import { unarchiveActivityWithEdit } from "@/app/actions/edit-activity";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 

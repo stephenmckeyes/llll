@@ -10,6 +10,7 @@
 // thing the user sees).
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { PendingLink } from "@/app/_components/pending-link";
 
@@ -107,7 +108,7 @@ export default async function SettingsPage() {
           stay pinned, so Sign out is always visible. A scrollbar appears
           here automatically once there are too many tiles to fit. */}
       <ul className="min-h-0 divide-y divide-zinc-200 overflow-y-auto rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-        {TILES.map((t) => (
+        {TILES.filter((t) => TAGS_ON || t.href !== "/settings/tags").map((t) => (
           <li key={t.href}>
             <PendingLink
               href={t.href}

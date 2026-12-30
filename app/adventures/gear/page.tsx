@@ -3,7 +3,7 @@
 
 import { getMyGear } from "@/app/actions/kit";
 import { NotificationBell } from "@/app/_components/notification-bell";
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { GearView } from "./gear-view";
@@ -14,9 +14,7 @@ export default async function GearPage() {
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">
       <div className="flex items-center justify-between gap-3">
-        <PendingLink href="/adventures" className="inline-flex min-h-11 items-center text-sm text-zinc-500 hover:underline">
-          ← Adventures
-        </PendingLink>
+        <BackButton href="/adventures" label="Adventures" />
         <NotificationBell />
       </div>
       <div>

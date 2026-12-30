@@ -25,14 +25,15 @@ test("anything set stays in view when editing", () => {
   expect(
     partsInUse({
       ...plain,
-      default_skill_tags: ["a"],
+      place: "Gym",
+      is_priority: true,
       track_on_grid: true,
       pinned: true,
       rollover_missed_days: false,
       completion_mode: "auto",
       entry_kind: "form",
     })
-  ).toEqual(["tags", "streaks", "pinned", "missed", "completion", "entry"]);
+  ).toEqual(["place", "priority", "streaks", "pinned", "missed", "completion", "entry"]);
 });
 
 test("stored choices are cleaned", () => {

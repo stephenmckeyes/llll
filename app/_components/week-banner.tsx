@@ -19,6 +19,7 @@ export function WeekBannerPill({
   tags,
   status,
   tagMap,
+  top = false,
   isSpan = false,
   connectLeft = false,
   connectRight = false,
@@ -28,6 +29,8 @@ export function WeekBannerPill({
   tags: string[];
   status: OccurrenceStatus;
   tagMap: TagMap;
+  /** The one priority. */
+  top?: boolean;
   /** Multi-day event: draw as a connected bar; the name prints once at the
    *  start of the run, and the sides that continue into an adjacent day are
    *  squared off (rounded only at the true ends / week edges). */
@@ -41,7 +44,9 @@ export function WeekBannerPill({
     ? "bg-zinc-100 text-zinc-400 line-through dark:bg-zinc-900 dark:text-zinc-600"
     : missed
       ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-      : "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900";
+      : top
+        ? "bg-sky-600 text-white dark:bg-sky-400 dark:text-sky-950"
+        : "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900";
 
   if (isSpan) {
     // Square the sides that continue into an adjacent day; name shown once.

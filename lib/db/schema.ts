@@ -105,6 +105,8 @@ export const profiles = pgTable("profiles", {
   addActivityFields: text("add_activity_fields").array().notNull().default(sql`'{}'::text[]`),
   calendarFilters: boolean("calendar_filters").notNull().default(false),
   planPrompt: boolean("plan_prompt").notNull().default(false),
+  // The one activity that comes first every day (0128).
+  priorityActivityId: uuid("priority_activity_id"),
   // Time-format preference (migration 0024). One of 'auto' | '12h' |
   // '24h'; 'auto' delegates to the browser locale (existing behavior).
   timeFormat: text("time_format").notNull().default("auto"),
@@ -211,6 +213,8 @@ export const activities = pgTable(
     // The event's id in the calendar it was brought in from (migration 0126),
     // so bringing the same calendar in again skips it. Unique per person.
     importUid: text("import_uid"),
+    // Where it happens, in the person's own words (migration 0128). Never shared.
+    place: text("place"),
     // Array of { amount, unit } reminders. unit ∈ {minutes,hours,days,weeks}.
     // Notification *delivery* is a separate concern (cron + email/push); this
     // column is the user's persisted preferences.
@@ -309,6 +313,8 @@ export const activityInstances = pgTable(
     plannedOn: date("planned_on"),
     plannedTime: text("planned_time"),
     plannedEndTime: text("planned_end_time"),
+    // Where, for just this one (migration 0128). NULL = the activity's own.
+    place: text("place"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

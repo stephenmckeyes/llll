@@ -19,7 +19,7 @@ import { parseFormParts } from "@/lib/domain/form-parts";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 
 import { ChatThread, type WatchMap } from "./chat-thread";
 
@@ -76,12 +76,7 @@ export default async function ChatPage({
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white p-4 dark:bg-zinc-950">
       <header className="flex shrink-0 flex-col gap-1 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-        <PendingLink
-          href="/friends"
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Friends
-        </PendingLink>
+        <BackButton href="/friends" label="Friends" />
         <h1 className="text-xl font-semibold tracking-tight">{friendName}</h1>
       </header>
 

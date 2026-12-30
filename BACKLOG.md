@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0128**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0129**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -16,15 +16,20 @@ is done, move its details there and delete it from this page.
   Anything that grows with days × activities, or the adventure catalog, goes through `allRows`
   (`lib/supabase/all-rows.ts`) with an order that ends in a unique column.
 - **Speed:** `createClient` is shared within one page load (`lib/supabase/server.ts`). The Day view renders
-  91 days (`lib/domain/day-window.ts`), Month 31 months, Year 9 years.
-- **One calendar base:** personal, friend and community calendars share components (`WeekBoard`,
-  `HoursWeek`, `HoursDay`, `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
+  91 days (`lib/domain/day-window.ts`), Week 19 weeks, Month 31 months, Year 9 years.
+- **One calendar base:** personal, friend and community calendars share components (`WeekScroll`,
+  `WeekBoard`, `HoursWeek`, `HoursDay`, `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
 - **Topping up repeats** counts on from the last one or the start date (`datesToAdd`), never from today, or they drift.
-- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field goes behind "More options" and gets a
-  switch in Settings. A field that's in use always shows.
+- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field is a row behind "More options"
+  (`option-rows.tsx`) and gets a switch in Settings. A field that's in use always shows. Editing is the same form, on its
+  own page (`app/activities/[id]/edit`), and everything reads it through `lib/domain/activity-form-data.ts`.
+- **Changing a rhythm** only remakes days that would land differently, counting from the start date (`edit-activity.ts`).
+- **Tags are off** (`TAGS_ON` in `lib/domain/tags.ts`): hidden everywhere, still saved. Don't delete them.
+- **Private to the person:** where something happens (`place`, 0128) and the one priority. Never on a friend's or group's view.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
-  National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls.
+  National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
+  `ViewBar` at the bottom of Calendar, Streaks and Total View.
 - **Location:** the device is never asked where it is (blocked in `next.config.ts` too). Distances go from the one
   city a person saves (`home_cities`, 0124; `readHomeCity`). A pin on an adventure or invitation is that place, not the person.
 - **Outside servers:** Nominatim and the OpenStreetMap ones are for light use: one request at a time, stop
@@ -37,6 +42,8 @@ is done, move its details there and delete it from this page.
 
 ## Decided by the user
 
+- Live calendar linking (Google, Outlook, Apple) comes right after the app is in an app store, not before.
+- Tags: "not all tags are skills, but all skills should be tags"; they're for finding things. Out of the app until needed.
 - Coaches stay. "Unlabeled" keeps its name. Groups, clubs and guilds are ONE thing: a group that is
   private or public. Every group has the same standard pages for now.
 - "Plans" and the jump master idea are a separate product (docs/PLANS-2026-12-28.md).
@@ -47,20 +54,25 @@ is done, move its details there and delete it from this page.
 
 ## Waiting for the user's say
 
+- **Closing the day** (user's idea, Dec 30), from the same Plan button after 8 PM: tick what's left, how long it took if you
+  want, "Better than expected?" about one thing a night (hidden for must-dos), then plan tomorrow. Would replace "Glad I
+  did it?" at Complete, and "Next up", which can't know what someone wants next.
+- **A weekly adventure pick** (user's idea): one place near the saved city, at your level or one to train for with a
+  realistic date. It ends in "Add it" or "Not this one", so there's nothing to scroll for its own sake. Weekly, daily or off.
+- **A head start:** the road to an adventure opens with what you've already done counted.
+- **Part done:** only for things with an amount (minutes, reps, pages). The rest are done or not.
+- Dropped unless asked again: a Start button, and "When X" as its own box (time and place already are the cue).
 - Drafts waiting on Adventures, one approve button per type: 191 drop zones, 33 ski areas, 12 surf spots, 12 rivers.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
   templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, goals (`goal_target`,
-  `goal_period`, `goal_metric`), `add_activity_density`, `default_untimed_open`.
+  `goal_period`, `goal_metric`), `plan_prompt`, `add_activity_density`, `default_untimed_open`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.
 - An email sender in Supabase, needed for "forgot password".
 
 ## Next up
 
-- From docs/REPORT-2026-12-30.md, if you agree: "Next up" with a tiny first step, and "Glad I did it?" shown back next time.
-- Hours by tag in the weekly review; if that doesn't make tags useful, cut them down to a color.
-- Refreshing a linked calendar daily, once someone brings theirs in twice.
 - Home-made skills (number or words).
 - Pasting between Mission and any AI, then a connector that can only suggest (docs/PLANS-2026-12-28.md).
 - Trails: 55 specs still unmeasured (`"osm": true` in `scripts/data/specs`), and five held back for a wrong route

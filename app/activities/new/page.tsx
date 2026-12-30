@@ -1,7 +1,6 @@
 // /activities/new — add an activity.
 
-import Link from "next/link";
-
+import { BackButton } from "@/app/_components/back-button";
 import { FormPartsProvider } from "@/app/_components/form-parts-context";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { parseFormParts } from "@/lib/domain/form-parts";
@@ -24,15 +23,10 @@ export default async function NewActivityPage() {
 
   // No bottom padding: the form's button bar has to sit flush against the bottom menu.
   return (
-    <main className="mx-auto flex h-full w-full max-w-xl flex-col gap-6 overflow-y-auto px-6 pt-6">
-      <header className="space-y-1">
-        <Link
-          href="/"
-          className="text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Mission
-        </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">Add Activity</h1>
+    <main className="mx-auto flex h-full w-full max-w-xl flex-col gap-4 overflow-y-auto px-6 pt-4">
+      <header className="flex items-center gap-3">
+        <BackButton href="/" label="Calendar" />
+        <h1 className="text-2xl font-semibold tracking-tight">Add Activity</h1>
       </header>
 
       <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>

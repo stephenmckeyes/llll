@@ -27,7 +27,7 @@ import {
 } from "@/app/_components/activity-form-fields";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 
 export function PlanDetailView({
   plan,
@@ -47,12 +47,7 @@ export function PlanDetailView({
 
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
-      <PendingLink
-        href="/friends/coaches/apply"
-        className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-      >
-        ← Coach profile
-      </PendingLink>
+      <BackButton href="/friends/coaches/apply" label="Coach profile" />
 
       <PlanHeader plan={plan} />
       {plan.visibility === "private" && clients.length > 0 && (
@@ -363,13 +358,7 @@ function PlanActivityFormModal({
         action={formAction}
         className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto [&>*]:shrink-0 p-6"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="self-start text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Back
-        </button>
+        <BackButton onClick={onClose} label="Back" />
         <h2 className="text-2xl font-semibold tracking-tight">
           {existing ? "Edit activity" : "Add activity"}
         </h2>

@@ -30,6 +30,7 @@ import {
   type CommunityActivityBundle,
   type CommunityDetail,
 } from "@/app/actions/communities";
+import { BackButton } from "@/app/_components/back-button";
 import type { SharedActivity, SharedInstance } from "@/app/actions/sharing";
 import {
   ActivityFormFields,
@@ -878,13 +879,7 @@ export function ActivityFormModal({
         className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-6 [&>*]:shrink-0"
       >
         <div className="flex shrink-0 items-center justify-between">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-          >
-            ← Back
-          </button>
+          <BackButton onClick={onClose} label="Back" />
         </div>
         <h2 className="text-2xl font-semibold tracking-tight">
           {existing ? "Edit activity" : "Add activity"}

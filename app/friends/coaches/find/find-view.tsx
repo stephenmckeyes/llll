@@ -12,7 +12,7 @@ import { startCoaching, type CoachDirectoryEntry } from "@/app/actions/coaches";
 import { TermsModal } from "@/app/_components/agreement-prompts";
 import { COACHING_CLIENT_DISCLAIMER, needsAck } from "@/lib/domain/agreements";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 import { SPECIALTIES, specialtyName, type Specialty } from "@/lib/domain/coach-specialties";
 import { CoachCard, chip } from "../coach-ui";
 
@@ -62,12 +62,7 @@ export function FindCoachView({
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-3 bg-white p-4 dark:bg-zinc-950">
       <header className="flex shrink-0 flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-        <PendingLink
-          href={back.href}
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← {back.name}
-        </PendingLink>
+        <BackButton href={back.href} label={back.name} />
         <h1 className="text-xl font-semibold tracking-tight">Find a Coach</h1>
         <input
           type="search"

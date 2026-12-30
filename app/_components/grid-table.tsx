@@ -30,6 +30,7 @@
 // the row to just [name + toggle], on shows everything.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import {
   createContext,
   useCallback,
@@ -228,8 +229,8 @@ export function GridTable({
   const [sort, setSort] = useState<SortState>(null);
   // ---- Group-by-tag (opt-in; default off keeps the flat list) -----------
   // Remembered per browser (shared by personal / friend / community grids).
-  const groupByTag = usePref(GROUP_BY_TAG_KEY) === "1";
-  const tagColors = usePref(TAG_COLORS_KEY) === "1";
+  const groupByTag = usePref(GROUP_BY_TAG_KEY) === "1" && TAGS_ON;
+  const tagColors = usePref(TAG_COLORS_KEY) === "1" && TAGS_ON;
   // The Week header lines up with its cells, so the chain is for longer ranges.
   const chain = usePref(CHAIN_KEY) === "1" && mode !== "week";
   const collapsedRaw = usePref(COLLAPSED_KEY);
@@ -394,8 +395,12 @@ export function GridTable({
           {(
             [
               ...(mode === "week" ? [] : [[CHAIN_KEY, chain, "Chain"] as const]),
-              [TAG_COLORS_KEY, tagColors, "Tag colors"],
-              [GROUP_BY_TAG_KEY, groupByTag, "Group by tag"],
+              ...(TAGS_ON
+                ? ([
+                    [TAG_COLORS_KEY, tagColors, "Tag colors"],
+                    [GROUP_BY_TAG_KEY, groupByTag, "Group by tag"],
+                  ] as const)
+                : []),
             ] as const
           ).map(([key, on, label]) => (
             <button
@@ -1459,7 +1464,7 @@ function TypeCell({ row, tagMap }: { row: GridRow; tagMap: TagMap }) {
   return (
     <td className="overflow-hidden border-b border-zinc-100 px-1 py-0.5 align-top text-left text-xs text-zinc-500 dark:border-zinc-900 sm:px-2">
       <div className="break-words">{row.rhythmCategory}</div>
-      {row.activity.tags.length > 0 && (
+      {TAGS_ON && row.activity.tags.length > 0 && (
         <div className="group/tags relative inline-block">
           <span className="cursor-pointer text-[10px] text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
             Tags

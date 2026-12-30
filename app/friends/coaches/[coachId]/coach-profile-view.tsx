@@ -20,7 +20,7 @@ import { TermsModal } from "@/app/_components/agreement-prompts";
 import { COACHING_CLIENT_DISCLAIMER, needsAck } from "@/lib/domain/agreements";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 import { Specialties, initials, priceLabel } from "../coach-ui";
 
 export function CoachProfileView({
@@ -60,12 +60,7 @@ export function CoachProfileView({
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
       <header className="flex shrink-0 flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-        <PendingLink
-          href="/friends/coaches/find"
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Find a Coach
-        </PendingLink>
+        <BackButton href="/friends/coaches/find" label="Find a Coach" />
       </header>
 
       {showDisclaimer && (

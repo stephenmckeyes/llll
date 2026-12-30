@@ -23,7 +23,7 @@ export function serializeHideTags(tags: readonly string[]): string {
 
 /** Parse the raw URL value into a normalized set (empty when none). */
 export function parseHideTags(raw: string | undefined): Set<string> {
-  if (!raw) return new Set();
+  if (!TAGS_ON || !raw) return new Set();
   if (raw === "none") return new Set();
   return new Set(
     raw
@@ -41,7 +41,8 @@ export function keepForCalendar(
   activityTags: readonly string[],
   hidden: ReadonlySet<string>
 ): boolean {
-  if (hidden.size === 0) return true;
+  if (!TAGS_ON || hidden.size === 0) return true;
   for (const t of activityTags) if (hidden.has(t)) return false;
   return true;
-}
+}import { TAGS_ON } from "@/lib/domain/tags";
+

@@ -1,5 +1,6 @@
 // /settings/calendar — what the calendar shows, and connecting it to other calendars.
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { updateCalendarSwitches } from "@/app/actions/appearance";
 import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -14,7 +15,7 @@ export default async function CalendarSettingsPage() {
   const [{ data: profile }, { data: tagRows }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("ics_token, default_calendar_hidden_tags, calendar_filters, plan_prompt")
+      .select("ics_token, default_calendar_hidden_tags, calendar_filters")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.from("tags").select("name").is("archived_at", null).order("name"),
@@ -22,25 +23,13 @@ export default async function CalendarSettingsPage() {
 
   return (
     <SettingsShell title="Calendar">
-      <SwitchList
-        rows={[
-          {
-            id: "plan",
-            title: "Plan my day",
-            hint: "Once a day, be asked to pick times for what has none, or push it off.",
-          },
-          {
-            id: "filters",
-            title: "Filters button",
-            hint: "Hide activities by tag, right from the calendar.",
-          },
-        ]}
-        initialOn={[
-          ...(profile?.plan_prompt ? ["plan"] : []),
-          ...(profile?.calendar_filters ? ["filters"] : []),
-        ]}
-        save={updateCalendarSwitches}
-      />
+      {TAGS_ON && (
+        <SwitchList
+          rows={[{ id: "filters", title: "Filters button", hint: "Hide activities by tag, right from the calendar." }]}
+          initialOn={profile?.calendar_filters ? ["filters"] : []}
+          save={updateCalendarSwitches}
+        />
+      )}
 
       <PendingLink
         href="/settings/calendar/import"
@@ -53,7 +42,7 @@ export default async function CalendarSettingsPage() {
         <span aria-hidden className="text-zinc-400">›</span>
       </PendingLink>
 
-      <section className="flex flex-col gap-2">
+      {TAGS_ON && <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">Tags to hide</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Hidden from the calendar each time you open the app.
@@ -62,7 +51,7 @@ export default async function CalendarSettingsPage() {
           allTags={(tagRows ?? []).map((t) => t.name as string)}
           initialHidden={(profile?.default_calendar_hidden_tags as string[] | null) ?? []}
         />
-      </section>
+      </section>}
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">Show Mission in another calendar</h2>

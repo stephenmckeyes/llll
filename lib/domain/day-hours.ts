@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // The math behind the calendar's Hours view (Day and Week) and overlap notices:
-// which times an occurrence has on a day, the gaps between things, and how to
-// lay out things that overlap. Minutes count from midnight.
+// which times an occurrence has on a day, which hours to draw, and how to lay
+// out things that overlap. Minutes count from midnight.
 // ---------------------------------------------------------------------------
 
 /** A time someone chose for one occurrence on one day (migration 0126). */
@@ -37,10 +37,9 @@ export function plannedFrom(row: {
 export const DAY = 24 * 60;
 /** How long something with no end time is taken to last. */
 const NO_END = 30;
-/** Gaps worth pointing out: at least an hour, between 6 AM and 10 PM. */
-const MIN_GAP = 60;
-const FREE_FROM = 6 * 60;
-const FREE_TO = 22 * 60;
+/** The hours always drawn, so a free day still looks like a day. */
+const DAY_FROM = 6;
+const DAY_TO = 22;
 
 export function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -72,58 +71,12 @@ export type HourItem<T> = Slot & {
   quiet?: boolean;
 };
 
-export type HourPart<T> =
-  | { kind: "item"; item: HourItem<T>; minutes: number; now: boolean; overlaps: HourItem<T> | null }
-  | { kind: "now"; at: number }
-  /** `to` is null for the rest of the day. */
-  | { kind: "free"; from: number; to: number | null };
-
-/** A day in order: things, the gaps between them (`free`), and where now falls. */
-export function layoutDay<T>(
-  items: ReadonlyArray<HourItem<T>>,
-  { now, free }: { now: number | null; free: boolean }
-): HourPart<T>[] {
-  const sorted = items
-    .map((item) => ({ item, at: bounds(item) }))
-    .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
-  if (sorted.length === 0) return [];
-  const isNow = (at: [number, number]) => now !== null && at[0] <= now && now < at[1];
-  let nowPlaced = now === null || sorted.some((s) => isNow(s.at));
-
-  const parts: HourPart<T>[] = [];
-  let busyTo: number | null = null;
-  // Gaps count from now on today: an hour that's gone isn't free.
-  const gap = (to: number | null) => {
-    if (!free || (busyTo === null && now === null)) return;
-    const from = Math.max(busyTo ?? 0, now ?? 0, FREE_FROM);
-    if (Math.min(to ?? DAY, FREE_TO) - from >= MIN_GAP) parts.push({ kind: "free", from, to });
-  };
-
-  let last: { item: HourItem<T>; end: number } | null = null;
-  for (const { item, at } of sorted) {
-    if (!nowPlaced && now! < at[0]) {
-      parts.push({ kind: "now", at: now! });
-      nowPlaced = true;
-    }
-    if (busyTo === null || at[0] > busyTo) gap(at[0]);
-    parts.push({
-      kind: "item",
-      item,
-      minutes: at[1] - at[0],
-      now: isNow(at),
-      overlaps: !item.quiet && last && last.end > at[0] ? last.item : null,
-    });
-    if (!item.quiet && (!last || at[1] > last.end)) last = { item, end: at[1] };
-    busyTo = Math.max(busyTo ?? 0, at[1]);
-  }
-  if (!nowPlaced) parts.push({ kind: "now", at: now! });
-  gap(null);
-  return parts;
-}
-
-/** Side-by-side lanes for things that overlap: `lanes` is how many their group needs. */
+/** Side-by-side lanes for things that overlap: `lanes` is how many their group needs.
+ *  `atLeast` is how many minutes the shortest block takes up on screen, so two short
+ *  things in a row don't cover each other. */
 export function layoutLanes<T>(
-  items: ReadonlyArray<HourItem<T>>
+  items: ReadonlyArray<HourItem<T>>,
+  atLeast = 0
 ): Array<{ item: HourItem<T>; from: number; to: number; lane: number; lanes: number }> {
   const out: Array<{ item: HourItem<T>; from: number; to: number; lane: number; lanes: number }> = [];
   let group: typeof out = [];
@@ -140,7 +93,7 @@ export function layoutLanes<T>(
     if (ends.length > 0 && at[0] >= Math.max(...ends)) close();
     let lane = ends.findIndex((e) => e <= at[0]);
     if (lane < 0) lane = ends.push(0) - 1;
-    ends[lane] = at[1];
+    ends[lane] = Math.max(at[1], at[0] + atLeast);
     const placed = { item, from: at[0], to: at[1], lane, lanes: 1 };
     group.push(placed);
     out.push(placed);
@@ -149,19 +102,18 @@ export function layoutLanes<T>(
   return out;
 }
 
-/** Whole hours that hold everything in a week, at least eight of them. */
-export function hourRange(slots: ReadonlyArray<Slot>): [number, number] {
-  if (slots.length === 0) return [8, 20];
-  let from = 24;
-  let to = 0;
+/** The hours a grid draws: 6 AM to 10 PM, and further when something (or now) is outside that. */
+export function gridHours(slots: ReadonlyArray<Slot>, now: number | null = null): [number, number] {
+  let from = DAY_FROM;
+  let to = DAY_TO;
   for (const s of slots) {
     const [a, b] = bounds(s);
     from = Math.min(from, Math.floor(a / 60));
     to = Math.max(to, Math.ceil(b / 60));
   }
-  if (to - from < 8) {
-    to = Math.min(24, from + 8);
-    from = Math.max(0, to - 8);
+  if (now !== null) {
+    from = Math.min(from, Math.floor(now / 60));
+    to = Math.max(to, Math.floor(now / 60) + 1);
   }
   return [from, to];
 }

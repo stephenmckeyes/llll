@@ -23,6 +23,7 @@
 // both read tags this way.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useMemo, useState, useTransition } from "react";
 
 import { createTag } from "@/app/actions/tags";
@@ -40,7 +41,14 @@ import {
  *  surface stays compact even for power users with 50+ tags. */
 const QUICK_LIMIT = 5;
 
-export function TagPicker({
+/** While tags are out of the app this only passes on the ones already set, so
+ *  saving an activity never wipes them. */
+export function TagPicker(props: Parameters<typeof Picker>[0]) {
+  if (TAGS_ON) return <Picker {...props} />;
+  return props.initialSelected?.map((t) => <input key={t} type="hidden" name="tag" value={t} />);
+}
+
+function Picker({
   initialSelected = [],
   initialTagMap,
   compact = false,

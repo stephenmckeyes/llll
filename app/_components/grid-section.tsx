@@ -17,6 +17,7 @@
 // the table below.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useMemo, useState } from "react";
 
 import type { TagMap } from "@/lib/domain/tags";
@@ -153,14 +154,16 @@ export function GridSection({
           label={label}
           incompleteInfo={incompleteInfo}
         >
-          <TagFilterPopover
-            tagNames={allTagNames}
-            hiddenTags={hiddenTags}
-            tagMap={tagMap}
-            onToggle={toggleHiddenTag}
-            onSelectAll={selectAll}
-            onDeselectAll={deselectAll}
-          />
+          {TAGS_ON && (
+            <TagFilterPopover
+              tagNames={allTagNames}
+              hiddenTags={hiddenTags}
+              tagMap={tagMap}
+              onToggle={toggleHiddenTag}
+              onSelectAll={selectAll}
+              onDeselectAll={deselectAll}
+            />
+          )}
         </GridNavigator>
       </div>
 

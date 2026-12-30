@@ -21,7 +21,7 @@ import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { isStreakMode, type StreakMode } from "@/lib/domain/streak";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { BackButton } from "@/app/_components/back-button";
 
 import { FriendView, type WatchMap } from "./friend-view";
 import { FriendDailyTotals } from "./daily-totals";
@@ -153,12 +153,7 @@ export default async function FriendViewPage({
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 dark:bg-zinc-950">
       <header className="flex flex-col gap-1">
-        <PendingLink
-          href="/friends"
-          className="inline-flex items-center text-sm text-zinc-500 underline-offset-2 hover:underline"
-        >
-          ← Friends
-        </PendingLink>
+        <BackButton href="/friends" label="Friends" />
         <h1 className="text-3xl font-semibold tracking-tight">{friendName}</h1>
         <p className="text-sm text-zinc-500">Shared with you · view &amp; copy only</p>
       </header>

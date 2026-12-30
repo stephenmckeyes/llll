@@ -14,6 +14,7 @@
 // hands down — no per-control round-trips.
 // ---------------------------------------------------------------------------
 
+import { TAGS_ON } from "@/lib/domain/tags";
 import { useMemo, useState } from "react";
 
 import { rhythmCategoryLabel } from "@/lib/domain/rhythm-summary";
@@ -56,7 +57,7 @@ export function TotalView({
   // Defaults: grouped by Tag, showing Pinned only (per user spec —
   // "This will be the default when going on total view, and shows
   // those activities which a person may want to re-initiate").
-  const [groupBy, setGroupBy] = useState<GroupBy>("tag");
+  const [groupBy, setGroupBy] = useState<GroupBy>(TAGS_ON ? "tag" : "rhythm");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
     // Pinned first, unless there is nothing pinned to show.
     activities.some((a) => a.pinned) ? "pinned" : "active"
@@ -119,7 +120,7 @@ export function TotalView({
           <Segmented
             options={[
               ["status", "Status"],
-              ["tag", "Tag"],
+              ...(TAGS_ON ? ([["tag", "Tag"]] as const) : []),
               ["rhythm", "Rhythm"],
             ]}
             value={groupBy}
@@ -253,8 +254,11 @@ function groupByKey(
     }));
 }
 
+/** By name, with the one priority first. */
 function sortByName(rows: ActivityRow[]): ActivityRow[] {
-  return [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  return [...rows].sort(
+    (a, b) => Number(!!b.is_priority) - Number(!!a.is_priority) || a.name.localeCompare(b.name)
+  );
 }
 
 // ---------------------------------------------------------------------------

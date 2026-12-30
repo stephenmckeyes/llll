@@ -1,7 +1,7 @@
 "use client";
 
-// "Set times": give the day's things a time each, or push them off. Opened from
-// the Hours view, and once each morning if that's turned on in Settings.
+// "Plan": give today's or tomorrow's things a time each, and a place if that
+// helps, or push them off.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -15,18 +15,21 @@ import { useTimeFormat } from "@/lib/ui/format-time-client";
 
 import type { DayInstance } from "./day-list";
 
-type Choice = { start: string; minutes: number; off: boolean };
+type Choice = { inst: DayInstance; day: string; start: string; minutes: number; place: string; off: boolean };
 
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240, 480];
 
 export function PlanDaySheet({
   day,
-  title,
+  days,
+  onDay,
   instances,
   onClose,
 }: {
   day: string;
-  title: string;
+  /** The days to pick from: today, tomorrow, and the one being looked at. */
+  days: Array<{ day: string; label: string }>;
+  onDay: (day: string) => void;
   /** Everything still to do that day, in order. */
   instances: DayInstance[];
   onClose: () => void;
@@ -35,6 +38,7 @@ export function PlanDaySheet({
   const timeFormat = useTimeFormat();
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Kept across days, so nothing is lost going back and forth before saving.
   const [changed, setChanged] = useState<ReadonlyMap<string, Choice>>(new Map());
   useBodyScrollLock();
   useEffect(() => {
@@ -49,28 +53,41 @@ export function PlanDaySheet({
 
   const usual = (inst: DayInstance): Choice => {
     const slot = timesOn(inst, day)[0];
-    if (!slot) return { start: "", minutes: 30, off: false };
-    const [from, to] = bounds(slot);
-    return { start: slot.start, minutes: to - from, off: false };
+    const [from, to] = slot ? bounds(slot) : [0, 30];
+    return {
+      inst,
+      day,
+      start: slot?.start ?? "",
+      minutes: to - from,
+      place: inst.overridePlace ?? inst.activity.place ?? "",
+      off: false,
+    };
   };
+  const keyOf = (inst: DayInstance) => `${day} ${inst.id}`;
   const set = (inst: DayInstance, patch: Partial<Choice>) =>
-    setChanged((prev) => new Map(prev).set(inst.id, { ...(prev.get(inst.id) ?? usual(inst)), ...patch }));
+    setChanged((prev) =>
+      new Map(prev).set(keyOf(inst), { ...(prev.get(keyOf(inst)) ?? usual(inst)), ...patch })
+    );
 
   function save() {
     setError(null);
     startSaving(async () => {
-      const items = [...changed]
-        .filter(([, c]) => !c.off)
-        .map(([id, c]) => ({
-          id,
-          start: c.start || null,
-          end: c.start ? endAfter(c.start, c.minutes) : null,
-        }));
-      if (items.length > 0) {
-        const r = await planDay({ day, items });
+      const all = [...changed.values()];
+      for (const d of new Set(all.map((c) => c.day))) {
+        const items = all
+          .filter((c) => c.day === d && !c.off)
+          .map((c) => ({
+            id: c.inst.id,
+            start: c.start || null,
+            end: c.start ? endAfter(c.start, c.minutes) : null,
+            // Only a place that isn't the usual one belongs to this day.
+            place: c.start ? (c.place.trim() === (c.inst.activity.place ?? "") ? null : c.place.trim()) : undefined,
+          }));
+        if (items.length === 0) continue;
+        const r = await planDay({ day: d, items });
         if ("error" in r) return setError(r.error);
       }
-      for (const [id, c] of changed) if (c.off) await missInstance(id);
+      for (const c of all) if (c.off) await missInstance(c.inst.id);
       if (changed.size > 0) router.refresh();
       onClose();
     });
@@ -90,14 +107,34 @@ export function PlanDaySheet({
       >
         <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <h2 id="plan-day-title" className="text-xl font-semibold tracking-tight">
-            {title}
+            Plan
           </h2>
+          <div className="my-2 flex gap-1.5">
+            {days.map((d) => (
+              <button
+                key={d.day}
+                type="button"
+                aria-pressed={d.day === day}
+                onClick={() => onDay(d.day)}
+                className={`min-h-10 flex-1 touch-manipulation rounded-md border text-sm font-medium ${
+                  d.day === day
+                    ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
             Pick a time for what matters. Leave the rest blank.
           </p>
         </div>
 
         <ul className="flex-1 divide-y divide-zinc-200 overflow-y-auto px-5 dark:divide-zinc-800">
+          {rows.length === 0 && (
+            <li className="py-6 text-sm text-zinc-600 dark:text-zinc-400">Nothing left to plan.</li>
+          )}
           {rows.map((inst) => {
             const name = inst.overrideName ?? inst.activity.name;
             const slots = timesOn(inst, day);
@@ -112,7 +149,7 @@ export function PlanDaySheet({
                 </li>
               );
             }
-            const c = changed.get(inst.id) ?? usual(inst);
+            const c = changed.get(keyOf(inst)) ?? usual(inst);
             const lengths = LENGTHS.includes(c.minutes)
               ? LENGTHS
               : [...LENGTHS, c.minutes].sort((a, b) => a - b);
@@ -155,10 +192,21 @@ export function PlanDaySheet({
                       onClick={() => set(inst, { off: !c.off })}
                       className="ml-auto min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
                     >
-                      {c.off ? "Put it back" : "Not today"}
+                      {c.off ? "Put it back" : days[0]?.day === day ? "Not today" : "Not this day"}
                     </button>
                   )}
                 </div>
+                {c.start && !c.off && (c.place || changed.has(keyOf(inst))) && (
+                  <input
+                    type="text"
+                    aria-label={`Where for ${name}`}
+                    placeholder="Where (optional, only you see it)"
+                    maxLength={120}
+                    value={c.place}
+                    onChange={(e) => set(inst, { place: e.target.value })}
+                    className="min-h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                )}
               </li>
             );
           })}
