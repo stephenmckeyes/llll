@@ -112,8 +112,8 @@ const listed = (t) => {
       : t.gainM === null
         ? "The distance is"
         : "The distance and climb are";
-  // With a current behind you the pace says nothing.
-  const timed = t.cat !== "climb" && !t.current;
+  // With a current behind you, or deep in the backcountry (`hard`), the pace says nothing.
+  const timed = t.cat !== "climb" && !t.current && !t.hard;
   return {
     name: t.name,
     category: t.cat,
