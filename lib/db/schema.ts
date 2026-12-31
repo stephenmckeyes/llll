@@ -107,6 +107,8 @@ export const profiles = pgTable("profiles", {
   planPrompt: boolean("plan_prompt").notNull().default(false),
   // The one activity that comes first every day (0128).
   priorityActivityId: uuid("priority_activity_id"),
+  // One adventure at the end of each weekly review (0129).
+  weeklyAdventure: boolean("weekly_adventure").notNull().default(true),
   // Time-format preference (migration 0024). One of 'auto' | '12h' |
   // '24h'; 'auto' delegates to the browser locale (existing behavior).
   timeFormat: text("time_format").notNull().default("auto"),
@@ -213,7 +215,8 @@ export const activities = pgTable(
     // The event's id in the calendar it was brought in from (migration 0126),
     // so bringing the same calendar in again skips it. Unique per person.
     importUid: text("import_uid"),
-    // Where it happens, in the person's own words (migration 0128). Never shared.
+    // Where it happens, in the person's own words (migration 0128). Goes along when the
+    // activity is shared (0129).
     place: text("place"),
     // Array of { amount, unit } reminders. unit ∈ {minutes,hours,days,weeks}.
     // Notification *delivery* is a separate concern (cron + email/push); this
@@ -315,6 +318,9 @@ export const activityInstances = pgTable(
     plannedEndTime: text("planned_end_time"),
     // Where, for just this one (migration 0128). NULL = the activity's own.
     place: text("place"),
+    // "Glad I did it" (true) or "Not really" (false), from looking back at the
+    // day (0129). Private.
+    glad: boolean("glad"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -420,7 +420,7 @@ export function GridTable({
         </div>
       )}
       {rows.length === 0 ? (
-        <p className="rounded-md border border-dashed border-zinc-200 p-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
+        <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           No rhythmic activities match the current view. Adjust the tag
           filter above, or add a new activity.
         </p>

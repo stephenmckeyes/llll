@@ -9,6 +9,28 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Review button** (user, Dec 30; 0129 `activity_instances.glad`, `day_notes`) beside Plan: what isn't marked yet (Done or
+  Missed), "Glad you did it?" for what's done, and one line, "What would make tomorrow better?", which comes back on top of
+  the next day's Plan. Today or yesterday. Plan then says "Glad 5 of 6 times" from the second answer on, and period reviews
+  get a "Glad you did it" slide. `review-day-sheet.tsx`, `lib/domain/day-review.ts`. It's what "closing the day" became.
+- **One adventure a week** (user, Dec 30; 0129 `adventure_picks`, `profiles.weekly_adventure`): the last slide of the latest
+  weekly review. Near the saved city (120 km, else 250), at the person's level, every fourth week one to work toward, and
+  something gentle when nothing is logged. Never one they did, were offered before, lack a certificate for, or that's out of
+  season (a rough guess from the month, latitude and climb). Same one all week. "Add it" or "Not this one". No city saved:
+  it asks for one. Nothing suitable: no slide. `lib/domain/weekly-pick.ts`; switch in Settings → Reviews.
+- **Where belongs to the activity** (user, Dec 30; 0129): friends it's shared with see it, and so does a copy. In Plan it's
+  always there. The first place becomes the activity's; a different one on a repeating activity is for that day only.
+- **The priority is a star in Plan** (user, Dec 30), and nowhere else; one at a time.
+- **Add Activity went back** (user, Dec 30: the rows that opened were "overcomplicated and more confusing"): plain fields,
+  the rest behind "+ More options". `option-rows.tsx` is gone.
+- **Hours, second go** (user, Dec 30): Week is a small map of free time ("3h"); a tap opens Day at that hour, marked for a few
+  seconds (`?at=`). Day scrolls sideways to the next 6 days (names and start times). Things without a time sit beside a bar
+  labeled "Any time".
+- **Streaks and Total View** share the calendar's bottom bar; the "⋯" menu closes when you pick; Streaks' ranges are on top.
+- **The look** (user, Dec 30): contour lines behind every page title (`.trail-top`, `public/contours*.svg`), initials in a color
+  that follows the person (`avatar.tsx`) with a ring for the day they share, bigger section headings, drawn icons in
+  Settings, softer corners, and empty states without dashed boxes. Calendars and chats stay plain.
+
 - **A real hour grid** (user, Dec 30) replaces the first Hours view: to scale, so free time is empty space. Day is 48 px an
   hour, Week is seven columns at 36 px, both 6 AM to 10 PM and further when something needs it (`gridHours`). Overlaps sit
   side by side (`layoutLanes`, which gives short things room), a line for now, and today opens three hours back once it's

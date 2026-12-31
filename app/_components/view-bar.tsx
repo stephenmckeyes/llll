@@ -19,36 +19,30 @@ const VIEWS = [
 export function ViewBar({
   current,
   date,
-  children,
 }: {
   /** Day / week / month / year, or which of the pages behind "⋯" this is. */
   current: string;
   /** Carried along, so changing view stays near the same day. */
   date: string;
-  /** A row of the page's own tabs, above the bar. */
-  children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      {children}
-      <div className="flex gap-1">
-        {/* Right to left, so Day sits nearest the thumb (asked for this way round). */}
-        <nav
-          className="flex min-w-0 flex-1 flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
-          aria-label="Calendar view"
-        >
-          {VIEWS.map((v) => (
-            <ViewTab
-              key={v.value}
-              label={v.label}
-              href={`/?view=${v.value}&date=${date}`}
-              active={v.value === current}
-              tall
-            />
-          ))}
-        </nav>
-        <SectionMenu date={date} current={current} />
-      </div>
+    <div className="flex gap-1">
+      {/* Right to left, so Day sits nearest the thumb (asked for this way round). */}
+      <nav
+        className="flex min-w-0 flex-1 flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
+        aria-label="Calendar view"
+      >
+        {VIEWS.map((v) => (
+          <ViewTab
+            key={v.value}
+            label={v.label}
+            href={`/?view=${v.value}&date=${date}`}
+            active={v.value === current}
+            tall
+          />
+        ))}
+      </nav>
+      <SectionMenu date={date} current={current} />
     </div>
   );
 }

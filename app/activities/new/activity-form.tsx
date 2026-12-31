@@ -10,6 +10,7 @@ import {
   type ActivityFormState,
 } from "@/app/actions/activities";
 import { ActivityFormFields } from "@/app/_components/activity-form-fields";
+import { useFormParts } from "@/app/_components/form-parts-context";
 import { blankActivity } from "@/app/_components/new-activity-modal";
 import type { TagMap } from "@/lib/domain/tags";
 
@@ -19,6 +20,8 @@ export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: s
     null
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const [more, setMore] = useState(false);
+  const always = useFormParts().length > 0;
   const [draftPending, startDraft] = useTransition();
   const [draftError, setDraftError] = useState<string | null>(null);
 
@@ -65,19 +68,9 @@ export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: s
         initialValues={blankActivity(todayStr)}
         tagMap={tagMap}
         todayStr={todayStr}
+        onMore={setMore}
         showSelection
         showEntry
-        moreActions={
-          <button
-            type="button"
-            onClick={saveForLater}
-            disabled={isPending || draftPending}
-            className="flex min-h-11! w-full items-center justify-between gap-3 px-3 text-left text-sm hover:bg-zinc-50 disabled:opacity-50 dark:hover:bg-zinc-900"
-          >
-            <span>{draftPending ? "Saving…" : "Save for later"}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">On no calendar yet</span>
-          </button>
-        }
       />
 
       {error && (
@@ -95,6 +88,16 @@ export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: s
         className="sticky bottom-0 z-20 -mx-6 mt-auto flex flex-wrap justify-end gap-2 border-t border-zinc-200 bg-white px-6 py-3 dark:border-zinc-800 dark:bg-zinc-950"
         style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
       >
+        {(more || always) && (
+          <button
+            type="button"
+            onClick={saveForLater}
+            disabled={isPending || draftPending}
+            className="min-h-11! rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            {draftPending ? "Saving…" : "Save for later"}
+          </button>
+        )}
         <button
           type="submit"
           disabled={isPending || draftPending}

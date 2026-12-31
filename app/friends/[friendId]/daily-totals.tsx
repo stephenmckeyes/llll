@@ -33,7 +33,7 @@ export function FriendDailyTotals({
   return (
     <section className="flex flex-col gap-2 rounded-md border border-zinc-200 p-4 dark:border-zinc-800">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">
+        <h2 className="text-lg font-semibold tracking-tight">
           Daily total
         </h2>
         <span className="text-xs text-zinc-400">shared count only</span>

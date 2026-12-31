@@ -42,7 +42,7 @@ export function CommunityRequestOutcomes({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+      <h2 className="text-lg font-semibold tracking-tight">
         Request updates ({visible.length})
       </h2>
       <ul className="flex flex-col gap-2">

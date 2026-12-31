@@ -50,7 +50,7 @@ export function TodayList({
   const primary = `${btn} bg-zinc-900 text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300`;
 
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-5 bg-white p-6 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex min-h-full w-full max-w-2xl flex-col gap-5 bg-white p-6 dark:bg-zinc-950">
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">Today</h1>
         <p className="text-sm text-zinc-500">{left === 0 ? "All done." : `${left} left`}</p>

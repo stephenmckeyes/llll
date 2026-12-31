@@ -146,7 +146,7 @@ export function CoachPlansSection({ plans }: { plans: CoachPlanSummary[] }) {
       </p>
 
       {plans.length === 0 ? (
-        <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
+        <p className="rounded-xl bg-zinc-50 p-4 text-center text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           No plans yet. Create one to start building.
         </p>
       ) : (

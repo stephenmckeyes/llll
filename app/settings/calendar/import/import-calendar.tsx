@@ -181,7 +181,7 @@ export function ImportCalendar({
         </div>
         {groups.map((g) => (
           <section key={g.title} className="flex flex-col gap-1">
-            <h2 className="text-sm font-medium">{g.title}</h2>
+            <h2 className="text-base font-semibold">{g.title}</h2>
             <ul className="divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {g.events.map((e) => (
                 <li key={e.uid}>

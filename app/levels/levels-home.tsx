@@ -56,7 +56,7 @@ export function LevelsHome({
     <div className="flex flex-col gap-6">
       {favorites.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Favorites</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Favorites</h2>
           <ul className={rowList}>
             {(all ? favorites : favorites.slice(0, ALWAYS_SHOWN)).map((key) => (
               <FavoriteRow key={key} levelKey={key} results={results} lifts={lifts} steps={steps} todayStr={todayStr} unit={unit} />

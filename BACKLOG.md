@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0129**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0130**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -20,15 +20,15 @@ is done, move its details there and delete it from this page.
 - **One calendar base:** personal, friend and community calendars share components (`WeekScroll`,
   `WeekBoard`, `HoursWeek`, `HoursDay`, `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
 - **Topping up repeats** counts on from the last one or the start date (`datesToAdd`), never from today, or they drift.
-- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field is a row behind "More options"
-  (`option-rows.tsx`) and gets a switch in Settings. A field that's in use always shows. Editing is the same form, on its
+- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field is a plain field
+  behind "+ More options" and gets a switch in Settings. No rows that open: tried, and taken out. A field that's in use always shows. Editing is the same form, on its
   own page (`app/activities/[id]/edit`), and everything reads it through `lib/domain/activity-form-data.ts`.
 - **Changing a rhythm** only remakes days that would land differently, counting from the start date (`edit-activity.ts`).
 - **Tags are off** (`TAGS_ON` in `lib/domain/tags.ts`): hidden everywhere, still saved. Don't delete them.
-- **Private to the person:** where something happens (`place`, 0128) and the one priority. Never on a friend's or group's view.
+- **Where** (`place`) is part of the activity: friends it's shared with see it. The priority, "glad" and day notes (0129) are private.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
-  National Park for headings, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
+  National Park for headings, `trail-top` on a page with a title, `Avatar` for people and groups, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
   `ViewBar` at the bottom of Calendar, Streaks and Total View.
 - **Location:** the device is never asked where it is (blocked in `next.config.ts` too). Distances go from the one
   city a person saves (`home_cities`, 0124; `readHomeCity`). A pin on an adventure or invitation is that place, not the person.
@@ -47,6 +47,10 @@ is done, move its details there and delete it from this page.
 - Coaches stay. "Unlabeled" keeps its name. Groups, clubs and guilds are ONE thing: a group that is
   private or public. Every group has the same standard pages for now.
 - "Plans" and the jump master idea are a separate product (docs/PLANS-2026-12-28.md).
+- **Head start** (wanted, later): the road to an adventure opens with what you've already done counted. First levels and
+  adventures have to be good enough to plan from.
+- **Part done** (wanted, later): only for things with an amount (minutes, reps, pages), where it would help someone improve.
+- Sharing is open on purpose: what someone shares, their friend sees in full (Dec 30).
 - Home-made skills are wanted: each person picks a number or words. Not built.
 - Live weather on adventures: dropped. Skydiving as a level: dropped for now; the drop zones stay in Adventures.
 - Levels has four areas: Fitness, Sleep, Nutrition, Skills. Skills have five steps, not 1–99, and only exist where
@@ -54,13 +58,7 @@ is done, move its details there and delete it from this page.
 
 ## Waiting for the user's say
 
-- **Closing the day** (user's idea, Dec 30), from the same Plan button after 8 PM: tick what's left, how long it took if you
-  want, "Better than expected?" about one thing a night (hidden for must-dos), then plan tomorrow. Would replace "Glad I
-  did it?" at Complete, and "Next up", which can't know what someone wants next.
-- **A weekly adventure pick** (user's idea): one place near the saved city, at your level or one to train for with a
-  realistic date. It ends in "Add it" or "Not this one", so there's nothing to scroll for its own sake. Weekly, daily or off.
-- **A head start:** the road to an adventure opens with what you've already done counted.
-- **Part done:** only for things with an amount (minutes, reps, pages). The rest are done or not.
+- **How the rest of Add Activity should open**: four ways shown on Dec 30, none built.
 - Dropped unless asked again: a Start button, and "When X" as its own box (time and place already are the cue).
 - Drafts waiting on Adventures, one approve button per type: 191 drop zones, 33 ski areas, 12 surf spots, 12 rivers.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.

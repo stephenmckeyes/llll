@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  bounds, findOverlaps, gridHours, layoutLanes, plannedFrom, timesOn, toHhmm, type HourItem,
+  bounds, findOverlaps, freeGaps, gridHours, layoutLanes, plannedFrom, shortHours, timesOn, toHhmm, type HourItem,
 } from "@/lib/domain/day-hours";
 
 const at = (key: string, start: string, end = "", quiet = false): HourItem<string> => ({ key, data: key, start, end, quiet });
@@ -52,5 +52,24 @@ describe("the hour grid", () => {
   it("lists every overlapping pair", () => {
     const got = findOverlaps([at("a", "07:00", "09:00"), at("b", "08:00"), at("c", "08:15"), at("d", "09:00")]);
     expect(got.map((p) => p.a.key + p.b.key)).toEqual(["ab", "ac", "bc"]);
+  });
+});
+
+describe("freeGaps", () => {
+  const slot = (start: string, end = "") => ({ start, end });
+  it("finds what's left between things, overlaps and all", () => {
+    expect(freeGaps([slot("11:00", "17:00"), slot("09:00", "10:00"), slot("16:00", "18:00")], 360, 1320)).toEqual([
+      [360, 540], [600, 660], [1080, 1320],
+    ]);
+  });
+  it("is the whole stretch on an empty day, and starts from now", () => {
+    expect(freeGaps([], 360, 1320)).toEqual([[360, 1320]]);
+    expect(freeGaps([slot("09:00", "10:00")], 14 * 60 + 20, 1320)).toEqual([[860, 1320]]);
+  });
+  it("skips gaps too short to use, and things outside the stretch", () => {
+    expect(freeGaps([slot("06:30", "21:30"), slot("23:00")], 360, 1320)).toEqual([]);
+  });
+  it("says a length to the half hour", () => {
+    expect([60, 95, 210].map(shortHours)).toEqual(["1h", "1.5h", "3.5h"]);
   });
 });

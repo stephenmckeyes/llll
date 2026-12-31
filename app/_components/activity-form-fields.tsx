@@ -8,12 +8,13 @@
 // It owns all the field state. The parent renders the <form>, the buttons and
 // any error; everything is submitted through the inputs' names.
 //
-// It starts short, with the rest behind "More options" (lib/domain/form-parts.ts).
-// Those open below the button, so nothing already on the screen moves, and the same
-// spot closes them again. They stay mounted, so they still submit what they hold.
+// It starts short, with the rest behind "+ More options" (lib/domain/form-parts.ts).
+// A part that's tucked away stays mounted, so it still submits what it holds.
+// Everything is a plain field or a row of buttons: no dropdown rows (asked for).
 // ---------------------------------------------------------------------------
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import {
   COMPLETION_MODE_LABEL,
@@ -21,8 +22,8 @@ import {
   coerceCompletionMode,
   type CompletionMode,
 } from "@/lib/domain/completion-mode";
-import type { EntryKind, WorkoutPlan } from "@/lib/domain/entries";
-import { FORM_PART_LABEL, partsInUse, SHOWN_PARTS, type FormPart } from "@/lib/domain/form-parts";
+import type { WorkoutPlan } from "@/lib/domain/entries";
+import { FORM_PARTS, partsInUse, type FormPart } from "@/lib/domain/form-parts";
 import { TAGS_ON, type TagMap } from "@/lib/domain/tags";
 import { normalizeReminder, type Reminder } from "@/lib/validators/reminder";
 import {
@@ -35,7 +36,6 @@ import {
 import { CalendarPreview } from "./calendar-preview";
 import { EntryBuilder } from "./entry-builder";
 import { useFormParts } from "./form-parts-context";
-import { Chevron, OpenRow, OptionRows, Reveal, SwitchRow } from "./option-rows";
 import { RemindersField } from "./reminders-field";
 import { RolloverButtonGroup } from "./rollover-button-group";
 import { TagPicker } from "./tag-picker";
@@ -47,13 +47,6 @@ export type RhythmKind =
   | "weekdays"
   | "interval"
   | "frequency";
-
-const COMPLETES: Record<CompletionMode, string> = {
-  mark: "By you",
-  auto: "By itself",
-  both: "By you, or by itself",
-};
-const ENTRY: Record<EntryKind, string> = { form: "Form", workout: "Workout" };
 
 const RHYTHMS: ReadonlyArray<{ kind: RhythmKind; label: string; more?: boolean }> = [
   { kind: "single", label: "Once" },
@@ -74,9 +67,6 @@ const WEEKDAYS: ReadonlyArray<{ value: DayOfWeek; label: string }> = [
   { value: "sun", label: "Sun" },
 ];
 
-/** The options that show as rows; notes and place are plain fields when they're always in view. */
-const ROWS: readonly FormPart[] = ["priority", "streaks", "pinned", "missed", "completion", "entry", "preview"];
-
 const inputClasses =
   "w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50 dark:disabled:bg-zinc-950";
 // A bordered box around a borderless date input, with "(Start)" / "(End)" inside it.
@@ -95,6 +85,35 @@ function choice(on: boolean): string {
     : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900";
 }
 
+/** Off on the left, on on the right. */
+function Pair({
+  on,
+  set,
+  off,
+  onLabel,
+}: {
+  on: boolean;
+  set: (v: boolean) => void;
+  off: string;
+  onLabel: string;
+}) {
+  return (
+    <div className="flex gap-1">
+      {([false, true] as const).map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          onClick={() => set(v)}
+          aria-pressed={on === v}
+          className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${choice(on === v)}`}
+        >
+          {v ? onLabel : off}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Minimal shape this component needs from an activity. Compatible
  *  with both `DayInstance["activity"]` and the `ActivityRow` used in
  *  /activities — both expose every one of these fields. */
@@ -103,8 +122,6 @@ export type ActivityFormInitial = {
   notes: string | null;
   /** Where it happens, in the person's own words (migration 0128). */
   place?: string | null;
-  /** The one activity kept at the top of every day (migration 0128). */
-  is_priority?: boolean;
   rhythm: Rhythm;
   priority: number;
   scheduled_times: string[];
@@ -149,7 +166,7 @@ export function ActivityFormFields({
   full = false,
   oneDay = false,
   todayStr,
-  moreActions,
+  onMore,
   showStreaks = true,
   showPinned = true,
   showReminders = true,
@@ -166,14 +183,14 @@ export function ActivityFormFields({
   /** Start with an empty start date (unarchiving), so a fresh one gets picked. */
   blankStartDate?: boolean;
   tagMap: TagMap;
-  /** Group, invitation and coach forms: no "More options", everything the flags allow shows. */
+  /** Group, invitation and coach forms: no "+ More options", everything the flags allow shows. */
   full?: boolean;
   /** Changing a repeating activity on one day: leaves out what belongs to the whole of it. */
   oneDay?: boolean;
-  /** Offers the schedule preview, with this day marked as today. */
+  /** Given for your own activities: offers the schedule preview, with this day marked as today. */
   todayStr?: string;
-  /** Sits at the end of the extra options. */
-  moreActions?: React.ReactNode;
+  /** Told when "+ More options" opens or closes. */
+  onMore?: (open: boolean) => void;
   showStreaks?: boolean;
   showPinned?: boolean;
   showReminders?: boolean;
@@ -231,21 +248,18 @@ export function ActivityFormFields({
   // "Pick Dates": the dates after the first.
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [pinned, setPinned] = useState(initialValues.pinned ?? false);
-  const [isPriority, setIsPriority] = useState(initialValues.is_priority ?? false);
   const [place, setPlace] = useState(initialValues.place ?? "");
-  const [entryKind, setEntryKind] = useState<EntryKind | null>(
-    initialValues.entry_kind ?? (initialValues.entry_workout ? "workout" : null)
-  );
 
   const [more, setMore] = useState(false);
   const [inUse] = useState(() => partsInUse(initialValues));
   const chosen = useFormParts();
+  const always = (p: FormPart) => chosen.includes(p) || inUse.includes(p);
+  const shown = (p: FormPart) => full || more || always(p);
   const offered: Record<FormPart, boolean> = {
     notes: true,
     place: !full,
-    tags: true,
+    tags: TAGS_ON,
     rhythms: !oneDay,
-    priority: !full && !oneDay,
     streaks: showStreaks && !oneDay,
     pinned: showPinned && !oneDay,
     missed: showRollover,
@@ -253,10 +267,17 @@ export function ActivityFormFields({
     entry: showEntry,
     preview: todayStr !== undefined && !oneDay,
   };
-  /** Always in view, rather than behind "More options". */
-  const up = (p: FormPart) => offered[p] && (full || chosen.includes(p) || inUse.includes(p));
-  const upRows = ROWS.filter(up);
-  const moreRows = SHOWN_PARTS.filter((p) => offered[p] && !up(p));
+  const hasMore = !full && FORM_PARTS.some((p) => offered[p] && !always(p));
+
+  /** Opens or closes the rest, keeping the button under the finger. */
+  function toggleMore(button: HTMLElement) {
+    const before = button.getBoundingClientRect().top;
+    flushSync(() => setMore(!more));
+    onMore?.(!more);
+    let box = button.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    box?.scrollBy({ top: button.getBoundingClientRect().top - before, behavior: "instant" });
+  }
 
   function toggleWeekday(day: DayOfWeek) {
     setWeekdays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
@@ -290,40 +311,8 @@ export function ActivityFormFields({
   const rhythms = RHYTHMS.filter(
     (r) =>
       (r.kind !== "selection" || showSelection) &&
-      (!r.more || up("rhythms"))
+      (!r.more || shown("rhythms") || r.kind === rhythmKind)
   );
-  const otherRhythm = RHYTHMS.find((r) => r.more && r.kind === rhythmKind)?.label;
-
-  /** What an extra option is set to, or null while it's at its usual. */
-  function setTo(p: FormPart): string | null {
-    switch (p) {
-      case "notes":
-        return notes.trim() ? notes.trim().split("\n")[0] : null;
-      case "place":
-        return place.trim() || null;
-      case "rhythms":
-        return otherRhythm ?? null;
-      case "priority":
-        return isPriority ? "My one priority" : null;
-      case "streaks":
-        return trackOnGrid ? "On Streaks" : null;
-      case "pinned":
-        return pinned ? "Pinned" : null;
-      case "missed":
-        return !rolloverMissedDays
-          ? "Dropped if missed"
-          : rolloverChangeRhythm && rhythmKind !== "single"
-            ? "Moves the days after too"
-            : null;
-      case "completion":
-        return effectiveMode === "mark" ? null : COMPLETES[effectiveMode];
-      case "entry":
-        return entryKind ? ENTRY[entryKind] : null;
-      default:
-        return null;
-    }
-  }
-  const setCount = moreRows.map(setTo).filter((v): v is string => v !== null);
 
   return (
     <div className="flex flex-col gap-2">
@@ -334,10 +323,6 @@ export function ActivityFormFields({
       <input type="hidden" name="rolloverChangeRhythm" value={String(rolloverChangeRhythm)} />
       <input type="hidden" name="autoArchive" value={String(initialValues.auto_archive)} />
       <input type="hidden" name="pinned" value={String(pinned)} />
-      {offered.priority && <input type="hidden" name="isPriority" value={String(isPriority)} />}
-      {offered.place && <input type="hidden" name="place" value={place} />}
-      {/* Submitted from here, since the field itself can be in either of two spots. */}
-      <input type="hidden" name="notes" value={notes} />
       <input type="hidden" name="completionMode" value={effectiveMode} />
       {/* Group and plan activities still read this older field. */}
       <input type="hidden" name="autoResolve" value={String(effectiveMode === "auto")} />
@@ -353,10 +338,34 @@ export function ActivityFormFields({
         className={inputClasses}
       />
 
-      {up("notes") && notesField()}
-      {up("place") && placeField()}
+      <div hidden={!shown("notes")}>
+        <textarea
+          name="notes"
+          rows={notes.includes("\n") ? 5 : 2}
+          maxLength={2000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Notes"
+          className={`${inputClasses} block shrink-0 resize-none`}
+        />
+      </div>
 
-      <div hidden={!TAGS_ON}>
+      {offered.place && (
+        <div hidden={!shown("place")}>
+          <input
+            type="text"
+            name="place"
+            maxLength={120}
+            aria-label="Where"
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            placeholder="Where"
+            className={inputClasses}
+          />
+        </div>
+      )}
+
+      <div hidden={!TAGS_ON || !shown("tags")}>
         <TagPicker
           initialSelected={initialValues.default_skill_tags}
           initialTagMap={tagMap}
@@ -365,7 +374,10 @@ export function ActivityFormFields({
       </div>
 
       {/* --- Rhythm --- */}
-      {!oneDay && <div className={`grid gap-1 ${rhythms.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div
+        hidden={oneDay}
+        className={oneDay ? undefined : `grid gap-1 ${rhythms.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
+      >
         {rhythms.map(({ kind, label }) => (
           <button
             key={kind}
@@ -377,7 +389,7 @@ export function ActivityFormFields({
             {label}
           </button>
         ))}
-      </div>}
+      </div>
 
       {rhythmKind === "weekdays" && (
         <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
@@ -407,7 +419,112 @@ export function ActivityFormFields({
         </div>
       )}
 
-      {up("rhythms") && rhythmBoxes()}
+      {rhythmKind === "interval" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <span className="text-sm">Every</span>
+          <input
+            type="number"
+            name="intervalDays"
+            min={1}
+            max={365}
+            value={intervalDaysStr}
+            onChange={(e) => setIntervalDaysStr(e.target.value)}
+            onBlur={(e) => {
+              const n = parseInt(e.target.value, 10);
+              setIntervalDaysStr(
+                Number.isFinite(n) && n >= 1
+                  ? String(Math.min(n, 365))
+                  : "1"
+              );
+            }}
+            className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          <span className="text-sm">days</span>
+          {intervalDays > 1 && (
+            <span className="text-xs text-zinc-500">
+              ({intervalDays - 1} day{intervalDays - 1 === 1 ? "" : "s"} rest)
+            </span>
+          )}
+        </div>
+      )}
+
+      {rhythmKind === "frequency" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <input
+            type="number"
+            name="frequencyCount"
+            min={1}
+            max={99}
+            value={frequencyCountStr}
+            onChange={(e) => setFrequencyCountStr(e.target.value)}
+            className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          <span className="text-sm">times per</span>
+          <input
+            type="number"
+            name="frequencyPerCount"
+            min={1}
+            max={99}
+            value={frequencyPerCountStr}
+            onChange={(e) => setFrequencyPerCountStr(e.target.value)}
+            className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          <select
+            name="frequencyPerUnit"
+            value={frequencyPerUnit}
+            onChange={(e) =>
+              setFrequencyPerUnit(e.target.value as PeriodUnit)
+            }
+            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <option value="days">days</option>
+            <option value="weeks">weeks</option>
+            <option value="months">months</option>
+          </select>
+        </div>
+      )}
+
+      {/* --- Pick Dates (selection): extra one-off dates ------------- */}
+      {/* Each extra date submits its own name="startDate"; the primary
+          Start date below is the first. The server fans out one single
+          activity per date. */}
+      {isSelection && (
+        <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <p className="text-xs text-zinc-500">
+            Each date becomes its own one-time activity sharing the details
+            above. The Start date below is the first.
+          </p>
+          {extraDates.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {extraDates.map((d, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    name="startDate"
+                    value={d}
+                    onChange={(e) => updateExtraDate(i, e.target.value)}
+                    className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeExtraDate(i)}
+                    className="rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            onClick={addExtraDate}
+            className="self-start rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            + Add date
+          </button>
+        </div>
+      )}
 
       {/* --- Dates --- */}
       <div className={oneDay ? "grid" : "grid grid-cols-2 gap-2"}>
@@ -498,9 +615,51 @@ export function ActivityFormFields({
         )}
       </div>
 
-      {upRows.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
-          <OptionRows>{upRows.map(row)}</OptionRows>
+      {offered.streaks && (
+        <div hidden={!shown("streaks")}>
+          <Pair on={trackOnGrid} set={setTrackOnGrid} off="Off Streaks" onLabel="On Streaks" />
+        </div>
+      )}
+      {offered.pinned && (
+        <div hidden={!shown("pinned")}>
+          <Pair on={pinned} set={setPinned} off="Not pinned" onLabel="Pinned on Total View" />
+        </div>
+      )}
+      {offered.missed && (
+        <div hidden={!shown("missed")}>
+          <RolloverButtonGroup
+            rhythmKind={isSelection || oneDay ? "single" : rhythmKind}
+            rolloverMissedDays={rolloverMissedDays}
+            setRolloverMissedDays={setRolloverMissedDays}
+            rolloverChangeRhythm={rolloverChangeRhythm}
+            setRolloverChangeRhythm={setRolloverChangeRhythm}
+          />
+        </div>
+      )}
+      {/* You mark it, it completes itself once it's past, or both (migration 0065). */}
+      {offered.completion && (
+        <div hidden={!shown("completion")}>
+          <div className="flex gap-1">
+            {COMPLETION_MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setCompletionMode(m);
+                  setModeTouched(true);
+                }}
+                aria-pressed={effectiveMode === m}
+                className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${choice(effectiveMode === m)}`}
+              >
+                {COMPLETION_MODE_LABEL[m]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {offered.entry && (
+        <div hidden={!shown("entry")}>
+          <EntryBuilder activityId={activityId} initialWorkout={initialValues.entry_workout} />
         </div>
       )}
 
@@ -584,283 +743,30 @@ export function ActivityFormFields({
         </>
       )}
 
-      {moreRows.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
-          <button
-            type="button"
-            aria-expanded={more}
-            onClick={() => setMore((m) => !m)}
-            className="flex min-h-11! w-full touch-manipulation items-center justify-between gap-3 px-3 text-left text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900"
-          >
-            <span className="shrink-0">{more ? "Fewer options" : "More options"}</span>
-            <span className="flex min-w-0 items-center gap-1.5 font-normal text-zinc-500 dark:text-zinc-400">
-              {!more && setCount.length > 0 && <span className="truncate">{setCount.join(", ")}</span>}
-              <Chevron open={more} />
-            </span>
-          </button>
-          <Reveal open={more}>
-            <div className="border-t border-zinc-200 dark:border-zinc-800">
-              <OptionRows>
-                {moreRows.map(row)}
-                {moreActions}
-              </OptionRows>
-            </div>
-          </Reveal>
-        </div>
-      ) : (
-        moreActions
+      {todayStr !== undefined && offered.preview && shown("preview") && (
+        <CalendarPreview
+          todayStr={todayStr}
+          rhythm={previewRhythm()}
+          startDate={startDate}
+          endDate={isSelection || (rhythmKind === "single" && !isMultiDay) ? startDate : endDate || null}
+          activityName={name}
+          reminders={reminders}
+          extraDates={isSelection ? extraDates : undefined}
+        />
+      )}
+
+      {hasMore && (
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={(e) => toggleMore(e.currentTarget)}
+          className="min-h-11! touch-manipulation rounded-md border border-dashed border-zinc-300 px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+        >
+          {more ? "– Fewer options" : "+ More options"}
+        </button>
       )}
     </div>
   );
-
-  function notesField() {
-    return (
-      <textarea
-        rows={notes.includes("\n") ? 5 : 2}
-        maxLength={2000}
-        aria-label="Notes"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        placeholder="Notes"
-        className={`${inputClasses} block shrink-0 resize-none`}
-      />
-    );
-  }
-
-  function placeField() {
-    return (
-      <input
-        type="text"
-        maxLength={120}
-        aria-label="Where"
-        value={place}
-        onChange={(e) => setPlace(e.target.value)}
-        placeholder="Where, like coffee shop"
-        className={inputClasses}
-      />
-    );
-  }
-
-  /** One option as a row. */
-  function row(p: FormPart) {
-    const title = FORM_PART_LABEL[p].title;
-    switch (p) {
-      case "notes":
-        return (
-          <OpenRow key={p} title={title} value={setTo(p) ?? "None"}>
-            {notesField()}
-          </OpenRow>
-        );
-      case "place":
-        return (
-          <OpenRow key={p} title={title} value={setTo(p) ?? "Anywhere"}>
-            {placeField()}
-          </OpenRow>
-        );
-      case "rhythms":
-        return (
-          <OpenRow key={p} title={title} value={setTo(p) ?? "None"}>
-            <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-3 gap-1">
-                {RHYTHMS.filter((r) => r.more && (r.kind !== "selection" || showSelection)).map((r) => (
-                  <button
-                    key={r.kind}
-                    type="button"
-                    // A second tap goes back to Once.
-                    onClick={() => setRhythmKind(rhythmKind === r.kind ? "single" : r.kind)}
-                    aria-pressed={rhythmKind === r.kind}
-                    className={`touch-manipulation rounded-md border px-1 py-1.5 text-xs font-medium transition-colors ${choice(rhythmKind === r.kind)}`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-              {rhythmBoxes()}
-            </div>
-          </OpenRow>
-        );
-      case "priority":
-        return <SwitchRow key={p} title={title} on={isPriority} set={setIsPriority} />;
-      case "streaks":
-        return <SwitchRow key={p} title="Show on Streaks" on={trackOnGrid} set={setTrackOnGrid} />;
-      case "pinned":
-        return <SwitchRow key={p} title="Pin on Total View" on={pinned} set={setPinned} />;
-      case "missed":
-        return (
-          <OpenRow key={p} title={title} value={setTo(p) ?? "Moves to tomorrow"}>
-            <RolloverButtonGroup
-              rhythmKind={isSelection || oneDay ? "single" : rhythmKind}
-              rolloverMissedDays={rolloverMissedDays}
-              setRolloverMissedDays={setRolloverMissedDays}
-              rolloverChangeRhythm={rolloverChangeRhythm}
-              setRolloverChangeRhythm={setRolloverChangeRhythm}
-            />
-          </OpenRow>
-        );
-      case "completion":
-        // You mark it, it completes itself once it's past, or both (migration 0065).
-        return (
-          <OpenRow key={p} title={title} value={COMPLETES[effectiveMode]}>
-            <div className="flex gap-1">
-              {COMPLETION_MODES.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setCompletionMode(m);
-                    setModeTouched(true);
-                  }}
-                  aria-pressed={effectiveMode === m}
-                  className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${choice(effectiveMode === m)}`}
-                >
-                  {COMPLETION_MODE_LABEL[m]}
-                </button>
-              ))}
-            </div>
-          </OpenRow>
-        );
-      case "entry":
-        return (
-          <OpenRow key={p} title={title} value={setTo(p) ?? "One tap"}>
-            <EntryBuilder
-              activityId={activityId}
-              initialWorkout={initialValues.entry_workout}
-              onKind={setEntryKind}
-            />
-          </OpenRow>
-        );
-      case "preview":
-        return (
-          <OpenRow key={p} title={title} value="Next five weeks">
-            <CalendarPreview
-              todayStr={todayStr ?? initialValues.start_date}
-              rhythm={previewRhythm()}
-              startDate={startDate}
-              endDate={isSelection || (rhythmKind === "single" && !isMultiDay) ? startDate : endDate || null}
-              activityName={name}
-              reminders={reminders}
-              extraDates={isSelection ? extraDates : undefined}
-            />
-          </OpenRow>
-        );
-      default:
-        return null;
-    }
-  }
-
-  /** The numbers or dates that go with Every N Days, Target Count and Pick Dates. */
-  function rhythmBoxes() {
-    return (
-      <>
-        {rhythmKind === "interval" && (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-            <span className="text-sm">Every</span>
-            <input
-              type="number"
-              name="intervalDays"
-              min={1}
-              max={365}
-              value={intervalDaysStr}
-              onChange={(e) => setIntervalDaysStr(e.target.value)}
-              onBlur={(e) => {
-                const n = parseInt(e.target.value, 10);
-                setIntervalDaysStr(
-                  Number.isFinite(n) && n >= 1
-                    ? String(Math.min(n, 365))
-                    : "1"
-                );
-              }}
-              className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            <span className="text-sm">days</span>
-            {intervalDays > 1 && (
-              <span className="text-xs text-zinc-500">
-                ({intervalDays - 1} day{intervalDays - 1 === 1 ? "" : "s"} rest)
-              </span>
-            )}
-          </div>
-        )}
-
-        {rhythmKind === "frequency" && (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-            <input
-              type="number"
-              name="frequencyCount"
-              min={1}
-              max={99}
-              value={frequencyCountStr}
-              onChange={(e) => setFrequencyCountStr(e.target.value)}
-              className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            <span className="text-sm">times per</span>
-            <input
-              type="number"
-              name="frequencyPerCount"
-              min={1}
-              max={99}
-              value={frequencyPerCountStr}
-              onChange={(e) => setFrequencyPerCountStr(e.target.value)}
-              className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            <select
-              name="frequencyPerUnit"
-              value={frequencyPerUnit}
-              onChange={(e) =>
-                setFrequencyPerUnit(e.target.value as PeriodUnit)
-              }
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              <option value="days">days</option>
-              <option value="weeks">weeks</option>
-              <option value="months">months</option>
-            </select>
-          </div>
-        )}
-
-        {/* --- Pick Dates (selection): extra one-off dates ------------- */}
-        {/* Each extra date submits its own name="startDate"; the primary
-            Start date below is the first. The server fans out one single
-            activity per date. */}
-        {isSelection && (
-          <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-            <p className="text-xs text-zinc-500">
-              Each date becomes its own one-time activity sharing the details
-              above. The Start date below is the first.
-            </p>
-            {extraDates.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {extraDates.map((d, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <input
-                      type="date"
-                      name="startDate"
-                      value={d}
-                      onChange={(e) => updateExtraDate(i, e.target.value)}
-                      className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeExtraDate(i)}
-                      className="rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <button
-              type="button"
-              onClick={addExtraDate}
-              className="self-start rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            >
-              + Add date
-            </button>
-          </div>
-        )}
-      </>
-    );
-  }
 
   /** What the form describes so far, or null while it's incomplete. */
   function previewRhythm(): Rhythm | null {

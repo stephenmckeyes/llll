@@ -17,7 +17,7 @@ export function StaleLevels({ levels }: { levels: StaleLevel[] }) {
   if (shown.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-zinc-500">Levels to update</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Levels to update</h2>
       <ul className="flex flex-col gap-2">
         {shown.map((l) => {
           const skill = skillFor(l.skill);

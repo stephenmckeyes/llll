@@ -31,9 +31,9 @@ export function CommunityShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
+    <main className="trail-top [--trail:-16rem] mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       <header className="mb-3 flex shrink-0 items-center justify-between gap-3">
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{TITLE[active]}</h1>
+        <h1 className="truncate text-3xl font-semibold tracking-tight">{TITLE[active]}</h1>
         <NotificationBell />
       </header>
 

@@ -100,6 +100,8 @@ export function FriendCalendar({
 }) {
   const [sub, setSub] = useState<Sub>("day");
   const [refDate, setRefDate] = useState<string>(todayStr);
+  /** The time to open the day at, by the hour. */
+  const [refAt, setRefAt] = useState<string | undefined>();
 
   const byId = useMemo(
     () => new Map(shares.map((s) => [s.activityId, s])),
@@ -135,9 +137,10 @@ export function FriendCalendar({
     return { count, oldestDate: oldest };
   }, [instances, byId, todayStr]);
 
-  const jumpToDay = (date: string) => {
+  const jumpToDay = (date: string, at?: string) => {
     setSub("day");
     setRefDate(date);
+    setRefAt(at);
   };
 
   return (
@@ -169,8 +172,10 @@ export function FriendCalendar({
                 todayStr
               ),
               comment: inst.comment,
+              place: inst.overridePlace,
             })
           }
+          initialAt={refAt}
           onUnlabeledJump={jumpToDay}
         />
       )}
@@ -326,7 +331,7 @@ function WeekView({
   refDate: string;
   setRefDate: (s: string) => void;
   onOpenActivity: (activityId: string, occurrence: Occurrence | null) => void;
-  onJumpToDay: (date: string) => void;
+  onJumpToDay: (date: string, at?: string) => void;
   fillHeight: boolean;
 }) {
   const instById = new Map(instances.map((i) => [i.instanceId, i]));
@@ -371,6 +376,7 @@ function WeekView({
                 scheduledFor: inst.scheduledFor,
                 statusLabel: occurrenceStatusLabel(inst.status, inst.scheduledFor, todayStr),
                 comment: inst.comment,
+                place: inst.place,
               }
         );
       }}

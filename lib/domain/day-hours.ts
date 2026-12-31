@@ -118,6 +118,26 @@ export function gridHours(slots: ReadonlyArray<Slot>, now: number | null = null)
   return [from, to];
 }
 
+/** The empty stretches between `from` and `to`, at least `atLeast` minutes long. */
+export function freeGaps(
+  slots: ReadonlyArray<Slot>,
+  from: number,
+  to: number,
+  atLeast = 60
+): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let free = from;
+  for (const [a, b] of slots.map(bounds).sort((x, y) => x[0] - y[0])) {
+    if (Math.min(a, to) - free >= atLeast) out.push([free, Math.min(a, to)]);
+    free = Math.max(free, b);
+  }
+  if (to - free >= atLeast) out.push([free, to]);
+  return out;
+}
+
+/** "3h", "1.5h": a length to the half hour, for small spaces. */
+export const shortHours = (minutes: number): string => `${Math.floor(minutes / 30) / 2}h`;
+
 /** Every pair that overlaps. */
 export function findOverlaps<T>(
   items: ReadonlyArray<HourItem<T>>

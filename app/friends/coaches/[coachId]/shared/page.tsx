@@ -50,7 +50,7 @@ export default async function CoachSharedPage({
       </header>
 
       {activities.length === 0 ? (
-        <p className="mt-6 rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <p className="mt-6 rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           {party.name} hasn’t shared any activities with you yet.
         </p>
       ) : (

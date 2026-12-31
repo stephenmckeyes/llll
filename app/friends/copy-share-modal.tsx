@@ -8,7 +8,7 @@
 // — the copy becomes an ordinary activity the user fully owns. The owner's
 // activity is never touched (friends can view + copy, never edit).
 //
-// Note: we copy the template only (name, notes, tags, rhythm, times,
+// Note: we copy the template only (name, notes, where, tags, rhythm, times,
 // priority). We deliberately do NOT copy the owner's completion history or
 // reminders — your copy starts fresh on a date you choose.
 // ---------------------------------------------------------------------------
@@ -52,6 +52,7 @@ export function CopyShareModal({
   const initialValues: ActivityFormInitial = {
     name: shared.name,
     notes: shared.notes,
+    place: shared.place,
     rhythm: shared.rhythm,
     priority: shared.priority,
     scheduled_times: shared.scheduledTimes,

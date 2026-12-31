@@ -27,7 +27,6 @@ import {
   reviewAdventureSubmission,
   type AdventureReview,
 } from "@/app/actions/adventures";
-import { CARDIO_NAME } from "@/app/_components/cardio-fields";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { NewActivityModal } from "@/app/_components/new-activity-modal";
 import {
@@ -42,10 +41,10 @@ import {
   type Adventure,
   type Outing,
 } from "@/lib/domain/adventures";
-import { newEntryId, type WorkoutPlan } from "@/lib/domain/entries";
+import { adventureWorkout } from "@/app/adventures/adventure-workout";
 import { linkParts, type Invitation, type InvitationCommunity } from "@/lib/domain/invitations";
 import type { Certificate } from "@/lib/domain/kit";
-import { hasLevel, outlook, ownScale, type Fitness } from "@/lib/domain/levels";
+import { outlook, ownScale, type Fitness } from "@/lib/domain/levels";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
@@ -74,32 +73,6 @@ const smallBtn =
   "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 const primaryBtn =
   "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
-
-/** Hikes, runs and rides go on the calendar as a workout with the distance and climb
- *  filled in, so completing one only asks for the time. */
-function adventureWorkout(a: Adventure, distUnit: "km" | "mi"): WorkoutPlan | undefined {
-  if (!hasLevel(a.category) || !a.distanceKm) return undefined;
-  if ((a.estDurationMinutes ?? 0) > 1440) return undefined; // one entry per day wouldn't fit
-  return {
-    unit: distUnit === "mi" ? "lb" : "kg",
-    distUnit,
-    exercises: [
-      {
-        id: newEntryId("x"),
-        name: CARDIO_NAME[a.category],
-        sets: 1,
-        target: null,
-        measure: "reps",
-        weight: null,
-        restSec: 0,
-        type: a.category,
-        distanceM: a.distanceKm * 1000,
-        climbM: a.elevationGainM,
-        packKg: null,
-      },
-    ],
-  };
-}
 
 export function AdventureDetail({
   adventure: a,

@@ -18,6 +18,7 @@
 import { addDays, format } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import {
   useCallback,
   useEffect,
@@ -54,6 +55,7 @@ import {
 } from "./instance-row";
 import { NewActivityModal } from "./new-activity-modal";
 import { PlanDaySheet } from "./plan-day-sheet";
+import { ReviewDaySheet } from "./review-day-sheet";
 
 const TOTAL_DAYS = DAY_VIEW_BACK + 1 + DAY_VIEW_AHEAD;
 
@@ -97,7 +99,7 @@ export type DayInstance = {
     id: string;
     name: string;
     notes: string | null;
-    /** Where it happens, in the person's own words. Only ever their own. */
+    /** Where it happens, in the person's own words. Shared along with the activity. */
     place?: string | null;
     rhythm: Rhythm;
     priority: number;
@@ -170,6 +172,7 @@ export type DayMarkedItem = {
 
 export function DayList({
   initialDate,
+  initialAt,
   instances,
   completedByDate,
   missedByDate,
@@ -186,6 +189,8 @@ export function DayList({
   aggregate,
 }: {
   initialDate: string;
+  /** By the hour: the time to open at, "HH:MM". */
+  initialAt?: string;
   completedByDate: Record<string, DayMarkedItem[]>;
   missedByDate: Record<string, DayMarkedItem[]>;
   instances: DayInstance[];
@@ -233,7 +238,17 @@ export function DayList({
   const [addDay, setAddDay] = useState<string | null>(null);
   // The day being planned (null = closed).
   const [planFor, setPlanFor] = useState<string | null>(null);
+  // The day being looked back at: today or yesterday (null = closed).
+  const [reviewFor, setReviewFor] = useState<string | null>(null);
   const hours = useHours();
+  // The hour being pointed at, after a tap on a week or on one of the next days.
+  const opened = initialAt ? `${initialDate} ${initialAt}` : null;
+  const [spot, setSpot] = useState(opened);
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (wasOpened !== opened) {
+    setWasOpened(opened);
+    if (opened) setSpot(opened);
+  }
 
   // "I just resolved this" map: instanceId → "completed" | "missed".
   //
@@ -373,9 +388,11 @@ export function DayList({
 
     // By the hour, today opens a few hours back once the morning is behind you.
     const findTarget = () =>
-      (hours && anchor === todayStr
-        ? container.querySelector<HTMLElement>("[data-now-anchor]")
-        : null) ?? container.querySelector<HTMLElement>(`#day-${cssEscape(anchor)}`);
+      (hours && opened?.startsWith(anchor)
+        ? container.querySelector<HTMLElement>("[data-spot]")
+        : hours && anchor === todayStr
+          ? container.querySelector<HTMLElement>("[data-now-anchor]")
+          : null) ?? container.querySelector<HTMLElement>(`#day-${cssEscape(anchor)}`);
 
     const isTargetAtTop = (): boolean => {
       const target = findTarget();
@@ -494,7 +511,7 @@ export function DayList({
       container.removeEventListener("touchstart", onTouch);
       container.removeEventListener("wheel", onTouch);
     };
-  }, [initialDate, hours, todayStr]);
+  }, [initialDate, hours, todayStr, opened]);
 
   // Sync the date input with the URL's initial date if it changes
   // externally (e.g., the user used the View Switcher to navigate and
@@ -525,6 +542,7 @@ export function DayList({
     const url = new URL(window.location.href);
     if (url.searchParams.get("date") === currentDate) return;
     url.searchParams.set("date", currentDate);
+    url.searchParams.delete("at");
     window.history.replaceState(window.history.state, "", url.toString());
   }, [currentDate]);
 
@@ -598,6 +616,19 @@ export function DayList({
       scrollContainerTo(containerRef.current, dateStr, "smooth");
     },
     [router, windowStart, windowEnd, readOnly, onUnlabeledJump]
+  );
+
+  /** One of the next days, tapped by the hour: there, at that hour. */
+  const goTo = useCallback(
+    (dateStr: string, at?: string) => {
+      flushSync(() => setSpot(at ? `${dateStr} ${at}` : null));
+      const container = containerRef.current;
+      const to = at && container?.querySelector<HTMLElement>("[data-spot]");
+      if (container && to) {
+        container.scrollTop += to.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      } else jumpTo(dateStr);
+    },
+    [jumpTo]
   );
 
   function shiftDays(delta: number) {
@@ -690,6 +721,15 @@ export function DayList({
                 Plan
               </button>
             )}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setReviewFor(todayStr)}
+                className="min-h-10 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              >
+                Review
+              </button>
+            )}
             {chipsSlot}
           </div>
         )}
@@ -725,7 +765,7 @@ export function DayList({
       >
         <div className="flex flex-col gap-4">
           <MoreDays onClick={() => jumpTo(addDaysToYmd(windowStart, -1))}>Earlier days</MoreDays>
-          {days.map((d) => (
+          {days.map((d, i) => (
             <DaySection
               key={d.dateStr}
               date={d.date}
@@ -745,6 +785,11 @@ export function DayList({
               readOnly={readOnly}
               tagMap={tagMap}
               hours={hours}
+              next={hours ? days.slice(i + 1, i + 1 + NEXT_DAYS) : NO_DAYS}
+              completedByDate={completedByDate}
+              missedByDate={missedByDate}
+              spot={spot?.startsWith(d.dateStr) ? spot.slice(11) : null}
+              onDay={goTo}
               collective={collective} aggregate={aggregate}
             />
           ))}
@@ -793,6 +838,29 @@ export function DayList({
         />
       )}
 
+      {!readOnly && reviewFor && (
+        <ReviewDaySheet
+          key={reviewFor}
+          day={reviewFor}
+          days={[
+            { day: todayStr, label: "Today", next: "Tomorrow" },
+            { day: addDaysToYmd(todayStr, -1), label: "Yesterday", next: "Today" },
+          ]}
+          onDay={setReviewFor}
+          pending={live
+            .filter((i) => !resolved.has(i.id) && i.scheduled_for <= reviewFor && visibleOnDay(i, reviewFor, todayStr))
+            .sort((a, b) => compareForDay(a, b, reviewFor))}
+          alsoDone={(completedByDate[reviewFor] ?? [])
+            .filter((c) => c.instance.activity.rhythm.type === "frequency")
+            .map((c) => c.instanceId)}
+          onPlan={() => {
+            setPlanFor(addDaysToYmd(reviewFor, 1));
+            setReviewFor(null);
+          }}
+          onClose={() => setReviewFor(null)}
+        />
+      )}
+
       {!readOnly && planFor && (
         <PlanDaySheet
           day={planFor}
@@ -813,6 +881,11 @@ export function DayList({
 
 // ---------------------------------------------------------------------------
 
+type Day = { date: Date; dateStr: string; visible: DayInstance[] };
+/** How many days are beside each one, by the hour. */
+const NEXT_DAYS = 6;
+const NO_DAYS: Day[] = [];
+
 function DaySection({
   date,
   dateStr,
@@ -829,6 +902,11 @@ function DaySection({
   readOnly,
   tagMap,
   hours,
+  next,
+  completedByDate,
+  missedByDate,
+  spot,
+  onDay,
   collective,
   aggregate,
 }: {
@@ -848,6 +926,12 @@ function DaySection({
   tagMap: TagMap;
   /** By the hour instead of a list. */
   hours: boolean;
+  /** By the hour: the days after this one, and the hour to point at. */
+  next: Day[];
+  completedByDate: Record<string, DayMarkedItem[]>;
+  missedByDate: Record<string, DayMarkedItem[]>;
+  spot: string | null;
+  onDay: (date: string, at?: string) => void;
   collective?: CollectiveHandlers;
   aggregate?: AggregateHandlers;
 }) {
@@ -923,9 +1007,16 @@ function DaySection({
           completed={completed}
           missed={missed}
           resolved={resolved}
+          next={next.map((d) => ({
+            ...d,
+            completed: completedByDate[d.dateStr] ?? [],
+            missed: missedByDate[d.dateStr] ?? [],
+          }))}
+          spot={spot}
           tagMap={tagMap}
           readOnly={readOnly}
           onOpen={onOpenInstance}
+          onDay={onDay}
         />
       ) : (
         visible.length > 0 && (

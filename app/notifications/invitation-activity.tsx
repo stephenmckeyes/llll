@@ -93,7 +93,7 @@ export function InvitationActivity({ notices }: { notices: InvitationActivityNot
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+        <h2 className="text-lg font-semibold tracking-tight">
           Invitations ({visible.length})
         </h2>
         {visible.length > 1 && (

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { getSocialOverview, type SocialEntry } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
 import { getFriendDailyTotals } from "@/app/actions/sharing";
+import { Avatar } from "@/app/_components/avatar";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { AskForHelpButton } from "./ask-for-help";
@@ -106,12 +107,12 @@ export default async function FriendsPage() {
           className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
         >
           You have {incomingCount} friend request
-          {incomingCount === 1 ? "" : "s"} → review in Notifications
+          {incomingCount === 1 ? "" : "s"}. Review in Notifications
         </Link>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Add a friend</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Add a friend</h2>
         <FriendSearch />
         {friends.length > 0 ? (
           <AskForHelpButton
@@ -131,17 +132,18 @@ export default async function FriendsPage() {
       {/* Sent (pending) requests */}
       {outgoing.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-lg font-semibold tracking-tight">
             Sent requests ({outgoing.length})
           </h2>
           <ul className="flex flex-col gap-2">
             {outgoing.map((f) => (
               <li
                 key={f.friendshipId}
-                className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950"
+                className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{nameOf(f)}</p>
+                <Avatar id={f.otherId} name={nameOf(f)} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{nameOf(f)}</p>
                   <p className="truncate text-xs text-zinc-500">Pending…</p>
                 </div>
                 <FriendRowButton friendshipId={f.friendshipId} label="Cancel" />

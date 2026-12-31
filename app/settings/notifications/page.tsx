@@ -25,7 +25,7 @@ export default async function NotificationSettingsPage() {
     <SettingsShell title="Notifications">
       <PushSettings publicKey={push.publicKey} initialPrefs={push.prefs} />
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">New invitations</h2>
+        <h2 className="text-base font-semibold">New invitations</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           When a friend or one of your communities posts an invitation. You&rsquo;ll
           still hear about changes to invitations you&rsquo;ve joined, and who joins
@@ -34,7 +34,7 @@ export default async function NotificationSettingsPage() {
         <InvitationNoticesPicker initial={enabled} />
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Levels to update</h2>
+        <h2 className="text-base font-semibold">Levels to update</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           When a level has had no new result for this long.
         </p>

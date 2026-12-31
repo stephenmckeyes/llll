@@ -10,7 +10,6 @@ import { dateField, readActivityForm, readRhythm, sameValue } from "@/lib/domain
 import { datesToAdd, invalidateBackfillCache } from "@/lib/domain/backfill";
 import { canSplitDay, oneDayChange, sameBeat, type DayRow, type Series } from "@/lib/domain/edit-one-day";
 import { addDaysTo } from "@/lib/domain/health";
-import { savePriority } from "@/lib/domain/priority";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
@@ -86,7 +85,6 @@ async function save(activityId: string, fd: FormData, unarchive: boolean): Promi
     })
     .eq("id", activityId);
   if (error) return { error: error.message };
-  await savePriority(supabase, user.id, activityId, fd);
 
   if (isOneDay) {
     // Its one day has nothing of its own to say anymore: the form showed those values and saved them above.

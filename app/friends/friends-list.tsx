@@ -22,6 +22,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 
+import { Avatar } from "@/app/_components/avatar";
 import {
   reorderFriends,
   setBestFriend,
@@ -121,7 +122,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
           when not editing so the search bar keeps the full width on
           mobile. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+        <h2 className="text-lg font-semibold tracking-tight">
           Your friends ({friends.length})
         </h2>
         {friends.length > 1 && (
@@ -190,7 +191,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
       )}
 
       {displayed.length === 0 ? (
-        <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           No matches for &ldquo;{search}&rdquo;.
         </p>
       ) : (
@@ -198,27 +199,21 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
           {displayed.map((f, i) => (
             <li
               key={f.friendshipId}
-              className={`flex justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950 ${
+              className={`flex justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950 ${
                 editing ? "items-center" : "flex-col sm:flex-row sm:items-center"
               }`}
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  {!editing && (
-                    <button
-                      type="button"
-                      onClick={() => toggleBest(f)}
-                      disabled={isPending}
-                      aria-pressed={f.best}
-                      aria-label={`Best friend: ${nameOf(f)}`}
-                      className={`-my-2 -ml-2 flex h-11 w-9 shrink-0 items-center justify-center text-lg leading-none disabled:opacity-50 ${
-                        f.best ? "text-amber-500" : "text-zinc-400 dark:text-zinc-600"
-                      }`}
-                    >
-                      {f.best ? "★" : "☆"}
-                    </button>
-                  )}
-                  <p className="truncate text-sm font-medium">{nameOf(f)}</p>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Link
+                  href={`/friends/${f.otherId}`}
+                  aria-label={`Open ${nameOf(f)}`}
+                  className={`flex min-w-0 flex-1 items-center gap-3 ${editing ? "pointer-events-none" : ""}`}
+                  tabIndex={editing ? -1 : undefined}
+                >
+                  <Avatar id={f.otherId} name={nameOf(f)} day={todayTotals[f.otherId] ?? null} />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-base font-medium">{nameOf(f)}</span>
                   {todayTotals[f.otherId] && (
                     <span
                       title="Today's completed / scheduled (shared)"
@@ -234,11 +229,25 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                       {todayTotals[f.otherId].total}
                     </span>
                   )}
-                </div>
-                {f.otherDisplayName && f.otherUsername && (
-                  <p className="truncate text-xs text-zinc-500">
-                    @{f.otherUsername}
-                  </p>
+                    </span>
+                    {f.otherDisplayName && f.otherUsername && (
+                      <span className="block truncate text-sm text-zinc-500">@{f.otherUsername}</span>
+                    )}
+                  </span>
+                </Link>
+                {!editing && (
+                  <button
+                    type="button"
+                    onClick={() => toggleBest(f)}
+                    disabled={isPending}
+                    aria-pressed={f.best}
+                    aria-label={`Best friend: ${nameOf(f)}`}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center text-xl leading-none disabled:opacity-50 ${
+                      f.best ? "text-amber-500" : "text-zinc-400 dark:text-zinc-600"
+                    }`}
+                  >
+                    {f.best ? "★" : "☆"}
+                  </button>
                 )}
               </div>
               {editing ? (

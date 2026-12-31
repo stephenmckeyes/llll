@@ -43,7 +43,7 @@ export default async function CalendarSettingsPage() {
       </PendingLink>
 
       {TAGS_ON && <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Tags to hide</h2>
+        <h2 className="text-base font-semibold">Tags to hide</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Hidden from the calendar each time you open the app.
         </p>
@@ -54,7 +54,7 @@ export default async function CalendarSettingsPage() {
       </section>}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Show Mission in another calendar</h2>
+        <h2 className="text-base font-semibold">Show Mission in another calendar</h2>
         <CalendarSync initialToken={(profile?.ics_token as string | null) ?? null} />
       </section>
     </SettingsShell>

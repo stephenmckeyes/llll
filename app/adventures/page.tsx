@@ -54,7 +54,7 @@ export default async function AdventuresPage({
     readHomeCity(),
   ]);
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <AdventuresView
         bell={<NotificationBell />}

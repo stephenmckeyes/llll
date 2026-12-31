@@ -31,7 +31,7 @@ export function CommunityOverview({
 
   if (names.size === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+      <div className="flex flex-col items-center gap-3 rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
         <p>Nothing planned together yet.</p>
         {canAdd && (
           <button
@@ -50,7 +50,7 @@ export function CommunityOverview({
   return (
     <>
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium text-zinc-500">This week together</h3>
+        <h3 className="text-base font-semibold">This week together</h3>
         {week.planned === 0 ? (
           <p className="text-sm text-zinc-500">Nothing due so far this week.</p>
         ) : (
@@ -73,7 +73,7 @@ export function CommunityOverview({
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium text-zinc-500">Next up</h3>
+        <h3 className="text-base font-semibold">Next up</h3>
         {next.length === 0 ? (
           <p className="text-sm text-zinc-500">Nothing coming up.</p>
         ) : (

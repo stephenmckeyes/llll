@@ -10,6 +10,7 @@
 //   * Links out to the dedicated "Find a Coach" + "Become a coach" pages.
 // ---------------------------------------------------------------------------
 
+import { Avatar } from "@/app/_components/avatar";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -87,10 +88,10 @@ export function CoachesTab({
           you (slotted here, per spec) so "plans you're using from other
           coaches" live alongside the coaches themselves. */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">Your coaches</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Your coaches</h2>
         <CoachOffersSection offers={offers} />
         {myCoaches.length === 0 ? (
-          <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             No coaches yet. Find one above and send a message to start.
           </p>
         ) : (
@@ -105,7 +106,7 @@ export function CoachesTab({
       {/* Your clients */}
       {myClients.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Your clients</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Your clients</h2>
           <ul className="flex flex-col gap-2">
             {myClients.map((c) => (
               <PartyRow key={c.otherUserId} party={c} role="client" />
@@ -132,9 +133,10 @@ function PartyRow({
     party.displayName ?? (party.username ? `@${party.username}` : "Someone");
 
   return (
-    <li className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{name}</p>
+    <li className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <Avatar id={party.otherUserId} name={name} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{name}</p>
         <p className="text-xs text-zinc-500">
           {party.status === "ended" ? "Past" : "Active"}
           {role === "client" ? " · your client" : " · your coach"}

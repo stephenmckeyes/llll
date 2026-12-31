@@ -38,7 +38,8 @@ export type WeekViewProps = {
   linkDays?: boolean;
   /** Open an occurrence. `whole` = tapped a multi-day bar, not one day of it. */
   onOpen?: (item: WeekItem, whole: boolean) => void;
-  onDay?: (date: string) => void;
+  /** `at` ("HH:MM") = tapped an hour, not just the day. */
+  onDay?: (date: string, at?: string) => void;
 };
 
 export const WeekBoard = memo(function WeekBoard(props: WeekViewProps) {

@@ -54,6 +54,8 @@ html {
 }
 
 @theme inline {
+  /* A little softer than the usual corner. */
+  --radius-md: 0.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -120,6 +122,27 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* The top of a page: contour lines like a hiking map's, fading into the page. A page can
+   show another part of the map with [--trail:…]. Drawn as a background, so nothing sits
+   above or below anything because of it. */
+:root { --contours: url("/contours.svg"); }
+html.sleep { --contours: url("/contours-warm.svg"); }
+.trail-top {
+  --fade: 12rem;
+  background-image: linear-gradient(to bottom, transparent, var(--background) var(--fade)), var(--contours);
+  background-repeat: no-repeat;
+  /* Wide enough to reach the far edge from every starting point. */
+  background-size: 100% 100%, 48rem auto;
+  background-position: 0 0, var(--trail, -2rem) -1.5rem;
+}
+.trail-tall {
+  --fade: 20rem;
+  background-size: 100% 100%, 66rem auto;
+}
+@media (min-width: 40rem) {
+  .trail-top { background-size: 100% 100%, 66rem auto; }
 }
 
 /* Headings in the lettering of carved park signs (National Park, open license). */
@@ -428,6 +451,12 @@ html[data-title-display="shrink"] .activity-title {
 @keyframes loading-bar {
   from { background-position: -100% 0; }
   to { background-position: 200% 0; }
+}
+/* The hour a tap on the week brought you to: pointed out, then gone. */
+.spot { animation: spot 6s ease-in forwards; }
+@keyframes spot {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loading-bar { animation: none; background: #d97706; }

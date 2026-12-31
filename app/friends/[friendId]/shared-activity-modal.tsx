@@ -51,6 +51,7 @@ export function SharedActivityModal({
   const isSingle = share.rhythm.type === "single";
   const archived = share.archivedAt !== null;
   const timesLine = summarizeScheduledTimes(share.scheduledTimes);
+  const place = occurrence?.place ?? share.place;
 
   useBodyScrollLock();
   useEffect(() => {
@@ -131,6 +132,7 @@ export function SharedActivityModal({
             <DetailRow label={isSingle ? "Scheduled" : "Range"}>
               {summarizeDateRange(share.startDate, share.endDate, isSingle)}
             </DetailRow>
+            {place && <DetailRow label="Where">{place}</DetailRow>}
             {/* Priority row hidden per user spec (soft removal). */}
           </dl>
 

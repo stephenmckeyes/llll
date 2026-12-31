@@ -17,7 +17,7 @@ export function CertificatesDue({ due, todayStr }: { due: Certificate[]; todaySt
   if (shown.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-zinc-500">Certificates to renew</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Certificates to renew</h2>
       <ul className="flex flex-col gap-2">
         {shown.map((c) => (
           <li

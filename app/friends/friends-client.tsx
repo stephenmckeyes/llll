@@ -9,6 +9,7 @@
 
 import { useState, useTransition } from "react";
 
+import { Avatar } from "@/app/_components/avatar";
 import {
   removeFriend,
   respondToRequest,
@@ -116,9 +117,10 @@ function SearchHit({
   const { user, relationship, friendshipId } = result;
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{labelFor(user)}</p>
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <Avatar id={user.id} name={labelFor(user)} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{labelFor(user)}</p>
         {user.username && (
           <p className="truncate text-xs text-zinc-500">@{user.username}</p>
         )}

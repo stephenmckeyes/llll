@@ -15,9 +15,9 @@ export const HOUR_LINES =
   "bg-[linear-gradient(to_bottom,var(--color-zinc-200)_1px,transparent_1px)] dark:bg-[linear-gradient(to_bottom,var(--color-zinc-800)_1px,transparent_1px)]";
 
 /** The hours down the left side, each beside its line. */
-export function HourLabels({ from, to, px }: { from: number; to: number; px: number }) {
+export function HourLabels({ from, to, px, every = 1 }: { from: number; to: number; px: number; every?: number }) {
   const timeFormat = useTimeFormat();
-  return Array.from({ length: to - from }, (_, i) => (
+  return Array.from({ length: Math.ceil((to - from) / every) }, (_, n) => n * every).map((i) => (
     <span
       key={i}
       aria-hidden

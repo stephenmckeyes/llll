@@ -60,7 +60,7 @@ export function FindCoachView({
   );
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-3 bg-white p-4 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex h-full w-full max-w-2xl flex-col gap-3 bg-white p-4 dark:bg-zinc-950">
       <header className="flex shrink-0 flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
         <BackButton href={back.href} label={back.name} />
         <h1 className="text-xl font-semibold tracking-tight">Find a Coach</h1>
@@ -104,7 +104,7 @@ export function FindCoachView({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {filtered.length === 0 ? (
-          <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             {directory.length === 0
               ? "No coaches listed yet. Verified coaches will show up here."
               : only && !q

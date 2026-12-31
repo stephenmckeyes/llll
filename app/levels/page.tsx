@@ -26,7 +26,7 @@ export default async function LevelsPage() {
     getMyCertificates(),
   ]);
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
+    <main className="trail-top [--trail:-22rem] mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <header className="flex items-start justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Levels</h1>
         <NotificationBell />

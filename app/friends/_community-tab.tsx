@@ -16,6 +16,7 @@
 // to decide what detail to fetch.
 // ---------------------------------------------------------------------------
 
+import { Avatar } from "@/app/_components/avatar";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
@@ -183,6 +184,7 @@ export function CommunityTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex shrink-0 items-center gap-2">
+        <Avatar id={effectiveId ?? ""} name={communities.find((c) => c.id === effectiveId)?.name ?? ""} size="sm" square />
         <select
           value={effectiveId ?? ""}
           onChange={(e) => changeSelection(e.target.value)}
@@ -217,7 +219,7 @@ export function CommunityTab({
       {detail ? (
         <CommunityBody detail={detail} bundle={bundle} acks={acks} />
       ) : (
-        <div className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <div className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           Loading&hellip;
         </div>
       )}
@@ -424,7 +426,7 @@ function DiscoverModal({
           )}
 
           {searched && results.length === 0 && !error && (
-            <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700">
+            <p className="rounded-xl bg-zinc-50 p-4 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
               No groups found.
             </p>
           )}
@@ -627,7 +629,7 @@ function CommunityBody({
             bundle={bundle}
           />
         ) : (
-          <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             Loading&hellip;
           </p>
         ))}
@@ -646,7 +648,7 @@ function CommunityBody({
             canPost={detail.chatWhoCanSpeak === "everyone" || canManage}
           />
         ) : (
-          <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             Chat is turned off for this group.
           </p>
         ))}
@@ -753,7 +755,7 @@ function CommunityHome({
         {/* Members — shown only when leadership has enabled it. */}
         {!editing && detail.showMembers && (
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <h3 className="text-base font-semibold">
               Members ({detail.memberCount})
             </h3>
             {detail.members.length > 0 && (
@@ -763,9 +765,12 @@ function CommunityHome({
                     key={m.userId}
                     className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-950"
                   >
-                    <span className="min-w-0 truncate">
-                      {m.displayName ??
-                        (m.username ? `@${m.username}` : "A member")}
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Avatar id={m.userId} name={m.displayName ?? m.username ?? "?"} size="sm" />
+                      <span className="truncate">
+                        {m.displayName ??
+                          (m.username ? `@${m.username}` : "A member")}
+                      </span>
                     </span>
                     <span className="shrink-0 text-xs text-zinc-500">
                       {m.role === "leader"

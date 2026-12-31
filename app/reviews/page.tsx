@@ -14,7 +14,7 @@ export default async function ReviewsPage() {
   const { today, cadences, first } = await getReviewSetup();
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight">Reviews</h1>
@@ -29,7 +29,7 @@ export default async function ReviewsPage() {
       </header>
 
       {cadences.length === 0 || !first || first > today ? (
-        <p className="rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           {cadences.length === 0
             ? "All reviews are turned off."
             : "Your first review appears once you have something on your schedule."}
@@ -37,7 +37,7 @@ export default async function ReviewsPage() {
       ) : (
         cadences.map((c) => (
           <section key={c} className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-zinc-500">
+            <h2 className="text-lg font-semibold tracking-tight">
               {CADENCE_LABEL[c]}
             </h2>
             <ul className="divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">

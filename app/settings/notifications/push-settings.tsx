@@ -118,7 +118,7 @@ export function PushSettings({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium">Push notifications</h2>
+      <h2 className="text-base font-semibold">Push notifications</h2>
 
       {state === "unsupported" && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">

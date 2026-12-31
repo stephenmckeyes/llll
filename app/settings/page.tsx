@@ -17,6 +17,7 @@ import { PendingLink } from "@/app/_components/pending-link";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
 import { SignOutButton } from "./sign-out-button";
+import { TileIcon } from "./tile-icon";
 
 type TileItem = {
   href: string;
@@ -94,7 +95,7 @@ export default async function SettingsPage() {
   await requireOnboardedUser();
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
+    <main className="trail-top [--trail:-8rem] mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       <header className="mb-4 flex shrink-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight">
@@ -107,15 +108,16 @@ export default async function SettingsPage() {
       {/* Tiles scroll only when they don't fit — the header and Sign out
           stay pinned, so Sign out is always visible. A scrollbar appears
           here automatically once there are too many tiles to fit. */}
-      <ul className="min-h-0 divide-y divide-zinc-200 overflow-y-auto rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+      <ul className="min-h-0 divide-y divide-zinc-200 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
         {TILES.filter((t) => TAGS_ON || t.href !== "/settings/tags").map((t) => (
           <li key={t.href}>
             <PendingLink
               href={t.href}
-              className="flex items-center justify-between gap-3 px-4 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              className="flex items-center gap-3.5 px-4 py-2.5 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
             >
-              <span className="flex flex-col">
-                <span className="text-sm font-medium">{t.label}</span>
+              <TileIcon name={t.href.split("/")[2]} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-base font-medium">{t.label}</span>
                 <span className="text-xs text-zinc-500 dark:text-zinc-400">
                   {t.hint}
                 </span>

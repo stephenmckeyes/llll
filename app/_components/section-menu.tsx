@@ -1,10 +1,11 @@
 "use client";
 
 // "⋯" beside Day / Week / Month / Year: the pages you only need now and then.
+// Picking one closes the list right away, and "⋯" spins until the page is there.
 
-import { useEffect, useRef, useState } from "react";
-
-import { PendingLink } from "./pending-link";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 const PAGES = [
   { id: "total", name: "Total View", about: "Everything you've added, in one list" },
@@ -13,7 +14,11 @@ const PAGES = [
 
 export function SectionMenu({ date, current }: { date: string; current: string }) {
   const [open, setOpen] = useState(false);
+  const [going, startGoing] = useTransition();
+  const router = useRouter();
   const ref = useRef<HTMLDivElement | null>(null);
+
+  const hrefOf = (id: string) => (id === "grid" ? `/?view=grid&date=${date}` : "/activities");
 
   useEffect(() => {
     if (!open) return;
@@ -42,25 +47,39 @@ export function SectionMenu({ date, current }: { date: string; current: string }
             : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
         }`}
       >
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
+        {going ? (
+          <span
+            aria-hidden
+            className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-70"
+          />
+        ) : (
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5">
+            <circle cx="5" cy="12" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="19" cy="12" r="1.8" />
+          </svg>
+        )}
       </button>
       {open && (
         <div className="absolute bottom-full right-0 z-30 mb-2 w-60 divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-white shadow-lg dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
           {PAGES.map((s) => (
-            <PendingLink
+            <Link
               key={s.name}
-              href={s.id === "grid" ? `/?view=grid&date=${date}` : "/activities"}
+              href={hrefOf(s.id)}
+              onClick={(e) => {
+                setOpen(false);
+                // A new tab or window opens the usual way.
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                if (s.id !== current) startGoing(() => router.push(hrefOf(s.id)));
+              }}
               className={`flex min-h-14 flex-col justify-center px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
                 s.id === current ? "bg-zinc-100 dark:bg-zinc-900" : ""
               }`}
             >
               <span className="text-sm font-semibold">{s.name}</span>
               <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.about}</span>
-            </PendingLink>
+            </Link>
           ))}
         </div>
       )}

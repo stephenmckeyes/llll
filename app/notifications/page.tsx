@@ -199,14 +199,14 @@ export default async function NotificationsPage() {
   void user;
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 bg-white p-6 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 bg-white p-6 dark:bg-zinc-950">
       <header className="flex flex-col gap-1">
         <BackButton href="/" label="Calendar" />
         <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
       </header>
 
       <div className="flex flex-col gap-8">
-        <p className="hidden rounded-md border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 only:block dark:border-zinc-700">
+        <p className="hidden rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 only:block dark:bg-zinc-900 dark:text-zinc-400">
           You&rsquo;re all caught up.
         </p>
 
@@ -216,7 +216,7 @@ export default async function NotificationsPage() {
         {/* 1. Social */}
         {incoming.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <h2 className="text-lg font-semibold tracking-tight">
               Friend requests ({incoming.length})
             </h2>
             <ul className="flex flex-col gap-2">
@@ -264,7 +264,7 @@ export default async function NotificationsPage() {
         {/* 1a. Adventure submissions waiting for approval (admin, 0096) */}
         {adventuresToReview > 0 && (
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <h2 className="text-lg font-semibold tracking-tight">
               Adventures to review ({adventuresToReview})
             </h2>
             <Link
@@ -289,7 +289,7 @@ export default async function NotificationsPage() {
         {/* 1a. Messages */}
         {messageNotes.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <h2 className="text-lg font-semibold tracking-tight">
               Messages ({messageNotes.length})
             </h2>
             <ul className="flex flex-col gap-2">
@@ -322,7 +322,7 @@ export default async function NotificationsPage() {
         {/* 2. Reminders */}
         {overdue.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <h2 className="text-lg font-semibold tracking-tight">
               Unlabeled ({overdue.length})
             </h2>
             <ul className="flex flex-col gap-2">

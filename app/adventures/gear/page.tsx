@@ -12,7 +12,7 @@ export default async function GearPage() {
   await requireOnboardedUser();
   const gear = await getMyGear();
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">
       <div className="flex items-center justify-between gap-3">
         <BackButton href="/adventures" label="Adventures" />
         <NotificationBell />

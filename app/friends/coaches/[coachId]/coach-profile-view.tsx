@@ -7,6 +7,7 @@
 // disclaimer gate as the Find-a-Coach directory.
 // ---------------------------------------------------------------------------
 
+import { Avatar } from "@/app/_components/avatar";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -21,7 +22,7 @@ import { COACHING_CLIENT_DISCLAIMER, needsAck } from "@/lib/domain/agreements";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 
 import { BackButton } from "@/app/_components/back-button";
-import { Specialties, initials, priceLabel } from "../coach-ui";
+import { Specialties, priceLabel } from "../coach-ui";
 
 export function CoachProfileView({
   coach,
@@ -58,7 +59,7 @@ export function CoachProfileView({
   }
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
       <header className="flex shrink-0 flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
         <BackButton href="/friends/coaches/find" label="Find a Coach" />
       </header>
@@ -85,9 +86,7 @@ export function CoachProfileView({
             className="h-20 w-20 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-lg font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-            {initials(coach.displayName, coach.username)}
-          </div>
+          <Avatar id={coach.userId} name={name} size="lg" />
         )}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold tracking-tight">
@@ -129,7 +128,7 @@ export function CoachProfileView({
           Plans{plans.length > 0 ? ` (${plans.length})` : ""}
         </h2>
         {plans.length === 0 ? (
-          <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-4 text-center text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             This coach hasn’t shared any public plans yet.
           </p>
         ) : (
@@ -147,7 +146,7 @@ export function CoachProfileView({
           Reviews{reviews.length > 0 ? ` (${reviews.length})` : ""}
         </h2>
         {reviews.length === 0 ? (
-          <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-4 text-center text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             No reviews yet.
           </p>
         ) : (

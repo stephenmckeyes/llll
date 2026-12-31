@@ -54,7 +54,7 @@ export default async function AppearanceSettingsPage() {
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Time format</h2>
+        <h2 className="text-base font-semibold">Time format</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Controls how scheduled times render everywhere — day list,
           activity modal, week/month banners.
@@ -65,7 +65,7 @@ export default async function AppearanceSettingsPage() {
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Streaks default range</h2>
+        <h2 className="text-base font-semibold">Streaks default range</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Which range tab opens when you tap Streaks with no explicit
           range in the URL.
@@ -76,7 +76,7 @@ export default async function AppearanceSettingsPage() {
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Activity titles</h2>
+        <h2 className="text-base font-semibold">Activity titles</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           How long activity names show on the calendar (Day list and
           Week/Month banners): wrapped onto more lines (default), cut off with
@@ -88,7 +88,7 @@ export default async function AppearanceSettingsPage() {
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Completion prompts</h2>
+        <h2 className="text-base font-semibold">Completion prompts</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           By default Mission asks before you mark an occurrence that&rsquo;s
           scheduled in the future. Turn this off to skip the confirmation.
@@ -99,7 +99,7 @@ export default async function AppearanceSettingsPage() {
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Intro tips</h2>
+        <h2 className="text-base font-semibold">Intro tips</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Replay the first-time intro popups (e.g. Coaches) that appear when you
           open a page for the first time.

@@ -46,7 +46,7 @@ export function PlanDetailView({
   const todayStr = new Date().toISOString().slice(0, 10);
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
       <BackButton href="/friends/coaches/apply" label="Coach profile" />
 
       <PlanHeader plan={plan} />
@@ -56,7 +56,7 @@ export function PlanDetailView({
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">
+          <h2 className="text-lg font-semibold tracking-tight">
             Activities ({plan.activities.length})
           </h2>
           <button
@@ -68,7 +68,7 @@ export function PlanDetailView({
           </button>
         </div>
         {plan.activities.length === 0 ? (
-          <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
+          <p className="rounded-xl bg-zinc-50 p-4 text-center text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
             No activities yet. Add the activities that make up this plan.
           </p>
         ) : (
@@ -524,7 +524,7 @@ function PlanGrants({
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-zinc-500">Clients who can see it</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Clients who can see it</h2>
       <div className="flex flex-wrap gap-1.5">
         {clients.map((c) => {
           const on = grantedIds.includes(c.otherUserId);

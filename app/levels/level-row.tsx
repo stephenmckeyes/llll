@@ -35,7 +35,7 @@ export function Bar({ share, color }: { share: number; color: string }) {
 }
 
 export const rowList =
-  "flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800";
+  "flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950";
 
 /** Name, one line of detail and a chevron; `side` is the level, `extra` a strip below. */
 export function Row({

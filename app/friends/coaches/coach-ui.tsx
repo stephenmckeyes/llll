@@ -5,6 +5,7 @@
 // Find-a-Coach / Apply pages.
 // ---------------------------------------------------------------------------
 
+import { Avatar } from "@/app/_components/avatar";
 import { useState, useTransition } from "react";
 
 import {
@@ -23,12 +24,6 @@ export function priceLabel(
   const n = Number(amount);
   const money = Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
   return `${money} / ${unit}`;
-}
-
-export function initials(name: string | null, username: string | null): string {
-  const base = (name ?? username ?? "?").trim();
-  const parts = base.split(/\s+/).slice(0, 2);
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
 }
 
 export function CoachStatusBadge({
@@ -78,7 +73,7 @@ export function CoachCard({
 }) {
   const name = coach.displayName ?? (coach.username ? `@${coach.username}` : "Coach");
   return (
-    <li className="flex items-start gap-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+    <li className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
       {coach.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -87,9 +82,7 @@ export function CoachCard({
           className="h-14 w-14 shrink-0 rounded-full object-cover"
         />
       ) : (
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-sm font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-          {initials(coach.displayName, coach.username)}
-        </div>
+        <Avatar id={coach.userId} name={name} size="lg" />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">

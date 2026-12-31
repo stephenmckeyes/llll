@@ -1,14 +1,15 @@
 "use client";
 
-// "Plan": give today's or tomorrow's things a time each, and a place if that
-// helps, or push them off.
+// "Plan": give today's or tomorrow's things a time and a place each, or push them off,
+// and star the one that matters most.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import { missInstance } from "@/app/actions/activities";
-import { planDay } from "@/app/actions/plan";
+import { getPlanHints, planDay } from "@/app/actions/plan";
 import { bounds, endAfter, timesOn } from "@/lib/domain/day-hours";
+import { gladLine, type GladTally } from "@/lib/domain/day-review";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
@@ -40,6 +41,20 @@ export function PlanDaySheet({
   const [error, setError] = useState<string | null>(null);
   // Kept across days, so nothing is lost going back and forth before saving.
   const [changed, setChanged] = useState<ReadonlyMap<string, Choice>>(new Map());
+  // The starred activity, once it's been touched here. Null = none.
+  const [star, setStar] = useState<string | null | undefined>(undefined);
+  const starred = star === undefined ? instances.find((i) => i.isPriority)?.activity.id : star;
+  // What looking back at earlier days says about this one.
+  const [hints, setHints] = useState<{ day: string; note: string | null; glad: GladTally } | null>(null);
+  useEffect(() => {
+    let live = true;
+    getPlanHints(day)
+      .then((h) => live && setHints({ day, ...h }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [day]);
   useBodyScrollLock();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -51,6 +66,7 @@ export function PlanDaySheet({
   const has = (inst: DayInstance) => (timesOn(inst, day).length > 0 ? 1 : 0);
   const rows = [...instances].sort((a, b) => has(a) - has(b));
 
+  const placeOf = (inst: DayInstance) => inst.overridePlace ?? inst.activity.place ?? "";
   const usual = (inst: DayInstance): Choice => {
     const slot = timesOn(inst, day)[0];
     const [from, to] = slot ? bounds(slot) : [0, 30];
@@ -59,7 +75,7 @@ export function PlanDaySheet({
       day,
       start: slot?.start ?? "",
       minutes: to - from,
-      place: inst.overridePlace ?? inst.activity.place ?? "",
+      place: placeOf(inst),
       off: false,
     };
   };
@@ -73,22 +89,25 @@ export function PlanDaySheet({
     setError(null);
     startSaving(async () => {
       const all = [...changed.values()];
-      for (const d of new Set(all.map((c) => c.day))) {
+      const touched = new Set(all.map((c) => c.day));
+      let priority = star;
+      if (priority !== undefined) touched.add(day);
+      for (const d of touched) {
         const items = all
           .filter((c) => c.day === d && !c.off)
           .map((c) => ({
             id: c.inst.id,
             start: c.start || null,
             end: c.start ? endAfter(c.start, c.minutes) : null,
-            // Only a place that isn't the usual one belongs to this day.
-            place: c.start ? (c.place.trim() === (c.inst.activity.place ?? "") ? null : c.place.trim()) : undefined,
+            place: c.place.trim() === placeOf(c.inst) ? undefined : c.place.trim(),
           }));
-        if (items.length === 0) continue;
-        const r = await planDay({ day: d, items });
+        if (items.length === 0 && priority === undefined) continue;
+        const r = await planDay({ day: d, items, priority });
         if ("error" in r) return setError(r.error);
+        priority = undefined;
       }
       for (const c of all) if (c.off) await missInstance(c.inst.id);
-      if (changed.size > 0) router.refresh();
+      if (changed.size > 0 || star !== undefined) router.refresh();
       onClose();
     });
   }
@@ -127,8 +146,13 @@ export function PlanDaySheet({
             ))}
           </div>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-            Pick a time for what matters. Leave the rest blank.
+            Star the one that matters most. Leave blank what you don&apos;t need.
           </p>
+          {hints?.day === day && hints.note && (
+            <p className="mt-2 border-l-4 border-sky-500 pl-2.5 text-sm">
+              <span className="text-zinc-600 dark:text-zinc-400">From your last review:</span> {hints.note}
+            </p>
+          )}
         </div>
 
         <ul className="flex-1 divide-y divide-zinc-200 overflow-y-auto px-5 dark:divide-zinc-800">
@@ -138,12 +162,27 @@ export function PlanDaySheet({
           {rows.map((inst) => {
             const name = inst.overrideName ?? inst.activity.name;
             const slots = timesOn(inst, day);
+            const worth = gladLine(hints?.glad[inst.activity.id]);
+            const head = (crossed = false, skip?: React.ReactNode) => (
+              <span className="flex items-start gap-1">
+                <span className="min-w-0 flex-1 pt-2">
+                  <span className={`block break-words font-medium ${crossed ? "text-zinc-500 line-through" : ""}`}>{name}</span>
+                  {worth && <span className="block text-xs text-zinc-600 dark:text-zinc-400">{worth}</span>}
+                </span>
+                {skip}
+                <Star
+                  on={starred === inst.activity.id}
+                  name={name}
+                  onClick={() => setStar(starred === inst.activity.id ? null : inst.activity.id)}
+                />
+              </span>
+            );
             // Things that happen by themselves, and things with several set times, stay put.
             if (slots.length > 1 || (slots.length === 1 && inst.activity.completion_mode === "auto")) {
               return (
-                <li key={inst.id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                  <span className="min-w-0 break-words font-medium">{name}</span>
-                  <span className="shrink-0 text-zinc-600 dark:text-zinc-400">
+                <li key={inst.id} className="py-3">
+                  {head()}
+                  <span className="block text-sm text-zinc-600 dark:text-zinc-400">
                     {slots.map((s) => formatTimeRange(s.start, s.end, timeFormat)).join(", ")}
                   </span>
                 </li>
@@ -155,12 +194,22 @@ export function PlanDaySheet({
               : [...LENGTHS, c.minutes].sort((a, b) => a - b);
             return (
               <li key={inst.id} className="flex flex-col gap-2 py-3">
-                <span className={`break-words font-medium ${c.off ? "text-zinc-500 line-through" : ""}`}>
-                  {name}
-                </span>
-                <div className="flex items-center gap-2">
-                  {!c.off && (
-                    <>
+                {head(
+                  c.off,
+                  // "3 times a week" has the whole week: leaving it blank is enough.
+                  inst.activity.rhythm.type !== "frequency" && (
+                    <button
+                      type="button"
+                      aria-pressed={c.off}
+                      onClick={() => set(inst, { off: !c.off })}
+                      className="min-h-10 shrink-0 touch-manipulation rounded-md px-2 text-sm text-zinc-600 underline underline-offset-2 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    >
+                      {c.off ? "Put it back" : days[0]?.day === day ? "Not today" : "Not this day"}
+                    </button>
+                  )
+                )}
+                {!c.off && (
+                  <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="time"
                         aria-label={`Time for ${name}`}
@@ -182,30 +231,16 @@ export function PlanDaySheet({
                           ))}
                         </select>
                       )}
-                    </>
-                  )}
-                  {/* "3 times a week" has the whole week: leaving it blank is enough. */}
-                  {inst.activity.rhythm.type !== "frequency" && (
-                    <button
-                      type="button"
-                      aria-pressed={c.off}
-                      onClick={() => set(inst, { off: !c.off })}
-                      className="ml-auto min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                    >
-                      {c.off ? "Put it back" : days[0]?.day === day ? "Not today" : "Not this day"}
-                    </button>
-                  )}
-                </div>
-                {c.start && !c.off && (c.place || changed.has(keyOf(inst))) && (
-                  <input
-                    type="text"
-                    aria-label={`Where for ${name}`}
-                    placeholder="Where (optional, only you see it)"
-                    maxLength={120}
-                    value={c.place}
-                    onChange={(e) => set(inst, { place: e.target.value })}
-                    className="min-h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
-                  />
+                      <input
+                        type="text"
+                        aria-label={`Where for ${name}`}
+                        placeholder="Where"
+                        maxLength={120}
+                        value={c.place}
+                        onChange={(e) => set(inst, { place: e.target.value })}
+                        className="min-h-11 w-0 min-w-36 flex-1 rounded-md border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                  </div>
                 )}
               </li>
             );
@@ -234,5 +269,22 @@ export function PlanDaySheet({
         </div>
       </div>
     </div>
+  );
+}
+
+/** One at a time: starring another moves it. */
+function Star({ on, name, onClick }: { on: boolean; name: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`Priority: ${name}`}
+      onClick={onClick}
+      className="-mr-2 grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden className={`h-6 w-6 ${on ? "fill-sky-500 stroke-sky-600 dark:stroke-sky-300" : "fill-none stroke-zinc-400"}`} strokeWidth="1.75" strokeLinejoin="round">
+        <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" />
+      </svg>
+    </button>
   );
 }

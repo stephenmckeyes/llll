@@ -109,7 +109,7 @@ export function CommunityOwnedCalendar({
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+        <h3 className="text-base font-semibold">
           {detail.name} calendar
         </h3>
         {canManage && (

@@ -224,6 +224,8 @@ export type SharedActivity = {
   shareProgress: boolean;
   name: string;
   notes: string | null;
+  /** Where it happens, in the owner's words (0129). Groups don't have one. */
+  place?: string | null;
   rhythm: Rhythm;
   priority: number;
   scheduledTimes: string[];
@@ -285,6 +287,8 @@ export type SharedInstance = {
    *  in the friend view. NULL / empty = no comment. Added in migration
    *  0020. Falls back to null on older RPC deployments. */
   comment: string | null;
+  /** Where, on just this day; "" = the usual place doesn't count (0129). */
+  place?: string | null;
 };
 
 // getSharedInstancesWithMe — occurrences (+ completion state) of every
@@ -319,6 +323,7 @@ export async function getSharedInstancesWithMe(
     completion_count: number;
     completion_dates?: string[] | null;
     comment?: string | null;
+    place?: string | null;
   }>;
   return rows.map((r) => ({
     ownerId: r.owner_id,
@@ -329,6 +334,7 @@ export async function getSharedInstancesWithMe(
     completionCount: r.completion_count,
     completionDates: r.completion_dates ?? [],
     comment: r.comment ?? null,
+    place: r.place ?? null,
   }));
 }
 
@@ -379,6 +385,7 @@ export async function getSharedWithMe(): Promise<SharedActivity[]> {
     end_date: string | null;
     archived_at: string | null;
     created_at: string;
+    place?: string | null;
   }>;
 
   return rows.map((r) => ({
@@ -390,6 +397,7 @@ export async function getSharedWithMe(): Promise<SharedActivity[]> {
     shareProgress: r.share_progress,
     name: r.name,
     notes: r.notes,
+    place: r.place ?? null,
     rhythm: r.rhythm,
     priority: r.priority,
     scheduledTimes: r.scheduled_times ?? [],

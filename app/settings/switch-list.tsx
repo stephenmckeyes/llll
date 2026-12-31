@@ -4,9 +4,21 @@
 
 import { useState, useTransition } from "react";
 
-import { SwitchMark } from "@/app/_components/option-rows";
-
 export type SwitchRow = { id: string; title: string; hint: string };
+
+/** The knob itself. The button around it carries role="switch". */
+function SwitchMark({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+        on ? "justify-end bg-emerald-700 dark:bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
+      }`}
+    >
+      <span className="h-5 w-5 rounded-full bg-white dark:bg-zinc-950" />
+    </span>
+  );
+}
 
 export function SwitchList({
   rows,

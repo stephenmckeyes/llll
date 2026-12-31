@@ -6,6 +6,7 @@
 // SECURITY DEFINER RPCs that return what this friend shared with you.
 // ---------------------------------------------------------------------------
 
+import { Avatar } from "@/app/_components/avatar";
 import { redirect } from "next/navigation";
 
 import { getSocialOverview } from "@/app/actions/friends";
@@ -151,11 +152,21 @@ export default async function FriendViewPage({
   );
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 dark:bg-zinc-950">
-      <header className="flex flex-col gap-1">
+    <main className="trail-top [--trail:-16rem] mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 dark:bg-zinc-950">
+      <header className="flex flex-col items-start gap-3">
         <BackButton href="/friends" label="Friends" />
-        <h1 className="text-3xl font-semibold tracking-tight">{friendName}</h1>
-        <p className="text-sm text-zinc-500">Shared with you · view &amp; copy only</p>
+        <div className="flex min-w-0 max-w-full items-center gap-4">
+          <Avatar
+            id={friendId}
+            name={friendName}
+            size="lg"
+            day={dailyTotals.find((t) => t.day === todayStr)}
+          />
+          <div className="min-w-0">
+            <h1 className="break-words text-3xl font-semibold leading-tight tracking-tight">{friendName}</h1>
+            <p className="text-sm text-zinc-500">You can look and copy</p>
+          </div>
+        </div>
       </header>
 
       <FriendDailyTotals

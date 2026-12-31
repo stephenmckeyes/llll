@@ -3,10 +3,13 @@
 // ---------------------------------------------------------------------------
 // One day by the hour, shared by every calendar's Day view: a grid to scale, so
 // what's free is as easy to see as what's taken. Things with no time sit above
-// it. On your own calendar, tapping an empty hour puts something there.
+// it, labeled down the same side as the hours. Sideways are the next few days,
+// lined up with the same hours. On your own calendar, tapping an empty hour puts
+// something there.
 // ---------------------------------------------------------------------------
 
-import { useMemo, useState } from "react";
+import { format } from "date-fns";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { OccurrenceStatus } from "@/lib/domain/calendar-view";
 import { gridHours, layoutLanes, timesOn, toHhmm, type HourItem } from "@/lib/domain/day-hours";
@@ -22,10 +25,44 @@ import { SlotSheet } from "./slot-sheet";
 /** Pixels per hour, and the shortest a block gets: one line of text. */
 const PX = 48;
 const MIN_BLOCK = 22;
+/** The next days are narrower, so the time goes under the name. */
+const MIN_NEXT = 30;
 /** Things with no time shown before "+N more". */
 const MAX_CHIPS = 6;
 
 type Entry = { inst: DayInstance; status: OccurrenceStatus };
+
+export type HoursDayData = {
+  date: Date;
+  dateStr: string;
+  visible: DayInstance[];
+  completed: DayMarkedItem[];
+  missed: DayMarkedItem[];
+};
+/** Marked just now in the list, before the page has caught up. */
+type Resolved = ReadonlyMap<string, "completed" | "missed">;
+
+function entriesOf({ dateStr, visible, completed, missed }: Omit<HoursDayData, "date">, resolved: Resolved) {
+  const timed: HourItem<Entry>[] = [];
+  const untimed: Entry[] = [];
+  const add = (inst: DayInstance, key: string, statusOf: (i: number) => OccurrenceStatus) =>
+    timesOn(inst, dateStr).forEach((s, i) =>
+      timed.push({ ...s, key: `${key}:${i}`, data: { inst, status: statusOf(i) } })
+    );
+  for (const inst of visible) {
+    const marked = resolved.get(inst.id);
+    if (timesOn(inst, dateStr).length === 0) untimed.push({ inst, status: marked ?? "pending" });
+    // Something done three times a day is marked one time after another.
+    else add(inst, inst.id, (i) => marked ?? (i < inst.completionCount ? "completed" : "pending"));
+  }
+  for (const [items, status] of [[completed, "completed"], [missed, "missed"]] as const) {
+    for (const it of items) {
+      // "3 times a week" has one entry per time it was done, at no set hour.
+      if (it.instance.activity.rhythm.type !== "frequency") add(it.instance, it.id, () => status);
+    }
+  }
+  return { timed, untimed };
+}
 
 export function HoursDay({
   dateStr,
@@ -34,148 +71,173 @@ export function HoursDay({
   completed,
   missed,
   resolved,
+  next,
+  spot,
   tagMap,
   readOnly,
   onOpen,
-}: {
-  dateStr: string;
+  onDay,
+}: Omit<HoursDayData, "date"> & {
   todayStr: string;
-  visible: DayInstance[];
-  completed: DayMarkedItem[];
-  missed: DayMarkedItem[];
-  /** Marked just now in the list, before the page has caught up. */
-  resolved: ReadonlyMap<string, "completed" | "missed">;
+  resolved: Resolved;
+  /** The days after this one, to scroll sideways to. */
+  next: HoursDayData[];
+  /** The hour to open at ("HH:MM"), pointed out for a moment. */
+  spot: string | null;
   tagMap: TagMap;
   readOnly: boolean;
   onOpen: (inst: DayInstance) => void;
+  /** Tapped one of the next days: go to it, at that hour. */
+  onDay: (date: string, at?: string) => void;
 }) {
   const timeFormat = useTimeFormat();
   const now = useNowMinutes(dateStr === todayStr ? todayStr : null);
   /** The empty time that was tapped, in minutes. */
   const [slot, setSlot] = useState<number | null>(null);
   const [allChips, setAllChips] = useState(false);
+  const { grid, near } = useNear();
 
-  const { timed, untimed } = useMemo(() => {
-    const timed: HourItem<Entry>[] = [];
-    const untimed: Entry[] = [];
-    const add = (inst: DayInstance, key: string, statusOf: (i: number) => OccurrenceStatus) =>
-      timesOn(inst, dateStr).forEach((s, i) =>
-        timed.push({ ...s, key: `${key}:${i}`, data: { inst, status: statusOf(i) } })
-      );
-    for (const inst of visible) {
-      const marked = resolved.get(inst.id);
-      if (timesOn(inst, dateStr).length === 0) untimed.push({ inst, status: marked ?? "pending" });
-      // Something done three times a day is marked one time after another.
-      else add(inst, inst.id, (i) => marked ?? (i < inst.completionCount ? "completed" : "pending"));
-    }
-    for (const [items, status] of [[completed, "completed"], [missed, "missed"]] as const) {
-      for (const it of items) {
-        // "3 times a week" has one entry per time it was done, at no set hour.
-        if (it.instance.activity.rhythm.type !== "frequency") add(it.instance, it.id, () => status);
-      }
-    }
-    return { timed, untimed };
-  }, [visible, completed, missed, resolved, dateStr]);
+  const { timed, untimed } = useMemo(
+    () => entriesOf({ dateStr, visible, completed, missed }, resolved),
+    [visible, completed, missed, resolved, dateStr]
+  );
 
-  const [from, to] = gridHours(timed, now);
+  const at = spot === null ? null : Number(spot.slice(0, 2)) * 60 + Number(spot.slice(3));
+  const [from, to] = gridHours(spot === null ? timed : [...timed, { start: spot, end: "" }], now);
   const y = (minutes: number) => ((minutes - from * 60) / 60) * PX;
   const blocks = layoutLanes(timed, (MIN_BLOCK / PX) * 60);
+  // Open a little before that hour, or where what's on then starts, so its name shows.
+  const then = at === null ? undefined : blocks.find((b) => b.from <= at && b.to > at);
+  const land = at === null ? 0 : Math.min(at - 90, Math.max(at - 7 * 60, (then?.from ?? at) - 15));
   const chips = allChips ? untimed : untimed.slice(0, MAX_CHIPS);
+  const lines = {
+    className: `relative h-full border-b border-zinc-200 dark:border-zinc-800 ${HOUR_LINES}`,
+    style: { backgroundSize: `100% ${PX}px` },
+  };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {untimed.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Any time">
-          {chips.map(({ inst, status }) => (
-            <li key={inst.id} className="min-w-0 max-w-full">
-              <button
-                type="button"
-                onClick={() => onOpen(inst)}
-                className={`flex min-h-9 max-w-full touch-manipulation items-center rounded-md border-l-[3px] px-2.5 text-left text-sm font-medium ${blockLook(status, inst.isPriority)}`}
-              >
-                <span className="min-w-0 truncate">{inst.overrideName ?? inst.activity.name}</span>
-              </button>
-            </li>
-          ))}
-          {untimed.length > chips.length && (
-            <li>
-              <button
-                type="button"
-                onClick={() => setAllChips(true)}
-                className="min-h-9 touch-manipulation rounded-md px-2.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-              >
-                +{untimed.length - chips.length} more
-              </button>
-            </li>
-          )}
-        </ul>
+        <div className="flex">
+          <span id={`any-${dateStr}`} className="w-12 shrink-0 pt-2.5 text-[11px] leading-[14px] text-zinc-500">
+            Any
+            <br />
+            time
+          </span>
+          <ul
+            aria-labelledby={`any-${dateStr}`}
+            className="flex min-w-0 flex-1 flex-wrap gap-1.5 border-l-4 border-zinc-300 py-0.5 pl-2 dark:border-zinc-700"
+          >
+            {chips.map(({ inst, status }) => (
+              <li key={inst.id} className="min-w-0 max-w-full">
+                <button
+                  type="button"
+                  onClick={() => onOpen(inst)}
+                  className={`flex min-h-10 max-w-full touch-manipulation items-center rounded-full border px-3.5 text-left text-sm font-medium ${chipLook(status, inst.isPriority)}`}
+                >
+                  <span className="min-w-0 truncate">{inst.overrideName ?? inst.activity.name}</span>
+                </button>
+              </li>
+            ))}
+            {untimed.length > chips.length && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setAllChips(true)}
+                  className="min-h-10 touch-manipulation rounded-full px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                >
+                  +{untimed.length - chips.length} more
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
       )}
 
       {/* The side has the hours, so everything lines up with it. */}
-      <div className="relative mt-1.5 pl-12" style={{ height: (to - from) * PX }}>
+      <div ref={grid} className="relative mt-1.5 pl-12" style={{ height: (to - from) * PX }}>
         <HourLabels from={from} to={to} px={PX} />
-        <div className={`relative h-full border-b border-zinc-200 dark:border-zinc-800 ${HOUR_LINES}`} style={{ backgroundSize: `100% ${PX}px` }}>
-          {now !== null && (
-            <>
-              <span aria-hidden style={{ height: y(now) }} className="absolute inset-x-0 top-0 bg-zinc-500/10" />
-              {/* Where today opens once most of it is behind you (see DayList). */}
-              {now >= 13 * 60 && <span data-now-anchor aria-hidden style={{ top: y(now - 180) }} className="absolute" />}
-            </>
-          )}
-          {!readOnly && (
-            <button
-              type="button"
-              aria-label="Put something at a time"
-              onClick={(e) => {
-                // A keyboard has no "where": take the next hour, or the morning.
-                const minutes = e.detail
-                  ? from * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60
-                  : Math.min((now ?? 8 * 60) + 60, 23 * 60);
-                setSlot(Math.floor(minutes / 30) * 30);
-              }}
-              className="absolute inset-0 h-full w-full cursor-pointer touch-manipulation"
-            />
-          )}
-          {slot !== null && (
-            <span
-              aria-hidden
-              style={{ top: y(slot), height: PX / 2 }}
-              className="pointer-events-none absolute inset-x-0 flex items-center rounded border-2 border-zinc-900 bg-white px-2 text-xs font-semibold dark:border-zinc-50 dark:bg-zinc-950"
-            >
-              {formatTime(toHhmm(slot), timeFormat)}
-            </span>
-          )}
-          {blocks.map(({ item, from: a, to: b, lane, lanes }) => {
-            const { inst, status } = item.data;
-            const height = Math.max(MIN_BLOCK, y(b) - y(a) - 2);
-            const place = inst.overridePlace ?? inst.activity.place;
-            const when = item.end ? formatTimeRange(item.start, item.end, timeFormat) : formatTime(item.start, timeFormat);
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onOpen(inst)}
-                style={{
-                  top: y(a) + 1,
-                  height,
-                  left: `${(lane / lanes) * 100}%`,
-                  width: `calc(${100 / lanes}% - 2px)`,
-                }}
-                className={`absolute flex touch-manipulation overflow-hidden rounded border-l-[3px] px-2 text-left text-xs leading-4 ${
-                  height < 36 ? "items-center gap-1.5" : "flex-col pt-1"
-                } ${blockLook(status, inst.isPriority)}`}
-              >
-                <span className={`max-w-full font-semibold ${height < 52 ? "truncate" : "break-words"}`}>
-                  {inst.overrideName ?? inst.activity.name}
+        {at !== null && <span data-spot aria-hidden style={{ top: y(land) }} className="absolute left-0" />}
+        <div className="flex h-full snap-x overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* The edge of tomorrow shows, so it's clear there's more that way. */}
+          <div className={`h-full shrink-0 snap-start ${next.length > 0 ? "w-[calc(100%-2.25rem)]" : "w-full"}`}>
+            <div {...lines}>
+              {now !== null && (
+                <>
+                  <span aria-hidden style={{ height: y(now) }} className="absolute inset-x-0 top-0 bg-zinc-500/10" />
+                  {/* Where today opens once most of it is behind you (see DayList). */}
+                  {now >= 13 * 60 && <span data-now-anchor aria-hidden style={{ top: y(now - 180) }} className="absolute" />}
+                </>
+              )}
+              {!readOnly && (
+                <button
+                  type="button"
+                  aria-label="Put something at a time"
+                  onClick={(e) => {
+                    // A keyboard has no "where": take the next hour, or the morning.
+                    const minutes = e.detail
+                      ? from * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60
+                      : Math.min((now ?? 8 * 60) + 60, 23 * 60);
+                    setSlot(Math.floor(minutes / 30) * 30);
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer touch-manipulation"
+                />
+              )}
+              {slot !== null && (
+                <span
+                  aria-hidden
+                  style={{ top: y(slot), height: PX / 2 }}
+                  className="pointer-events-none absolute inset-x-0 flex items-center rounded border-2 border-zinc-900 bg-white px-2 text-xs font-semibold dark:border-zinc-50 dark:bg-zinc-950"
+                >
+                  {formatTime(toHhmm(slot), timeFormat)}
                 </span>
-                <span suppressHydrationWarning className="max-w-full shrink-0 truncate opacity-80">
-                  {when}
-                  {place && height >= 36 && `, ${place}`}
-                </span>
-              </button>
-            );
-          })}
-          {now !== null && <NowLine top={y(now)} />}
+              )}
+              {blocks.map(({ item, from: a, to: b, lane, lanes }) => {
+                const { inst, status } = item.data;
+                const height = Math.max(MIN_BLOCK, y(b) - y(a) - 2);
+                const place = inst.overridePlace ?? inst.activity.place;
+                const when = item.end ? formatTimeRange(item.start, item.end, timeFormat) : formatTime(item.start, timeFormat);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => onOpen(inst)}
+                    style={{
+                      top: y(a) + 1,
+                      height,
+                      left: `${(lane / lanes) * 100}%`,
+                      width: `calc(${100 / lanes}% - 2px)`,
+                    }}
+                    className={`absolute flex touch-manipulation overflow-hidden rounded border-l-[3px] px-2 text-left text-xs leading-4 ${
+                      height < 36 ? "items-center gap-1.5" : "flex-col pt-1"
+                    } ${blockLook(status, inst.isPriority)}`}
+                  >
+                    <span className={`max-w-full font-semibold ${height < 52 ? "truncate" : "break-words"}`}>
+                      {inst.overrideName ?? inst.activity.name}
+                    </span>
+                    <span suppressHydrationWarning className="max-w-full shrink-0 truncate opacity-80">
+                      {when}
+                      {place && height >= 36 && `, ${place}`}
+                    </span>
+                  </button>
+                );
+              })}
+              {at !== null && slot === null && (
+                <span
+                  key={spot}
+                  aria-hidden
+                  style={{ top: y(at), height: PX }}
+                  className="spot pointer-events-none absolute inset-x-0 rounded border-2 border-zinc-900 dark:border-zinc-50"
+                />
+              )}
+              {now !== null && <NowLine top={y(now)} />}
+            </div>
+          </div>
+          {next.map((d) => (
+            <div key={d.dateStr} className="h-full w-32 shrink-0 snap-start border-l border-zinc-300 dark:border-zinc-700">
+              {near && <NextDay day={d} resolved={resolved} from={from} to={to} lines={lines} onOpen={onOpen} onDay={onDay} />}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -190,4 +252,105 @@ export function HoursDay({
       )}
     </div>
   );
+}
+
+/** One of the days after: names and start times, and a tap goes there. */
+function NextDay({
+  day,
+  resolved,
+  from,
+  to,
+  lines,
+  onOpen,
+  onDay,
+}: {
+  day: HoursDayData;
+  resolved: Resolved;
+  from: number;
+  to: number;
+  lines: { className: string; style: React.CSSProperties };
+  onOpen: (inst: DayInstance) => void;
+  onDay: (date: string, at?: string) => void;
+}) {
+  const timeFormat = useTimeFormat();
+  const { timed, untimed } = entriesOf(day, resolved);
+  const height = (to - from) * PX;
+  const y = (minutes: number) => ((minutes - from * 60) / 60) * PX;
+  const name = format(day.date, "EEE d");
+  return (
+    <div {...lines}>
+      <button
+        type="button"
+        aria-label={`Go to ${format(day.date, "EEEE, MMMM d")}`}
+        onClick={(e) => {
+          const minutes = from * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60;
+          onDay(day.dateStr, e.detail ? toHhmm(Math.floor(minutes / 30) * 30) : undefined);
+        }}
+        className="absolute inset-0 h-full w-full cursor-pointer touch-manipulation hover:bg-zinc-500/10"
+      />
+      {/* Said again every few hours: the top may be far off screen. */}
+      {Array.from({ length: Math.ceil((to - from) / 4) }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden
+          suppressHydrationWarning
+          style={{ top: i * 4 * PX + 2 }}
+          className="pointer-events-none absolute left-1.5 whitespace-nowrap text-[11px] font-semibold leading-4 text-zinc-500"
+        >
+          {name}
+          {i === 0 && untimed.length > 0 && <span className="block font-normal">{untimed.length} any time</span>}
+        </span>
+      ))}
+      {layoutLanes(timed, (MIN_NEXT / PX) * 60).map(({ item, from: a, to: b, lane, lanes }) => {
+        const { inst, status } = item.data;
+        const tall = Math.max(MIN_NEXT, y(b) - y(a) - 2);
+        return (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => onOpen(inst)}
+            style={{
+              // Outside this day's hours: at the edge, and its time says when.
+              top: Math.max(0, Math.min(height - tall, y(a) + 1)),
+              height: tall,
+              left: `${(lane / lanes) * 100}%`,
+              width: `calc(${100 / lanes}% - 2px)`,
+            }}
+            className={`absolute flex touch-manipulation flex-col overflow-hidden rounded border-l-[3px] px-1.5 text-left text-[11px] leading-[14px] ${blockLook(status, inst.isPriority)}`}
+          >
+            <span className="max-w-full shrink-0 truncate font-semibold">{inst.overrideName ?? inst.activity.name}</span>
+            <span suppressHydrationWarning className="max-w-full shrink-0 truncate opacity-80">
+              {formatTime(item.start, timeFormat)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Outlined, where a block with a time is filled in. */
+function chipLook(status: OccurrenceStatus, top: boolean | undefined): string {
+  if (status === "completed")
+    return "border-transparent bg-zinc-100 text-zinc-500 line-through dark:bg-zinc-900 dark:text-zinc-400";
+  if (status === "missed") return "border-red-300 text-red-700 dark:border-red-900 dark:text-red-400";
+  return top
+    ? "border-sky-600 bg-sky-100 text-sky-950 dark:border-sky-400 dark:bg-sky-950 dark:text-sky-50"
+    : "border-zinc-400 hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-900";
+}
+
+/** True from when the grid first comes close to the screen: a day list has months of them. */
+function useNear() {
+  const grid = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = grid.current;
+    if (!el || near) return;
+    const watch = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), {
+      rootMargin: "600px 0px",
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [near]);
+  return { grid, near };
 }

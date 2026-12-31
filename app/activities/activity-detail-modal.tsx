@@ -63,6 +63,8 @@ export type ActivityRow = ActivityFormInitial & {
   pinned: boolean;
   /** Saved to Archive on purpose (migration 0094). */
   keep_archived: boolean;
+  /** The one marked as the priority (0128), so it comes first. */
+  is_priority?: boolean;
   /** Total View bucket, computed server-side (migration 0094):
    *  active = still on the calendar; archived = kept on purpose to come
    *  back to; past = everything else (finished, missed, ended, dropped). */

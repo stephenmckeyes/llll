@@ -141,6 +141,8 @@ export default async function HomePage({
   searchParams: Promise<{
     view?: string;
     date?: string;
+    /** Day view by the hour: the time to open at, "HH:MM". */
+    at?: string;
     range?: string;
     /** Custom-range start (YYYY-MM-DD). Used only when range=custom. */
     from?: string;
@@ -344,11 +346,29 @@ export default async function HomePage({
         <DashboardHeader />
       </header>
 
+      {/* Streaks' own tabs go on top, so the bar at the bottom is the same everywhere. */}
+      {view === "grid" && (
+        <nav
+          className="flex shrink-0 gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
+          aria-label="Streaks range"
+        >
+          {GRID_SUB_OPTIONS.map((opt) => (
+            <ViewTab
+              key={opt.value}
+              label={opt.label}
+              href={`/?view=grid&range=${opt.value}&date=${date}`}
+              active={opt.value === range}
+            />
+          ))}
+        </nav>
+      )}
+
       <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
       {view === "day" && (
         <DayView
           startDate={date}
+          startAt={/^([01]\d|2[0-3]):[0-5]\d$/.test(params.at ?? "") ? params.at : undefined}
           todayStr={todayStr}
           timezone={profile.timezone ?? "UTC"}
           incompleteInfo={incompleteInfo}
@@ -405,23 +425,7 @@ export default async function HomePage({
       </FormPartsProvider>
 
       <div className="shrink-0 border-t border-zinc-200 bg-white pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
-        <ViewBar current={view} date={date}>
-          {view === "grid" && (
-            <nav
-              className="flex flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
-              aria-label="Streaks range"
-            >
-              {GRID_SUB_OPTIONS.map((opt) => (
-                <ViewTab
-                  key={opt.value}
-                  label={opt.label}
-                  href={`/?view=grid&range=${opt.value}&date=${date}`}
-                  active={opt.value === range}
-                />
-              ))}
-            </nav>
-          )}
-        </ViewBar>
+        <ViewBar current={view} date={date} />
       </div>
     </main>
   );
@@ -626,9 +630,9 @@ function parseDate(yyyyMmDd: string): Date {
 
 function SignedOutLanding() {
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col justify-center gap-8 p-6">
+    <main className="trail-top trail-tall mx-auto flex min-h-svh w-full max-w-2xl flex-col justify-center gap-8 p-6">
       <header className="space-y-2">
-        <h1 className="text-4xl font-semibold tracking-tight">Mission</h1>
+        <h1 className="text-5xl font-semibold tracking-tight">Mission</h1>
         <p className="text-base text-zinc-600 dark:text-zinc-400">
           Accomplish your mission.
         </p>
@@ -657,6 +661,7 @@ function SignedOutLanding() {
 
 async function DayView({
   startDate,
+  startAt,
   todayStr,
   timezone,
   incompleteInfo,
@@ -667,6 +672,7 @@ async function DayView({
   streakCalendar,
 }: {
   startDate: string;
+  startAt?: string;
   todayStr: string;
   timezone: string;
   incompleteInfo: IncompleteInfo;
@@ -979,6 +985,7 @@ async function DayView({
   return (
     <DayList
       initialDate={startDate}
+      initialAt={startAt}
       instances={instances}
       completedByDate={completedByDate}
       missedByDate={missedByDate}

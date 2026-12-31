@@ -93,8 +93,8 @@ export type ReviewData = {
     startDate: string;
     mode: string;
   }>;
-  /** [activityId, date, status, tags] */
-  rows: Array<[string, string, string, string[] | null]>;
+  /** [activityId, date, status, tags, glad] (glad since 0129) */
+  rows: Array<[string, string, string, string[] | null, (boolean | null)?]>;
   entries: Array<{ activityId: string; date: string; entry: unknown }>;
   adventures: Array<{ name: string; date: string }>;
 };
@@ -135,6 +135,8 @@ export type Review = {
   slipping: ActivityLine[];
   tags: Array<{ name: string; done: number; prev: number }>;
   numbers: NumberLine[];
+  /** How often each thing was worth it, from the Review button on the calendar. */
+  glad: Array<{ id: string; name: string; glad: number; of: number }>;
   adventures: Array<{ name: string; date: string }>;
 };
 
@@ -252,6 +254,7 @@ export function buildReview(data: ReviewData, period: Period, today: string): Re
     slipping,
     tags,
     numbers: buildNumbers(data, acts, inPeriod),
+    glad: gladLines(data, acts, inPeriod),
     adventures: data.adventures.slice(0, 8),
   };
 }
@@ -289,6 +292,22 @@ function buckets(p: Period, by: "day" | "week" | "month") {
     d = addDays(to, 1);
   }
   return out;
+}
+
+/** Surest first. A thing nobody was asked about isn't here. */
+function gladLines(
+  data: ReviewData,
+  acts: Map<string, ReviewData["activities"][number]>,
+  inPeriod: (d: string) => boolean
+): Review["glad"] {
+  const m = new Map<string, Review["glad"][number]>();
+  for (const [id, date, , , glad] of data.rows) {
+    const name = acts.get(id)?.name;
+    if (glad === null || glad === undefined || !name || !inPeriod(date)) continue;
+    const g = m.get(id) ?? { id, name, glad: 0, of: 0 };
+    m.set(id, { ...g, glad: g.glad + (glad ? 1 : 0), of: g.of + 1 });
+  }
+  return [...m.values()].sort((a, b) => b.glad / b.of - a.glad / a.of || b.of - a.of || a.name.localeCompare(b.name)).slice(0, 8);
 }
 
 // ---- Logged numbers -------------------------------------------------------------

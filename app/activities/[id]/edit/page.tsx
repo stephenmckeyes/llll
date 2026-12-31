@@ -54,7 +54,7 @@ export default async function EditActivityPage({
   const { supabase, user, profile } = await requireOnboardedUser();
   if (!UUID.test(id)) notFound();
 
-  const [{ data }, { data: days }, { data: mine }, { data: tagRows }] = await Promise.all([
+  const [{ data }, { data: days }, { data: tagRows }] = await Promise.all([
     supabase
       .from("activities")
       .select(
@@ -69,7 +69,6 @@ export default async function EditActivityPage({
     on && UUID.test(on)
       ? supabase.from("activity_instances").select(DAY_COLUMNS).eq("activity_id", id).eq("id", on)
       : supabase.from("activity_instances").select(DAY_COLUMNS).eq("activity_id", id).limit(2),
-    supabase.from("profiles").select("priority_activity_id").eq("id", user.id).maybeSingle(),
     supabase.from("tags").select("id, name, color").is("archived_at", null),
   ]);
   if (!data) notFound();
@@ -83,7 +82,6 @@ export default async function EditActivityPage({
     scheduled_end_times: data.scheduled_end_times ?? [],
     default_skill_tags: data.default_skill_tags ?? [],
     completion_mode: data.completion_mode ?? undefined,
-    is_priority: mine?.priority_activity_id === data.id,
   };
   // A one-time activity can carry its name or time on its one day: show what's really in use.
   const whole = isOneDay && onlyRow ? { ...activity, ...oneDayInitial(activity, onlyRow) } : activity;

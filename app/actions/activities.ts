@@ -12,7 +12,6 @@ import { dateField, readActivityForm, readRhythm } from "@/lib/domain/activity-f
 import { invalidateBackfillCache } from "@/lib/domain/backfill";
 import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
 import { weekOf } from "@/lib/domain/week";
-import { savePriority } from "@/lib/domain/priority";
 import { generateInstances } from "@/lib/domain/rhythms";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
@@ -138,8 +137,6 @@ export async function createActivity(
     if (aerr || !activity) {
       return { error: aerr?.message ?? "Could not save activity." };
     }
-    // Picking several dates makes several activities; the first one gets it.
-    if (startDate === startDates[0]) await savePriority(supabase, user.id, activity.id, formData);
 
     const horizonStr = addDays(parseISODate(startDate), INSTANCE_HORIZON_DAYS)
       .toISOString()
@@ -186,6 +183,15 @@ export async function createActivity(
         };
       }
     }
+  }
+
+  // The week's adventure (0129) isn't waiting for an answer any more.
+  if (adventureLink.adventure_id) {
+    await supabase
+      .from("adventure_picks")
+      .update({ answer: "added" })
+      .eq("user_id", user.id)
+      .eq("adventure_id", adventureLink.adventure_id);
   }
 
   // New activity = new generation work that backfill will need to do for any

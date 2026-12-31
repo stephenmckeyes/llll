@@ -8,11 +8,12 @@
 // written on or beside every bar, so nothing depends on color or hovering.
 // ---------------------------------------------------------------------------
 
-import { TAGS_ON } from "@/lib/domain/tags";
+import { TAGS_ON, type TagMap } from "@/lib/domain/tags";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { markReviewSeen } from "@/app/actions/reviews";
+import type { WeeklyAdventure } from "@/app/actions/weekly-adventure";
 import { SwipeNav } from "@/app/_components/swipe-nav";
 import { trimNum } from "@/lib/domain/entries";
 import {
@@ -25,6 +26,8 @@ import {
   type Cadence,
   type Review,
 } from "@/lib/domain/reviews";
+
+import { WeeklyAdventureSlide } from "./weekly-adventure";
 
 const NOUN: Record<Cadence, string> = {
   week: "week",
@@ -82,6 +85,19 @@ function slidesOf(r: Review): Slide[] {
       ),
     });
   }
+  if (r.glad.length > 0) {
+    out.push({
+      key: "glad",
+      title: "Glad you did it",
+      body: (
+        <Rows>
+          {r.glad.map((g) => (
+            <Row key={g.id} label={g.name} value={`${g.glad} of ${g.of}`} share={g.glad / g.of} />
+          ))}
+        </Rows>
+      ),
+    });
+  }
   if (TAGS_ON && r.tags.length > 0) {
     const max = Math.max(...r.tags.map((t) => t.done));
     out.push({
@@ -118,8 +134,26 @@ function slidesOf(r: Review): Slide[] {
   return out;
 }
 
-export function ReviewSlides({ review }: { review: Review }) {
+export function ReviewSlides({
+  review,
+  adventure = null,
+  tagMap,
+  today,
+}: {
+  review: Review;
+  /** The week's adventure, on the latest weekly review only. */
+  adventure?: WeeklyAdventure | null;
+  tagMap: TagMap;
+  today: string;
+}) {
   const slides = slidesOf(review);
+  if (adventure) {
+    slides.push({
+      key: "try",
+      title: adventure.kind === "pick" && adventure.fit === "reach" ? "One to work toward" : "One to try",
+      body: <WeeklyAdventureSlide week={review.period.start} pick={adventure} tagMap={tagMap} today={today} />,
+    });
+  }
   const [i, setI] = useState(0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cadence, start } = review.period;
@@ -135,6 +169,8 @@ export function ReviewSlides({ review }: { review: Review }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The arrows belong to the add form while it's open.
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "ArrowRight") setI((v) => Math.min(slides.length - 1, v + 1));
       if (e.key === "ArrowLeft") setI((v) => Math.max(0, v - 1));
     };
@@ -148,7 +184,7 @@ export function ReviewSlides({ review }: { review: Review }) {
   const strong = `${btn} flex items-center justify-center bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300`;
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 bg-white px-6 pb-4 pt-6 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex h-full w-full max-w-2xl flex-col gap-4 bg-white px-6 pb-4 pt-6 dark:bg-zinc-950">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-zinc-500">

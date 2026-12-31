@@ -80,7 +80,7 @@ export function CommunityChat({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+        <h3 className="text-base font-semibold">
           Chat
         </h3>
         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">

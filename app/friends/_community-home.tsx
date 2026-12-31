@@ -231,7 +231,7 @@ export function CommunityHomeEditor({
   return (
     <div className="flex flex-col gap-3">
       {widgets.length === 0 && (
-        <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <p className="rounded-xl bg-zinc-50 p-4 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
           Add a welcome message, your rules, or a picture.
         </p>
       )}

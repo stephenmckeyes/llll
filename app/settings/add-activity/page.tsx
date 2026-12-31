@@ -12,7 +12,7 @@ export default async function AddActivitySettingsPage() {
   return (
     <SettingsShell title="Add Activity">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Turn on what you use often. The rest stays under &ldquo;More options&rdquo;.
+        Turn on what you use often. The rest stays under &ldquo;+ More options&rdquo;.
       </p>
       <AddActivitySettings
         initial={parseFormParts(profile.add_activity_fields)}

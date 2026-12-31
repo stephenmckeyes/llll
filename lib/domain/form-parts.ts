@@ -1,5 +1,5 @@
 // The Add Activity form starts short: a name, Once / Daily / Days per Week, dates, times and
-// reminders. Everything else waits behind "More options" unless someone chose to always see
+// reminders. Everything else waits behind "+ More options" unless someone chose to always see
 // it (profiles.add_activity_fields, Settings → Add Activity).
 
 import { TAGS_ON } from "./tags";
@@ -9,7 +9,6 @@ export const FORM_PARTS = [
   "place",
   "tags",
   "rhythms",
-  "priority",
   "streaks",
   "pinned",
   "missed",
@@ -21,10 +20,9 @@ export type FormPart = (typeof FORM_PARTS)[number];
 
 export const FORM_PART_LABEL: Record<FormPart, { title: string; hint: string }> = {
   notes: { title: "Notes", hint: "Links, steps, anything to remember." },
-  place: { title: "Where", hint: "In your own words, like \"coffee shop\". Only you see it." },
+  place: { title: "Where", hint: "In your own words, like \"coffee shop\"." },
   tags: { title: "Tags", hint: "Group activities and color them." },
   rhythms: { title: "Other rhythms", hint: "Pick Dates, Every N Days and Target Count." },
-  priority: { title: "My one priority", hint: "First on every day, and highlighted. Only one at a time." },
   streaks: { title: "Streaks", hint: "Show it on Streaks. Normally off." },
   pinned: { title: "Pinned", hint: "Keep it at the top of Total View. Normally off." },
   missed: { title: "If missed", hint: "Push it to tomorrow or drop it. Normally pushed." },
@@ -45,7 +43,6 @@ export const SHOWN_PARTS: readonly FormPart[] = FORM_PARTS.filter((p) => TAGS_ON
 export function partsInUse(a: {
   notes: string | null;
   place?: string | null;
-  is_priority?: boolean;
   default_skill_tags: string[];
   rhythm: { type: string; perCount?: number; perUnit?: string; period?: string };
   track_on_grid: boolean;
@@ -64,7 +61,6 @@ export function partsInUse(a: {
   const used: Record<FormPart, boolean> = {
     notes: !!a.notes?.trim(),
     place: !!a.place?.trim(),
-    priority: !!a.is_priority,
     tags: a.default_skill_tags.length > 0,
     rhythms: r.type === "interval" || (r.type === "frequency" && !timesPerDay),
     streaks: a.track_on_grid,

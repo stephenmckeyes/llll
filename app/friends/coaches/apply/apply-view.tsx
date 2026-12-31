@@ -82,7 +82,7 @@ export function ApplyCoachView({
   }
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
+    <main className="trail-top mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
       <header className="flex flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
         <BackButton href="/friends/coaches" label="Coaches" />
         <div className="flex items-center justify-between gap-2">

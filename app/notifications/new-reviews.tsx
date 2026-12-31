@@ -17,7 +17,7 @@ export function NewReviews({ reviews }: { reviews: Period[] }) {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-zinc-500">Reviews</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Reviews</h2>
       <ul className="flex flex-col gap-2">
         {shown.map((r) => (
           <li

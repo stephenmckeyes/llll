@@ -39,6 +39,21 @@ describe("periods", () => {
 });
 
 describe("buildReview", () => {
+  it("counts how often each thing was worth it, this period only", () => {
+    const r = buildReview({
+      ...base,
+      activities: [act("run"), act("read")],
+      rows: [
+        ["run", "2026-12-14", "completed", [], true], ["run", "2026-12-15", "completed", [], false],
+        ["run", "2026-12-08", "completed", [], true], ["read", "2026-12-15", "completed", [], true],
+        ["read", "2026-12-16", "completed", [], null], ["read", "2026-12-17", "completed", []],
+      ],
+    }, WEEK, "2026-12-24");
+    expect(r.glad).toEqual([
+      { id: "read", name: "read", glad: 1, of: 1 },
+      { id: "run", name: "run", glad: 1, of: 2 },
+    ]);
+  });
   it("counts done, missed and overdue; ignores auto and not-yet-due", () => {
     const r = buildReview({
       ...base,

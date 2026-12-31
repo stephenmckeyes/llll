@@ -17,6 +17,8 @@ export type Occurrence = {
   scheduledFor: string;
   statusLabel: string;
   comment: string | null;
+  /** Where, on just this day. Null = the activity's usual place. */
+  place?: string | null;
 };
 
 export function occurrenceStatusLabel(
@@ -31,7 +33,7 @@ export function occurrenceStatusLabel(
 }
 
 // Assemble a DayInstance from a shared occurrence + its parent shared
-// activity. Per-occurrence overrides aren't shared, so they're null; tags
+// activity. Per-occurrence names and notes aren't shared, so they're null; tags
 // fall back to the activity's current set; reminders are irrelevant to a
 // read-only viewer.
 export function toDayInstance(
@@ -52,10 +54,12 @@ export function toDayInstance(
     overrideNotes: null,
     overridePriority: null,
     comment: inst.comment,
+    overridePlace: inst.place ?? null,
     activity: {
       id: share.activityId,
       name: share.name,
       notes: share.notes,
+      place: share.place ?? null,
       rhythm: share.rhythm,
       priority: share.priority,
       scheduled_times: share.scheduledTimes,
