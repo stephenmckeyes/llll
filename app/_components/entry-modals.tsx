@@ -56,6 +56,7 @@ import {
   type CardioType,
 } from "@/lib/domain/cardio";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { showGains } from "@/lib/ui/gains";
 
 import { CARDIO_NAME, CardioFields } from "./cardio-fields";
 
@@ -200,7 +201,10 @@ export function StructuredCompleteModal({
       onClose={onClose}
       onFinish={async (log) => {
         const r = await completeInstanceWithEntry(instanceId, log);
-        if ("ok" in r) onCompleted();
+        if ("ok" in r) {
+          onCompleted();
+          showGains(r.completionId);
+        }
         return r;
       }}
     />

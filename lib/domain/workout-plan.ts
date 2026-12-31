@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 
+import { LIMITS, formatTarget, planDistUnit, workoutPlanSchema, type WorkoutPlan as Exercises } from "./entries";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const KINDS = [
@@ -35,8 +36,9 @@ const sessionSchema = z.object({
   /** For strength. */
   body: z.enum(["all", "upper", "lower"]),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
-  /** What to do, in their own words. */
   notes: z.string().trim().max(1000),
+  /** Its exercises, the way a workout activity has them. */
+  workout: workoutPlanSchema.nullable().default(null),
   /** 0 = the first day (Monday in a week). */
   days: z.array(z.number().int().min(0).max(MAX_LENGTH - 1)).min(1).max(MAX_LENGTH),
 });
@@ -61,6 +63,10 @@ export function parseWorkoutPlan(v: unknown): WorkoutPlan | null {
 }
 
 export const sessionName = (s: Pick<Session, "name" | "kind">) => s.name || kindOf(s.kind).name;
+
+/** "Squat 3 × 10 @ 60 kg", one per exercise. */
+export const exerciseLines = (w: Exercises | null): string[] =>
+  (w?.exercises ?? []).map((e) => `${e.name} ${formatTarget(e, w!.unit, planDistUnit(w!))}`.trim());
 
 // ---- On the calendar -------------------------------------------------------------
 
@@ -93,19 +99,23 @@ export function planRhythm(plan: WorkoutPlan): Rhythm {
   return { type: "cycle", length: plan.length, on: days };
 }
 
-/** What the activity says on one date: that day's name, what to do, and when. */
+/** What the activity says on one date: that day's name, what to do, when, and the workout that Complete opens. */
 export function planOn(plan: WorkoutPlan, date: string): {
   name: string;
   notes: string | null;
   planned_on: string | null;
   planned_time: string | null;
   planned_end_time: string | null;
+  workout: Exercises | null;
 } | null {
   const list = sessionsOn(plan, planDay(plan, date));
   if (list.length === 0) return null;
   const notes = list
-    .map((s) => [`${list.length > 1 ? `${sessionName(s)}, ` : ""}${s.minutes} min`, s.notes].filter(Boolean).join("\n"))
+    .map((s) =>
+      [`${list.length > 1 ? `${sessionName(s)}, ` : ""}${s.minutes} min`, ...exerciseLines(s.workout), s.notes].filter(Boolean).join("\n")
+    )
     .join("\n\n");
+  const lifts = list.flatMap((s) => s.workout ?? []);
   const start = list[0].time;
   const end = start && Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + list[0].minutes;
   return {
@@ -115,6 +125,9 @@ export function planOn(plan: WorkoutPlan, date: string): {
     planned_time: start,
     // Past midnight has no end on this day.
     planned_end_time: end && end < 1440 ? `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}` : null,
+    workout: lifts.length
+      ? { ...lifts[0], exercises: lifts.flatMap((w) => w.exercises).slice(0, LIMITS.exercises) }
+      : null,
   };
 }
 

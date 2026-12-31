@@ -663,6 +663,7 @@ async function DayView({
         planned_on,
         planned_time,
         planned_end_time,
+        own_workout:workout->>unit,
         activities!inner(id),
         completion_instances (
           completion_id,
@@ -698,6 +699,8 @@ async function DayView({
     planned_on: string | null;
     planned_time: string | null;
     planned_end_time: string | null;
+    /** Set when this day has its own workout. */
+    own_workout: string | null;
     completion_instances: RawCompletionLink[] | null;
   };
   type LiveInstance = RawInstance & { activities: CalendarActivity };
@@ -723,7 +726,7 @@ async function DayView({
     isPriority: r.activities.id === priorityId,
     comment: r.comment ?? null,
     planned: plannedFrom(r),
-    activity: r.activities,
+    activity: r.own_workout ? { ...r.activities, entry_kind: "workout" } : r.activities,
     completionCount: liveCompletionCount(r.completion_instances),
   });
 
@@ -1458,7 +1461,7 @@ async function GridView({
             supabase
                 .from("activity_instances")
                 .select(
-                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
+                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, own_workout:workout->>unit, completion_instances ( completion_id )"
                 )
                 .in("activity_id", rhythmicIds)
                 .gte("scheduled_for", rangeStartStr)
@@ -1473,7 +1476,7 @@ async function GridView({
             supabase
                 .from("activity_instances")
                 .select(
-                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, completion_instances ( completion_id )"
+                  "id, activity_id, scheduled_for, status, tags, name, notes, priority, comment, own_workout:workout->>unit, completion_instances ( completion_id )"
                 )
                 .in("activity_id", singleIds)
                 .gte("scheduled_for", rangeStartStr)
@@ -1819,6 +1822,8 @@ function toDayInstance(
     notes?: string | null;
     priority?: number | null;
     comment?: string | null;
+    /** Set when this day has its own workout. */
+    own_workout?: string | null;
     completion_instances: Array<{ completion_id: string }> | null;
   },
   act: {
@@ -1871,7 +1876,7 @@ function toDayInstance(
       reminders: act.reminders ?? [],
       track_on_grid: act.track_on_grid,
       auto_archive: act.auto_archive ?? false,
-      entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
+      entry_kind: inst.own_workout ? "workout" : isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },
   };
 }

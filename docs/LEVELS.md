@@ -53,6 +53,10 @@ and anything that measures mobility or balance.
 
 ## The pages (built)
 
+**The first page is small on purpose** (user, Dec 31): what the next mission takes, the levels someone has starred or earned, and
+Sleep, Nutrition and Workout plan once they're used. The rest is behind "More". Levels are the result of what gets done, not a
+list to fill in, and right after a workout a popup says what it moved (`lib/domain/gains.ts`).
+
 Levels (Fitness, Sleep, Nutrition, Skills) → ability → skill → results. Fitness is **one list of
 abilities** (user, Dec 27), never one merged number (see below). Any ability, skill, strength
 area or exercise can be starred onto the first page. Every page has "Find a coach", which opens
@@ -228,7 +232,8 @@ health alone**. A powerlifter or an ultra runner can score low and be right to. 
 - The weights are a judgment built on those studies, not a formula from one. The studies follow people; they don't prove cause.
 - From three marked workouts on, the level counts the share really done.
 - **One activity** ("Workout plan") goes on the calendar. Each day carries that day's name, notes and time, and changing the plan
-  rewrites the days ahead. A rotation uses its own kind of repeat, `cycle`, counted from the start date.
+  rewrites the days ahead. A workout can list its exercises (sets, reps, weight, or a run, ride or swim), and its day then opens
+  as that workout; what gets logged feeds the levels. A rotation uses its own kind of repeat, `cycle`, counted from the start date.
 
 ## What the scale means
 

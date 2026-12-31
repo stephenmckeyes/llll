@@ -9,6 +9,19 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Levels made small** (user, Dec 31: "highly intimidating right now... focus more on the activity and the levels are just
+  resultant"): the first page shows what your mission takes next to what you've done (`lib/domain/needs.ts`, a flag on the bar at
+  the level it needs), then only the levels you've starred or earned, then Sleep, Nutrition and Workout plan once they're in use.
+  Everything else is behind **More**. Nothing there asks to be filled in; levels come from what gets logged. It replaced the
+  page of four areas with every ability listed.
+- **The popup after a workout** (user, Dec 31: "a popup showing the progress towards your level which relates to the adventure
+  you're training for, or progress towards being able to do adventures you haven't even thought about"): `gains-popup.tsx`,
+  `lib/domain/gains.ts` (tested). At most two levels that went up, the week's count for the mission, and adventures within 150 km of
+  the saved city that just became "Ready". Only when something went up; it never shows a drop, and undoing the day takes it away.
+- **Workout plan with real exercises** (user, Dec 31: "input the workout reps/sets/etc like you are on the add activity workout
+  form"): the same editor as Add Activity (`exercise-editor.tsx`, shared). Each day on the calendar carries its own workout
+  (`activity_instances.workout`), so it opens with "Start"; days without exercises stay one tap. "Find a coach" sits next to the
+  plan. It replaced the free-text "What to do".
 - **Links for people who aren't on Mission** (0135, user, Dec 31: "invite a friend who hasn't even made an account to be
   automatically friended", and share things with people not on the app): yourself, a mission, an activity, an invitation or an
   adventure (`ShareLinkButton`). It makes a picture and a link (`/join/<code>`) that opens without an account, with a calendar file

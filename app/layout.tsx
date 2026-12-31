@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { BottomNav } from "./_components/bottom-nav";
 import { MigrationCheckBanner } from "./_components/migration-check-banner";
+import { GainsPopup } from "./_components/gains-popup";
 import { TodayNotices } from "./_components/today-notices";
 import { HOURS_COOKIE } from "@/lib/ui/hours-cookie";
 import { HoursProvider } from "@/lib/ui/hours-mode";
@@ -154,6 +155,7 @@ export default async function RootLayout({
             (was fixed before the app-shell refactor) so it always sits
             at the bottom of the viewport without needing a spacer. */}
         {user && <TodayNotices />}
+        {user && <GainsPopup />}
         {user && <BottomNav />}
         {/* Vercel Speed Insights — collects real-user Core Web Vitals
             (load time, interaction latency) from production visitors.

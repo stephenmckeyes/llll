@@ -4,7 +4,7 @@ import { generateInstances } from "@/lib/domain/rhythms";
 import { mondayOf, parseWorkoutPlan, planDay, planOn, planRhythm, scoreWorkouts, type Session, type WorkoutPlan } from "@/lib/domain/workout-plan";
 
 const s = (kind: Session["kind"], minutes: number, days: number[], more: Partial<Session> = {}): Session => ({
-  id: kind + days.join(""), kind, name: "", minutes, body: "all", time: null, notes: "", days, ...more,
+  id: kind + days.join(""), kind, name: "", minutes, body: "all", time: null, notes: "", workout: null, days, ...more,
 });
 const week = (...sessions: Session[]): WorkoutPlan => ({ length: 7, start: "2026-12-28", sessions });
 
@@ -63,7 +63,27 @@ describe("on the calendar", () => {
       planned_on: "2027-01-04",
       planned_time: "18:00",
       planned_end_time: "18:45",
+      workout: null,
     });
+  });
+  it("opens every exercise of that day, and says them in words", () => {
+    const squat = { id: "x_1", name: "Squat", sets: 3, target: 5, measure: "reps" as const, weight: 135, restSec: 120 };
+    const run = { id: "x_2", name: "Run", sets: 1, target: null, measure: "reps" as const, weight: null, restSec: 0, type: "run" as const, distanceM: 3 * 1609.344 };
+    const lb = { unit: "lb" as const, distUnit: "mi" as const };
+    const plan = week(
+      s("strength", 45, [0], { workout: { ...lb, exercises: [squat] } }),
+      s("hard", 30, [0, 2], { workout: { ...lb, exercises: [run] } }),
+      s("balance", 10, [4])
+    );
+    const monday = planOn(plan, "2027-01-04")!;
+    expect(monday.workout?.exercises.map((e) => e.name)).toEqual(["Squat", "Run"]);
+    expect(monday.notes).toBe("Strength, 45 min\nSquat 3 × 5 @ 135 lb\n\nHard cardio, 30 min\nRun 3 mi");
+    expect(planOn(plan, "2027-01-06")!.workout?.exercises).toHaveLength(1);
+    // Nothing written down: one tap, like before.
+    expect(planOn(plan, "2027-01-08")!.workout).toBeNull();
+    // Plans saved before exercises still open.
+    const old = { ...plan, sessions: plan.sessions.map((x) => ({ ...x, workout: undefined })) };
+    expect(parseWorkoutPlan(old)?.sessions.every((x) => x.workout === null)).toBe(true);
   });
   it("drops days a shorter cycle no longer has", () => {
     expect(parseWorkoutPlan({ length: 3, start: "2026-12-30", sessions: [s("easy", 30, [1, 6]), s("hard", 30, [5])] })?.sessions.map((x) => x.days)).toEqual([[1]]);

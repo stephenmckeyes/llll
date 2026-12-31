@@ -1,11 +1,21 @@
 "use client";
 
-// Writing a workout plan: what, how long, on which days. The level at the bottom
-// follows along.
+// Writing a workout plan: what, how long, on which days, and its exercises, with the
+// same editor a workout activity has. The level at the bottom follows along.
 
 import { useMemo, useState } from "react";
 
-import { saveWorkoutPlan } from "@/app/actions/workout-plan";
+import {
+  ExerciseEditor,
+  browserUnits,
+  newExercise,
+  toWorkoutPlan,
+  type ExerciseDraft,
+  type WorkoutDraft,
+  draftOf,
+} from "@/app/_components/exercise-editor";
+import { putWorkoutPlanOnCalendar, saveWorkoutPlan } from "@/app/actions/workout-plan";
+import type { CardioType } from "@/lib/domain/cardio";
 import { DAY_NAMES } from "@/lib/domain/plan-text";
 import {
   BODY,
@@ -24,6 +34,8 @@ import {
 import { box, primary, quiet, secondary, useSave } from "./health-shared";
 
 const MINUTES: Record<Kind, number> = { easy: 30, hard: 30, strength: 45, balance: 15 };
+/** What a new exercise starts as. Null is sets. */
+const STARTS_AS: Record<Kind, CardioType | null> = { easy: "hike", hard: "run", strength: null, balance: null };
 const newSession = (kind: Kind): Session => ({
   id: crypto.randomUUID().replace(/-/g, "").slice(0, 12),
   kind,
@@ -32,6 +44,7 @@ const newSession = (kind: Kind): Session => ({
   body: "all",
   time: null,
   notes: "",
+  workout: null,
   days: [],
 });
 const chip = (on: boolean) =>
@@ -48,10 +61,30 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
   const [lengthStr, setLengthStr] = useState(String(saved && saved.length !== 7 ? saved.length : 4));
   const [start, setStart] = useState(saved && saved.length !== 7 ? saved.start : todayStr);
   const { save, pending, alert } = useSave();
-  const plan = useMemo(
-    () => parseWorkoutPlan({ length, start: rotation ? start : mondayOf(todayStr), sessions }),
-    [length, rotation, start, sessions, todayStr]
+  // The exercises as they're being typed, by workout. One set of units for the whole plan.
+  const [exercises, setExercises] = useState<Record<string, ExerciseDraft[]>>(() =>
+    Object.fromEntries((saved?.sessions ?? []).map((s) => [s.id, s.workout ? draftOf(s.workout).exercises : []]))
   );
+  const [units, setUnits] = useState<Pick<WorkoutDraft, "unit" | "distUnit"> | null>(() => {
+    const w = saved?.sessions.find((s) => s.workout)?.workout;
+    return w ? { unit: w.unit, distUnit: w.distUnit ?? "km" } : null;
+  });
+  const unitsNow = units ?? { unit: "kg" as const, distUnit: "km" as const };
+  const plan = useMemo(() => {
+    const withExercises = sessions.map((s) => {
+      // A set without a name says nothing.
+      const list = (exercises[s.id] ?? []).filter((x) => x.type || x.name.trim());
+      const u = units ?? { unit: "kg" as const, distUnit: "km" as const };
+      return { ...s, workout: list.length ? toWorkoutPlan({ ...u, exercises: list }) : null };
+    });
+    return parseWorkoutPlan({ length, start: rotation ? start : mondayOf(todayStr), sessions: withExercises });
+  }, [length, rotation, start, sessions, exercises, units, todayStr]);
+  function addSession(kind: Kind) {
+    const s = newSession(kind);
+    setSessions((all) => [...all, s]);
+    if (!units) setUnits(browserUnits());
+    if (kind === "strength") setExercises((all) => ({ ...all, [s.id]: [newExercise()] }));
+  }
   const level = plan && scoreWorkouts(plan).level;
   const noDays = sessions.some((s) => !s.days.some((d) => d < length));
   const set = (id: string, x: Partial<Session>) => setSessions((all) => all.map((s) => (s.id === id ? { ...s, ...x } : s)));
@@ -92,7 +125,20 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
       )}
 
       {sessions.map((s) => (
-        <SessionCard key={s.id} s={s} length={length} onChange={(x) => set(s.id, x)} onRemove={() => setSessions((all) => all.filter((x) => x.id !== s.id))} />
+        <SessionCard
+          key={s.id}
+          s={s}
+          length={length}
+          workout={{ ...unitsNow, exercises: exercises[s.id] ?? [] }}
+          onWorkout={(d) => {
+            const first = !(exercises[s.id] ?? []).length;
+            setExercises((all) => ({ ...all, [s.id]: d.exercises }));
+            // Adding the first one here doesn't change what the others are in.
+            if (!first || !units) setUnits({ unit: d.unit, distUnit: d.distUnit });
+          }}
+          onChange={(x) => set(s.id, x)}
+          onRemove={() => setSessions((all) => all.filter((x) => x.id !== s.id))}
+        />
       ))}
 
       {sessions.length < MAX_SESSIONS && (
@@ -101,7 +147,7 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
             <button
               key={k.key}
               type="button"
-              onClick={() => setSessions((all) => [...all, newSession(k.key)])}
+              onClick={() => addSession(k.key)}
               className={`${secondary} flex items-center gap-3 py-2 text-left`}
             >
               <span aria-hidden className="text-xl">{k.emoji}</span>
@@ -135,7 +181,11 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
             disabled={pending || !plan || noDays}
             onClick={() =>
               save(
-                () => saveWorkoutPlan(todayStr, plan!),
+                async () => {
+                  const r = await saveWorkoutPlan(todayStr, plan!);
+                  // A first plan goes straight on the calendar: that's where it gets done.
+                  return saved || "error" in r ? r : putWorkoutPlanOnCalendar(todayStr);
+                },
                 () => {
                   onClose();
                   window.scrollTo({ top: 0 });
@@ -144,7 +194,7 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
             }
             className={primary}
           >
-            {pending ? "Saving…" : "Save"}
+            {pending ? "Saving…" : saved ? "Save" : "Put it on my calendar"}
           </button>
         </span>
         {alert}
@@ -153,7 +203,21 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
   );
 }
 
-function SessionCard({ s, length, onChange, onRemove }: { s: Session; length: number; onChange: (x: Partial<Session>) => void; onRemove: () => void }) {
+function SessionCard({
+  s,
+  length,
+  workout,
+  onWorkout,
+  onChange,
+  onRemove,
+}: {
+  s: Session;
+  length: number;
+  workout: WorkoutDraft;
+  onWorkout: (d: WorkoutDraft) => void;
+  onChange: (x: Partial<Session>) => void;
+  onRemove: () => void;
+}) {
   const kind = kindOf(s.kind);
   const [minutes, setMinutes] = useState(String(s.minutes));
   return (
@@ -218,10 +282,11 @@ function SessionCard({ s, length, onChange, onRemove }: { s: Session; length: nu
           <input type="time" aria-label="Time, if it has one" value={s.time ?? ""} onChange={(e) => onChange({ time: e.target.value || null })} className={box} />
         </label>
       </div>
+      <ExerciseEditor draft={workout} onChange={onWorkout} min={0} first={STARTS_AS[s.kind]} />
       <textarea
-        aria-label="What to do"
-        placeholder={s.kind === "strength" ? "What to do: bench 3x5, rows 3x8…" : "What to do (optional)"}
-        rows={2}
+        aria-label="Notes"
+        placeholder="Notes (optional)"
+        rows={1}
         maxLength={1000}
         value={s.notes}
         onChange={(e) => onChange({ notes: e.target.value })}

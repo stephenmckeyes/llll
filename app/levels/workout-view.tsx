@@ -9,6 +9,7 @@ import { putWorkoutPlanOnCalendar, takeWorkoutPlanOff, type MyWorkoutPlan } from
 import { DAY_NAMES } from "@/lib/domain/plan-text";
 import {
   MIN_MARKED,
+  exerciseLines,
   kindOf,
   planDay,
   scoreWorkouts,
@@ -45,12 +46,15 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
         ) : (
           <>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Put in a normal week of training, or a rotation of any length. You get a level for how much of the health benefit
-              of exercise it covers, and one activity that shows you each day’s part.
+              Say what you do on which days, with sets, reps and weights if you like. Your calendar then shows each day’s
+              workout, ready to start. Or have a coach write it for you.
             </p>
-            <button type="button" onClick={() => setEditing(true)} className={`${primary} self-start`}>
-              Make my workout plan
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setEditing(true)} className={primary}>
+                Make my plan
+              </button>
+              <CoachLink levelKey="strength" />
+            </div>
           </>
         )}
       </div>
@@ -60,6 +64,14 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
   return (
     <div className="flex flex-col gap-6">
       {title}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setEditing(true)} className={primary}>
+          Edit my plan
+        </button>
+        <CoachLink levelKey="strength" />
+      </div>
+      <Days plan={plan} todayStr={todayStr} />
+      <OnCalendar on={data.onCalendar} todayStr={todayStr} />
       <section className="flex flex-col gap-2">
         <p className="text-5xl font-semibold tabular-nums">
           <span className="sr-only">Level </span>
@@ -71,9 +83,6 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
             : "Your plan’s level, if you do it. "}
           It only rates long-term health. A plan built for a race or a big lift can be right for you and score lower here.
         </p>
-        <button type="button" onClick={() => setEditing(true)} className={`${primary} mt-1 self-start`}>
-          Edit my plan
-        </button>
       </section>
 
       <ul className={`${list} text-sm`}>
@@ -94,9 +103,6 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
         ))}
       </ul>
 
-      <OnCalendar on={data.onCalendar} todayStr={todayStr} />
-      <Days plan={plan} todayStr={todayStr} />
-      <CoachLink levelKey="strength" />
       <p className="text-xs text-zinc-500">
         From studies that followed people’s exercise and how long they lived. If you have a health condition, are pregnant or
         are coming back after a long time off, check with a doctor first.
@@ -153,6 +159,9 @@ function Days({ plan, todayStr }: { plan: WorkoutPlan; todayStr: string }) {
                     <span className="text-zinc-500">
                       , {s.minutes} min{s.time && ` at ${formatTime(s.time, format)}`}
                     </span>
+                    {exerciseLines(s.workout).map((line, i) => (
+                      <span key={i} className="block text-zinc-600 dark:text-zinc-400">{line}</span>
+                    ))}
                     {s.notes && <span className="block whitespace-pre-line text-zinc-600 dark:text-zinc-400">{s.notes}</span>}
                   </span>
                 ))}

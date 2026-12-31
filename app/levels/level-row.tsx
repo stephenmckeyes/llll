@@ -26,10 +26,25 @@ export function Bar({ share, color }: { share: number; color: string }) {
   return (
     <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
       <span
-        className={`block h-full rounded-full ${color}`}
+        className={`block h-full rounded-full transition-[width] duration-1000 motion-reduce:transition-none ${color}`}
         // Whole percents: the browser shortens long decimals, which React reports.
         style={{ width: `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` }}
       />
+    </span>
+  );
+}
+
+/** How far along, with a flag where it needs to be. */
+export function Track({ share, mark }: { share: number; mark: number }) {
+  const at = Math.round(Math.min(1, Math.max(0, mark)) * 100);
+  return (
+    <span aria-hidden className="relative block pt-3">
+      <Bar share={share} color={share >= mark ? "bg-emerald-600 dark:bg-emerald-500" : PLAIN_BAR} />
+      {/* The pole stands on the track, the flag above it. */}
+      <svg viewBox="0 0 10 18" className="absolute bottom-0 h-[18px] w-2.5 text-emerald-700 dark:text-emerald-400" style={{ left: `min(${at}%, calc(100% - 10px))` }}>
+        <path d="M1 0v18" stroke="currentColor" strokeWidth="2" />
+        <path d="M2 0l8 4-8 4z" fill="currentColor" />
+      </svg>
     </span>
   );
 }

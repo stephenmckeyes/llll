@@ -41,8 +41,10 @@ is done, move its details there and delete it from this page.
   when they say busy. Push keys live only in `push_private.config`, never in this PUBLIC repo.
 - **Adventures** added or edited by a non-admin always go back to 'pending' (the `adventures_guard`
   trigger), scripts included. Bulk drafts go in with `scripts/import-trails.mjs`.
-- **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock.
-- **Workout plan:** its activity's days carry their own name, notes and time (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
+- **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock. The first page shows only
+  what the mission takes and what someone has; the rest is under More. The popup after a workout only says what went up.
+- **Missions** (`/mission/new`, `lib/domain/mission.ts`) are the start and the tutorial: no tour, no first-week card, one next step at a time.
+- **Workout plan:** its activity's days carry their own name, notes, time and workout (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
 - Every new feature names who asked for it and what it replaces (docs/REPORT-2026-12-27.md, whose advice
   is no new features until 5 friends have used it for two weeks).
 
@@ -58,19 +60,16 @@ is done, move its details there and delete it from this page.
 - **Part done** (wanted, later): only for things with an amount (minutes, reps, pages), where it would help someone improve.
 - Sharing is open on purpose: what someone shares, their friend sees in full (Dec 30).
 - Home-made skills are wanted: each person picks a number or words. Not built.
-- Live weather on adventures: dropped. Skydiving as a level: dropped for now; the drop zones stay in Adventures.
-- Levels has four areas: Fitness, Sleep, Nutrition, Skills. Skills have five steps, not 1–99, and only exist where
+- Live weather on adventures: dropped. Skydiving as a level: dropped for now; the drop zones stay in Adventures, next to more of other types.
+- Skills support adventures and nothing else (Dec 31). They have five steps, not 1–99, and only exist where
   places are already rated for them.
 
 ## Waiting for the user's say
 
 - Dropped unless asked again: a Start button, and "When X" as its own box (time and place already are the cue).
-- From docs/REPORT-2026-12-31.md (the road for new people): a three-step first-week card that starts with "What are you getting
-  ready for?"; "Start fresh" on the calendar after a gap; drop zones only when Skydiving is picked; Settings as a gear on
-  top; no clock under "Mission"; plainer words in Streaks' Type column.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
-  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, goals (`goal_target`,
+  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, `adventure_roads`, goals (`goal_target`,
   `goal_period`, `goal_metric`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
   `rollover_change_rhythm`, `add_activity_fields`, `auto_complete_community_past_due`, `completion_mode`, `auto_resolve`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next

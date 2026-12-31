@@ -27,6 +27,7 @@ import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { useConfirmFutureComplete } from "@/lib/ui/confirm-future-client";
 import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
+import { showGains } from "@/lib/ui/gains";
 import { normalizeReminder } from "@/lib/validators/reminder";
 
 import { formatReminder } from "./reminders-field";
@@ -320,6 +321,7 @@ export function InstanceRow({
   // completion server-side), and — if this occurrence was past-due —
   // restores the "Unlabeled" chip the resolve had dropped.
   function handleUnlabel() {
+    showGains(null);
     onUnresolve(instance.id);
     setDoneThisWeek(null);
     setOptimisticDelta(-instance.completionCount);

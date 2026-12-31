@@ -27,23 +27,10 @@ import {
   type FormField,
   type FormFieldType,
   type FormSchema,
-  type WeightUnit,
   type WorkoutPlan,
 } from "@/lib/domain/entries";
 
-import {
-  BLANK_CARDIO,
-  cardioToDraft,
-  hasClimb,
-  draftToCardio,
-  type CardioDraft,
-  type CardioType,
-  type DistUnit,
-} from "@/lib/domain/cardio";
-import { LIFTS, matchLift } from "@/lib/domain/strength";
-import { readDistanceUnit } from "@/lib/ui/distance-unit-client";
-
-import { CARDIO_NAME, CardioFields } from "./cardio-fields";
+import { ExerciseEditor, blankDraft, chip, draftOf, move, toWorkoutPlan, type WorkoutDraft } from "./exercise-editor";
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
@@ -51,14 +38,6 @@ const smallInput =
   "w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900";
 const iconBtn =
   "flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800";
-
-function chip(active: boolean) {
-  return `touch-manipulation rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-    active
-      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-  }`;
-}
 
 // Editable drafts keep numbers as strings so inputs can be cleared mid-edit.
 type FieldDraft = {
@@ -72,33 +51,6 @@ type FieldDraft = {
   max: string;
   optionsText: string;
 };
-type ExerciseDraft = {
-  id: string;
-  name: string;
-  sets: string;
-  target: string;
-  measure: "reps" | "seconds";
-  weight: string;
-  restSec: string;
-  /** null = sets of reps / seconds. */
-  type: CardioType | null;
-  cardio: CardioDraft;
-};
-
-function exerciseDraft(e: WorkoutPlan["exercises"][number], plan: WorkoutPlan): ExerciseDraft {
-  return {
-    id: e.id,
-    name: e.name,
-    sets: String(e.sets),
-    target: e.target === null ? "" : String(e.target),
-    measure: e.measure,
-    weight: e.weight === null ? "" : String(e.weight),
-    restSec: String(e.restSec),
-    type: e.type ?? null,
-    cardio: e.type ? cardioToDraft(e, plan.distUnit ?? "km", plan.unit, e.type) : BLANK_CARDIO,
-  };
-}
-
 const numOrUndef = (s: string) => {
   const n = s.trim() === "" ? NaN : Number(s);
   return Number.isFinite(n) ? n : undefined;
@@ -115,19 +67,6 @@ function newField(): FieldDraft {
     min: "",
     max: "",
     optionsText: "",
-  };
-}
-function newExercise(): ExerciseDraft {
-  return {
-    id: newEntryId("x"),
-    name: "",
-    sets: "3",
-    target: "10",
-    measure: "reps",
-    weight: "",
-    restSec: "90",
-    type: null,
-    cardio: BLANK_CARDIO,
   };
 }
 
@@ -177,54 +116,6 @@ function toFormSchema(fields: FieldDraft[]): FormSchema {
   };
 }
 
-function toWorkoutPlan(
-  exercises: ExerciseDraft[],
-  unit: WeightUnit,
-  distUnit: DistUnit
-): WorkoutPlan {
-  return {
-    unit,
-    distUnit,
-    exercises: exercises.map((d) => {
-      if (d.type) {
-        const c = draftToCardio(d.cardio, distUnit, unit, d.type);
-        return {
-          id: d.id,
-          name: d.name.trim() || CARDIO_NAME[d.type],
-          sets: Math.max(1, Math.min(20, Math.round(numOrUndef(d.sets) ?? 1))),
-          target: null,
-          measure: "reps" as const,
-          weight: null,
-          restSec: Math.max(0, Math.min(900, Math.round(numOrUndef(d.restSec) ?? 0))),
-          type: d.type,
-          distanceM: c.distanceM,
-          climbM: hasClimb(d.type) ? c.climbM : null,
-          packKg: d.type === "hike" ? c.packKg : null,
-        };
-      }
-      const target = numOrUndef(d.target);
-      const weight = numOrUndef(d.weight);
-      return {
-        id: d.id,
-        name: d.name.trim(),
-        sets: Math.max(1, Math.min(20, Math.round(numOrUndef(d.sets) ?? 1))),
-        target: target === undefined ? null : Math.max(0, Math.round(target)),
-        measure: d.measure,
-        weight: weight === undefined || weight <= 0 ? null : weight,
-        restSec: Math.max(0, Math.min(900, Math.round(numOrUndef(d.restSec) ?? 0))),
-      };
-    }),
-  };
-}
-
-function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
-  const j = i + dir;
-  if (j < 0 || j >= arr.length) return arr;
-  const next = [...arr];
-  [next[i], next[j]] = [next[j], next[i]];
-  return next;
-}
-
 export function EntryBuilder({
   activityId,
   initialWorkout,
@@ -245,16 +136,7 @@ export function EntryBuilder({
     initialWorkout ? "workout" : null
   );
   const [fields, setFields] = useState<FieldDraft[]>(() => [newField()]);
-  const [exercises, setExercises] = useState<ExerciseDraft[]>(() =>
-    initialWorkout
-      ? initialWorkout.exercises.map((e) => exerciseDraft(e, initialWorkout))
-      : [newExercise()]
-  );
-  const [unit, setUnit] = useState<WeightUnit>(initialWorkout?.unit ?? "kg");
-  const [distUnit, setDistUnit] = useState<DistUnit>(initialWorkout?.distUnit ?? "km");
-  const hasCardio = exercises.some((x) => x.type);
-  const hasSets = exercises.some((x) => !x.type);
-  const hasHike = exercises.some((x) => x.type === "hike");
+  const [workout, setWorkout] = useState<WorkoutDraft>(() => (initialWorkout ? draftOf(initialWorkout) : blankDraft()));
 
   useEffect(() => {
     if (!activityId) return;
@@ -266,10 +148,7 @@ export function EntryBuilder({
           const s = res.schema as FormSchema;
           setFields(s.fields.map(fieldFromSchema));
         } else if (res?.kind === "workout") {
-          const p = res.schema as WorkoutPlan;
-          setUnit(p.unit);
-          setDistUnit(p.distUnit ?? "km");
-          setExercises(p.exercises.map((e) => exerciseDraft(e, p)));
+          setWorkout(draftOf(res.schema as WorkoutPlan));
         }
         setKind(res?.kind ?? null);
         setLoaded(true);
@@ -289,7 +168,7 @@ export function EntryBuilder({
     kind === "form"
       ? JSON.stringify(toFormSchema(fields))
       : kind === "workout"
-        ? JSON.stringify(toWorkoutPlan(exercises, unit, distUnit))
+        ? JSON.stringify(toWorkoutPlan(workout))
         : "";
 
   if (!loaded) {
@@ -298,19 +177,6 @@ export function EntryBuilder({
 
   function patchField(i: number, p: Partial<FieldDraft>) {
     setFields((fs) => fs.map((f, idx) => (idx === i ? { ...f, ...p } : f)));
-  }
-  function patchExercise(i: number, p: Partial<ExerciseDraft>) {
-    setExercises((xs) => xs.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
-  }
-
-  function pickType(i: number, t: "sets" | CardioType) {
-    // First distance of the plan: use the unit this browser uses.
-    if (t !== "sets" && !hasCardio) {
-      const u = readDistanceUnit();
-      setDistUnit(u);
-      if (exercises.every((x) => !x.weight)) setUnit(u === "mi" ? "lb" : "kg");
-    }
-    patchExercise(i, t === "sets" ? { type: null, sets: "3", restSec: "90" } : { type: t, sets: "1", restSec: "0" });
   }
 
   return (
@@ -467,174 +333,7 @@ export function EntryBuilder({
         </div>
       )}
 
-      {kind === "workout" && (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-1">
-            {(hasSets || hasHike) &&
-              (["kg", "lb"] as const).map((u) => (
-                <button key={u} type="button" onClick={() => setUnit(u)} className={chip(unit === u)}>
-                  {u}
-                </button>
-              ))}
-            {hasCardio &&
-              (["km", "mi"] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => setDistUnit(u)}
-                  className={`${chip(distUnit === u)} ${u === "km" && (hasSets || hasHike) ? "ml-3" : ""}`}
-                >
-                  {u}
-                </button>
-              ))}
-          </div>
-          {/* Names that count toward strength; anything else can still be typed. */}
-          <datalist id="lift-names">
-            {LIFTS.map((l) => (
-              <option key={l.key} value={l.name} />
-            ))}
-          </datalist>
-          {exercises.map((x, i) => (
-            <div
-              key={x.id}
-              className="flex flex-col gap-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800"
-            >
-              <div className="flex gap-2">
-                <input
-                  value={x.name}
-                  onChange={(e) => patchExercise(i, { name: e.target.value })}
-                  placeholder={x.type ? CARDIO_NAME[x.type] : `Exercise ${i + 1} (e.g. Squat)`}
-                  maxLength={80}
-                  list={x.type ? undefined : "lift-names"}
-                  aria-label={`Exercise ${i + 1} name`}
-                  className={input}
-                />
-                <select
-                  value={x.type ?? "sets"}
-                  onChange={(e) => pickType(i, e.target.value as "sets" | CardioType)}
-                  aria-label={`Exercise ${i + 1} type`}
-                  className="shrink-0 rounded-md border border-zinc-300 bg-white px-1.5 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-                >
-                  <option value="sets">Sets</option>
-                  <option value="run">Run</option>
-                  <option value="hike">Hike / walk</option>
-                  <option value="bike">Ride</option>
-                  <option value="swim">Pool swim</option>
-                  <option value="ski">Cross-country ski</option>
-                </select>
-              </div>
-              {x.type && (
-                <CardioFields
-                  type={x.type}
-                  planning
-                  value={x.cardio}
-                  distUnit={distUnit}
-                  weightUnit={unit}
-                  onChange={(cardio) => patchExercise(i, { cardio })}
-                />
-              )}
-              {x.type && x.type !== "hike" && (
-                <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-                  <input
-                    value={x.sets}
-                    onChange={(e) => patchExercise(i, { sets: e.target.value })}
-                    inputMode="numeric"
-                    aria-label="Repeats"
-                    className={`${smallInput} w-12`}
-                  />
-                  <span>times, rest</span>
-                  <input
-                    value={x.restSec}
-                    onChange={(e) => patchExercise(i, { restSec: e.target.value })}
-                    inputMode="numeric"
-                    aria-label="Rest seconds"
-                    className={`${smallInput} w-14`}
-                  />
-                  <span>s</span>
-                </div>
-              )}
-              {!x.type && <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-                <input
-                  value={x.sets}
-                  onChange={(e) => patchExercise(i, { sets: e.target.value })}
-                  inputMode="numeric"
-                  aria-label="Sets"
-                  className={`${smallInput} w-12`}
-                />
-                <span>sets ×</span>
-                <input
-                  value={x.target}
-                  onChange={(e) => patchExercise(i, { target: e.target.value })}
-                  inputMode="numeric"
-                  placeholder="—"
-                  aria-label={x.measure === "seconds" ? "Seconds per set" : "Reps per set"}
-                  className={`${smallInput} w-14`}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    patchExercise(i, { measure: x.measure === "reps" ? "seconds" : "reps" })
-                  }
-                  title="Switch between reps and seconds"
-                  className="rounded border border-zinc-300 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                >
-                  {x.measure === "reps" ? "reps" : "sec"}
-                </button>
-                {/* Each label stays with its box when the row wraps. */}
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span>{matchLift(x.name)?.load === "body" ? "+" : "@"}</span>
-                  <input
-                    value={x.weight}
-                    onChange={(e) => patchExercise(i, { weight: e.target.value })}
-                    inputMode="decimal"
-                    placeholder="—"
-                    aria-label="Weight"
-                    className={`${smallInput} w-16`}
-                  />
-                  <span>{matchLift(x.name)?.load === "each" ? `${unit} each` : unit}</span>
-                </span>
-                <span className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span>rest</span>
-                  <input
-                    value={x.restSec}
-                    onChange={(e) => patchExercise(i, { restSec: e.target.value })}
-                    inputMode="numeric"
-                    aria-label="Rest seconds"
-                    className={`${smallInput} w-14`}
-                  />
-                  <span>s</span>
-                </span>
-              </div>}
-              <div className="flex justify-end gap-1">
-                <button type="button" onClick={() => setExercises((xs) => move(xs, i, -1))} disabled={i === 0} className={iconBtn} aria-label="Move up">
-                  ↑
-                </button>
-                <button type="button" onClick={() => setExercises((xs) => move(xs, i, 1))} disabled={i === exercises.length - 1} className={iconBtn} aria-label="Move down">
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExercises((xs) => (xs.length > 1 ? xs.filter((_, idx) => idx !== i) : xs))}
-                  disabled={exercises.length <= 1}
-                  className={iconBtn}
-                  aria-label="Remove exercise"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ))}
-          {exercises.length < 30 && (
-            <button
-              type="button"
-              onClick={() => setExercises((xs) => [...xs, newExercise()])}
-              className="self-start rounded-md border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            >
-              + Add exercise
-            </button>
-          )}
-        </div>
-      )}
+      {kind === "workout" && <ExerciseEditor draft={workout} onChange={setWorkout} />}
     </div>
   );
 }

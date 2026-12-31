@@ -77,7 +77,7 @@ export async function getActivityEntrySchema(
 export async function completeInstanceWithEntry(
   instanceId: string,
   payload: unknown
-): Promise<Result> {
+): Promise<{ ok: true; completionId: string } | { error: string }> {
   const { supabase, user } = await requireUser();
 
   const { data } = await supabase
@@ -125,7 +125,7 @@ export async function completeInstanceWithEntry(
   await maybeAutoArchive(supabase, instanceId);
   // Like completeInstance: persist only (no revalidatePath) — callers update
   // optimistically / router.refresh() themselves.
-  return { ok: true };
+  return { ok: true, completionId: res.completionId };
 }
 
 export type LoggedEntry = {
