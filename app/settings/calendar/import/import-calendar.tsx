@@ -204,7 +204,7 @@ export function ImportCalendar({
         ))}
         {found.more > 0 && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {found.more} more didn&rsquo;t fit. Add these, then bring it in again for the rest.
+            {found.more} more didn’t fit. Add these, then bring it in again for the rest.
           </p>
         )}
         {problem}

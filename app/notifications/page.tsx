@@ -22,6 +22,7 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview, type SocialEntry } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getLinkJoins } from "@/app/actions/share-links";
 import { getMyCertificates } from "@/app/actions/kit";
 import { getStaleLevels } from "@/app/actions/levels";
 import { getNewReviews } from "@/app/actions/reviews";
@@ -44,6 +45,7 @@ import { ConflictsList } from "./conflicts-list";
 import { FriendActivityNotifications } from "./friend-activity-notifications";
 import { InvitationActivity } from "./invitation-activity";
 import { InvitationChanges } from "./invitation-changes";
+import { LinkJoins } from "./link-joins";
 import { NewReviews } from "./new-reviews";
 import { CertificatesDue } from "./certificates-due";
 import { StaleLevels } from "./stale-levels";
@@ -101,6 +103,7 @@ export default async function NotificationsPage() {
     newReviews,
     staleLevels,
     certificates,
+    linkJoins,
   ] = await Promise.all([
     getSocialOverview(),
     getSharedWithMe(),
@@ -121,6 +124,7 @@ export default async function NotificationsPage() {
     getNewReviews(),
     getStaleLevels(),
     getMyCertificates(),
+    getLinkJoins(),
   ]);
   const incoming = entries.filter(
     (e) => e.status === "pending" && e.direction === "incoming"
@@ -225,6 +229,9 @@ export default async function NotificationsPage() {
             </ul>
           </section>
         )}
+
+        {/* 1a. Friends who joined from a link you sent (0135) */}
+        <LinkJoins joins={linkJoins.flatMap((id) => (nameById.has(id) ? [{ id, name: nameById.get(id)! }] : []))} />
 
         {/* 1a. Finished reviews you haven't opened (0103) */}
         <NewReviews reviews={newReviews} />

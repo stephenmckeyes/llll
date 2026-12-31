@@ -103,7 +103,7 @@ export function FriendView({
   if (shares.length === 0) {
     return (
       <p className="rounded-xl bg-zinc-50 p-8 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-        {friendName} hasn&rsquo;t shared anything with you yet.
+        {friendName} hasn’t shared anything with you yet.
       </p>
     );
   }

@@ -12,6 +12,8 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 
 import { Climb } from "./climb";
 import { DayPicker } from "./day-picker";
+import { ShareLinkButton } from "@/app/_components/share-link";
+
 import { ShareWith, type Friend } from "./share-with";
 
 const primary =
@@ -140,7 +142,14 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
             </Link>
           </>
         )}
-        {open === "share" && (friends.length > 0 ? <ShareWith missionId={m.id} friends={friends} shared={m.people.map((p) => p.id)} /> : <Link href="/friends" className={secondary}>Add a friend first</Link>)}
+        {open === "share" && (
+          <>
+            {friends.length > 0 && <ShareWith missionId={m.id} friends={friends} shared={m.people.map((p) => p.id)} />}
+            <ShareLinkButton kind="mission" refId={m.id} className={secondary}>
+              {friends.length > 0 ? "Invite someone who isn’t on Mission" : "Invite a friend to do it with you"}
+            </ShareLinkButton>
+          </>
+        )}
       </section>
 
       {error && (

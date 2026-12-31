@@ -23,6 +23,7 @@ import {
 } from "@/app/actions/invitations";
 import { getSocialOverview } from "@/app/actions/friends";
 import { getUnreadCounts } from "@/app/actions/messages";
+import { getLinkJoins } from "@/app/actions/share-links";
 import { getMyCertificates } from "@/app/actions/kit";
 import { toRenew } from "@/lib/domain/kit";
 import { getStaleLevels } from "@/app/actions/levels";
@@ -48,6 +49,7 @@ export async function NotificationsBadge() {
     newReviews,
     staleLevels,
     certificates,
+    linkJoins,
   ] = await Promise.all([
     getUnreadCounts(),
     getSocialOverview(),
@@ -65,6 +67,7 @@ export async function NotificationsBadge() {
     getNewReviews(),
     getStaleLevels(),
     getMyCertificates(),
+    getLinkJoins(),
   ]);
   const messages = Object.values(unread).reduce((s, n) => s + n, 0);
   const requests = social.filter(
@@ -84,6 +87,7 @@ export async function NotificationsBadge() {
     adventuresToReview +
     newReviews.length +
     staleLevels.length +
+    linkJoins.length +
     toRenew(certificates, todayYmd()).length;
   if (total <= 0) return null;
   return (

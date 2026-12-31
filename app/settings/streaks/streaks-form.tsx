@@ -105,7 +105,7 @@ export function StreaksForm({
           />
           <span>
             <span className="font-medium">Total count</span> — how much you
-            completed in the period you&rsquo;re viewing.
+            completed in the period you’re viewing.
           </span>
         </label>
         {stats && (
@@ -135,7 +135,7 @@ export function StreaksForm({
           />
           <span>
             <span className="font-medium">Show streaks on the calendar</span> —
-            display each activity&rsquo;s current streak next to it in the Day
+            display each activity’s current streak next to it in the Day
             view.
           </span>
         </label>

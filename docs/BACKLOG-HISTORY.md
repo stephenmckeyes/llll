@@ -9,6 +9,15 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Links for people who aren't on Mission** (0135, user, Dec 31: "invite a friend who hasn't even made an account to be
+  automatically friended", and share things with people not on the app): yourself, a mission, an activity, an invitation or an
+  adventure (`ShareLinkButton`). It makes a picture and a link (`/join/<code>`) that opens without an account, with a calendar file
+  and Google Calendar for people who only want it there. Joining through it makes you friends, shares what it was about, and goes
+  straight there (`followShare`); the code travels with the account (`user_metadata.join`) until setup is done. A link lasts 30
+  days, can be turned off, and shows only what `get_share_link` allows: no place or notes of an activity, no exact place of a
+  private or online invitation, no levels. Whoever sent it hears about it in Notifications (`share_link_joins`) and by push.
+- **Words running together**: the build drops the space at the edge of a text that has `&rsquo;` in it and runs over a line.
+  `tests/jsx-spaces.test.ts` catches it. The calendar feed was an hour off on days the clocks change (`ics.ts`), also fixed.
 - **The mission planner** (0134, user, Dec 31: "this could be a new centering of the app"): `/mission/new` asks what you're
   getting ready for (your own words, or an adventure near your city), where you are now and when, then lays out a week you can
   change, and offers to share it. It took the place of "Road to ___" (`adventure_roads`, never used by anyone), of the adventure

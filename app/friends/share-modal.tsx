@@ -218,7 +218,7 @@ function ShareModal({
               Share with {friendName}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500">
-              {sharedCount} shared · view &amp; copy only
+              {sharedCount} shared · view and copy only
             </p>
           </div>
           <button

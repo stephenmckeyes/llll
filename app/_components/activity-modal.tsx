@@ -41,6 +41,7 @@ import { CommentModal } from "./comment-modal";
 import type { DayInstance } from "./day-list";
 import { editHref } from "@/lib/ui/edit-href";
 import { formatReminder } from "./reminders-field";
+import { ShareLinkButton } from "./share-link";
 import { TagChipList } from "./tag-chip";
 import { confirmEarly } from "@/lib/ui/confirm-early";
 
@@ -241,6 +242,13 @@ export function ActivityModal({
               disabled={isPending}
               onClick={() => setHistoryOpen(true)}
             />
+            <ShareLinkButton
+              kind="activity"
+              refId={activity.id}
+              className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            >
+              Send to someone
+            </ShareLinkButton>
             <Danger
               label="Drop"
               disabled={isPending}

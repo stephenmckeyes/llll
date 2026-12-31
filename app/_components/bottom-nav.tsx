@@ -14,7 +14,7 @@ import { usePathname } from "next/navigation";
 
 // Routes where the nav should NOT show. Prefix match (so /login/whatever
 // is still hidden). "/" and everything else is a match on the nav.
-const HIDDEN_PREFIXES = ["/login", "/signup", "/onboarding"];
+const HIDDEN_PREFIXES = ["/login", "/signup", "/onboarding", "/join"];
 
 type NavItem = {
   label: string;

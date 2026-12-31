@@ -16,6 +16,7 @@ import {
 } from "@/app/actions/invitations";
 import { BackButton } from "@/app/_components/back-button";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
+import { ShareLinkButton } from "@/app/_components/share-link";
 import { TagChip } from "@/app/_components/tag-chip";
 import {
   LOCATION_KIND,
@@ -435,6 +436,12 @@ export function InvitationDetails({
           )}
           {inv.canManage && (
             <>
+              {/* One that's only for a group stays in the group. */}
+              {inv.audiences.some((a) => a !== "community") && (
+                <ShareLinkButton kind="invitation" refId={inv.id} className={btn}>
+                  Send to someone
+                </ShareLinkButton>
+              )}
               <button type="button" onClick={onEdit} className={btn}>
                 Edit
               </button>

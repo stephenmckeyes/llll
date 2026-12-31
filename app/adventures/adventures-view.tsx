@@ -519,14 +519,14 @@ export function AdventuresView({
                     )
                   ) : myLevel === null ? (
                     <>
-                      You don&rsquo;t have a {SKILL_NAME[levelSkill]} level yet.{" "}
+                      You don’t have a {SKILL_NAME[levelSkill]} level yet.{" "}
                       <Link href={`/levels/${levelSkill}`} className="underline underline-offset-2">
                         Find your level
                       </Link>
                     </>
                   ) : (
                     <>
-                      Everything you&rsquo;re ready for. You&rsquo;re {SKILL_NAME[levelSkill]} {myLevel}:{" "}
+                      Everything you’re ready for. You’re {SKILL_NAME[levelSkill]} {myLevel}:{" "}
                       {levelInPlainWords(levelSkill, Math.max(1, myLevel), distUnit).replace(/^A/, "a")}
                     </>
                   )}

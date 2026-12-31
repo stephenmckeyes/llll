@@ -29,6 +29,7 @@ import {
 } from "@/app/actions/adventures";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { NewActivityModal } from "@/app/_components/new-activity-modal";
+import { ShareLinkButton } from "@/app/_components/share-link";
 import {
   CATEGORY_LABEL,
   SKILL_LABEL,
@@ -265,7 +266,7 @@ export function AdventureDetail({
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 text-sm">
           {a.status === "rejected" && a.reviewNote && (
             <p className="rounded-md bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">
-              Reviewer&rsquo;s note: {a.reviewNote}
+              Reviewer’s note: {a.reviewNote}
             </p>
           )}
           <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
@@ -495,6 +496,11 @@ export function AdventureDetail({
             >
               Invite people
             </button>
+          )}
+          {a.status === "approved" && (
+            <ShareLinkButton kind="adventure" refId={a.id} className={smallBtn}>
+              Send to someone
+            </ShareLinkButton>
           )}
           {a.status === "approved" && addable.length > 0 && (
             <button

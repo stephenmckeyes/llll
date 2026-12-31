@@ -11,6 +11,8 @@
 // route wraps it and sets the response Content-Type.
 // ---------------------------------------------------------------------------
 
+import { isTimeZone, moveClock } from "@/lib/domain/time-zones";
+
 export type IcsInstance = {
   /** activity_instances.id — becomes part of the UID. */
   instanceId: string;
@@ -45,7 +47,7 @@ export type IcsCalendarOptions = {
 // be split. Simple char-count wrap is safe here because our content
 // is ASCII (name, notes) after escaping. Continuation lines start with
 // a single space.
-function fold(line: string): string {
+export function fold(line: string): string {
   const chunks: string[] = [];
   let i = 0;
   while (i < line.length) {
@@ -57,7 +59,7 @@ function fold(line: string): string {
 }
 
 // Escape TEXT-typed properties: backslash, semicolon, comma, and newline.
-function escapeText(s: string): string {
+export function escapeText(s: string): string {
   return s
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
@@ -90,30 +92,14 @@ function toUtcStamp(iso: string): string {
  * corresponding UTC iCalendar timestamp. If `tz` is omitted, the wall-
  * clock is treated as-if UTC (least-surprising fallback).
  */
-function localDateTimeToUtcStamp(
+export function localDateTimeToUtcStamp(
   ymd: string,
   hhmm: string,
   tz?: string
 ): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const [hh, mm] = hhmm.split(":").map(Number);
-  if (!tz) {
-    // No tz → treat the given wall-clock as UTC directly.
-    const iso = `${ymd}T${String(hh).padStart(2, "0")}:${String(
-      mm
-    ).padStart(2, "0")}:00Z`;
-    return toUtcStamp(iso);
-  }
-  // Compute the offset for that instant in that timezone via a rendered
-  // UTC-string round-trip. See:
-  //  https://stackoverflow.com/a/54127122
-  const dt = new Date(Date.UTC(y, m - 1, d, hh, mm, 0));
-  const inTz = new Date(
-    dt.toLocaleString("en-US", { timeZone: tz })
-  );
-  const offsetMs = inTz.getTime() - dt.getTime();
-  const realUtc = new Date(dt.getTime() - offsetMs);
-  return toUtcStamp(realUtc.toISOString());
+  // An unknown zone counts as UTC, like none at all.
+  const at = isTimeZone(tz) ? moveClock(ymd, hhmm, tz, "UTC") : { date: ymd, time: hhmm };
+  return toUtcStamp(`${at.date}T${at.time}:00Z`);
 }
 
 const STATUS_MAP: Record<IcsInstance["status"], string> = {

@@ -41,6 +41,8 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 
 import { Climb } from "../climb";
 import { DayPicker } from "../day-picker";
+import { ShareLinkButton } from "@/app/_components/share-link";
+
 import { ShareWith, type Friend } from "../share-with";
 
 export type PlaceOption = {
@@ -108,6 +110,8 @@ export function Planner({
   existing,
   today,
   initialAdventure,
+  initialGoal,
+  initialDate,
 }: {
   places: PlaceOption[];
   initialCity: City | null;
@@ -117,6 +121,9 @@ export function Planner({
   existing: Array<{ id: string; name: string; often: string }>;
   today: string;
   initialAdventure: string | null;
+  initialGoal: string;
+  /** The day a friend is doing it. */
+  initialDate: string | null;
 }) {
   const router = useRouter();
   const unit = useDistanceUnit();
@@ -126,7 +133,7 @@ export function Planner({
   const [text, setText] = useState("");
   const [mission, setMission] = useState<Mission | null>(() => {
     const p = places.find((x) => x.id === initialAdventure);
-    return p ? fromPlace(p) : null;
+    return p ? fromPlace(p) : initialGoal ? { name: initialGoal, place: null, goal: goalOfText(initialGoal) } : null;
   });
   const [step, setStep] = useState<Step>(mission ? "start" : "goal");
   const kind = mission?.goal.kind ?? "other";
@@ -134,7 +141,7 @@ export function Planner({
   const [from, setFrom] = useState<Size | null | undefined>(() => known[kind] ?? undefined);
   const [far, setFar] = useState("");
   /** undefined = the date we suggest. */
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const [picked, setPicked] = useState<string | null | undefined>(initialDate ?? undefined);
   const [items, setItems] = useState<Item[]>(() => (mission ? itemsFor(mission) : []));
   const [counting, setCounting] = useState<string[]>([]);
   const [madeId, setMadeId] = useState<string | null>(null);
@@ -374,9 +381,13 @@ export function Planner({
         </div>
         {friends.length > 0 ? (
           <ShareWith missionId={madeId} friends={friends} shared={[]} />
-        ) : (
-          <Link href="/friends" className={`${choice(false)} flex items-center justify-center`}>
-            Add a friend
+        ) : null}
+        <ShareLinkButton kind="mission" refId={madeId} className={`${choice(false)} min-h-12 text-center`}>
+          {friends.length > 0 ? "Invite someone who isn’t on Mission" : "Invite a friend to do it with you"}
+        </ShareLinkButton>
+        {friends.length === 0 && (
+          <Link href="/friends" className="min-h-11 self-center px-4 py-2 text-sm font-medium underline underline-offset-2">
+            Find someone who’s already here
           </Link>
         )}
         <button type="button" onClick={() => router.push("/")} className={primary}>

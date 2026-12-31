@@ -1,5 +1,6 @@
 // /mission/new — "What are you getting ready for?": pick an adventure or say it yourself, and
-// it becomes a week on the calendar. ?adventure=<id> starts with that one picked. New people
+// it becomes a week on the calendar. ?adventure=<id> starts with that one picked, ?goal= with
+// those words and ?date= with that day (from a friend's link, 0135). New people
 // land here right after signing up, so it's also how they learn the app.
 
 import { getSocialOverview } from "@/app/actions/friends";
@@ -16,8 +17,8 @@ import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { Planner, type PlaceOption } from "./planner";
 
-export default async function NewMissionPage({ searchParams }: { searchParams: Promise<{ adventure?: string | string[] }> }) {
-  const [{ supabase, user, profile }, { adventure }] = await Promise.all([requireOnboardedUser(), searchParams]);
+export default async function NewMissionPage({ searchParams }: { searchParams: Promise<{ adventure?: string | string[]; goal?: string | string[]; date?: string | string[] }> }) {
+  const [{ supabase, user, profile }, { adventure, goal, date }] = await Promise.all([requireOnboardedUser(), searchParams]);
   const today = todayInTimeZone(profile.timezone);
   const [catalog, certificates, results, city, social, { data: mine }] = await Promise.all([
     getAdventureCatalog(),
@@ -60,6 +61,8 @@ export default async function NewMissionPage({ searchParams }: { searchParams: P
         existing={((mine ?? []) as Array<{ id: string; name: string; rhythm: Rhythm }>).map((a) => ({ id: a.id, name: a.name, often: summarizeRhythm(a.rhythm) }))}
         today={today}
         initialAdventure={typeof adventure === "string" ? adventure : null}
+        initialGoal={typeof goal === "string" ? goal.trim().slice(0, 120) : ""}
+        initialDate={typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today ? date : null}
       />
     </main>
   );

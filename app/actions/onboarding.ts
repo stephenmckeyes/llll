@@ -17,6 +17,7 @@
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { followShare } from "@/lib/supabase/share";
 
 // Use a permissive validator on the timezone string. Supabase doesn't
 // have a built-in TZ-name check, and we don't want to maintain a frozen
@@ -82,7 +83,11 @@ export async function completeOnboarding(
     return { error: error.message };
   }
 
-  // Straight to the mission planner, which is also how they learn the app. It has a way
-  // out to the calendar.
-  redirect(formData.get("next") === "import" ? "/settings/calendar/import" : "/mission/new");
+  // Through a friend's link (0135): friends from here on, and straight to what it was about.
+  const join = user.user_metadata?.join as unknown;
+  const invited = typeof join === "string" ? await followShare(join, true).catch(() => null) : null;
+
+  // Otherwise the mission planner, which is also how they learn the app. It has a way out to
+  // the calendar.
+  redirect(formData.get("next") === "import" ? "/settings/calendar/import" : (invited ?? "/mission/new"));
 }

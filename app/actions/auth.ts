@@ -17,6 +17,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/auth/leaked-password";
+import { isShareCode } from "@/lib/domain/share";
 import { createClient } from "@/lib/supabase/server";
 
 const credentialsSchema = z.object({
@@ -55,10 +56,14 @@ export async function signUp(
   }
   if (await isLeakedPassword(parsed.data.password)) return { error: LEAKED_PASSWORD };
 
+  // Came in through a friend's link (0135): kept with the account until setup is done, so it
+  // still works when they confirm their email on another device.
+  const from = formData.get("from");
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
+    ...(isShareCode(from) ? { options: { data: { join: from } } } : {}),
   });
 
   if (error) return { error: error.message };
@@ -101,7 +106,8 @@ export async function signIn(
   if (error) return { error: error.message };
 
   revalidatePath("/", "layout");
-  redirect("/");
+  const from = formData.get("from");
+  redirect(isShareCode(from) ? `/join/${from}` : "/");
 }
 
 // ---------------------------------------------------------------------------

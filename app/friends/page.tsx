@@ -14,6 +14,8 @@ import { getFriendDailyTotals } from "@/app/actions/sharing";
 import { Avatar } from "@/app/_components/avatar";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 
+import { ShareLinkButton } from "@/app/_components/share-link";
+
 import { AskForHelpButton } from "./ask-for-help";
 import { CommunityShell } from "./_community-shell";
 import { FriendRowButton, FriendSearch } from "./friends-client";
@@ -114,6 +116,12 @@ export default async function FriendsPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Add a friend</h2>
         <FriendSearch />
+        <ShareLinkButton
+          kind="friend"
+          className="min-h-11 rounded-md border border-zinc-300 px-4 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        >
+          Invite someone who isn&rsquo;t on Mission yet
+        </ShareLinkButton>
         {friends.length > 0 ? (
           <AskForHelpButton
             friends={friendOptions}

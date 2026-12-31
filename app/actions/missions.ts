@@ -454,8 +454,15 @@ export async function finishMission(id: string, on: string | null): Promise<Resu
   if (m.plan?.dayId) {
     const { data } = await supabase.from("activity_instances").select("id, scheduled_for, status").eq("activity_id", m.plan.dayId).order("scheduled_for");
     const days = (data ?? []) as Array<{ id: string; scheduled_for: string; status: string }>;
-    if (on === null) for (const d of days.filter((x) => x.status === "completed")) await unlabelInstance(d.id);
-    else if (days.length > 0 && days.every((d) => d.status !== "completed")) {
+    if (on === null) {
+      for (const d of days.filter((x) => x.status === "completed")) await unlabelInstance(d.id);
+      // It was moved to the day it was done; back to the day it's planned for.
+      const [first] = days;
+      if (first && m.target_date && first.scheduled_for < m.target_date) {
+        await supabase.from("activity_instances").update({ scheduled_for: m.target_date }).eq("id", first.id);
+        await supabase.from("activities").update({ start_date: m.target_date, end_date: m.target_date }).eq("id", m.plan.dayId);
+      }
+    } else if (days.length > 0 && days.every((d) => d.status !== "completed")) {
       const [first, ...rest] = days;
       // Done before the date: it happened that day, and the rest of the trip isn't still to come.
       if (first.scheduled_for > on) {
