@@ -109,7 +109,8 @@ is done, move its details there and delete it from this page.
 
 ## Quirks
 
-- Supabase's free tier pauses after about 7 idle days; `vercel.json` runs `/api/ping` daily to prevent it.
+- The database is backed up daily and kept 7 days (Supabase Pro). Check there's a fresh backup before a migration that changes
+  existing rows. The daily `/api/ping` in `vercel.json` is only needed on the free tier, which pauses when idle.
 - Two tabs in one browser share a login. To test two accounts, use a private window or another browser.
 - "Today" on the server uses the profile's time zone in newer code and UTC in some older code.
 
