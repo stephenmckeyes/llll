@@ -28,6 +28,7 @@ import { allRows } from "@/lib/supabase/all-rows";
 
 import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import { generateInstances } from "@/lib/domain/rhythms";
+import { parseWorkoutPlan, planOn } from "@/lib/domain/workout-plan";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 const THROTTLE_MS = 60 * 60 * 1000; // 1 hour
@@ -72,7 +73,7 @@ export function datesToAdd(
     activity.rhythm,
     { from, to },
     // Keep the beat: the day after the last one isn't a new start.
-    { anchor: latestFuture ?? activity.start_date }
+    { anchor: activity.rhythm.type === "cycle" ? activity.start_date : (latestFuture ?? activity.start_date) }
   ).map((i) => i.scheduledFor);
 }
 
@@ -149,6 +150,18 @@ export async function ensureInstancesBackfilled(
     for (const date of toGenerate) {
       rows.push({ activity_id: activity.id, scheduled_for: date, status: "pending", tags: tagsSnapshot });
     }
+  }
+
+  // The workout plan's days each say what that day is (0133).
+  if (rows.length > 0) {
+    const { data } = await supabase
+      .from("workout_plans")
+      .select("plan, activity_id")
+      .eq("user_id", userId)
+      .not("activity_id", "is", null)
+      .maybeSingle();
+    const plan = parseWorkoutPlan((data as { plan: unknown } | null)?.plan);
+    if (plan) for (const r of rows) if (r.activity_id === data!.activity_id) Object.assign(r, planOn(plan, r.scheduled_for));
   }
 
   // Everything together, not one trip per activity.

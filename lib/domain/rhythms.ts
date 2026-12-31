@@ -15,6 +15,7 @@ import {
   addDays,
   addMonths,
   addWeeks,
+  differenceInCalendarDays,
   eachDayOfInterval,
   format,
   getDay,
@@ -87,6 +88,17 @@ export function generateInstances(
         to,
         context.anchor ? toDate(context.anchor) : from
       );
+
+    case "cycle": {
+      const start = context.anchor ? toDate(context.anchor) : from;
+      const on = new Set(rhythm.on);
+      return eachDayOfInterval({ start: from, end: to })
+        .filter((d) => {
+          const n = differenceInCalendarDays(d, start) % rhythm.length;
+          return on.has(n < 0 ? n + rhythm.length : n);
+        })
+        .map((d) => ({ scheduledFor: toString(d) }));
+    }
 
     case "frequency": {
       // `count` is metadata for the UI ("Goal X/N"); generator emits one

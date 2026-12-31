@@ -8,6 +8,7 @@ import { getHealth } from "@/app/actions/health";
 import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
+import { getMyWorkoutPlan } from "@/app/actions/workout-plan";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -19,6 +20,7 @@ import { isSkillKey } from "@/lib/domain/levels";
 import { stepSkillFor } from "@/lib/domain/steps";
 import { areaFor, liftFor } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
+import { workoutLevel } from "@/lib/domain/workout-plan";
 
 import { AbilityView } from "../ability-view";
 import { CertificatesView } from "../certificates-view";
@@ -29,6 +31,7 @@ import { SkillView } from "../skill-view";
 import { SkillsView } from "../skills-view";
 import { SleepView } from "../sleep-view";
 import { StepView } from "../step-view";
+import { WorkoutView } from "../workout-view";
 import { AreaView, EnduranceView, LiftView, StrengthView } from "../strength-view";
 
 export default async function LevelPage({
@@ -45,13 +48,13 @@ export default async function LevelPage({
   const area = areaFor(key);
   const lift = liftFor(key);
   const step = stepSkillFor(key);
-  if (!ability && !health && !skill && !area && !lift && !step && !["fitness", "skills", "certificates"].includes(key))
+  if (!ability && !health && !skill && !area && !lift && !step && !["fitness", "workout", "skills", "certificates"].includes(key))
     notFound();
   const { profile } = await requireOnboardedUser();
   const todayStr = todayInTimeZone((profile as { timezone?: string | null }).timezone);
 
   let back = { href: "/levels", name: "Levels" };
-  if (ability) back = { href: "/levels/fitness", name: "Fitness" };
+  if (ability || key === "workout") back = { href: "/levels/fitness", name: "Fitness" };
   const parent = skill && typeof from === "string" ? abilityFor(from) : null;
   if (parent) back = { href: `/levels/${parent.key}`, name: parent.name };
 
@@ -74,6 +77,8 @@ export default async function LevelPage({
       );
   } else if (step) {
     body = <StepView skillKey={step.key} initial={(await getMySteps())[step.key] ?? null} />;
+  } else if (key === "workout") {
+    body = <WorkoutView data={await getMyWorkoutPlan(todayStr)} todayStr={todayStr} />;
   } else if (key === "certificates") {
     body = <CertificatesView certificates={await getMyCertificates()} todayStr={todayStr} />;
   } else if (key === "skills") {
@@ -95,8 +100,8 @@ export default async function LevelPage({
   } else if (ability) {
     body = <AbilityView abilityKey={ability.key} results={await getMyLevelResults()} todayStr={todayStr} />;
   } else {
-    const [results, lifts] = await Promise.all([getMyLevelResults(), getMyLifts()]);
-    body = <FitnessView results={results} lifts={lifts} todayStr={todayStr} />;
+    const [results, lifts, workout] = await Promise.all([getMyLevelResults(), getMyLifts(), getMyWorkoutPlan(todayStr)]);
+    body = <FitnessView results={results} lifts={lifts} workout={workoutLevel(workout)} todayStr={todayStr} />;
   }
   return (
     <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-4 bg-white p-6 pb-28 dark:bg-zinc-950">

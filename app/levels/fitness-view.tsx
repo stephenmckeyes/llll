@@ -6,13 +6,33 @@ import type { LevelResult } from "@/lib/domain/levels";
 
 import { LevelRow, abilityState, rowList } from "./level-row";
 
-export function FitnessView({ results, lifts, todayStr }: { results: LevelResult[]; lifts: Lifts; todayStr: string }) {
+export function FitnessView({
+  results,
+  lifts,
+  workout,
+  todayStr,
+}: {
+  results: LevelResult[];
+  lifts: Lifts;
+  /** The workout plan's level, or null without a plan. */
+  workout: number | null;
+  todayStr: string;
+}) {
   const { all, weakest } = fitness(results, lifts, todayStr);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-3xl font-semibold tracking-tight">
         <span aria-hidden>💪</span> Fitness
       </h1>
+      <ul className={rowList}>
+        <LevelRow
+          href="/levels/workout"
+          emoji="🗓️"
+          name="Workout plan"
+          detail={workout === null ? "Put in your week and see how good it is for you" : "How good your week is for your health"}
+          level={workout}
+        />
+      </ul>
       <ul className={rowList}>
         {all.map(({ a, s }) => (
           <LevelRow

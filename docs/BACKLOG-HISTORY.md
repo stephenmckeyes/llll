@@ -9,6 +9,9 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Food days and the workout plan** (0133, user, Dec 30 night): Nutrition asks how each of the last seven days went, with an honest
+  check for a swapped meal; it replaced the Sunday form that only took a number of days. Levels, Fitness, Workout plan rates a week
+  or a rotation on health alone and puts one activity on the calendar that shows each day's part. Rules and sources: docs/LEVELS.md.
 - **Coaches open on the coaches** (user, Dec 30 night): the tab was two buttons and an empty list, behind a welcome popup. Now
   it's your clients and coaches, then everyone listed (filters only for what someone here coaches, a search from 8 coaches
   on), and "Coach others" at the bottom. Applying shows your card as people will see it while you type. "Verified" became

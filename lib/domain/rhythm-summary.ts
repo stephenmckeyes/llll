@@ -38,6 +38,8 @@ export function summarizeRhythm(
     }
     case "interval":
       return rhythm.days === 1 ? "Every day" : `Every ${rhythm.days} days`;
+    case "cycle":
+      return `${rhythm.on.length} of every ${rhythm.length} days`;
     case "frequency": {
       const { perCount, perUnit } = normalizeFrequencyPeriod(rhythm);
       // Multi-Daily UX uses frequency-day under the hood; if we know times,
@@ -121,6 +123,8 @@ function baseCategoryLabel(rhythm: Rhythm): string {
       return "Specific";
     case "interval":
       return rhythm.days === 1 ? "Daily" : "N per Period";
+    case "cycle":
+      return "N per Period";
     case "frequency": {
       const { perCount, perUnit } = normalizeFrequencyPeriod(rhythm);
       if (perUnit === "days" && perCount === 1 && rhythm.count === 1) {

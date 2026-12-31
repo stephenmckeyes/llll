@@ -10,6 +10,7 @@ import {
   levelFollowed,
   parsePlan,
   richestIn,
+  swapScore,
   scorePlan,
   searchFoods,
   type Amounts,
@@ -145,6 +146,9 @@ describe("the level", () => {
     expect(s.fixes.map((f) => [f.key, f.move])).toEqual([["sodium", "less"], ["d", "more"]]);
   });
   it("uses days followed once three are marked", () => {
+    expect(swapScore([true, true, true, true, false])).toBe(1);
+    expect(swapScore([true, true, true, false, false])).toBe(0.75);
+    expect(swapScore([false, false, false, false, false])).toBe(0.5);
     expect(levelFollowed(80, 0, 0)).toBe(80);
     expect(levelFollowed(80, 0, 2)).toBe(80);
     expect(levelFollowed(80, 7, 14)).toBe(65);

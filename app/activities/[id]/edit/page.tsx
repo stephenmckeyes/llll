@@ -2,7 +2,7 @@
 // ?on=<instance> came from one day of it, so that day can be changed on its own.
 // ?back=<path> is where it was opened from.
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -65,6 +65,10 @@ export default async function EditActivityPage({
     supabase.from("tags").select("id, name, color").is("archived_at", null),
   ]);
   if (!data) notFound();
+  if (data.rhythm.type === "cycle" || data.name === "Workout plan") {
+    const { data: plan } = await supabase.from("workout_plans").select("activity_id").eq("activity_id", id).maybeSingle();
+    if (plan) redirect("/levels/workout");
+  }
 
   // Only ever back to a page of this app.
   const back = rawBack && /^\/(?![/\\])/.test(rawBack) ? rawBack : "/";

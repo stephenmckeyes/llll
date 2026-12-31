@@ -344,13 +344,26 @@ export function richestIn(key: Nutrient, foods: Iterable<Food>, count = 4): stri
   return out;
 }
 
+/** One day against the plan: 1 = followed it, 0 = not at all. `swap` = answers to SWAP_CHECKS. */
+export type FoodDay = { day: string; score: number; swap: boolean[] | null };
+
+/** Something else than planned, and whether it was as good. Things anyone can see on a plate,
+ *  each about where meals out usually differ from meals at home (docs/LEVELS.md). */
+export const SWAP_CHECKS = [
+  "About half of it was vegetables or fruit",
+  "It had a palm-sized piece of protein",
+  "It wasn't mostly fried, creamy or cheesy",
+  "No sugary drink with it",
+  "About as much food as I'd have had at home",
+];
+/** 4 of 5 is as good as the plan. One poor meal still leaves the rest of the day on it. */
+export const swapScore = (answers: boolean[]): number => [0.5, 0.5, 0.6, 0.75, 1, 1][answers.filter(Boolean).length] ?? 0.5;
+
 /** What goes on the calendar from a plan. */
 export const FOLLOW_DAILY = "follow_plan";
 export const FOLLOW_WEEKLY = "check_plan";
-/** The weekly check-in's one question (a Form activity). */
-export const DAYS_FOLLOWED_FIELD = "days_followed";
 
 export const nutritionActivities = (): HealthActivity[] => [
-  { kind: FOLLOW_DAILY, name: "Follow my food plan", why: "One tap a day.", time: null },
-  { kind: FOLLOW_WEEKLY, name: "Food plan check-in", why: "Sundays: how many days you followed it.", time: null, weekly: true },
+  { kind: FOLLOW_DAILY, name: "Follow my food plan", why: "Every day. Done counts as a day on the plan.", time: null },
+  { kind: FOLLOW_WEEKLY, name: "Food plan check-in", why: "Sundays, to fill in the week above.", time: null, weekly: true },
 ];

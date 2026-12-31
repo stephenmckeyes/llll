@@ -11,6 +11,7 @@ import type { HealthData } from "@/app/actions/health";
 import type { PlanResult } from "@/lib/data/foods";
 import type { LevelResult } from "@/lib/domain/levels";
 import { toRenew, type Certificate } from "@/lib/domain/kit";
+import { lastDays } from "@/lib/domain/health";
 import { sleepStatus } from "@/lib/domain/sleep";
 import { STEP_SKILLS, rangeText, type MySteps } from "@/lib/domain/steps";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
@@ -51,6 +52,9 @@ export function LevelsHome({
   const sleep = sleepStatus(health.logs, health.target, todayStr);
   const picked = STEP_SKILLS.filter((s) => steps[s.key]);
   const renew = toRenew(certificates, todayStr).length;
+  // Only for someone who fills it in.
+  const yesterday = lastDays(todayStr, 2)[0];
+  const askFood = health.foodDays.length > 0 && !health.foodDays.some((d) => d.day >= yesterday);
   const loggedToday = health.logs.some((l) => l.day === todayStr && l.asleep);
   return (
     <div className="flex flex-col gap-6">
@@ -119,6 +123,7 @@ export function LevelsHome({
             href="/levels/nutrition"
             emoji="🥦"
             name="Nutrition"
+            badge={askFood ? "How did you eat?" : undefined}
             detail={
               nutrition.fixes[0]
                 ? `${nutrition.fixes[0].move === "less" ? "Less" : "More"} ${nutrition.fixes[0].name.charAt(0).toLowerCase()}${nutrition.fixes[0].name.slice(1)} would raise it most`

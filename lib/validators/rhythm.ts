@@ -44,6 +44,14 @@ export const rhythmSchema = z.discriminatedUnion("type", [
     days: z.number().int().min(1),
   }),
 
+  // Certain days of a cycle that repeats: { length: 4, on: [0, 1] } = two days on, two
+  // off, counted from start_date. Only the workout plan makes these (0133).
+  z.object({
+    type: z.literal("cycle"),
+    length: z.number().int().min(2).max(28),
+    on: z.array(z.number().int().min(0).max(27)).min(1),
+  }),
+
   // N times per (perCount * perUnit). Examples:
   //   { count: 3, perCount: 1, perUnit: "weeks" } → 3× per week
   //   { count: 5, perCount: 2, perUnit: "weeks" } → 5× per 2 weeks

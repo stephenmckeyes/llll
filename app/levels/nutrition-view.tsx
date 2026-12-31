@@ -14,6 +14,7 @@ import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
 import { CoachLink } from "./coach-link";
+import { FoodDays } from "./food-days";
 import { CalendarList, list, primary, quiet } from "./health-shared";
 
 const PlanEditor = dynamic(() => import("./plan-editor"), {
@@ -81,6 +82,8 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
           Edit my plan
         </button>
       </section>
+
+      <FoodDays days={data.foodDays} todayStr={todayStr} />
 
       {result.fixes.length > 0 && (
         <section className="flex flex-col gap-2">

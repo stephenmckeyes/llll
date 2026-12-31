@@ -8,6 +8,7 @@ hike logging, and Ready / Stretch / Not yet on adventures. Rules in
 **Built (0120):** a set bedtime with nights on target, and a level from your own food plan. They
 replaced the 0115 check-in and weekly food survey.
 **Built (0116):** strength and muscular endurance, from lifts.
+**Built (0133):** how each day with the food plan went, and the workout plan.
 **Not built:** Experience, other people seeing your level,
 and anything that measures mobility or balance.
 
@@ -194,13 +195,40 @@ The design (the user's idea, Dec 28): **write one normal week of eating, once.**
   [E](https://ods.od.nih.gov/factsheets/VitaminE-HealthProfessional/) are NIH's. **To check:** the rest of
   the average in `tests/nutrition.test.ts` is approximate; compare with USDA's
   [Table 1](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/1720/Table_1_NIN_MaleFemale_1720.pdf).
-- **Followed or not**: two optional calendar activities, a daily tap or a Sunday check-in. From three
-  marked days on, days off the plan count as an average diet (50). Unmarked = as if followed.
+- **Followed or not** (0133): tap a day of the last week and say On plan, Swapped a meal, Half of it or Off plan. Two optional
+  calendar activities remind you: every day (marking it done counts too) or Sundays, to fill in the week. From three
+  marked days on, days off the plan count as an average diet (50). Unmarked = as if followed. A one-tap rating is
+  [used in studies too](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3820046/), and people rate themselves a little high.
+- **A swap that's as good isn't counted against you, and five things you can see on a plate say whether it was**
+  (`SWAP_CHECKS`): vegetables or fruit, protein, not mostly fried or creamy, no sugary drink, a usual amount. Four of five
+  counts in full; below that, 50–75% of a day, since the rest of the day was still on plan. They're about where meals out
+  really differ: about [200 more calories, more sodium and saturated fat](https://www.ers.usda.gov/data-products/charts-of-note/109668),
+  and people [guess too low](https://pubmed.ncbi.nlm.nih.gov/23704170/). The cut-offs are a judgment, not from a study.
 - **Care**: wide calorie range that covers losing or gaining on purpose, none under 18, never below
   1,200; a plan under 1,200 scores low and says so; no streaks or red numbers; a dietitian for
   pregnancy, health conditions and past eating disorders.
 - **Limits to be honest about**: a plan isn't what's eaten; portions are guesses; cooking and brands
   shift the numbers. It ranks plans well, it isn't a lab test.
+
+## The workout plan (built, migration 0133)
+
+The user's idea (Dec 30): put in your week, or a rotation of any length, and it's rated the way the food plan is, on **long-term
+health alone**. A powerlifter or an ultra runner can score low and be right to. It's at Levels, Fitness, Workout plan
+(`lib/domain/workout-plan.ts`), optional, and never mixed into the abilities.
+
+| Part | Weight | Full marks | Why |
+|---|---|---|---|
+| Cardio, hard minutes counting double | 50 | 300 min a week (150 earns 85%, 60 earns 55%) | [Most of the benefit comes early](https://pubmed.ncbi.nlm.nih.gov/35953241/): 1 hour a week went with 15% lower risk of dying, 3 hours with 27%. [Above 300–600 easy minutes there was no more to gain, and no harm](https://heart.org/en/news/2022/07/25/getting-more-exercise-than-guidelines-suggest-may-further-lower-death-risk) |
+| Strength | 30 | 2 days for upper body and for legs, 30 min in all | [30–60 minutes a week had the lowest risk](https://pmc.ncbi.nlm.nih.gov/articles/PMC9209691/), and with cardio 40% lower than neither |
+| Hard effort | 10 | 30 min a week | Raises fitness faster; the smallest part because studies mostly find total cardio is what counts |
+| Balance and mobility | 10 | 2 days | [Balance and functional exercise cut falls by 24%](https://www.cochrane.org/CD012424/); stretching alone has no such evidence |
+
+- **What 50 means**: active enough by the guidelines, but no strength work. Everything met = 99. More never lowers it; past
+  about 140 minutes of lifting a week studies can't say whether it helps.
+- The weights are a judgment built on those studies, not a formula from one. The studies follow people; they don't prove cause.
+- From three marked workouts on, the level counts the share really done.
+- **One activity** ("Workout plan") goes on the calendar. Each day carries that day's name, notes and time, and changing the plan
+  rewrites the days ahead. A rotation uses its own kind of repeat, `cycle`, counted from the start date.
 
 ## What the scale means
 

@@ -10,15 +10,15 @@ import { redirect } from "next/navigation";
 
 import { archiveActivity } from "@/app/actions/activities";
 import { FILLED_AHEAD } from "@/lib/domain/day-window";
-import { asCompletionEntry, type FormSchema } from "@/lib/domain/entries";
 import { WINDOW_DAYS, addDaysTo, isClock, toClock, toMin, type HealthKey, type LinkedActivity } from "@/lib/domain/health";
 import {
-  DAYS_FOLLOWED_FIELD,
   FOLLOW_DAILY,
-  FOLLOW_WEEKLY,
+  SWAP_CHECKS,
   hasFood,
   nutritionActivities,
   parsePlan,
+  swapScore,
+  type FoodDay,
   type NutritionPlan,
 } from "@/lib/domain/nutrition";
 import { generateInstances } from "@/lib/domain/rhythms";
@@ -43,73 +43,66 @@ export type HealthData = {
   /** What these pages put on the calendar and is still there. */
   linked: LinkedActivity[];
   plan: NutritionPlan | null;
-  /** Days marked in the last two weeks, from the linked activities. */
+  /** The last two weeks, for the days that say how eating went. */
+  foodDays: FoodDay[];
   followed: { followed: number; marked: number };
 };
 
 export async function getHealth(today: string): Promise<HealthData> {
   const { supabase, user } = await authed();
   const from = addDaysTo(today, 1 - WINDOW_DAYS);
-  const [logs, target, changes, plan] = await Promise.all([
+  const [logs, target, changes, plan, food] = await Promise.all([
     supabase.from("health_logs").select("day, bed, asleep, awake, fall_asleep_min").eq("user_id", user.id).gte("day", from).lte("day", today),
     supabase.from("sleep_targets").select("bed, wake").eq("user_id", user.id).maybeSingle(),
     supabase.from("health_changes").select("id, area, kind, activity_id, activities(archived_at)").eq("user_id", user.id).eq("closed", false),
     supabase.from("nutrition_plans").select("plan").eq("user_id", user.id).order("day", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("nutrition_days").select("day, score, swap").eq("user_id", user.id).gte("day", from).lte("day", today),
   ]);
-  for (const r of [logs, target, changes, plan]) if (r.error) console.error("getHealth:", r.error.message);
+  for (const r of [logs, target, changes, plan, food]) if (r.error) console.error("getHealth:", r.error.message);
   // Dropped or deleted from the calendar itself = no longer linked.
   const live = ((changes.data ?? []) as unknown as Array<
     LinkedActivity & { activity_id: string | null; activities: { archived_at: string | null } | null }
   >).filter((c) => c.activities && !c.activities.archived_at);
+  const foodDays = await withTaps(
+    supabase,
+    ((food.data ?? []) as Array<FoodDay>).map((d) => ({ ...d, score: Number(d.score) })),
+    live.find((c) => c.kind === FOLLOW_DAILY)?.activity_id ?? null,
+    from,
+    today
+  );
   return {
     logs: (logs.data ?? []) as SleepLog[],
     target: (target.data as SleepTarget | null) ?? null,
     linked: live.map(({ id, area, kind }) => ({ id, area, kind })),
     plan: parsePlan((plan.data as { plan: unknown } | null)?.plan),
-    followed: await daysFollowed(
-      supabase,
-      live.find((c) => c.kind === FOLLOW_DAILY)?.activity_id ?? null,
-      live.find((c) => c.kind === FOLLOW_WEEKLY)?.activity_id ?? null,
-      from,
-      today
-    ),
+    foodDays,
+    followed: { followed: foodDays.reduce((n, d) => n + d.score, 0), marked: foodDays.length },
   };
 }
 
-/** The daily tap wins over the weekly check-in, since it's exact. */
-async function daysFollowed(
+/** A day that was only marked on the calendar counts as followed or not. What was said here wins. */
+async function withTaps(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  said: FoodDay[],
   daily: string | null,
-  weekly: string | null,
   from: string,
   to: string
-): Promise<HealthData["followed"]> {
-  if (daily) {
-    const { data } = await supabase
-      .from("activity_instances")
-      .select("status")
-      .eq("activity_id", daily)
-      .in("status", ["completed", "missed"])
-      .gte("scheduled_for", from)
-      .lte("scheduled_for", to);
-    if (data?.length) return { followed: data.filter((x) => x.status === "completed").length, marked: data.length };
-  }
-  if (weekly) {
-    const { data } = await supabase
-      .from("completion_instances")
-      .select("activity_instances!inner(activity_id, scheduled_for), completions(entry, deleted_at)")
-      .eq("activity_instances.activity_id", weekly)
-      .gte("activity_instances.scheduled_for", from);
-    const weeks = ((data ?? []) as unknown as Array<{ completions: { entry: unknown; deleted_at: string | null } | null }>).flatMap(
-      (r) => {
-        const e = r.completions && !r.completions.deleted_at ? asCompletionEntry(r.completions.entry) : null;
-        const days = e?.kind === "form" ? e.answers[DAYS_FOLLOWED_FIELD] : null;
-        return typeof days === "number" ? [Math.min(Math.max(days, 0), 7)] : [];
-      }
-    );
-    return { followed: weeks.reduce((a, b) => a + b, 0), marked: weeks.length * 7 };
-  }
-  return { followed: 0, marked: 0 };
+): Promise<FoodDay[]> {
+  if (!daily) return said;
+  const { data } = await supabase
+    .from("activity_instances")
+    .select("status, scheduled_for")
+    .eq("activity_id", daily)
+    .in("status", ["completed", "missed"])
+    .gte("scheduled_for", from)
+    .lte("scheduled_for", to);
+  const known = new Set(said.map((d) => d.day));
+  return [
+    ...said,
+    ...((data ?? []) as Array<{ status: string; scheduled_for: string }>)
+      .filter((x) => !known.has(x.scheduled_for))
+      .map((x) => ({ day: x.scheduled_for, score: x.status === "completed" ? 1 : 0, swap: null })),
+  ];
 }
 
 /** A day within the last week, in any time zone. */
@@ -193,6 +186,22 @@ export async function saveNutritionPlan(today: string, input: NutritionPlan): Pr
   return { ok: true };
 }
 
+/** How a day went against the plan. `swap` = the answers about what was eaten instead. */
+export async function saveFoodDay(day: string, how: { score: 0 | 0.5 | 1 } | { swap: boolean[] }): Promise<Result> {
+  if (!validDay(day)) return { error: "Pick a day in the last week." };
+  const swap = "swap" in how ? how.swap : null;
+  if (swap && (!Array.isArray(swap) || swap.length !== SWAP_CHECKS.length || swap.some((x) => typeof x !== "boolean"))) return FAILED;
+  const score = "swap" in how ? swapScore(how.swap) : how.score;
+  if (!(score >= 0 && score <= 1)) return FAILED;
+  const { supabase, user } = await authed();
+  const { error } = await supabase
+    .from("nutrition_days")
+    .upsert({ user_id: user.id, day, score, swap, updated_at: new Date().toISOString() }, { onConflict: "user_id,day" });
+  if (error) return FAILED;
+  revalidatePath("/levels", "layout");
+  return { ok: true };
+}
+
 // ---- On the calendar -------------------------------------------------------------
 
 export async function addHealthActivity(area: HealthKey, kind: string, today: string): Promise<Result> {
@@ -208,9 +217,6 @@ export async function addHealthActivity(area: HealthKey, kind: string, today: st
   await supabase.from("health_changes").update({ closed: true }).eq("user_id", user.id).eq("area", area).eq("kind", kind).eq("closed", false);
 
   const rhythm = item.weekly ? { type: "weekdays" as const, days: ["sun" as const] } : { type: "daily" as const };
-  const form: FormSchema | null = item.weekly
-    ? { fields: [{ id: DAYS_FOLLOWED_FIELD, type: "number", label: "Days I followed my food plan this week", required: true, min: 0, max: 7 }] }
-    : null;
   const { data: activity, error } = await supabase
     .from("activities")
     .insert({
@@ -219,7 +225,7 @@ export async function addHealthActivity(area: HealthKey, kind: string, today: st
       rhythm,
       start_date: today,
       scheduled_times: item.time ? [item.time] : [],
-      ...(form ? { entry_kind: "form", entry_schema: form } : {}),
+      ...(item.weekly ? { notes: "In Levels, Nutrition: tap how each day went." } : {}),
     })
     .select("id")
     .single();

@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0133**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0134**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -42,6 +42,7 @@ is done, move its details there and delete it from this page.
 - **Adventures** added or edited by a non-admin always go back to 'pending' (the `adventures_guard`
   trigger), scripts included. Bulk drafts go in with `scripts/import-trails.mjs`.
 - **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock.
+- **Workout plan:** its activity's days carry their own name, notes and time (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
 - Every new feature names who asked for it and what it replaces (docs/REPORT-2026-12-27.md, whose advice
   is no new features until 5 friends have used it for two weeks).
 
