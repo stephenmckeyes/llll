@@ -9,6 +9,23 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Hours, fourth go** (user, Dec 30 night): the days are stacked like List again, each with its own hours. What was slow
+  the first time isn't there: only days near the screen draw (`useNear` in `hours-day.tsx`), the rest hold their exact height,
+  and a day is `memo`. 84 ms to switch, 2,900 nodes, nothing moves while scrolling. **Overlaps**: an amber line across to
+  the hours at the left with the time and "overlap" in bold, an amber bar for how long, "+2 ›" when some are off to the right
+  (it scrolls there), and the count in the day's heading, on List too. Week outlines them. Done and missed don't count.
+- **Add Activity, last form** (user, Dec 30 night): no "+ More options" and no settings for it. The title is large and
+  without a box, Where and Notes are rows with an icon, and everything about when is one block. "Show streak" only when it
+  repeats. Schedule preview is a banner that says the schedule in words and opens the calendar.
+- **Streaks from the bottom bar** (user, Dec 30 night): Day, Week, Month, Custom there. Friends and groups have the same bar
+  (`shared-views.tsx`) instead of tabs on top.
+- **Nothing completes itself** (user, Dec 30 night; 0131): not imported events, not group ones. An import marks only what was
+  already past as done. New group activities: everyone marks their own, and they have a Where (`set_community_activity_place`).
+  The few old ones with one shared mark still work.
+- **Review shows the whole day** (user, Dec 30 night; 0132 `day_notes.planned_at`): missed ones too, with "I did it". "Worth it"
+  or "Not really" instead of glad (the column is still `glad`). Save, and "Save + Plan Today" before noon or "Save + Plan
+  Tomorrow" after, only while that day hasn't been planned. Before noon it opens on yesterday.
+
 - **Hours, third go** (user, Dec 30: "incredibly slow", and the next days beside a day read as the whole calendar). Day by the
   hour draws one day, and scrolls sideways only when things at the same time don't fit (7.5rem each, container query units);
   the arrows change the day in place. It drew 91 days with six more beside each: 6,518 elements, now about 150, and 287 ms to

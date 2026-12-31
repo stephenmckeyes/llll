@@ -265,11 +265,11 @@ function CompactReminders({
   }
   const capped = reminders.length >= 10;
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {reminders.map((r, i) => (
         <span
           key={i}
-          className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+          className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 bg-white pl-2.5 text-base dark:border-zinc-700 dark:bg-zinc-950"
         >
           <input type="hidden" name="reminderDays" value={r.days} />
           <input type="hidden" name="reminderHours" value={r.hours} />
@@ -279,7 +279,7 @@ function CompactReminders({
             type="button"
             onClick={() => onRemove(i)}
             aria-label="Remove reminder"
-            className="rounded-full text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="min-h-10 min-w-9 touch-manipulation text-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
           >
             ×
           </button>
@@ -290,10 +290,10 @@ function CompactReminders({
         onChange={(e) => onChange(e.target.value)}
         disabled={capped}
         aria-label="Add reminder"
-        className="rounded-md border border-zinc-300 bg-white px-1.5 py-0.5 text-xs font-medium disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+        className="-ml-2.5 min-h-10 cursor-pointer appearance-none rounded-lg border-0 bg-transparent px-2.5 text-base font-medium text-zinc-700 hover:bg-zinc-200 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800 [&>option]:bg-white dark:[&>option]:bg-zinc-900"
       >
         <option value="">
-          {capped ? "+ Reminder (max 10)" : "+ Reminder"}
+          {capped ? "10 is the most" : "+ Add reminder"}
         </option>
         {REMINDER_PRESETS.map((p, idx) => (
           <option key={idx} value={String(idx)}>
@@ -315,8 +315,8 @@ function shortSummary(r: Reminder): string {
   if (restDays > 0) parts.push(`${restDays}d`);
   if (r.hours > 0) parts.push(`${r.hours}h`);
   if (r.minutes > 0) parts.push(`${r.minutes}m`);
-  if (parts.length === 0) return "at time";
-  return parts.join(" ");
+  if (parts.length === 0) return "At the time";
+  return `${parts.join(" ")} before`;
 }
 
 // Human-readable summary: "1d 2h 30m before" / "30m before" / "At time"

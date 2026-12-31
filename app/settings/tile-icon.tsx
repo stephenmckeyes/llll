@@ -4,7 +4,6 @@ const PATHS: Record<string, React.ReactNode> = {
   account: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6" /></>,
   timezone: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>,
   appearance: <><circle cx="12" cy="12" r="3.5" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></>,
-  "add-activity": <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></>,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></>,
   city: <><path d="M12 21c4-4.6 6.5-8 6.5-11.2a6.5 6.5 0 1 0-13 0C5.5 13 8 16.4 12 21z" /><circle cx="12" cy="9.8" r="2.3" /></>,
   notifications: <><path d="M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,

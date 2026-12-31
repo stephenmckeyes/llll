@@ -169,10 +169,7 @@ export default async function NotificationsPage() {
   const { data: activeRows } = await supabase
     .from("activities")
     .select("id, name, rhythm")
-    .is("archived_at", null)
-    // Only Mark-Complete activities nag as overdue reminders — Auto-Complete/
-    // Both resolve themselves once past (migration 0065).
-    .or("completion_mode.is.null,completion_mode.eq.mark");
+    .is("archived_at", null);
   const active = (activeRows ?? []) as Array<{
     id: string;
     name: string;

@@ -7,7 +7,6 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { parseFormParts } from "@/lib/domain/form-parts";
 import {
   isStreaksRange,
   type StreaksRange,
@@ -92,24 +91,6 @@ export async function updateDefaultStreaksRange(
 }
 
 /** Which parts the Add Activity form always shows (0126). */
-export async function updateAddActivityFields(
-  parts: string[]
-): Promise<{ error: string } | { ok: true }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { error } = await supabase
-    .from("profiles")
-    .update({ add_activity_fields: parseFormParts(parts) })
-    .eq("id", user.id);
-  if (error) return { error: error.message };
-  revalidatePath("/", "layout"); // Every page with an add or edit form.
-  return { ok: true };
-}
-
 /** The Calendar settings that are off until someone turns them on. */
 export async function updateCalendarSwitches(
   on: string[]

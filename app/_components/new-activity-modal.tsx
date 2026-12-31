@@ -11,6 +11,7 @@
 // activity generated; on a validation error it stays open and shows it.
 // ---------------------------------------------------------------------------
 
+import { format } from "date-fns";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { createActivity } from "@/app/actions/activities";
@@ -126,7 +127,6 @@ export function NewActivityModal({
 
         <form
           ref={formRef}
-          data-density="compact"
           onKeyDown={(e) => {
             const target = e.target as HTMLElement;
             if (
@@ -147,6 +147,9 @@ export function NewActivityModal({
             <ActivityFormFields
               initialValues={{ ...blankActivity(startDate), ...initial }}
               tagMap={tagMap}
+              todayStr={format(new Date(), "yyyy-MM-dd")}
+              // One tied to something else (an adventure, a friend's) stays one activity.
+              showSelection={!hidden}
               showEntry
             />
 

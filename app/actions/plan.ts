@@ -27,6 +27,8 @@ const planSchema = z.object({
     .max(200),
   /** The activity to put first every day; null takes the mark off, left out changes nothing. */
   priority: z.uuid().nullable().optional(),
+  /** Saved from Plan, so the day counts as planned (0132), changes or not. */
+  whole: z.boolean().optional(),
 });
 
 async function authed() {
@@ -43,7 +45,7 @@ export async function planDay(input: z.input<typeof planSchema>): Promise<{ erro
   const parsed = planSchema.safeParse(input);
   if (!parsed.success) return { error: "One of those times doesn't look right." };
   const { supabase, user } = await authed();
-  const { day, items, priority } = parsed.data;
+  const { day, items, priority, whole } = parsed.data;
 
   const placed = items.filter((i) => i.place !== undefined).map((i) => i.id);
   const usual = new Map<string, { id: string; place: string | null; rhythm: { type: string } }>();
@@ -88,6 +90,12 @@ export async function planDay(input: z.input<typeof planSchema>): Promise<{ erro
     const { error } = await supabase.from("profiles").update({ priority_activity_id: priority }).eq("id", user.id);
     if (error) return { error: error.message };
   }
+  if (whole) {
+    const { error } = await supabase
+      .from("day_notes")
+      .upsert({ user_id: user.id, day, planned_at: new Date().toISOString() }, { onConflict: "user_id,day" });
+    if (error) console.error("planned_at failed", error.message);
+  }
   return { ok: true };
 }
 
@@ -112,7 +120,7 @@ export async function getPlanHints(forDay: string): Promise<{ note: string | nul
       .limit(500),
   ]);
   return {
-    note: (note as { better: string } | null)?.better ?? null,
+    note: (note as { better: string | null } | null)?.better ?? null,
     glad: tallyGlad((rows ?? []) as Array<{ activity_id: string; glad: boolean | null }>),
   };
 }

@@ -16,8 +16,6 @@ import {
   getSharedWithMe,
 } from "@/app/actions/sharing";
 import { getWatches } from "@/app/actions/watches";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { isStreakMode, type StreakMode } from "@/lib/domain/streak";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
@@ -175,7 +173,6 @@ export default async function FriendViewPage({
         friendName={friendName}
       />
 
-      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <FriendView
         friendId={friendId}
         friendName={friendName}
@@ -191,7 +188,6 @@ export default async function FriendViewPage({
         showStats={viewerShowStats}
         statsAccuracy={viewerStatsAccuracy}
       />
-      </FormPartsProvider>
     </main>
   );
 }

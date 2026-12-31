@@ -89,9 +89,9 @@ export function PlanDaySheet({
     setError(null);
     startSaving(async () => {
       const all = [...changed.values()];
-      const touched = new Set(all.map((c) => c.day));
+      // The day on screen is planned once it's saved, even when nothing needed changing.
+      const touched = new Set([...all.map((c) => c.day), day]);
       let priority = star;
-      if (priority !== undefined) touched.add(day);
       for (const d of touched) {
         const items = all
           .filter((c) => c.day === d && !c.off)
@@ -101,8 +101,7 @@ export function PlanDaySheet({
             end: c.start ? endAfter(c.start, c.minutes) : null,
             place: c.place.trim() === placeOf(c.inst) ? undefined : c.place.trim(),
           }));
-        if (items.length === 0 && priority === undefined) continue;
-        const r = await planDay({ day: d, items, priority });
+        const r = await planDay({ day: d, items, priority, whole: true });
         if ("error" in r) return setError(r.error);
         priority = undefined;
       }
@@ -178,7 +177,7 @@ export function PlanDaySheet({
               </span>
             );
             // Things that happen by themselves, and things with several set times, stay put.
-            if (slots.length > 1 || (slots.length === 1 && inst.activity.completion_mode === "auto")) {
+            if (slots.length > 1) {
               return (
                 <li key={inst.id} className="py-3">
                   {head()}

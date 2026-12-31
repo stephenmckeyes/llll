@@ -8,20 +8,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-const PAGES = [
+export type BarPage = "calendar" | "total" | "grid";
+
+const PAGES: Array<{ id: BarPage; name: string; about: string }> = [
   { id: "calendar", name: "Calendar", about: "Day, week, month and year" },
-  { id: "total", name: "Total View", about: "Everything you've added, in one list" },
-  { id: "grid", name: "Streaks", about: "How often you've kept each one up" },
+  { id: "total", name: "Total View", about: "Every activity, in one list" },
+  { id: "grid", name: "Streaks", about: "How often each one was kept up" },
 ];
 
-export function SectionMenu({ date, current: view }: { date: string; current: string }) {
-  const current = view === "total" || view === "grid" ? view : "calendar";
+export function SectionMenu({
+  date,
+  current,
+  onPage,
+}: {
+  date: string;
+  current: BarPage;
+  /** A friend's or a group's: change what's shown instead of going to an address. */
+  onPage?: (page: BarPage) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [going, startGoing] = useTransition();
   const router = useRouter();
   const ref = useRef<HTMLDivElement | null>(null);
 
-  const hrefOf = (id: string) =>
+  const hrefOf = (id: BarPage) =>
     id === "total" ? "/activities" : `/?view=${id === "grid" ? "grid" : "day"}&date=${date}`;
 
   useEffect(() => {
@@ -66,25 +76,45 @@ export function SectionMenu({ date, current: view }: { date: string; current: st
       </button>
       {open && (
         <div className="absolute bottom-full right-0 z-30 mb-2 w-60 divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-white shadow-lg dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
-          {PAGES.map((s) => (
-            <Link
-              key={s.name}
-              href={hrefOf(s.id)}
-              onClick={(e) => {
-                setOpen(false);
-                // A new tab or window opens the usual way.
-                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                e.preventDefault();
-                if (s.id !== current) startGoing(() => router.push(hrefOf(s.id)));
-              }}
-              className={`flex min-h-14 flex-col justify-center px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
-                s.id === current ? "bg-zinc-100 dark:bg-zinc-900" : ""
-              }`}
-            >
-              <span className="text-sm font-semibold">{s.name}</span>
-              <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.about}</span>
-            </Link>
-          ))}
+          {PAGES.map((s) => {
+            const look = `flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
+              s.id === current ? "bg-zinc-100 dark:bg-zinc-900" : ""
+            }`;
+            const body = (
+              <>
+                <span className="text-sm font-semibold">{s.name}</span>
+                <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.about}</span>
+              </>
+            );
+            return onPage ? (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onPage(s.id);
+                }}
+                className={look}
+              >
+                {body}
+              </button>
+            ) : (
+              <Link
+                key={s.id}
+                href={hrefOf(s.id)}
+                onClick={(e) => {
+                  setOpen(false);
+                  // A new tab or window opens the usual way.
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  e.preventDefault();
+                  if (s.id !== current) startGoing(() => router.push(hrefOf(s.id)));
+                }}
+                className={look}
+              >
+                {body}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

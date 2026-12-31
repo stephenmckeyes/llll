@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0131**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0133**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -16,25 +16,25 @@ is done, move its details there and delete it from this page.
   Anything that grows with days × activities, or the adventure catalog, goes through `allRows`
   (`lib/supabase/all-rows.ts`) with an order that ends in a unique column.
 - **Speed:** `createClient` is shared within one page load (`lib/supabase/server.ts`). The Day view renders
-  91 days (`lib/domain/day-window.ts`), Week 19 weeks, Month 31 months, Year 9 years. By the hour, Day renders ONE day.
+  91 days (`lib/domain/day-window.ts`), Week 19 weeks, Month 31 months, Year 9 years. By the hour, only days near the screen draw their hours.
   `app/page.tsx` reads the activities once and hands them to every view. Topping up runs behind the page (`after`), so
   whatever saves an activity writes its first `FILLED_AHEAD` days itself (`firstDays`).
 - **One calendar base:** personal, friend and community calendars share components (`WeekScroll`,
   `WeekBoard`, `HoursWeek`, `HoursDay`, `MonthCell`, `YearMiniMonths`, `DayList`, `GridTable`). Change one, change all.
 - **Topping up repeats** counts on from the last one or the start date (`datesToAdd`), never from today, or they drift.
-- **Add Activity is short on purpose** (`lib/domain/form-parts.ts`): a new field is a plain field
-  behind "+ More options" and gets a switch in Settings. How often is a dropdown, yes or no is one checkbox (`Check`). No rows
-  that open: tried, and taken out. A field that's in use always shows. Editing is the same form, on its
+- **Add Activity is short on purpose** and shows all it has: no "+ More options", no settings for it (both tried, taken out).
+  How often is a dropdown, yes or no is one checkbox (`Check`), Show streak only when it repeats. Groups use the same form. Editing is the same form, on its
   own page (`app/activities/[id]/edit`), and everything reads it through `lib/domain/activity-form-data.ts`.
 - **Changing a rhythm** only remakes days that would land differently, counting from the start date (`edit-activity.ts`).
-- **Not a choice:** a missed activity is pushed to tomorrow (`lib/domain/after-miss.ts`), and you mark things done yourself. Only
-  events from another calendar (`import_uid`) and group ones that say so complete themselves.
+- **Not a choice:** a missed activity is pushed to tomorrow (`lib/domain/after-miss.ts`), and you mark things done yourself,
+  imported and group ones too. Only what was already past when imported comes in done. In a new group activity everyone marks their own.
 - **Tags are off** (`TAGS_ON` in `lib/domain/tags.ts`): hidden everywhere, still saved. Don't delete them.
 - **Where** (`place`) is part of the activity: friends it's shared with see it. The priority, "glad" and day notes (0129) are private.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
+- **Overlaps** (`clashes` in `lib/domain/day-hours.ts`) are amber wherever hours are drawn. Amber means nothing else there.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
   National Park for headings, `trail-top` on a page with a title, `Avatar` for people and groups, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
-  `ViewBar` at the bottom of Calendar, Streaks and Total View, and nothing like it on top.
+  `ViewBar` at the bottom of Calendar, Streaks (Day, Week, Month, Custom) and Total View, for friends and groups too, and nothing like it on top.
 - **Location:** the device is never asked where it is (blocked in `next.config.ts` too). Distances go from the one
   city a person saves (`home_cities`, 0124; `readHomeCity`). A pin on an adventure or invitation is that place, not the person.
 - **Outside servers:** Nominatim and the OpenStreetMap ones are for light use: one request at a time, stop
@@ -69,7 +69,7 @@ is done, move its details there and delete it from this page.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
   templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, goals (`goal_target`,
   `goal_period`, `goal_metric`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
-  `rollover_change_rhythm`.
+  `rollover_change_rhythm`, `add_activity_fields`, `auto_complete_community_past_due`, `completion_mode`, `auto_resolve`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.
 - An email sender in Supabase, needed for "forgot password".

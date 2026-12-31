@@ -2,8 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // FriendGrid — the friend view's Grid tab, rendered with the SAME GridTable
-// the dashboard uses (read-only). Week / Month / Total ranges, prev/next
-// navigation, and the tag filter ("filter columns") all work; the rows +
+// the dashboard uses (read-only). The bar at the bottom picks how far back it
+// looks, prev/next move it, and the rows +
 // cells are built client-side from the friend's shared activities +
 // occurrences instead of the owner's own data.
 // ---------------------------------------------------------------------------
@@ -27,7 +27,7 @@ import { computeStreakValue, type StreakMode } from "@/lib/domain/streak";
 import type { TagMap } from "@/lib/domain/tags";
 
 import type { DayInstance } from "@/app/_components/day-list";
-import { RangeSelect } from "@/app/_components/range-select";
+import { DateField } from "@/app/_components/date-field";
 import {
   GridTable,
   TagFilterPopover,
@@ -54,6 +54,8 @@ export function FriendGrid({
   tagMap,
   highlightId = null,
   onOpenActivity,
+  range,
+  onRange,
   streakMode,
   streakGoal,
   showStats,
@@ -68,15 +70,15 @@ export function FriendGrid({
   highlightId?: string | null;
   /** Open the read-only detail for a specific occurrence (clicking a cell). */
   onOpenActivity: (activityId: string, occurrence: Occurrence | null) => void;
+  /** How far back, picked in the bar at the bottom of the page. */
+  range: StreaksRange;
+  onRange: (range: StreaksRange) => void;
   /** Viewer's global streak display preference, applied to friend rows. */
   streakMode: StreakMode;
   streakGoal: number | null;
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
-  // When deep-linked to highlight an activity, open on Total so the row is
-  // guaranteed to be present regardless of the current week/month.
-  const [range, setRange] = useState<Range>(highlightId ? "total" : "week");
   const [refDate, setRefDate] = useState<string>(todayStr);
 
   // The highlight flashes "for an instant" then fades. Initial state already
@@ -130,48 +132,62 @@ export function FriendGrid({
   const visibleRows = useMemo(
     () =>
       built.rows.filter((r) => {
+        // One day lists what was on that day, not everything that wasn't.
+        if (range === "day" && r.totalInPeriod === 0) return false;
         if (r.activity.tags.length === 0) return !hiddenTags.has("__none__");
         return r.activity.tags.some((t) => !hiddenTags.has(t));
       }),
-    [built.rows, hiddenTags]
+    [built.rows, hiddenTags, range]
   );
 
   function shift(dir: -1 | 1) {
     const d = parseYmd(refDate);
-    if (range === "week") setRefDate(format(addDays(d, dir * 7), "yyyy-MM-dd"));
+    if (range === "day") setRefDate(format(addDays(d, dir), "yyyy-MM-dd"));
+    else if (range === "week") setRefDate(format(addDays(d, dir * 7), "yyyy-MM-dd"));
     else if (range === "month")
       setRefDate(format(addMonths(d, dir), "yyyy-MM-dd"));
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Navigator: prev / next / today for week+month; two date inputs for
-          custom; total has no nav. Plus the tag filter. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <RangeSelect range={range} onChange={setRange} />
-          {(range === "week" || range === "month") && (
+      {/* The same row as your own Streaks (GridNavigator): ← date → Today, or
+          From / To with All time. Plus the tag filter. */}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {range === "total" && (
+          <p className="w-full text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">{built.label}</p>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {range !== "custom" && range !== "total" && (
             <>
               <button
                 type="button"
                 onClick={() => shift(-1)}
                 aria-label="Previous"
-                className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                className="tap rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
               >
                 ←
               </button>
+              <DateField
+                value={refDate}
+                label={built.label}
+                title="Go to a date"
+                width="w-[11rem]"
+                onChange={(v) => {
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setRefDate(v);
+                }}
+              />
               <button
                 type="button"
                 onClick={() => shift(1)}
                 aria-label="Next"
-                className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                className="tap rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
               >
                 →
               </button>
               <button
                 type="button"
                 onClick={() => setRefDate(todayStr)}
-                className="rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                className="tap rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
               >
                 Today
               </button>
@@ -183,23 +199,29 @@ export function FriendGrid({
                 type="date"
                 value={customFrom}
                 max={customTo}
+                aria-label="From date"
                 onChange={(e) => setCustomFrom(e.target.value)}
                 className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
-              <span className="text-sm text-zinc-500">→</span>
+              <span className="text-xs text-zinc-500">to</span>
               <input
                 type="date"
                 value={customTo}
                 min={customFrom}
+                aria-label="To date"
                 onChange={(e) => setCustomTo(e.target.value)}
                 className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
             </>
           )}
-          {range !== "custom" && (
-            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              {built.label}
-            </span>
+          {(range === "custom" || range === "total") && (
+            <button
+              type="button"
+              onClick={() => onRange(range === "total" ? "custom" : "total")}
+              className="tap rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+            >
+              {range === "total" ? "Pick dates" : "All time"}
+            </button>
           )}
         </div>
         {TAGS_ON && <TagFilterPopover
@@ -288,7 +310,11 @@ function buildGrid(
   let rangeEnd: Date;
   let label: string;
   let rangeLabel: string;
-  if (range === "week") {
+  if (range === "day") {
+    rangeStart = rangeEnd = ref;
+    label = format(ref, "EEE, MMM d, yyyy");
+    rangeLabel = "this day";
+  } else if (range === "week") {
     rangeStart = startOfWeek(ref, { weekStartsOn: 1 });
     rangeEnd = endOfWeek(ref, { weekStartsOn: 1 });
     label = `${format(rangeStart, "MMM d")} – ${format(rangeEnd, "MMM d, yyyy")}`;
@@ -445,7 +471,7 @@ function buildGrid(
   return {
     // Custom reuses the Total heatmap layout (scales to any width), same
     // as the dashboard grid.
-    mode: range === "custom" ? "total" : range,
+    mode: range === "custom" ? "total" : range === "day" ? "week" : range,
     dateCols,
     rows,
     singles,

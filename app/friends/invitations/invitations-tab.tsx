@@ -900,9 +900,9 @@ export function InvitationFormModal({
         )}
 
         <ActivityFormFields
-          full
           initialValues={initialValues}
           tagMap={tagMap}
+          showPlace={false}
           showStreaks={false}
           showReminders={false}
         />

@@ -3,16 +3,15 @@
 // ---------------------------------------------------------------------------
 // GridNavigator — date controls for the Grid view.
 //
-// Three layout modes, driven by `range`:
+// Driven by `range`, which is picked in the bar at the bottom (ViewBar):
 //
-//   week / month  — single date picker between ← → arrows. Picking a
-//                   date jumps the period to whichever week/month
-//                   contains it.
-//   total         — no date controls at all (Total spans all time).
-//   custom        — TWO date inputs (From / To). Arrows shift the
-//                   entire window by its current width.
+//   day / week / month — single date picker between ← → arrows. Picking a
+//                        date jumps to whichever day/week/month contains it.
+//   custom             — TWO date inputs (From / To), or All time. Arrows
+//                        shift the entire window by its current width.
+//   total              — All time: no dates, and the way back to picking them.
 //
-// In every mode the row also hosts the choice of range, the Unlabeled chip and any
+// In every mode the row also hosts the Unlabeled chip and any
 // children (used by GridSection to inline the TagFilterPopover so the
 // filter doesn't grow the sticky navigator's vertical footprint).
 // ---------------------------------------------------------------------------
@@ -20,12 +19,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import type { StreaksRange } from "@/lib/domain/streaks-range";
+
 import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { LoadingBar, useGo } from "./loading-bar";
-import { RangeSelect } from "./range-select";
 
-type GridRange = "week" | "month" | "total" | "custom";
+type GridRange = StreaksRange;
 
 export function GridNavigator({
   range,
@@ -174,17 +174,16 @@ export function GridNavigator({
                 →
               </Link>
             )}
-            <Link
-              href={`/?view=grid&range=custom`}
-              className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            >
-              Reset
-            </Link>
           </>
         )}
-
-        {/* After the dates, so on a phone the arrows stay together on the first row. */}
-        <RangeSelect range={range} onChange={(r) => go(hrefFor(r, currentDate))} />
+        {(isCustom || isTotal) && (
+          <Link
+            href={`/?view=grid&range=${isTotal ? "custom" : "total"}`}
+            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+          >
+            {isTotal ? "Pick dates" : "All time"}
+          </Link>
+        )}
         {!isTotal && !isCustom && (
           <Link
             href={`/?view=grid&range=${range}`}

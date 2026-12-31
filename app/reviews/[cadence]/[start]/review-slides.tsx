@@ -88,7 +88,7 @@ function slidesOf(r: Review): Slide[] {
   if (r.glad.length > 0) {
     out.push({
       key: "glad",
-      title: "Glad you did it",
+      title: "Worth it",
       body: (
         <Rows>
           {r.glad.map((g) => (

@@ -799,6 +799,8 @@ function WeekTable({
   const gridStyle: React.CSSProperties = {
     gap: `${WEEK_CELL_GAP_PX}px`,
   };
+  // One day: the same size of square, in the middle.
+  const sevenWide = `grid grid-cols-7 ${dateCols.length === 1 ? "[&>*]:col-start-4" : ""}`;
 
   return (
     <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
@@ -817,7 +819,7 @@ function WeekTable({
             Type
           </SortableTH>
           <SortableTH column="days" controls={headerControls}>
-            <div className="grid grid-cols-7" style={gridStyle}>
+            <div className={sevenWide} style={gridStyle}>
               {dateCols.map((c) => (
                 <div
                   key={c.dateStr}
@@ -874,7 +876,7 @@ function WeekTable({
                 <>
                   <TypeCell row={row} tagMap={tagMap} />
                   <td className="border-b border-zinc-100 px-1 py-0.5 align-middle dark:border-zinc-900">
-                    <div className="grid grid-cols-7" style={gridStyle}>
+                    <div className={sevenWide} style={gridStyle}>
                       {row.cells.map((cell) => (
                         <CellButton
                           key={cell.dateStr}

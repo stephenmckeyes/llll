@@ -118,7 +118,6 @@ function Fields({
   return (
     <form
       action={action}
-      data-density="compact"
       onInput={onTouched}
       onKeyDown={(e) => {
         // Enter in a field shouldn't save a half-made change.

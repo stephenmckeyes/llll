@@ -138,6 +138,32 @@ export function freeGaps(
 /** "3h", "1.5h": a length to the half hour, for small spaces. */
 export const shortHours = (minutes: number): string => `${Math.floor(minutes / 30) / 2}h`;
 
+export type Clash = { from: number; to: number; count: number };
+
+/** The stretches where two or more things are on at once, and the most there are. */
+export function clashes<T>(items: ReadonlyArray<HourItem<T>>): Clash[] {
+  const edges = items
+    .filter((i) => !i.quiet)
+    .flatMap((i) => {
+      const [a, b] = bounds(i);
+      return b > a ? [[a, 1], [b, -1]] : [];
+    })
+    // Something that ends at 9 and something that starts at 9 don't clash.
+    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const out: Clash[] = [];
+  let on = 0;
+  for (const [at, step] of edges) {
+    const last = out.at(-1);
+    if (on >= 2 && last) last.to = at;
+    on += step;
+    if (on < 2) continue;
+    // One after another without a break is one stretch.
+    if (last && last.to === at) last.count = Math.max(last.count, on);
+    else if (step > 0) out.push({ from: at, to: at, count: on });
+  }
+  return out;
+}
+
 /** Every pair that overlaps. */
 export function findOverlaps<T>(
   items: ReadonlyArray<HourItem<T>>

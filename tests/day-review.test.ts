@@ -15,7 +15,7 @@ describe("tallyGlad", () => {
   it("says nothing after one answer", () => {
     expect(gladLine([1, 1])).toBeNull();
     expect(gladLine(undefined)).toBeNull();
-    expect(gladLine([5, 6])).toBe("Glad 5 of 6 times");
+    expect(gladLine([5, 6])).toBe("Worth it 5 of 6 times");
   });
 });
 

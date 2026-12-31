@@ -26,13 +26,16 @@ describe("saving events from another calendar", () => {
     const e: ImportEvent = { ...base, rhythm: { type: "interval", days: 14 }, end: "2027-03-01", skip: ["2027-02-15"] };
     expect(daysFor(e)).toEqual(["2027-01-04", "2027-01-18", "2027-02-01", "2027-03-01"]);
   });
-  it("ties days to their activity and lets it complete itself", () => {
+  it("ties days to their activity, and only what's already over is completed", () => {
     let n = 0;
-    const { activities, instances } = importRows([base, { ...base, uid: "b", time: null, endTime: null }], "me", () => `id${++n}`);
-    expect(activities.map((a) => [a.id, a.import_uid, a.completion_mode, a.scheduled_times, a.scheduled_end_times])).toEqual([
-      ["id1", "a", "auto", ["09:00"], ["10:00"]],
-      ["id2", "b", "auto", [], []],
+    const { activities, instances } = importRows([base, { ...base, uid: "b", time: null, endTime: null }], "me", () => `id${++n}`, "2027-01-04");
+    expect(activities.map((a) => [a.id, a.import_uid, a.scheduled_times, a.scheduled_end_times])).toEqual([
+      ["id1", "a", ["09:00"], ["10:00"]],
+      ["id2", "b", [], []],
     ]);
-    expect(instances.map((i) => i.activity_id)).toEqual(["id1", "id2"]);
+    expect(activities[0]).not.toHaveProperty("completion_mode");
+    expect(instances.map((i) => [i.activity_id, i.status])).toEqual([["id1", "pending"], ["id2", "pending"]]);
+    const trip = importRows([{ ...base, end: "2027-01-06" }], "me", () => "t", "2027-01-06");
+    expect(trip.instances.map((i) => i.status)).toEqual(["completed", "completed", "pending"]);
   });
 });

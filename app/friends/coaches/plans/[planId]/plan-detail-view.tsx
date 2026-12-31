@@ -358,9 +358,9 @@ function PlanActivityFormModal({
           {existing ? "Edit activity" : "Add activity"}
         </h2>
         <ActivityFormFields
-          full
           initialValues={initialValues}
           tagMap={{}}
+          showPlace={false}
           showStreaks={false}
           showReminders={false}
         />

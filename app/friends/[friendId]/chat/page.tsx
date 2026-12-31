@@ -14,8 +14,6 @@ import { getSocialOverview } from "@/app/actions/friends";
 import { getConversation } from "@/app/actions/messages";
 import { getSharedWithMe, type SharedActivity } from "@/app/actions/sharing";
 import { getWatches } from "@/app/actions/watches";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
 
@@ -29,7 +27,7 @@ export default async function ChatPage({
   params: Promise<{ friendId: string }>;
 }) {
   const { friendId } = await params;
-  const { supabase, user, profile } = await requireOnboardedUser();
+  const { supabase, user } = await requireOnboardedUser();
 
   const [overview, messages, shared, watches, { data: tagRows }, { data: activityTagRows }] =
     await Promise.all([
@@ -80,7 +78,6 @@ export default async function ChatPage({
         <h1 className="text-xl font-semibold tracking-tight">{friendName}</h1>
       </header>
 
-      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <ChatThread
         friendId={friendId}
         friendName={friendName}
@@ -90,7 +87,6 @@ export default async function ChatPage({
         watchMap={watchMap}
         tagMap={tagMap}
       />
-      </FormPartsProvider>
     </main>
   );
 }

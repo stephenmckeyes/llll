@@ -28,18 +28,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
-import { parseFormParts } from "@/lib/domain/form-parts";
-import { FormPartsProvider } from "./_components/form-parts-context";
 import {
   keepForCalendar,
   parseHideTags as parseHideTagsParam,
 } from "@/lib/domain/calendar-filter";
-import { isStreaksRange } from "@/lib/domain/streaks-range";
+import { isStreaksRange, type StreaksRange } from "@/lib/domain/streaks-range";
 import { ensureInstancesBackfilled } from "@/lib/domain/backfill";
-import {
-  coerceCompletionMode,
-  autoCompletesWhenPast,
-} from "@/lib/domain/completion-mode";
 import {
   frequencyDueDay,
   isPastDuePending,
@@ -101,10 +95,10 @@ type CalendarActivity = DayInstance["activity"] & {
 };
 
 const ACTIVITY_COLUMNS =
-  "id, name, notes, place, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, track_on_grid, auto_archive, completion_mode, streak_mode, streak_goal, entry_kind";
+  "id, name, notes, place, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, track_on_grid, auto_archive, streak_mode, streak_goal, entry_kind";
 
 type ViewKind = "day" | "week" | "month" | "year" | "grid";
-type GridRange = "week" | "month" | "total" | "custom";
+type GridRange = StreaksRange;
 
 // Default lookback for the Custom range when the user hasn't yet
 // picked an explicit `from` / `to`. 30 days lets first-time visitors
@@ -199,7 +193,7 @@ export default async function HomePage({
     supabase
       .from("profiles")
       .select(
-        "timezone, onboarded_at, add_activity_fields, calendar_filters, priority_activity_id, default_streaks_range, default_calendar_hidden_tags, streak_on_calendar, streak_scope, streak_mode, streak_goal, streak_stats, streak_stats_accuracy"
+        "timezone, onboarded_at, calendar_filters, priority_activity_id, default_streaks_range, default_calendar_hidden_tags, streak_on_calendar, streak_scope, streak_mode, streak_goal, streak_stats, streak_stats_accuracy"
       )
       .eq("id", user.id)
       .maybeSingle(),
@@ -283,7 +277,6 @@ export default async function HomePage({
   const nearToday = date <= format(addDays(parseDate(todayStr), 7), "yyyy-MM-dd");
   if ((view === "day" || view === "week") && nearToday) after(topUp);
   else await topUp();
-  await autoCompletePastDue(supabase, activities, todayStr);
 
   // Started here and waited for in the view, beside its own reading.
   const incomplete = fetchIncompleteInfo(supabase, activities, todayStr);
@@ -311,7 +304,6 @@ export default async function HomePage({
         <DashboardHeader />
       </header>
 
-      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
       {view === "day" && (
         <DayView
@@ -380,10 +372,9 @@ export default async function HomePage({
         />
       )}
       </div>
-      </FormPartsProvider>
 
       <div className="shrink-0 border-t border-zinc-200 bg-white pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
-        <ViewBar current={view} date={date} />
+        <ViewBar page={view === "grid" ? "grid" : "calendar"} current={view === "grid" ? range : view} date={date} />
       </div>
     </main>
   );
@@ -433,27 +424,6 @@ function ymdInTimeZone(iso: string, timezone: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// autoCompletePastDue — persist the Auto-Complete / Both rule (migration
-// 0065): any still-pending occurrence of an 'auto'/'both' activity whose day
-// has passed is marked completed. Run on dashboard load so streaks, the Grid,
-// and the day dropdowns all reflect it (RLS scopes the update to the user).
-async function autoCompletePastDue(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  activities: ReadonlyMap<string, CalendarActivity>,
-  todayStr: string
-): Promise<void> {
-  const ids = [...activities.values()].filter((a) => a.start_date < todayStr && completesItself(a)).map((a) => a.id);
-  if (ids.length === 0) return;
-  await supabase
-    .from("activity_instances")
-    .update({ status: "completed" })
-    .in("activity_id", ids)
-    .eq("status", "pending")
-    .lt("scheduled_for", todayStr);
-}
-
-const completesItself = (a: CalendarActivity) => autoCompletesWhenPast(coerceCompletionMode(a.completion_mode));
-
 // fetchIncompleteInfo — used by every view's navigator to power the
 // "Incomplete (N)" chip + jump-to-oldest behavior.
 // ---------------------------------------------------------------------------
@@ -478,7 +448,7 @@ async function fetchIncompleteInfo(
   // for the rule fix.
   //
   // Events from another calendar resolve themselves once past, so they never nag.
-  const active = [...activities.values()].filter((a) => a.start_date < todayStr && !completesItself(a));
+  const active = [...activities.values()].filter((a) => a.start_date < todayStr);
   if (active.length === 0) return { count: 0, oldestDate: null };
 
   const rhythmById = new Map(active.map((a) => [a.id, a.rhythm] as const));
@@ -541,11 +511,7 @@ function parseGridRange(
   raw: string | undefined,
   fallback: GridRange = "week"
 ): GridRange {
-  if (raw === "week") return "week";
-  if (raw === "month") return "month";
-  if (raw === "total") return "total";
-  if (raw === "custom") return "custom";
-  return fallback;
+  return isStreaksRange(raw) ? raw : fallback;
 }
 
 function parseDateParam(raw: string | undefined, todayStr: string): string {
@@ -1369,7 +1335,9 @@ async function GridView({
   }
 
   const rangeStart: Date =
-    range === "week"
+    range === "day"
+      ? refDate
+      : range === "week"
       ? startOfWeek(refDate, { weekStartsOn: 1 })
       : range === "month"
         ? startOfMonth(refDate)
@@ -1377,7 +1345,9 @@ async function GridView({
           ? customStart
           : parseDate(earliestStartStr);
   const rangeEnd: Date =
-    range === "week"
+    range === "day"
+      ? refDate
+      : range === "week"
       ? endOfWeek(refDate, { weekStartsOn: 1 })
       : range === "month"
         ? endOfMonth(refDate)
@@ -1586,16 +1556,8 @@ async function GridView({
         state = "missed";
         missed++;
       } else if (dateStr < todayStr) {
-        // pending + past. Auto-Complete / Both activities (migration 0065)
-        // auto-mark complete once the day passes, so a past pending cell
-        // reads as completed rather than overdue.
-        if (autoCompletesWhenPast(coerceCompletionMode(act.completion_mode))) {
-          state = "completed";
-          done++;
-        } else {
-          state = "overdue";
-          unlabeled++;
-        }
+        state = "overdue";
+        unlabeled++;
       } else {
         state = "scheduled";
       }
@@ -1654,13 +1616,17 @@ async function GridView({
 
   // ---- 7. Navigator metadata --------------------------------------------
   const prevDate =
-    range === "week"
+    range === "day"
+      ? format(addDays(rangeStart, -1), "yyyy-MM-dd")
+      : range === "week"
       ? format(addDays(rangeStart, -7), "yyyy-MM-dd")
       : range === "month"
         ? format(addMonths(rangeStart, -1), "yyyy-MM-dd")
         : gridDate;
   const nextDate =
-    range === "week"
+    range === "day"
+      ? format(addDays(rangeStart, 1), "yyyy-MM-dd")
+      : range === "week"
       ? format(addDays(rangeStart, 7), "yyyy-MM-dd")
       : range === "month"
         ? format(addMonths(rangeStart, 1), "yyyy-MM-dd")
@@ -1696,7 +1662,9 @@ async function GridView({
       : null;
 
   const label =
-    range === "week"
+    range === "day"
+      ? format(refDate, "EEE, MMM d, yyyy")
+      : range === "week"
       ? `${format(rangeStart, "MMM d")} – ${format(rangeEnd, "MMM d, yyyy")}`
       : range === "month"
         ? format(refDate, "MMMM yyyy")
@@ -1707,7 +1675,9 @@ async function GridView({
             : `Since ${format(rangeStart, "MMM d, yyyy")}`;
 
   const bannerRangeLabel =
-    range === "week"
+    range === "day"
+      ? "this day"
+      : range === "week"
       ? "this week"
       : range === "month"
         ? "this month"
@@ -1743,8 +1713,9 @@ async function GridView({
         // months (the column-major-week heatmap caps cell size). The
         // navigator UI handles all the custom-ness; the table doesn't
         // need to know.
-        mode={range === "custom" ? "total" : range}
-        rows={rows}
+        mode={range === "custom" ? "total" : range === "day" ? "week" : range}
+        // One day lists what was on that day, not everything that wasn't.
+        rows={range === "day" ? rows.filter((r) => r.totalInPeriod > 0) : rows}
         dateCols={dateCols}
         todayStr={todayStr}
         rangeLabel={bannerRangeLabel}
@@ -1850,7 +1821,6 @@ function toDayInstance(
     reminders: Array<{ amount: number; unit: string }>;
     track_on_grid: boolean;
     auto_archive?: boolean;
-    completion_mode?: string | null;
     entry_kind?: string | null;
   }
 ): DayInstance {
@@ -1886,7 +1856,6 @@ function toDayInstance(
       reminders: act.reminders ?? [],
       track_on_grid: act.track_on_grid,
       auto_archive: act.auto_archive ?? false,
-      completion_mode: coerceCompletionMode(act.completion_mode),
       entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },
   };

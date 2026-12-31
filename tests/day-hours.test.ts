@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  bounds, findOverlaps, freeGaps, gridHours, layoutLanes, plannedFrom, shortHours, timesOn, toHhmm, type HourItem,
+  bounds, clashes, findOverlaps, freeGaps, gridHours, layoutLanes, plannedFrom, shortHours, timesOn, toHhmm, type HourItem,
 } from "@/lib/domain/day-hours";
 
 const at = (key: string, start: string, end = "", quiet = false): HourItem<string> => ({ key, data: key, start, end, quiet });
@@ -71,5 +71,28 @@ describe("freeGaps", () => {
   });
   it("says a length to the half hour", () => {
     expect([60, 95, 210].map(shortHours)).toEqual(["1h", "1.5h", "3.5h"]);
+  });
+});
+
+describe("two things at once", () => {
+  it("finds the stretch they share, and how many", () => {
+    expect(clashes([at("a", "09:00", "11:30"), at("b", "10:00", "10:45")])).toEqual([{ from: 600, to: 645, count: 2 }]);
+    expect(clashes([at("a", "09:00", "12:00"), at("b", "09:30", "10:30"), at("c", "10:00", "11:00")])).toEqual([
+      { from: 570, to: 660, count: 3 },
+    ]);
+  });
+  it("keeps separate stretches apart, and one after another together", () => {
+    expect(clashes([at("a", "09:00", "12:00"), at("b", "09:00", "09:30"), at("c", "10:00", "10:30")])).toEqual([
+      { from: 540, to: 570, count: 2 },
+      { from: 600, to: 630, count: 2 },
+    ]);
+    expect(clashes([at("a", "09:00", "12:00"), at("b", "09:00", "09:30"), at("c", "09:30", "10:00")])).toEqual([
+      { from: 540, to: 600, count: 2 },
+    ]);
+  });
+  it("leaves out what only touches, and what's done", () => {
+    expect(clashes([at("a", "09:00", "10:00"), at("b", "10:00", "11:00")])).toEqual([]);
+    expect(clashes([at("a", "09:00", "10:00"), at("b", "09:00", "10:00", true)])).toEqual([]);
+    expect(clashes([at("a", "09:00"), at("b", "09:15")])).toEqual([{ from: 555, to: 570, count: 2 }]);
   });
 });

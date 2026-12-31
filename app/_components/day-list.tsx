@@ -19,6 +19,7 @@ import { addDays, format } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -33,13 +34,16 @@ import {
   frequencyDueDay,
   frequencyPeriodEnd,
 } from "@/lib/domain/frequency-period";
-import { timesOn, type Planned } from "@/lib/domain/day-hours";
+import { clashes, timesOn, toHhmm, type Planned } from "@/lib/domain/day-hours";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
+import { formatTime } from "@/lib/ui/format-time";
+import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { useHours } from "@/lib/ui/hours-mode";
 import { type Rhythm } from "@/lib/validators/rhythm";
 
 import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
+import { dayToPlan } from "@/lib/domain/day-review";
 
 import { DateField } from "./date-field";
 import { LinkLoadingBar, LoadingBar, useGo } from "./loading-bar";
@@ -57,7 +61,6 @@ import { NewActivityModal } from "./new-activity-modal";
 import { PlanDaySheet } from "./plan-day-sheet";
 import { ReviewDaySheet } from "./review-day-sheet";
 
-// By the hour, one of those days at a time: no scrolling between them.
 const TOTAL_DAYS = DAY_VIEW_BACK + 1 + DAY_VIEW_AHEAD;
 
 export type DayInstance = {
@@ -130,9 +133,6 @@ export type DayInstance = {
      *  Only community-owned activities set this; undefined = 'collective'
      *  (the shared/personal default). */
     completion_type?: "collective" | "aggregate";
-    /** Completion mode (migration 0065): 'mark' (must mark), 'auto'
-     *  (comment-only; auto-completes once past), 'both'. Undefined = 'mark'. */
-    completion_mode?: "mark" | "auto" | "both";
     /** Structured completion (migration 0092): 'form' / 'workout' swap the
      *  one-tap Complete for a form or a guided workout. null/undefined =
      *  plain Complete. The schema itself is loaded on demand. */
@@ -319,11 +319,9 @@ export function DayList({
   // Build the day sections in chronological order.
   const windowStart = addDaysToYmd(initialDate, -DAY_VIEW_BACK);
   const windowEnd = addDaysToYmd(initialDate, DAY_VIEW_AHEAD);
-  /** By the hour: the only day on the page. */
-  const oneDay = hours ? currentDate : null;
   const days = useMemo(() => {
-    const first = parseLocalDate(oneDay ?? windowStart);
-    return Array.from({ length: oneDay ? 1 : TOTAL_DAYS }, (_, i) => {
+    const first = parseLocalDate(windowStart);
+    return Array.from({ length: TOTAL_DAYS }, (_, i) => {
       const date = addDays(first, i);
       const dateStr = format(date, "yyyy-MM-dd");
       const visible = live
@@ -331,7 +329,7 @@ export function DayList({
         .sort((a, b) => compareForDay(a, b, dateStr));
       return { date, dateStr, visible };
     });
-  }, [oneDay, windowStart, live, todayStr]);
+  }, [windowStart, live, todayStr]);
 
   // Snap the scroll to `initialDate` on mount, and back to the day being
   // looked at when the List | Hours switch changes what's there. By the hour,
@@ -354,7 +352,7 @@ export function DayList({
     let cancelled = false;
     const container = containerRef.current;
     if (!container) return;
-    const anchor = oneDay ?? (lastHoursRef.current === hours ? initialDate : currentDateRef.current);
+    const anchor = lastHoursRef.current === hours ? initialDate : currentDateRef.current;
     lastHoursRef.current = hours;
 
     // Hard-reset scroll only on subsequent runs (List | Hours,
@@ -381,10 +379,7 @@ export function DayList({
     let userTook = false;
 
     // By the hour, today opens a few hours back once the morning is behind you.
-    const findTarget = () =>
-      container.querySelector<HTMLElement>("[data-spot]") ??
-      container.querySelector<HTMLElement>("[data-now-anchor]") ??
-      container.querySelector<HTMLElement>(`#day-${cssEscape(anchor)}`);
+    const findTarget = () => placeIn(container, anchor);
 
     const isTargetAtTop = (): boolean => {
       const target = findTarget();
@@ -505,7 +500,7 @@ export function DayList({
       container.removeEventListener("touchstart", onTouch);
       container.removeEventListener("wheel", onTouch);
     };
-  }, [initialDate, hours, oneDay, opened]);
+  }, [initialDate, hours, opened]);
 
   // Sync the date input with the URL's initial date if it changes
   // externally (e.g., the user used the View Switcher to navigate and
@@ -604,19 +599,17 @@ export function DayList({
         go(`/?view=day&date=${dateStr}`);
         return;
       }
-      if (hours) {
-        setSpot(null);
-        setCurrentDate(dateStr);
-        setDateInputValue(dateStr);
-        return;
-      }
       // Use container.scrollTo on the actual scroll element. iOS Safari
       // handles native scrollTo reliably; scrollIntoView({behavior:"smooth"})
       // does not always animate / scroll inside an internal container.
-      scrollContainerTo(containerRef.current, dateStr, "smooth");
+      setSpot(null);
+      // By the hour a day is a screen or more, so far away is a jump.
+      const far = hours && Math.abs(Date.parse(dateStr) - Date.parse(currentDateRef.current)) > 2 * 86_400_000;
+      scrollContainerTo(containerRef.current, dateStr, far ? "auto" : "smooth");
     },
     [go, hours, windowStart, windowEnd, readOnly, onUnlabeledJump]
   );
+  const openDay = readOnly ? (onReadOnlyOpen ?? nothing) : setOpenInstance;
 
   function shiftDays(delta: number) {
     jumpTo(addDaysToYmd(currentDate, delta));
@@ -713,7 +706,8 @@ export function DayList({
             {!readOnly && (
               <button
                 type="button"
-                onClick={() => setReviewFor(todayStr)}
+                // In the morning the day worth looking back at is yesterday.
+                onClick={() => setReviewFor(dayToPlan(new Date().getHours()) === "today" ? addDaysToYmd(todayStr, -1) : todayStr)}
                 className="min-h-10 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
               >
                 Review
@@ -754,19 +748,17 @@ export function DayList({
         }`}
       >
         <div className="flex flex-col gap-4">
-          {!hours && <MoreDays onClick={() => jumpTo(addDaysToYmd(windowStart, -1))}>Earlier days</MoreDays>}
+          <MoreDays onClick={() => jumpTo(addDaysToYmd(windowStart, -1))}>Earlier days</MoreDays>
           {days.map((d) => (
             <DaySection
               key={d.dateStr}
               date={d.date}
               dateStr={d.dateStr}
               visible={d.visible}
-              completed={completedByDate[d.dateStr] ?? []}
-              missed={missedByDate[d.dateStr] ?? []}
+              completed={completedByDate[d.dateStr] ?? NONE}
+              missed={missedByDate[d.dateStr] ?? NONE}
               todayStr={todayStr}
-              onOpenInstance={
-                readOnly ? onReadOnlyOpen ?? (() => {}) : setOpenInstance
-              }
+              onOpenInstance={openDay}
               resolved={resolved}
               onResolve={markResolved}
               onUnresolve={clearResolved}
@@ -776,10 +768,11 @@ export function DayList({
               tagMap={tagMap}
               hours={hours}
               spot={spot?.startsWith(d.dateStr) ? spot.slice(11) : null}
+              first={d.dateStr === initialDate}
               collective={collective} aggregate={aggregate}
             />
           ))}
-          {!hours && <MoreDays onClick={() => jumpTo(addDaysToYmd(windowEnd, 1))}>Later days</MoreDays>}
+          <MoreDays onClick={() => jumpTo(addDaysToYmd(windowEnd, 1))}>Later days</MoreDays>
         </div>
       </div>
       {/* Pre-hydration scroll anchor.
@@ -829,8 +822,8 @@ export function DayList({
           key={reviewFor}
           day={reviewFor}
           days={[
-            { day: todayStr, label: "Today", next: "Tomorrow" },
-            { day: addDaysToYmd(todayStr, -1), label: "Yesterday", next: "Today" },
+            { day: addDaysToYmd(todayStr, -1), label: "Yesterday", next: "today" },
+            { day: todayStr, label: "Today", next: "tomorrow" },
           ]}
           onDay={setReviewFor}
           pending={live
@@ -839,10 +832,11 @@ export function DayList({
           alsoDone={(completedByDate[reviewFor] ?? [])
             .filter((c) => c.instance.activity.rhythm.type === "frequency")
             .map((c) => c.instanceId)}
-          onPlan={() => {
-            setPlanFor(addDaysToYmd(reviewFor, 1));
+          onPlan={(when) => {
+            setPlanFor(when === "today" ? todayStr : addDaysToYmd(todayStr, 1));
             setReviewFor(null);
           }}
+          todayStr={todayStr}
           onClose={() => setReviewFor(null)}
         />
       )}
@@ -867,7 +861,11 @@ export function DayList({
 
 // ---------------------------------------------------------------------------
 
-function DaySection({
+const NONE: DayMarkedItem[] = [];
+const nothing = () => {};
+
+/** Kept as it was while another day scrolls by: there are three months of these. */
+const DaySection = memo(function DaySection({
   date,
   dateStr,
   visible,
@@ -884,6 +882,7 @@ function DaySection({
   tagMap,
   hours,
   spot,
+  first,
   collective,
   aggregate,
 }: {
@@ -905,11 +904,28 @@ function DaySection({
   hours: boolean;
   /** By the hour: the one to point at. */
   spot: string | null;
+  /** The day the list opened at. */
+  first: boolean;
   collective?: CollectiveHandlers;
   aggregate?: AggregateHandlers;
 }) {
   const isToday = dateStr === todayStr;
   const totalMarked = completed.length + missed.length;
+  const timeFormat = useTimeFormat();
+  const both = useMemo(
+    () =>
+      clashes(
+        visible.flatMap((inst) =>
+          timesOn(inst, dateStr).map((s, i) => ({
+            ...s,
+            key: `${inst.id}:${i}`,
+            data: null,
+            quiet: resolved.has(inst.id) || i < inst.completionCount,
+          }))
+        )
+      ),
+    [visible, resolved, dateStr]
+  );
   const row = (inst: DayInstance) => (
     <InstanceRow
       key={inst.id}
@@ -937,6 +953,15 @@ function DaySection({
         {isToday && (
           <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white dark:bg-zinc-50 dark:text-zinc-900">
             Today
+          </span>
+        )}
+        {both.length > 0 && (
+          <span suppressHydrationWarning className="font-semibold text-amber-700 dark:text-amber-400">
+            {Math.max(...both.map((c) => c.count))} at once{" "}
+            {both
+              .slice(0, 2)
+              .map((c) => formatTime(toHhmm(c.from), timeFormat).replace(":00", ""))
+              .join(" and ")}
           </span>
         )}
       </h2>
@@ -981,6 +1006,7 @@ function DaySection({
           missed={missed}
           resolved={resolved}
           spot={spot}
+          first={first}
           tagMap={tagMap}
           readOnly={readOnly}
           onOpen={onOpenInstance}
@@ -1001,7 +1027,7 @@ function DaySection({
       )}
     </section>
   );
-}
+});
 
 // ---------------------------------------------------------------------------
 // MarkedTable — one sub-section inside the Completed/Missed dropdown.
@@ -1185,15 +1211,22 @@ function MarkedRow({
 // Date / rhythm helpers (kept local so the file is self-contained).
 // ---------------------------------------------------------------------------
 
+/** Where a day is opened at: the hour being pointed out, else a few hours before now, else
+ *  its top. The first two are only there by the hour. */
+function placeIn(container: HTMLElement, dateStr: string): HTMLElement | null {
+  const day = container.querySelector<HTMLElement>(`#day-${cssEscape(dateStr)}`);
+  return (
+    day?.querySelector<HTMLElement>("[data-spot]") ?? day?.querySelector<HTMLElement>("[data-now-anchor]") ?? day
+  );
+}
+
 function scrollContainerTo(
   container: HTMLDivElement | null,
   dateStr: string,
   behavior: ScrollBehavior = "auto"
 ) {
   if (!container) return;
-  const target = container.querySelector<HTMLElement>(
-    `#day-${cssEscape(dateStr)}`
-  );
+  const target = placeIn(container, dateStr);
   if (!target) return;
   // Compute the target's offset relative to the container's scroll origin.
   const containerTop = container.getBoundingClientRect().top;

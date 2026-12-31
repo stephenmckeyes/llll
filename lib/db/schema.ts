@@ -318,7 +318,7 @@ export const activityInstances = pgTable(
     plannedEndTime: text("planned_end_time"),
     // Where, for just this one (migration 0128). NULL = the activity's own.
     place: text("place"),
-    // "Glad I did it" (true) or "Not really" (false), from looking back at the
+    // "Worth it" (true) or "Not really" (false), from looking back at the
     // day (0129). Private.
     glad: boolean("glad"),
     createdAt: timestamp("created_at", { withTimezone: true })

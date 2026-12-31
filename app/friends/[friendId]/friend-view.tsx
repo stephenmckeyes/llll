@@ -5,7 +5,8 @@
 // same three surfaces as your own dashboard:
 //   - Total    : search and filter (TotalList) + Copy to my schedule.
 //   - Calendar : Day / Week / Month / Year (FriendCalendar).
-//   - Grid     : Week / Month / Total + tag filter (FriendGrid, real GridTable).
+//   - Grid     : Day / Week / Month / Custom (FriendGrid, real GridTable).
+// The bar at the bottom is the same one too (useSharedViews).
 //
 // Everything is read-only — there are no mutation controls anywhere; the
 // data comes only from the SECURITY DEFINER RPCs that return what this
@@ -26,6 +27,7 @@ import { FriendCalendar } from "./friend-calendar";
 import { FriendGrid } from "./friend-grid";
 import { RemindersButton } from "./reminders-button";
 import type { Occurrence } from "./shared-data";
+import { useSharedViews } from "./shared-views";
 import { shareBucket } from "./share-bucket";
 import { SharedActivityModal } from "./shared-activity-modal";
 
@@ -75,7 +77,12 @@ export function FriendView({
   showStats: boolean;
   statsAccuracy: boolean;
 }) {
-  const [view, setView] = useState<ViewKind>(initialView);
+  // Coming from a reminder about one activity: all time, so its row is sure to be there.
+  const { page: view, sub, setSub, range, setRange, bar } = useSharedViews(
+    todayStr,
+    initialView,
+    highlightId ? "total" : "week"
+  );
   const [copying, setCopying] = useState<SharedActivity | null>(null);
   // The open detail: which activity + which specific occurrence (or null for
   // a rhythm-level open from the Total list).
@@ -103,32 +110,6 @@ export function FriendView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Read-only section tabs — laid out like the personal dashboard:
-          Calendar (left) · Grid (middle) · Total (right). Total is the
-          default selection when you open a friend's profile. */}
-      <nav className="flex gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800">
-        {(
-          [
-            ["calendar", "Calendar"],
-            ["grid", "Streaks"],
-            ["total", "Total"],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setView(val)}
-            className={`flex flex-1 items-center justify-center rounded px-3 py-1 text-center text-sm font-semibold transition-colors ${
-              view === val
-                ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
       {view === "total" && (
         <TotalReadOnly
           shares={shares}
@@ -145,6 +126,8 @@ export function FriendView({
           todayStr={todayStr}
           tagMap={tagMap}
           onOpenActivity={onOpenActivity}
+          sub={sub}
+          onSub={setSub}
         />
       )}
       {view === "grid" && (
@@ -156,12 +139,18 @@ export function FriendView({
           tagMap={tagMap}
           highlightId={highlightId}
           onOpenActivity={onOpenActivity}
+          range={range}
+          onRange={setRange}
           streakMode={streakMode}
           streakGoal={streakGoal}
           showStats={showStats}
           statsAccuracy={statsAccuracy}
         />
       )}
+
+      <div className="sticky bottom-0 z-20 -mb-2 border-t border-zinc-200 bg-white pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
+        {bar}
+      </div>
 
       {openShare && detail && (
         <SharedActivityModal

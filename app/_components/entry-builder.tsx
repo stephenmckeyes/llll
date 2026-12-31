@@ -228,10 +228,16 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 export function EntryBuilder({
   activityId,
   initialWorkout,
+  offer = true,
+  before = null,
 }: {
   activityId?: string;
   /** Start a new activity on this workout (e.g. an adventure's hike). */
   initialWorkout?: WorkoutPlan;
+  /** Off where there's nothing to fill in: then only what stands beside it shows. */
+  offer?: boolean;
+  /** Another checkbox on the same line. */
+  before?: React.ReactNode;
 }) {
   const [loaded, setLoaded] = useState(!activityId);
   /** Null is one tap. */
@@ -276,6 +282,9 @@ export function EntryBuilder({
     };
   }, [activityId]);
 
+  // Not offered here (changing one day, or a group's): only what stands beside it.
+  if (!offer) return before;
+
   const schemaJson =
     kind === "form"
       ? JSON.stringify(toFormSchema(fields))
@@ -309,12 +318,17 @@ export function EntryBuilder({
       <input type="hidden" name="entryKind" value={kind ?? ""} />
       <input type="hidden" name="entrySchema" value={schemaJson} />
       <div className="flex flex-wrap gap-x-6">
-        <Check on={kind === "form"} set={(on) => setKind(on ? "form" : null)}>
-          Form
-        </Check>
-        <Check on={kind === "workout"} set={(on) => setKind(on ? "workout" : null)}>
-          Workout
-        </Check>
+        {before}
+        {offer && (
+          <>
+            <Check on={kind === "form"} set={(on) => setKind(on ? "form" : null)}>
+              Form
+            </Check>
+            <Check on={kind === "workout"} set={(on) => setKind(on ? "workout" : null)}>
+              Workout
+            </Check>
+          </>
+        )}
       </div>
 
       {kind === "form" && (

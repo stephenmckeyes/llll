@@ -20,6 +20,7 @@
 import { TAGS_ON } from "@/lib/domain/tags";
 import { useMemo, useState } from "react";
 
+import type { StreaksRange } from "@/lib/domain/streaks-range";
 import type { TagMap } from "@/lib/domain/tags";
 
 import {
@@ -32,8 +33,6 @@ import {
 import { GridNavigator } from "./grid-navigator";
 import type { DayInstance } from "./day-list";
 import type { IncompleteInfo } from "./incomplete-button";
-
-type GridRange = "week" | "month" | "total" | "custom";
 
 export function GridSection({
   // Navigator props
@@ -63,7 +62,7 @@ export function GridSection({
   showStats,
   statsAccuracy,
 }: {
-  range: GridRange;
+  range: StreaksRange;
   currentDate: string;
   prevDate: string;
   nextDate: string;

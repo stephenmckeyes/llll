@@ -7,6 +7,9 @@
 // no-op (there's no detail modal on the public page).
 // ---------------------------------------------------------------------------
 
+import { useState } from "react";
+
+import { ViewBar, type CalendarView } from "@/app/_components/view-bar";
 import { FriendCalendar } from "@/app/friends/[friendId]/friend-calendar";
 import type { SharedActivity, SharedInstance } from "@/app/actions/sharing";
 import type { TagMap } from "@/lib/domain/tags";
@@ -23,13 +26,26 @@ export function PublicCalendarView({
   // No tag palette on the public page (colors come from the owner's private
   // tag table) — the calendar falls back to its default pill styling.
   const tagMap: TagMap = {};
+  const [sub, setSub] = useState<CalendarView>("day");
   return (
-    <FriendCalendar
-      shares={shares}
-      instances={instances}
-      todayStr={todayStr}
-      tagMap={tagMap}
-      onOpenActivity={() => {}}
-    />
+    <div className="flex flex-col gap-3">
+      <FriendCalendar
+        shares={shares}
+        instances={instances}
+        todayStr={todayStr}
+        tagMap={tagMap}
+        onOpenActivity={() => {}}
+        sub={sub}
+        onSub={setSub}
+      />
+      <ViewBar
+        page="calendar"
+        current={sub}
+        date={todayStr}
+        onView={(v) => {
+          if (v !== "custom") setSub(v);
+        }}
+      />
+    </div>
   );
 }

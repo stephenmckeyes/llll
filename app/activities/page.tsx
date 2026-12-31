@@ -11,8 +11,6 @@
 // ---------------------------------------------------------------------------
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import { buildTagMap, computeTagUsage, type TagMap } from "@/lib/domain/tags";
 
 import { DashboardHeader } from "@/app/_components/dashboard-header";
@@ -148,17 +146,15 @@ export default async function ActivitiesPage() {
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pt-4">
-        <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
           <TotalView
             activities={all}
             tagMap={tagMap}
             completedByActivityId={completedByActivityId}
           />
-        </FormPartsProvider>
       </div>
 
       <div className="shrink-0 border-t border-zinc-200 bg-white pt-2 dark:border-zinc-800 dark:bg-zinc-950 pb-3">
-        <ViewBar current="total" date={todayStr} />
+        <ViewBar page="total" date={todayStr} />
       </div>
     </main>
   );

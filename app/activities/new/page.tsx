@@ -1,9 +1,7 @@
 // /activities/new — add an activity.
 
 import { BackButton } from "@/app/_components/back-button";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
@@ -29,9 +27,7 @@ export default async function NewActivityPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Add Activity</h1>
       </header>
 
-      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
         <ActivityForm tagMap={tagMap} todayStr={todayInTimeZone(profile.timezone)} />
-      </FormPartsProvider>
     </main>
   );
 }

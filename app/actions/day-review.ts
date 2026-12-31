@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import type { DoneItem } from "@/lib/domain/day-review";
+import type { DayItem } from "@/lib/domain/day-review";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -22,31 +22,42 @@ async function authed() {
   return { supabase, user };
 }
 
-/** Everything finished that day, finished one-offs included, and its note. `also` = things
- *  done that day that belong to a longer stretch ("3 times a week"). */
-export async function getDayReview(day: string, also: string[]): Promise<{ done: DoneItem[]; note: string }> {
-  const parsed = z.object({ day: daySchema, also: z.array(z.uuid()).max(100) }).safeParse({ day, also });
-  if (!parsed.success) return { done: [], note: "" };
+/** Everything done or missed that day, finished one-offs included, its note, and whether
+ *  `next` has been planned. `also` = things done that day that belong to a longer stretch
+ *  ("3 times a week"). */
+export async function getDayReview(
+  day: string,
+  also: string[],
+  next: string
+): Promise<{ items: DayItem[]; note: string; planned: boolean }> {
+  const nothing = { items: [], note: "", planned: false };
+  const parsed = z.object({ day: daySchema, also: z.array(z.uuid()).max(100), next: daySchema }).safeParse({ day, also, next });
+  if (!parsed.success) return nothing;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { done: [], note: "" };
+  if (!user) return nothing;
   const rows = () =>
     supabase
       .from("activity_instances")
-      .select("id, name, glad, activity_id, activities!inner ( name, user_id )")
+      .select("id, name, status, glad, activities!inner ( name, user_id )")
       .eq("activities.user_id", user.id);
-  const [onDay, longer, note] = await Promise.all([
-    rows().eq("scheduled_for", day).eq("status", "completed").order("id").limit(200),
+  const [onDay, longer, note, plan] = await Promise.all([
+    rows().eq("scheduled_for", day).in("status", ["completed", "missed"]).order("id").limit(200),
     also.length > 0 ? rows().in("id", also).order("id") : { data: [] },
     supabase.from("day_notes").select("better").eq("user_id", user.id).eq("day", day).maybeSingle(),
+    supabase.from("day_notes").select("planned_at").eq("user_id", user.id).eq("day", next).maybeSingle(),
   ]);
-  const seen = new Map<string, DoneItem>();
-  type Row = { id: string; name: string | null; glad: boolean | null; activity_id: string; activities: { name: string } };
+  const seen = new Map<string, DayItem>();
+  type Row = { id: string; name: string | null; status: "completed" | "missed"; glad: boolean | null; activities: { name: string } };
   for (const r of [...(onDay.data ?? []), ...(longer.data ?? [])] as unknown as Row[])
-    seen.set(r.id, { id: r.id, activityId: r.activity_id, name: r.name ?? r.activities.name, glad: r.glad });
-  return { done: [...seen.values()], note: (note.data as { better: string } | null)?.better ?? "" };
+    seen.set(r.id, { id: r.id, name: r.name ?? r.activities.name, status: r.status === "missed" ? "missed" : "completed", glad: r.glad });
+  return {
+    items: [...seen.values()],
+    note: (note.data as { better: string | null } | null)?.better ?? "",
+    planned: !!(plan.data as { planned_at: string | null } | null)?.planned_at,
+  };
 }
 
 export async function setGlad(instanceId: string, glad: boolean | null): Promise<Result> {
@@ -62,13 +73,11 @@ export async function saveDayNote(day: string, text: string): Promise<Result> {
   const parsed = z.object({ day: daySchema, text: z.string().trim().max(300) }).safeParse({ day, text });
   if (!parsed.success) return FAILED;
   const { supabase, user } = await authed();
-  const { error } = parsed.data.text
-    ? await supabase
-        .from("day_notes")
-        .upsert(
-          { user_id: user.id, day, better: parsed.data.text, updated_at: new Date().toISOString() },
-          { onConflict: "user_id,day" }
-        )
-    : await supabase.from("day_notes").delete().eq("user_id", user.id).eq("day", day);
+  const { error } = await supabase
+    .from("day_notes")
+    .upsert(
+      { user_id: user.id, day, better: parsed.data.text || null, updated_at: new Date().toISOString() },
+      { onConflict: "user_id,day" }
+    );
   return error ? FAILED : { ok: true };
 }

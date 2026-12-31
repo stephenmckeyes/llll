@@ -8,9 +8,7 @@ import { notFound } from "next/navigation";
 import { getMyInvitationTagMap } from "@/app/actions/invitations";
 import { getReviewSetup } from "@/app/actions/reviews";
 import { getWeeklyAdventure } from "@/app/actions/weekly-adventure";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import {
   buildReview,
   parsePeriod,
@@ -27,7 +25,7 @@ export default async function ReviewPage({
   params: Promise<{ cadence: string; start: string }>;
 }) {
   const { cadence, start } = await params;
-  const { supabase, profile } = await requireOnboardedUser();
+  const { supabase } = await requireOnboardedUser();
   const { today } = await getReviewSetup();
   const period = parsePeriod(cadence, start, today);
   if (!period) notFound();
@@ -47,13 +45,13 @@ export default async function ReviewPage({
   if (error || !data) throw new Error("Couldn't load this review.");
 
   return (
-    <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
+    <>
       <ReviewSlides
         review={buildReview(data as ReviewData, period, today)}
         adventure={adventure}
         tagMap={tagMap ?? {}}
         today={today}
       />
-    </FormPartsProvider>
+    </>
   );
 }

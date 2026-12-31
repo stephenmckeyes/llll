@@ -106,7 +106,8 @@ export async function importEvents(input: z.input<typeof eventsSchema>): Promise
   const fresh = [...new Map(parsed.data.map((e) => [e.uid, e])).values()].filter((e) => !known.has(e.uid));
   if (fresh.length === 0) return { added: 0 };
 
-  const { activities, instances } = importRows(fresh, user.id, randomUUID);
+  const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle();
+  const { activities, instances } = importRows(fresh, user.id, randomUUID, todayInTimeZone(profile?.timezone ?? "UTC"));
   const { error } = await supabase.from("activities").insert(activities);
   if (error) return { error: "Couldn't save those. Nothing was added." };
   for (let i = 0; i < instances.length; i += 500) {

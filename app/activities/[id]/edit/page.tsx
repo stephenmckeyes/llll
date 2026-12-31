@@ -5,10 +5,8 @@
 import { notFound } from "next/navigation";
 
 import { BackButton } from "@/app/_components/back-button";
-import { FormPartsProvider } from "@/app/_components/form-parts-context";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { canSplitDay, oneDayInitial, type DayRow } from "@/lib/domain/edit-one-day";
-import { parseFormParts } from "@/lib/domain/form-parts";
 import { parseYmd } from "@/lib/domain/reviews";
 import { buildTagMap } from "@/lib/domain/tags";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
@@ -87,7 +85,6 @@ export default async function EditActivityPage({
         <BackButton href={back} label="Back" />
         <h1 className="text-2xl font-semibold tracking-tight">Edit</h1>
       </header>
-      <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
         <EditForm
           activityId={data.id}
           whole={whole}
@@ -107,7 +104,6 @@ export default async function EditActivityPage({
           todayStr={todayInTimeZone(profile.timezone)}
           back={back}
         />
-      </FormPartsProvider>
     </main>
   );
 }

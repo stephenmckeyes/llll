@@ -1,15 +1,22 @@
 "use client";
 
-// "Review": a minute at the end of the day. Mark what's left, say whether each thing
-// was worth it, and leave one line for tomorrow, which Plan shows. Nothing is required,
-// and every tap saves itself.
+// "Review": a minute with a day's whole list. Mark what's left, say whether what got done
+// was worth it, and leave one line for the next day, which Plan shows. Nothing is
+// required, and every tap saves itself.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import { completeInstance, missInstance, setInstanceProgress } from "@/app/actions/activities";
+import {
+  completeInstance,
+  missInstance,
+  setInstanceProgress,
+  unlabelInstance,
+  type UnlabelUndo,
+} from "@/app/actions/activities";
 import { getDayReview, saveDayNote, setGlad } from "@/app/actions/day-review";
-import type { DoneItem } from "@/lib/domain/day-review";
+import { dayToPlan, type DayItem } from "@/lib/domain/day-review";
+import { addDaysTo } from "@/lib/domain/health";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
 import type { DayInstance } from "./day-list";
@@ -27,48 +34,56 @@ export function ReviewDaySheet({
   onDay,
   pending,
   alsoDone,
+  todayStr,
   onPlan,
   onClose,
 }: {
   day: string;
-  /** Today and yesterday. */
+  /** Yesterday and today, and what the day after each is called. */
   days: Array<{ day: string; label: string; next: string }>;
   onDay: (day: string) => void;
   /** Everything not marked yet that day. */
   pending: DayInstance[];
   /** Done that day as part of a longer stretch ("3 times a week"). */
   alsoDone: string[];
-  /** On to planning the day after. */
-  onPlan: () => void;
+  todayStr: string;
+  /** On to planning a day. */
+  onPlan: (when: "today" | "tomorrow") => void;
   onClose: () => void;
 }) {
   const router = useRouter();
   const [saving, startSaving] = useTransition();
-  /** What was already done when this opened. Null = still loading. */
-  const [loaded, setLoaded] = useState<DoneItem[] | null>(null);
+  /** What was already marked when this opened. Null = still loading. */
+  const [loaded, setLoaded] = useState<DayItem[] | null>(null);
+  const [toPlan] = useState(() => dayToPlan(new Date().getHours()));
+  const [planned, setPlanned] = useState(true);
+  /** What a miss moved, for taking it back. */
+  const [undo, setUndo] = useState<ReadonlyMap<string, UnlabelUndo>>(new Map());
   const [marked, setMarked] = useState<ReadonlyMap<string, "done" | "missed">>(new Map());
   const [glad, setGladHere] = useState<ReadonlyMap<string, boolean | null>>(new Map());
   const [saved, setSaved] = useState("");
   const [note, setNote] = useState("");
   const [entry, setEntry] = useState<DayInstance | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
   useBodyScrollLock();
 
   const [ids] = useState(alsoDone);
   useEffect(() => {
     let live = true;
-    getDayReview(day, ids)
-      .catch(() => ({ done: [], note: "" }))
+    getDayReview(day, ids, toPlan === "today" ? todayStr : addDaysTo(todayStr, 1))
+      .catch(() => ({ items: [], note: "", planned: true }))
       .then((r) => {
         if (!live) return;
-        setLoaded(r.done);
+        setLoaded(r.items);
+        setPlanned(r.planned);
         setSaved(r.note);
         setNote(r.note);
       });
     return () => {
       live = false;
     };
-  }, [day, ids]);
+  }, [day, ids, toPlan, todayStr]);
 
   /** Save the line first, so leaving never loses it. */
   function leave(then: () => void) {
@@ -79,7 +94,7 @@ export function ReviewDaySheet({
         if ("error" in r) return setError(r.error);
         setSaved(note);
       }
-      if (marked.size > 0) router.refresh();
+      if (changed) router.refresh();
       then();
     });
   }
@@ -90,24 +105,47 @@ export function ReviewDaySheet({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const put = (id: string, as: "done" | "missed" | undefined) =>
+    setMarked((m) => {
+      const next = new Map(m);
+      if (as) next.set(id, as);
+      else next.delete(id);
+      return next;
+    });
+  /** Shows at once, and goes back if it didn't save. */
+  function change(id: string, as: "done" | "missed" | undefined, save: () => Promise<unknown>) {
+    const before = marked.get(id);
+    put(id, as);
+    setChanged(true);
+    setError(null);
+    save().catch(() => {
+      put(id, before);
+      setError("Couldn't save that. Try again.");
+    });
+  }
   function mark(inst: DayInstance, as: "done" | "missed") {
     if (as === "done" && inst.activity.entry_kind) return setEntry(inst);
-    setMarked((m) => new Map(m).set(inst.id, as));
-    setError(null);
     const times = inst.activity.scheduled_times.length;
-    const save =
-      as === "missed"
-        ? missInstance(inst.id)
-        : inst.activity.rhythm.type !== "frequency" && times > 1
+    change(inst.id, as, async () => {
+      if (as === "done") {
+        // A miss tapped by mistake first: whatever it moved goes back.
+        if (undo.has(inst.id)) await takeBack(inst.id);
+        return inst.activity.rhythm.type !== "frequency" && times > 1
           ? setInstanceProgress(inst.id, times)
           : completeInstance(inst.id);
-    save.catch(() => {
-      setMarked((m) => {
-        const next = new Map(m);
-        next.delete(inst.id);
-        return next;
-      });
-      setError("Couldn't save that. Try again.");
+      }
+      const r = await missInstance(inst.id);
+      setUndo((u) =>
+        new Map(u).set(inst.id, r.rescheduled ? { restoreDate: r.fromDate } : { makeupInstanceId: r.makeupInstanceId })
+      );
+    });
+  }
+  async function takeBack(id: string) {
+    await unlabelInstance(id, undo.get(id));
+    setUndo((u) => {
+      const next = new Map(u);
+      next.delete(id);
+      return next;
     });
   }
   function say(id: string, before: boolean | null, value: boolean) {
@@ -124,16 +162,17 @@ export function ReviewDaySheet({
 
   const at = days.find((d) => d.day === day) ?? days[0];
   // What was just marked stays where it is, so nothing moves under a thumb.
-  const open = pending.filter((i) => i.activity.completion_mode !== "auto" && marked.get(i.id) !== "missed");
-  const openIds = new Set(open.map((i) => i.id));
-  const done = (loaded ?? []).filter((d) => !openIds.has(d.id));
+  const openIds = new Set(pending.map((i) => i.id));
+  const rest = (loaded ?? []).filter((d) => !openIds.has(d.id));
+  const done = rest.filter((d) => d.status === "completed");
+  const missed = rest.filter((d) => d.status === "missed");
 
   const answer = (id: string, first: boolean | null) => {
     const now = glad.has(id) ? glad.get(id)! : first;
     return (
       <span className="flex shrink-0 gap-1.5">
         <button type="button" aria-pressed={now === true} onClick={() => say(id, now, true)} className={`${SMALL} ${now === true ? ON : OFF}`}>
-          Glad
+          Worth it
         </button>
         <button type="button" aria-pressed={now === false} onClick={() => say(id, now, false)} className={`${SMALL} ${now === false ? ON : OFF}`}>
           Not really
@@ -156,10 +195,15 @@ export function ReviewDaySheet({
         className="flex max-h-[92svh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl dark:bg-zinc-950 sm:rounded-2xl"
       >
         <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <h2 id="review-day-title" className="text-xl font-semibold tracking-tight">
-            Review
-          </h2>
-          <div className="mt-2 flex gap-1.5">
+          <div className="flex items-center justify-between">
+            <h2 id="review-day-title" className="text-xl font-semibold tracking-tight">
+              Review
+            </h2>
+            <button type="button" aria-label="Close" onClick={close} className="tap -mr-3 grid h-11 w-11 place-items-center rounded-md text-2xl leading-none text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900">
+              ×
+            </button>
+          </div>
+          <div className="mt-1 flex gap-1.5">
             {days.map((d) => (
               <button
                 key={d.day}
@@ -175,11 +219,11 @@ export function ReviewDaySheet({
         </div>
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
-          {open.length > 0 && (
+          {pending.length > 0 && (
             <section aria-label="Not marked yet">
               <h3 className="text-sm font-semibold">Not marked yet</h3>
               <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {open.map((i) => (
+                {pending.map((i) => (
                   <li key={i.id} className={row}>
                     <span className="min-w-0 break-words font-medium">{i.overrideName ?? i.activity.name}</span>
                     {marked.get(i.id) === "done" ? (
@@ -191,7 +235,17 @@ export function ReviewDaySheet({
                         </button>
                         {/* "3 times a week" isn't missed until the week is over. */}
                         {i.activity.rhythm.type !== "frequency" && (
-                          <button type="button" onClick={() => mark(i, "missed")} className={`${SMALL} ${OFF}`}>
+                          <button
+                            type="button"
+                            aria-pressed={marked.get(i.id) === "missed"}
+                            // Again takes it back, once there's something saved to take back.
+                            onClick={() =>
+                              marked.get(i.id) !== "missed"
+                                ? mark(i, "missed")
+                                : undo.has(i.id) && change(i.id, undefined, () => takeBack(i.id))
+                            }
+                            className={`${SMALL} ${marked.get(i.id) === "missed" ? ON : OFF}`}
+                          >
                             Missed
                           </button>
                         )}
@@ -205,7 +259,7 @@ export function ReviewDaySheet({
 
           {done.length > 0 && (
             <section aria-label="Done">
-              <h3 className="text-sm font-semibold">Glad you did it?</h3>
+              <h3 className="text-sm font-semibold">Done</h3>
               <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {done.map((d) => (
                   <li key={d.id} className={row}>
@@ -217,16 +271,36 @@ export function ReviewDaySheet({
             </section>
           )}
 
+          {missed.length > 0 && (
+            <section aria-label="Missed">
+              <h3 className="text-sm font-semibold">Missed</h3>
+              <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                {missed.map((d) => (
+                  <li key={d.id} className={row}>
+                    <span className="min-w-0 break-words font-medium text-zinc-600 dark:text-zinc-400">{d.name}</span>
+                    {marked.get(d.id) === "done" ? (
+                      answer(d.id, null)
+                    ) : (
+                      <button type="button" onClick={() => change(d.id, "done", () => completeInstance(d.id))} className={`${SMALL} ${OFF}`}>
+                        I did it
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {!loaded ? (
             <p className="text-sm text-zinc-500">Loading…</p>
           ) : (
-            open.length + done.length === 0 && (
+            pending.length + rest.length === 0 && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing was planned.</p>
             )
           )}
 
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            What would make {at.next.toLowerCase()} better?
+            What would make {at.next} better?
             <input
               type="text"
               maxLength={300}
@@ -241,17 +315,25 @@ export function ReviewDaySheet({
         <div className="flex flex-col gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
           {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={close} disabled={saving} className={`min-h-11 flex-1 rounded-md border text-sm font-medium ${OFF}`}>
-              Close
-            </button>
             <button
               type="button"
-              onClick={() => leave(onPlan)}
+              onClick={close}
               disabled={saving}
-              className="min-h-11 flex-1 rounded-md bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              className={`min-h-11 rounded-md border text-sm font-semibold disabled:opacity-60 ${planned ? `flex-1 ${ON}` : `px-6 ${OFF}`}`}
             >
-              Plan {at.next.toLowerCase()}
+              Save
             </button>
+            {/* Only while that day hasn't been planned yet. */}
+            {!planned && (
+              <button
+                type="button"
+                onClick={() => leave(() => onPlan(toPlan))}
+                disabled={saving}
+                className={`min-h-11 flex-1 rounded-md border text-sm font-semibold disabled:opacity-60 ${ON}`}
+              >
+                Save + Plan {toPlan === "today" ? "Today" : "Tomorrow"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -263,7 +345,8 @@ export function ReviewDaySheet({
             activityName={entry.overrideName ?? entry.activity.name}
             onClose={() => setEntry(null)}
             onCompleted={() => {
-              setMarked((m) => new Map(m).set(entry.id, "done"));
+              put(entry.id, "done");
+              setChanged(true);
               setEntry(null);
             }}
           />

@@ -10,7 +10,7 @@ import { addDays, format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 
-import { DAY, freeGaps, gridHours, layoutLanes, shortHours, toHhmm, type HourItem } from "@/lib/domain/day-hours";
+import { clashes, DAY, freeGaps, gridHours, layoutLanes, shortHours, toHhmm, type HourItem } from "@/lib/domain/day-hours";
 import { layoutWeek, type WeekItem } from "@/lib/domain/week-layout";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
@@ -132,24 +132,26 @@ export function HoursWeek({ weekStart, todayStr, items, linkDays = false, onOpen
           {days.map((d, i) => {
             const isToday = d.date === todayStr;
             const slots = d.items.flatMap((it) => it.slots);
-            const lanes = layoutLanes(
-              d.items.flatMap((it): HourItem<WeekItem>[] =>
-                it.slots.map((s, n) => ({ ...s, key: `${it.id}:${n}`, data: it }))
-              ),
-              (MIN_BLOCK / PX) * 60
+            const timed = d.items.flatMap((it): HourItem<WeekItem>[] =>
+              it.slots.map((s, n) => ({ ...s, key: `${it.id}:${n}`, data: it, quiet: it.status !== "pending" }))
             );
+            const lanes = layoutLanes(timed, (MIN_BLOCK / PX) * 60);
+            const both = clashes(timed);
             // Free time is worth pointing out while it can still be used.
             const start = isToday && now !== null ? Math.max(now, from * 60) : from * 60;
             const gaps = d.date < todayStr ? [] : freeGaps(slots, start, Math.min(to * 60, DAY));
-            const spoken = gaps
-              .map(([a, b]) => `${formatTime(toHhmm(a), timeFormat)} to ${formatTime(toHhmm(b), timeFormat)}`)
-              .join(", ");
+            const say = (list: Array<[number, number]>) =>
+              list
+                .map(([a, b]) => `${formatTime(toHhmm(a), timeFormat)} to ${formatTime(toHhmm(b), timeFormat)}`)
+                .join(", ");
+            const spoken = say(gaps);
+            const overlaps = say(both.map((c) => [c.from, c.to]));
             return (
               <button
                 key={d.date}
                 type="button"
                 suppressHydrationWarning
-                aria-label={`${format(addDays(first, i), "EEEE")} by the hour.${spoken ? ` Free ${spoken}.` : ""}`}
+                aria-label={`${format(addDays(first, i), "EEEE")} by the hour.${overlaps ? ` Overlap ${overlaps}.` : ""}${spoken ? ` Free ${spoken}.` : ""}`}
                 onClick={(e) => {
                   // A keyboard has no "where": the first free time, or the top.
                   const at = e.detail
@@ -175,6 +177,15 @@ export function HoursWeek({ weekStart, todayStr, items, linkDays = false, onOpen
                     </span>
                   );
                 })}
+                {/* Two things at once: the same amber as on the day. */}
+                {both.map((c) => (
+                  <span
+                    key={`c${c.from}`}
+                    aria-hidden
+                    style={{ top: y(c.from) - 1, height: Math.max(MIN_BLOCK, y(c.to) - y(c.from)) + 2 }}
+                    className="absolute inset-x-0 z-[5] rounded-sm border-2 border-amber-500"
+                  />
+                ))}
                 {gaps.map(([a, b]) => (
                   <span
                     key={a}

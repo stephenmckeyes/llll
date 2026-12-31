@@ -796,19 +796,8 @@ export async function getCommunityActivityBundle(
   const windowFrom = shiftYmd(todayStr, -COMMUNITY_CAL_WINDOW);
   const windowTo = shiftYmd(todayStr, COMMUNITY_CAL_WINDOW);
 
-  // Top up the community's own occurrences before reading the window, then
-  // auto-complete past-due occurrences of auto_resolve activities (multi-day
-  // events default to Auto-Complete) so they resolve instead of nagging.
+  // Top up the community's own occurrences before reading the window.
   await backfillCommunityCalendar(communityId, todayStr);
-  await supabase
-    .rpc("auto_complete_community_past_due", {
-      p_community_id: communityId,
-      p_today: todayStr,
-    })
-    .then(
-      () => {},
-      () => {} // non-fatal: pre-0066 DBs just skip auto-complete
-    );
   const owned = await getCommunityOwnedBundle(communityId, windowFrom, windowTo);
 
   // Aggregate progress for the same window (aggregate activities only).
@@ -887,6 +876,7 @@ type OwnedActivityRow = {
   community_id: string;
   name: string;
   notes: string | null;
+  place: string | null;
   rhythm: Rhythm;
   scheduled_times: string[] | null;
   scheduled_end_times: string[] | null;
@@ -894,7 +884,6 @@ type OwnedActivityRow = {
   default_skill_tags: string[] | null;
   start_date: string;
   end_date: string | null;
-  auto_resolve: boolean | null;
   completion_type: string | null;
   reminders: Array<{ days: number; hours: number; minutes: number }> | null;
   track_on_grid: boolean | null;
@@ -912,6 +901,7 @@ function mapOwnedActivity(r: OwnedActivityRow): SharedActivity {
     shareProgress: true,
     name: r.name,
     notes: r.notes,
+    place: r.place,
     rhythm: r.rhythm,
     priority: r.priority ?? 2,
     scheduledTimes: r.scheduled_times ?? [],
@@ -919,7 +909,6 @@ function mapOwnedActivity(r: OwnedActivityRow): SharedActivity {
     defaultSkillTags: r.default_skill_tags ?? [],
     startDate: r.start_date,
     endDate: r.end_date,
-    autoResolve: r.auto_resolve ?? false,
     completionType: r.completion_type === "aggregate" ? "aggregate" : "collective",
     reminders: r.reminders ?? [],
     trackOnGrid: r.track_on_grid ?? false,
@@ -944,7 +933,7 @@ async function getCommunityOwnedBundle(
   const { data: actRows } = await supabase
     .from("community_owned_activities")
     .select(
-      "id, community_id, name, notes, rhythm, scheduled_times, scheduled_end_times, priority, default_skill_tags, start_date, end_date, auto_resolve, completion_type, reminders, track_on_grid, created_at, archived_at"
+      "id, community_id, name, notes, place, rhythm, scheduled_times, scheduled_end_times, priority, default_skill_tags, start_date, end_date, completion_type, reminders, track_on_grid, created_at, archived_at"
     )
     .eq("community_id", communityId)
     .order("name", { ascending: true });
@@ -1185,6 +1174,7 @@ export async function createCommunityCalendarActivity(input: {
   communityId: string;
   name: string;
   notes?: string;
+  place?: string;
   rhythm: Rhythm;
   scheduledTimes?: string[];
   scheduledEndTimes?: string[];
@@ -1192,7 +1182,6 @@ export async function createCommunityCalendarActivity(input: {
   tags?: string[];
   startDate: string;
   endDate?: string | null;
-  autoResolve?: boolean;
   completionType?: "collective" | "aggregate";
   reminders?: Array<{ days: number; hours: number; minutes: number }>;
   trackOnGrid?: boolean;
@@ -1223,8 +1212,8 @@ export async function createCommunityCalendarActivity(input: {
     p_tags: input.tags ?? [],
     p_start_date: input.startDate,
     p_end_date: input.endDate ?? null,
-    p_auto_resolve: input.autoResolve ?? false,
-    p_completion_type: input.completionType ?? "collective",
+    p_auto_resolve: false,
+    p_completion_type: input.completionType ?? "aggregate",
     p_reminders: input.reminders ?? [],
     p_track_on_grid: input.trackOnGrid ?? false,
     // The function still takes these; nothing in a group uses them.
@@ -1233,6 +1222,7 @@ export async function createCommunityCalendarActivity(input: {
     p_rollover_change_rhythm: false,
   });
   if (error) return { error: error.message };
+  if (input.place) await savePlace(supabase, id as string, input.place);
 
   if (input.adventureId) {
     const { error: advErr } = await supabase.rpc("set_community_activity_adventure", {
@@ -1279,12 +1269,19 @@ export async function createCommunityCalendarActivity(input: {
   return { ok: true, id: id as string };
 }
 
+/** Where it happens (migration 0131). The activity itself is fine without it. */
+async function savePlace(supabase: Awaited<ReturnType<typeof createClient>>, activityId: string, place: string) {
+  const { error } = await supabase.rpc("set_community_activity_place", { p_activity_id: activityId, p_place: place.slice(0, 120) });
+  if (error) console.error("set_community_activity_place failed", error.message);
+}
+
 // updateCommunityCalendarActivity — edit a community-owned activity. The RPC
 // clears future pending occurrences; we then re-materialize from today.
 export async function updateCommunityCalendarActivity(input: {
   activityId: string;
   name: string;
   notes?: string;
+  place?: string;
   rhythm: Rhythm;
   scheduledTimes?: string[];
   scheduledEndTimes?: string[];
@@ -1292,7 +1289,6 @@ export async function updateCommunityCalendarActivity(input: {
   tags?: string[];
   startDate: string;
   endDate?: string | null;
-  autoResolve?: boolean;
   completionType?: "collective" | "aggregate";
   reminders?: Array<{ days: number; hours: number; minutes: number }>;
   trackOnGrid?: boolean;
@@ -1321,8 +1317,8 @@ export async function updateCommunityCalendarActivity(input: {
     p_tags: input.tags ?? [],
     p_start_date: input.startDate,
     p_end_date: input.endDate ?? null,
-    p_auto_resolve: input.autoResolve ?? false,
-    p_completion_type: input.completionType ?? "collective",
+    p_auto_resolve: false,
+    p_completion_type: input.completionType ?? "aggregate",
     p_reminders: input.reminders ?? [],
     p_track_on_grid: input.trackOnGrid ?? false,
     // The function still takes these; nothing in a group uses them.
@@ -1331,6 +1327,7 @@ export async function updateCommunityCalendarActivity(input: {
     p_rollover_change_rhythm: false,
   });
   if (error) return { error: error.message };
+  if (input.place !== undefined) await savePlace(supabase, input.activityId, input.place);
 
   // Re-materialize from max(start, today) to the horizon (ON CONFLICT skips
   // any surviving completed/missed history).
@@ -1385,13 +1382,13 @@ function parseCommunityActivityForm(formData: FormData):
   | {
       name: string;
       notes?: string;
+      place: string;
       rhythm: Rhythm;
       scheduledTimes: string[];
       scheduledEndTimes: string[];
       tags: string[];
       startDate: string;
       endDate: string | null;
-      autoResolve: boolean;
       completionType: "collective" | "aggregate";
       reminders: Array<{ days: number; hours: number; minutes: number }>;
       trackOnGrid: boolean;
@@ -1414,11 +1411,12 @@ function parseCommunityActivityForm(formData: FormData):
         .filter(Boolean)
     )
   );
-  const autoResolve = String(formData.get("autoResolve")) === "true";
+  // Everyone marks their own, like on their own calendar. The first groups' activities have
+  // one mark for all, and keep it.
   const completionType =
-    String(formData.get("completionType")) === "aggregate"
-      ? "aggregate"
-      : "collective";
+    String(formData.get("completionType")) === "collective"
+      ? "collective"
+      : "aggregate";
   const trackOnGrid = String(formData.get("trackOnGrid")) === "true";
 
   // Reminders: zip the parallel reminderDays/Hours/Minutes arrays (same
@@ -1542,13 +1540,13 @@ function parseCommunityActivityForm(formData: FormData):
   return {
     name,
     notes: notesRaw.length > 0 ? notesRaw : undefined,
+    place: String(formData.get("place") ?? "").trim(),
     rhythm: parsed.data,
     scheduledTimes,
     scheduledEndTimes,
     tags,
     startDate,
     endDate,
-    autoResolve,
     completionType,
     reminders,
     trackOnGrid,
@@ -1657,7 +1655,7 @@ export async function linkCommunityAggregateActivity(
   const { data: caRow } = await supabase
     .from("community_owned_activities")
     .select(
-      "id, name, notes, rhythm, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, completion_type, archived_at, adventure_id"
+      "id, name, notes, place, rhythm, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, completion_type, archived_at, adventure_id"
     )
     .eq("id", communityActivityId)
     .maybeSingle();
@@ -1666,6 +1664,7 @@ export async function linkCommunityAggregateActivity(
         id: string;
         name: string;
         notes: string | null;
+        place: string | null;
         rhythm: Rhythm;
         scheduled_times: string[] | null;
         scheduled_end_times: string[] | null;
@@ -1708,6 +1707,7 @@ export async function linkCommunityAggregateActivity(
       user_id: user.id,
       name: ca.name,
       notes: ca.notes,
+      place: ca.place,
       rhythm,
       start_date: startDate,
       end_date: ca.end_date,
@@ -1732,7 +1732,8 @@ export async function linkCommunityAggregateActivity(
       rhythm.type === "single" && !!ca.end_date && ca.end_date > startDate;
     const instances = isSpan
       ? generateInstances({ type: "daily" }, { from: startDate, to })
-      : generateInstances(rhythm, { from: startDate, to });
+      : // Counted from the group's own start, or every other day lands on the wrong ones.
+        generateInstances(rhythm, { from: startDate, to }, { anchor: ca.start_date });
     if (instances.length > 0) {
       await supabase.from("activity_instances").insert(
         instances.map((i) => ({

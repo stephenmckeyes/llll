@@ -18,6 +18,8 @@ import {
 } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 
+import type { CalendarView } from "@/app/_components/view-bar";
+
 import type {
   YearCountsByDate,
   MonthBannersByDate,
@@ -54,7 +56,6 @@ import {
   type Occurrence,
 } from "./shared-data";
 
-type Sub = "day" | "week" | "month" | "year";
 
 export function FriendCalendar({
   shares,
@@ -68,6 +69,8 @@ export function FriendCalendar({
   collective,
   aggregate,
   fillHeight = false,
+  sub,
+  onSub: setSub,
 }: {
   shares: SharedActivity[];
   instances: SharedInstance[];
@@ -97,8 +100,10 @@ export function FriendCalendar({
    *  and only the calendar body scrolls (Day list gets fillHeight).
    *  Default false keeps the friend view's natural-height layout. */
   fillHeight?: boolean;
+  /** Day, week, month or year, picked in the bar at the bottom of the page. */
+  sub: CalendarView;
+  onSub: (sub: CalendarView) => void;
 }) {
-  const [sub, setSub] = useState<Sub>("day");
   const [refDate, setRefDate] = useState<string>(todayStr);
   /** The time to open the day at, by the hour. */
   const [refAt, setRefAt] = useState<string | undefined>();
@@ -271,38 +276,12 @@ export function FriendCalendar({
           </div>
         ))}
 
-      {/* Sub-tabs pinned at the BOTTOM (shrink-0), reversed left-to-right,
-          matching the personal dashboard's bottom-anchored view switcher.
-          The Unlabeled chip rides on the same row (skipped on Day, where
-          the DayList renders its own inside the date navigator). */}
-      <div className="mt-auto flex shrink-0 items-center gap-2 pt-1">
-        <nav className="flex flex-1 flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800">
-          {(
-            [
-              ["day", "Day"],
-              ["week", "Week"],
-              ["month", "Month"],
-              ["year", "Year"],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setSub(val)}
-              className={`flex flex-1 items-center justify-center rounded px-3 py-0.5 text-center text-xs font-medium transition-colors ${
-                sub === val
-                  ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-                  : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        {sub !== "day" && (
+      {/* What's still unlabeled: Day shows its own, up beside the dates. */}
+      {sub !== "day" && incompleteInfo.count > 0 && (
+        <div className="flex shrink-0 justify-end">
           <IncompleteButton info={incompleteInfo} onJump={jumpToDay} />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

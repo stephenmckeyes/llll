@@ -53,8 +53,7 @@ export function CalendarPreview({
   if (!isValidDateString(startDate)) {
     return (
       <Pane>
-        <Header count={null} endDate={endDate} startedAlready={false} />
-        <p className="text-xs text-zinc-500">
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
           Finish entering a start date to see the preview.
         </p>
       </Pane>
@@ -64,9 +63,8 @@ export function CalendarPreview({
   if (!rhythm) {
     return (
       <Pane>
-        <Header count={null} endDate={endDate} startedAlready={false} />
-        <p className="text-xs text-zinc-500">
-          Pick a rhythm and the preview will appear here.
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          Pick at least one day and it will appear here.
         </p>
       </Pane>
     );
@@ -155,8 +153,7 @@ export function CalendarPreview({
   return (
     <Pane>
       <Header
-        count={instances.length}
-        endDate={endDate}
+        count={instanceDays.size}
         startedAlready={!endDate && startDate < todayStr}
       />
       <div className="grid w-full min-w-0 grid-cols-7 gap-1">
@@ -172,26 +169,15 @@ export function CalendarPreview({
           <Cell key={c.dateStr} {...c} activityName={trimmedName} />
         ))}
       </div>
-      <p className="text-[11px] leading-relaxed text-zinc-500">
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-zinc-900 align-middle dark:bg-zinc-50" />
-        Scheduled ·{" "}
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-zinc-900 align-middle dark:border-zinc-50" />
-        Today
-        {reminders.length > 0 && (
-          <>
-            {" · "}
-            <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300 align-middle dark:bg-amber-700" />
-            Reminder
-          </>
-        )}
-        {" · "}
-        <span className="text-zinc-400">faded</span> = outside window
-      </p>
+      {reminders.length > 0 && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300 align-middle dark:bg-amber-700" />
+          Reminder
+        </p>
+      )}
       {extraOutsideWindow > 0 && (
-        <p className="text-[11px] italic text-zinc-500">
-          + {extraOutsideWindow} selected date
-          {extraOutsideWindow === 1 ? "" : "s"} outside this 5-week
-          window (still scheduled).
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          And {extraOutsideWindow} more {extraOutsideWindow === 1 ? "date" : "dates"} after these five weeks.
         </p>
       )}
     </Pane>
@@ -214,11 +200,7 @@ function parseLocalDate(yyyyMmDd: string): Date {
 function Pane({ children }: { children: React.ReactNode }) {
   return (
     <div
-      // Marked so density CSS in globals.css can shrink the cells and
-      // labels for Compact mode (or expand them for Expanded) without
-      // needing to know about this component's Tailwind class list.
-      data-form-section="calendar-preview"
-      className="flex w-full min-w-0 flex-col gap-3 overflow-hidden rounded-md border border-zinc-200 p-3 dark:border-zinc-800 sm:p-4"
+      className="flex w-full min-w-0 flex-col gap-3 overflow-hidden p-4"
     >
       {children}
     </div>
@@ -227,24 +209,16 @@ function Pane({ children }: { children: React.ReactNode }) {
 
 function Header({
   count,
-  endDate,
   startedAlready,
 }: {
-  count: number | null;
-  endDate: string | null;
+  count: number;
   startedAlready: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h3 className="text-sm font-medium">Schedule preview</h3>
-      <p className="text-xs text-zinc-500">
-        {count === null
-          ? "—"
-          : `${count} occurrence${count === 1 ? "" : "s"} in the next 5 weeks`}
-        {endDate && ` · ends ${endDate}`}
-        {startedAlready && " · started already"}
-      </p>
-    </div>
+    <p className="text-sm text-zinc-700 dark:text-zinc-300">
+      {count} {count === 1 ? "time" : "times"} in these five weeks
+      {startedAlready && ". It started already"}
+    </p>
   );
 }
 
@@ -292,7 +266,7 @@ function Cell({
     >
       <span className={hasInstance ? "font-semibold" : ""}>{date.getDate()}</span>
       {hasInstance && activityName && (
-        <span className="line-clamp-2 w-full break-words text-[10px] font-medium opacity-90">
+        <span className="w-full truncate text-[10px] font-medium opacity-90">
           {activityName}
         </span>
       )}

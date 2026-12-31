@@ -23,7 +23,8 @@ export function daysFor(e: ImportEvent): string[] {
     .filter((d) => !skip.has(d));
 }
 
-export function importRows(events: ImportEvent[], userId: string, newId: () => string) {
+/** `today` in the person's own time zone: what was over by then comes in completed. */
+export function importRows(events: ImportEvent[], userId: string, newId: () => string, today: string) {
   const rows = events.map((e) => ({ e, id: newId() }));
   return {
     activities: rows.map(({ e, id }) => ({
@@ -36,13 +37,15 @@ export function importRows(events: ImportEvent[], userId: string, newId: () => s
       end_date: e.end,
       scheduled_times: e.time ? [e.time] : [],
       scheduled_end_times: e.time && e.endTime ? [e.endTime] : [],
-      // Appointments happen without anyone ticking them off.
-      completion_mode: "auto",
-      auto_resolve: true,
       import_uid: e.uid,
     })),
     instances: rows.flatMap(({ e, id }) =>
-      daysFor(e).map((d) => ({ activity_id: id, scheduled_for: d, status: "pending" as const, tags: [] as string[] }))
+      daysFor(e).map((d) => ({
+        activity_id: id,
+        scheduled_for: d,
+        status: d < today ? ("completed" as const) : ("pending" as const),
+        tags: [] as string[],
+      }))
     ),
   };
 }

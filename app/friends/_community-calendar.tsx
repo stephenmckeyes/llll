@@ -44,25 +44,18 @@ import { FriendCalendar } from "./[friendId]/friend-calendar";
 import { FriendGrid } from "./[friendId]/friend-grid";
 import { TotalReadOnly } from "./[friendId]/friend-view";
 import type { Occurrence } from "./[friendId]/shared-data";
-
-type CalView = "total" | "calendar" | "grid";
+import { useSharedViews } from "./[friendId]/shared-views";
 
 export function CommunityOwnedCalendar({
   detail,
   bundle,
-  forcedView,
 }: {
   detail: CommunityDetail;
   bundle: CommunityActivityBundle;
-  /** When set (from a dedicated Total/Streaks/Calendar top-level tab, migration
-   *  0071), the view is locked to this and the internal Total/Calendar/Streaks
-   *  switcher is hidden. Unset = the self-contained Calendar tab with its own
-   *  switcher (default). */
-  forcedView?: CalView;
 }) {
   const router = useRouter();
   const canManage = detail.myPermissions.can_add_activities;
-  const [view, setView] = useState<CalView>(forcedView ?? "calendar");
+  const { page: view, sub, setSub, range, setRange, bar } = useSharedViews(bundle.todayStr, "calendar");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<SharedActivity | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -159,6 +152,8 @@ export function CommunityOwnedCalendar({
               todayStr={bundle.todayStr}
               tagMap={bundle.tagMap}
               onOpenActivity={onOpen}
+              sub={sub}
+              onSub={setSub}
               fillHeight
               endless
               loadYearCounts={(yearStart) =>
@@ -199,6 +194,8 @@ export function CommunityOwnedCalendar({
                 todayStr={bundle.todayStr}
                 tagMap={bundle.tagMap}
                 onOpenActivity={onOpen}
+                range={range}
+                onRange={setRange}
                 streakMode={bundle.viewerStreak.mode}
                 streakGoal={bundle.viewerStreak.goal}
                 showStats={bundle.viewerStreak.showStats}
@@ -207,35 +204,7 @@ export function CommunityOwnedCalendar({
             </div>
           )}
 
-          {/* Total View / Calendar / Streaks switcher pinned at the BOTTOM.
-              flex-row-reverse renders the array right-to-left, so this order
-              shows "Total View · Calendar · Streaks" left-to-right, matching
-              the personal dashboard's section tabs. Hidden when the view is
-              forced by a dedicated top-level tab (migration 0071). */}
-          {!forcedView && (
-          <nav className="flex shrink-0 flex-row-reverse gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800">
-            {(
-              [
-                ["grid", "Streaks"],
-                ["calendar", "Calendar"],
-                ["total", "Total View"],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setView(val)}
-                className={`flex flex-1 items-center justify-center rounded px-3 py-0.5 text-center text-xs font-medium transition-colors ${
-                  view === val
-                    ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-          )}
+          <div className="shrink-0">{bar}</div>
         </>
       }
 
@@ -851,6 +820,7 @@ export function ActivityFormModal({
   const initialValues: ActivityFormInitial = {
     name: existing?.name ?? defaults?.name ?? "",
     notes: existing?.notes ?? defaults?.notes ?? null,
+    place: existing?.place ?? null,
     rhythm: existing?.rhythm ?? { type: "single" },
     priority: existing?.priority ?? 2,
     scheduled_times: existing?.scheduledTimes ?? [],
@@ -865,7 +835,6 @@ export function ActivityFormModal({
       []) as unknown as ActivityFormInitial["reminders"],
     track_on_grid: existing?.trackOnGrid,
     auto_archive: false,
-    auto_resolve: existing?.autoResolve,
   };
 
   return (
@@ -881,22 +850,19 @@ export function ActivityFormModal({
           {existing ? "Edit activity" : "Add activity"}
         </h2>
 
-        {/* The same form as your own, plus what only a group has: who marks it,
-            and whether it completes itself. */}
         {header}
+        {/* The first groups' activities have one mark for everyone, and keep it. */}
+        {existing?.completionType === "collective" && (
+          <input type="hidden" name="completionType" value="collective" />
+        )}
         {!existing && defaults && (
           <input type="hidden" name="adventureId" value={defaults.adventureId} />
         )}
         <ActivityFormFields
-          full
           initialValues={initialValues}
           tagMap={tagMap}
-          showCompletionType
-          initialCompletionType={
-            existing?.completionType ?? (defaults ? "aggregate" : "collective")
-          }
+          todayStr={todayStr}
           showSelection={!existing}
-          showAutoResolve
         />
 
         {state && "error" in state && (

@@ -224,7 +224,7 @@ export type SharedActivity = {
   shareProgress: boolean;
   name: string;
   notes: string | null;
-  /** Where it happens, in the owner's words (0129). Groups don't have one. */
+  /** Where it happens, in the owner's words (0129). A group's too, since 0131. */
   place?: string | null;
   rhythm: Rhythm;
   priority: number;
@@ -244,7 +244,6 @@ export type SharedActivity = {
   /** Migration 0059/0060 — "auto-drop when past". Only community-owned
    *  activities populate this (personal shares don't carry it); undefined
    *  reads as false. Drives the shared DayList's visibleOnDay drop rule. */
-  autoResolve?: boolean;
   /** Migration 0061 — community-owned completion model: 'collective' (any
    *  permitted member marks the shared occurrence) vs 'aggregate' (each
    *  member marks their own; occurrence shows an N/M fraction). Only
