@@ -183,7 +183,7 @@ export function ActivityDetailModal({
           <>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <dl className="flex flex-col gap-2 text-sm">
-                <DetailRow label="Rhythm">
+                <DetailRow label="How often">
                   {summarizeRhythm(activity.rhythm, activity.scheduled_times)}
                 </DetailRow>
                 {activity.scheduled_times.length > 0 && (

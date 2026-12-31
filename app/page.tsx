@@ -545,22 +545,34 @@ function SignedOutLanding() {
     <main className="trail-top trail-tall mx-auto flex min-h-svh w-full max-w-2xl flex-col justify-center gap-8 p-6">
       <header className="space-y-2">
         <h1 className="text-5xl font-semibold tracking-tight">Mission</h1>
-        <p className="text-base text-zinc-600 dark:text-zinc-400">
-          Accomplish your mission.
+        <p className="text-xl text-zinc-600 dark:text-zinc-400">
+          Pick an adventure. Do the weeks that get you there. Bring your friends.
         </p>
       </header>
+      <ul className="flex flex-col gap-4 text-base">
+        {[
+          { emoji: "🏔️", text: "Find a hike, ride or river near you, and see if you’re ready for it" },
+          { emoji: "📅", text: "Put the training and the rest of your life in one calendar" },
+          { emoji: "👋", text: "Let friends see how it’s going, and go together" },
+        ].map((x) => (
+          <li key={x.emoji} className="flex items-center gap-4">
+            <span aria-hidden className="text-3xl">{x.emoji}</span>
+            {x.text}
+          </li>
+        ))}
+      </ul>
       <section className="flex flex-col gap-3 sm:flex-row">
         <Link
-          href="/login"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          Log in
-        </Link>
-        <Link
           href="/signup"
-          className="rounded-md border border-zinc-300 px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className="flex min-h-12 items-center justify-center rounded-lg bg-zinc-900 px-6 text-base font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
         >
           Sign up
+        </Link>
+        <Link
+          href="/login"
+          className="flex min-h-12 items-center justify-center rounded-lg border border-zinc-300 bg-white px-6 text-base font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+        >
+          Log in
         </Link>
       </section>
     </main>

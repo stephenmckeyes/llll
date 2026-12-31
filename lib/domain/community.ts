@@ -103,7 +103,7 @@ export const COMMUNITY_PERMISSION_META: Record<
   },
   can_add_activities: {
     label: "Manage activities",
-    help: "Add or remove the community's shared activities.",
+    help: "Add or remove the group's shared activities.",
   },
   can_mark_completions: {
     label: "Mark completions",
@@ -117,7 +117,7 @@ export const COMMUNITY_PERMISSION_META: Record<
     label: "Assign roles",
     help: "Change members' roles (not leadership).",
   },
-  can_kick: { label: "Remove members", help: "Kick members from the community." },
+  can_kick: { label: "Remove members", help: "Take members out of the group." },
 };
 
 export const NO_PERMISSIONS: CommunityPermissions = {

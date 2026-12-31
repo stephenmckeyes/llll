@@ -12,8 +12,18 @@ import {
 import { ActivityFormFields } from "@/app/_components/activity-form-fields";
 import { blankActivity } from "@/app/_components/new-activity-modal";
 import type { TagMap } from "@/lib/domain/tags";
+import type { Rhythm } from "@/lib/validators/rhythm";
 
-export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: string }) {
+export function ActivityForm({
+  tagMap,
+  todayStr,
+  starter,
+}: {
+  tagMap: TagMap;
+  todayStr: string;
+  /** What to fill in already. */
+  starter?: { name: string; rhythm: Rhythm };
+}) {
   const [state, formAction, isPending] = useActionState<ActivityFormState, FormData>(
     createActivity,
     null
@@ -31,13 +41,6 @@ export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: s
       name.reportValidity();
       return;
     }
-    const ok = window.confirm(
-      "Save this as a draft for later?\n\n" +
-        "It will be parked in Total View → Archived (not on any calendar) " +
-        "so you can finish it when you're ready. To activate it later, open " +
-        "Total View, find it under Archived, and choose Unarchive."
-    );
-    if (!ok) return;
     setDraftError(null);
     const fd = new FormData(form);
     startDraft(async () => {
@@ -61,7 +64,7 @@ export function ActivityForm({ tagMap, todayStr }: { tagMap: TagMap; todayStr: s
       className="flex w-full min-w-0 max-w-full flex-1 flex-col gap-2"
     >
       <ActivityFormFields
-        initialValues={blankActivity(todayStr)}
+        initialValues={{ ...blankActivity(todayStr), ...(starter && { name: starter.name, rhythm: starter.rhythm }) }}
         tagMap={tagMap}
         todayStr={todayStr}
         showSelection

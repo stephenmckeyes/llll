@@ -21,12 +21,16 @@ const OLD_KEYS = [
   "mission.invitations.pickedPoint",
 ];
 
-export function CityButton({ city, open, onToggle }: { city: City | null; open: boolean; onToggle: () => void }) {
+function useForgetOldSpots() {
   useEffect(() => {
     try {
       for (const k of OLD_KEYS) localStorage.removeItem(k);
     } catch {}
   }, []);
+}
+
+export function CityButton({ city, open, onToggle }: { city: City | null; open: boolean; onToggle: () => void }) {
+  useForgetOldSpots();
   return (
     <button type="button" onClick={onToggle} aria-expanded={open} className={`${smallBtn} max-w-36 shrink-0 truncate`}>
       📍 {city ? shortCity(city) : "Set your city"}
@@ -34,7 +38,17 @@ export function CityButton({ city, open, onToggle }: { city: City | null; open: 
   );
 }
 
-export function CityPicker({ city, onChange }: { city: City | null; onChange: (city: City | null) => void }) {
+export function CityPicker({
+  city,
+  onChange,
+  bare = false,
+}: {
+  city: City | null;
+  onChange: (city: City | null) => void;
+  /** No box of its own: it's already in one. */
+  bare?: boolean;
+}) {
+  useForgetOldSpots();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<City[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +85,7 @@ export function CityPicker({ city, onChange }: { city: City | null; onChange: (c
     });
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+    <div className={`flex flex-col gap-2 ${bare ? "" : "rounded-md border border-zinc-200 p-3 dark:border-zinc-800"}`}>
       <div className="flex gap-2">
         <input
           type="search"

@@ -29,7 +29,7 @@ export function FitnessView({
           href="/levels/workout"
           emoji="🗓️"
           name="Workout plan"
-          detail={workout === null ? "Put in your week and see how good it is for you" : "How good your week is for your health"}
+          detail={workout === null ? "Rate your week of training" : "How good your week is for you"}
           level={workout}
         />
       </ul>

@@ -65,7 +65,9 @@ is done, move its details there and delete it from this page.
 ## Waiting for the user's say
 
 - Dropped unless asked again: a Start button, and "When X" as its own box (time and place already are the cue).
-- Drafts waiting on Adventures, one approve button per type: 191 drop zones, 33 ski areas, 12 surf spots, 12 rivers.
+- From docs/REPORT-2026-12-31.md (the road for new people): a three-step first-week card that starts with "What are you getting
+  ready for?"; "Start fresh" on the calendar after a gap; drop zones only when Skydiving is picked; Settings as a gear on
+  top; no clock under "Mission"; plainer words in Streaks' Type column.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
   templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, goals (`goal_target`,

@@ -18,10 +18,7 @@ export default function SignUpPage() {
   return (
     <main className="trail-top mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Sign up</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Accomplish your mission.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">Sign up</h1>
       </header>
 
       <form action={formAction} className="flex flex-col gap-4">
@@ -47,7 +44,7 @@ export default function SignUpPage() {
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50"
           />
           <span className="text-xs text-zinc-500 dark:text-zinc-500">
-            Minimum 8 characters.
+            At least 8 characters.
           </span>
         </label>
 

@@ -192,7 +192,7 @@ export function InvitationsTab({
         ["going", "Going"],
         ["mine", "Mine"],
         ["friends", "Friends"],
-        ["communities", "Communities"],
+        ["communities", "Groups"],
         ...(city ? [["nearby", "Nearby"] as const] : []),
         ["public", "Anyone"],
       ];
@@ -212,20 +212,21 @@ export function InvitationsTab({
   return (
     <div className="flex flex-col gap-4 pb-4">
       <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
-          <input
+        <div className="flex justify-end gap-2">
+          {invitations.length > 0 && <input
             type="search"
             value={filters.query}
             onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
             placeholder="Search name, place, host, tag…"
             className={inputCls}
             aria-label="Search invitations"
-          />
+          />}
           <button type="button" onClick={() => setCreating(true)} className={`${primaryBtn} shrink-0`}>
             + New
           </button>
         </div>
-        <div className="flex flex-wrap gap-1">
+        {/* Nothing to search or narrow down until there's an invitation. */}
+        {invitations.length > 0 && <div className="flex flex-wrap gap-1">
           {sourceOptions.map(([v, label]) => (
             <button
               key={v}
@@ -240,16 +241,16 @@ export function InvitationsTab({
               {label}
             </button>
           ))}
-        </div>
+        </div>}
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          {invitations.length > 0 && <button
             type="button"
             onClick={() => setShowFilters((s) => !s)}
             className={smallBtn}
             aria-expanded={showFilters}
           >
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-          </button>
+          </button>}
           <CityButton city={city} open={picking} onToggle={() => setPicking((p) => !p)} />
         </div>
         {picking && <CityPicker city={city} onChange={changeCity} />}
@@ -277,7 +278,7 @@ export function InvitationsTab({
           {invitations.length === 0
             ? scope
               ? `No invitations for ${scope.communityName} yet. Post one to invite its members.`
-              : "No invitations yet. Post one to invite friends, a community, or people nearby."
+              : "No invitations yet. Post one to invite friends, a group, or people nearby."
             : "No invitations match these filters."}
         </p>
       ) : (
@@ -362,7 +363,7 @@ function FiltersPanel({
     <div className="grid grid-cols-2 gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
       {communities.length > 0 && (
         <label className="col-span-2 flex flex-col gap-1 text-xs text-zinc-500">
-          Community
+          Group
           <select
             value={filters.communityId}
             onChange={(e) => setFilters((f) => ({ ...f, communityId: e.target.value }))}
@@ -1026,7 +1027,7 @@ export function InvitationFormModal({
         </div>
         {hasAudience("people") && <FriendPicker value={people} onChange={setPeople} />}
         {hasAudience("community") && !hostCommunityId && (
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Communities to invite">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Groups to invite">
             {communities.map((c) => {
               const on = communityIds.includes(c.id);
               return (

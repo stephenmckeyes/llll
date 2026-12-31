@@ -43,16 +43,16 @@ const nationalPark = National_Park({
 // same so every platform shows the identical, tidy preview.
 export const metadata: Metadata = {
   title: "Mission",
-  description: "The best tool for building personal identity and community.",
+  description: "Pick an adventure. Do the weeks that get you there. Bring your friends.",
   openGraph: {
     title: "Mission",
-    description: "The best tool for building personal identity and community.",
+    description: "Pick an adventure. Do the weeks that get you there. Bring your friends.",
     type: "website",
   },
   twitter: {
     card: "summary",
     title: "Mission",
-    description: "The best tool for building personal identity and community.",
+    description: "Pick an adventure. Do the weeks that get you there. Bring your friends.",
   },
 };
 

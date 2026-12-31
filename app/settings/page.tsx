@@ -44,7 +44,7 @@ const TILES: TileItem[] = [
   {
     href: "/settings/calendar",
     label: "Calendar",
-    hint: "Planning your day, filters, and other calendars.",
+    hint: "Bring in another calendar, or show this one there.",
   },
   {
     href: "/settings/city",

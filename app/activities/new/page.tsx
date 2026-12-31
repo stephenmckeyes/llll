@@ -1,14 +1,15 @@
-// /activities/new — add an activity.
+// /activities/new — add an activity. ?start=<key> fills in one of the first-day ones (starters.ts).
 
 import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { STARTERS } from "@/lib/domain/starters";
 import { buildTagMap, computeTagUsage } from "@/lib/domain/tags";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 
 import { ActivityForm } from "./activity-form";
 
-export default async function NewActivityPage() {
-  const { supabase, profile } = await requireOnboardedUser();
+export default async function NewActivityPage({ searchParams }: { searchParams: Promise<{ start?: string | string[] }> }) {
+  const [{ supabase, profile }, { start }] = await Promise.all([requireOnboardedUser(), searchParams]);
   const [{ data: tagRows }, { data: activityTagRows }] = await Promise.all([
     supabase.from("tags").select("id, name, color").is("archived_at", null),
     supabase.from("activities").select("default_skill_tags").is("archived_at", null),
@@ -27,7 +28,7 @@ export default async function NewActivityPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Add Activity</h1>
       </header>
 
-        <ActivityForm tagMap={tagMap} todayStr={todayInTimeZone(profile.timezone)} />
+      <ActivityForm tagMap={tagMap} todayStr={todayInTimeZone(profile.timezone)} starter={STARTERS.find((s) => s.key === start)} />
     </main>
   );
 }

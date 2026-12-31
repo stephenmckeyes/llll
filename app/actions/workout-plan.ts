@@ -134,7 +134,16 @@ export async function putWorkoutPlanOnCalendar(today: string): Promise<Result> {
 export async function takeWorkoutPlanOff(): Promise<Result> {
   const { supabase, user } = await authed();
   const { activityId } = await read(supabase, user.id);
-  if (activityId) await archiveActivity(activityId);
+  if (activityId) {
+    const { count, error } = await supabase
+      .from("activity_instances")
+      .select("id", { count: "exact", head: true })
+      .eq("activity_id", activityId)
+      .in("status", ["completed", "missed"]);
+    // Nothing to keep if none of it was ever marked.
+    if (!error && count === 0) await supabase.from("activities").delete().eq("id", activityId).eq("user_id", user.id);
+    else await archiveActivity(activityId);
+  }
   const { error } = await supabase.from("workout_plans").update({ activity_id: null }).eq("user_id", user.id);
   if (error) return FAILED;
   revalidatePath("/levels", "layout");

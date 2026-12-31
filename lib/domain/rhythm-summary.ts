@@ -31,6 +31,11 @@ export function summarizeRhythm(
     case "daily":
       return "Every day";
     case "weekdays": {
+      const week = new Set<string>(rhythm.days);
+      const weekend = ["sat", "sun"].filter((d) => week.has(d)).length;
+      if (week.size === 7) return "Every day";
+      if (week.size === 5 && weekend === 0) return "Weekdays";
+      if (week.size === 2 && weekend === 2) return "Weekends";
       const days = rhythm.days
         .map((d) => WEEKDAY_LABELS[d] ?? d)
         .join(", ");

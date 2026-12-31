@@ -1151,7 +1151,7 @@ function CommunitySettingsSection({ detail }: { detail: CommunityDetail }) {
               }
               className="h-4 w-4 accent-zinc-900 dark:accent-zinc-50"
             />
-            Enable community chat
+            Group chat
           </label>
           <label className="flex items-center justify-between gap-2 text-sm">
             <span>Who can speak</span>
@@ -1411,7 +1411,7 @@ function policyLabel(p: CommunityJoinPolicy): string {
   return p === "open"
     ? "Open"
     : p === "application"
-      ? "Application"
+      ? "Ask to join"
       : "Invite-only";
 }
 

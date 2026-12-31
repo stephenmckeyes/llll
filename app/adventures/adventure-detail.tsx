@@ -461,7 +461,7 @@ export function AdventureDetail({
                 </>
               ) : (
                 <>
-                  Added to {communities.find((c) => c.id === communityId)?.name ?? "the community"}
+                  Added to {communities.find((c) => c.id === communityId)?.name ?? "the group"}
                   &rsquo;s calendar.
                 </>
               )}
@@ -568,7 +568,7 @@ export function AdventureDetail({
                 <select
                   value={communityId}
                   onChange={(e) => setCommunityId(e.target.value)}
-                  aria-label="Community"
+                  aria-label="Group"
                   className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
                 >
                   {addable.map((c) => (

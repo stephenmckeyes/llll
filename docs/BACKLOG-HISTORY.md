@@ -9,6 +9,11 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **What a new person sees** (user, Dec 30 night: find what could turn off new users): the front page says what Mission does, setup asks
+  only a name and a username (`onboarding-form.tsx`, the time zone comes from the device), an empty calendar offers four activities
+  that only need saving (`starters.ts`, `/activities/new?start=`), Adventures asks for a city first, "Specific" and "Daily" under an
+  activity became its days, no empty Completed/Missed strip, no filters on an empty Invitations, and "group" everywhere. Why, with
+  sources and what's still to decide: docs/REPORT-2026-12-31.md.
 - **Food days and the workout plan** (0133, user, Dec 30 night): Nutrition asks how each of the last seven days went, with an honest
   check for a swapped meal; it replaced the Sunday form that only took a number of days. Levels, Fitness, Workout plan rates a week
   or a rotation on health alone and puts one activity on the calendar that shows each day's part. Rules and sources: docs/LEVELS.md.

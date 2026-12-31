@@ -966,9 +966,8 @@ const DaySection = memo(function DaySection({
         )}
       </h2>
 
-      {/* "Completed/Missed" dropdown — renders on EVERY day, even when
-          the count is zero, so the layout stays consistent and the user
-          can scan history at a glance. Native <details>/<summary> for
+      {/* "Completed/Missed" dropdown, on days that have any (a row marked just now stays
+          in its place, so nothing jumps). Native <details>/<summary> for
           accessibility + collapse-state with no client React state.
           Inside: two sub-tables (Completed, Missed) so the user can see
           what they did and what they actively gave up on, both bucketed
@@ -976,7 +975,7 @@ const DaySection = memo(function DaySection({
           Each row is a button that opens the same ActivityModal a
           pending row opens — so you can revert a misclick (e.g. fix
           "completed" → "missed", add notes, etc.) the same way. */}
-      <details className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
+      {totalMarked > 0 && <details className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
         <summary className="-mx-3 -my-2 cursor-pointer px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Completed/Missed ({totalMarked})
         </summary>
@@ -996,7 +995,7 @@ const DaySection = memo(function DaySection({
             readOnly={readOnly}
           />
         </div>
-      </details>
+      </details>}
       {hours ? (
         <HoursDay
           dateStr={dateStr}

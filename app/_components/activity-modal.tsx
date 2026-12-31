@@ -42,6 +42,7 @@ import type { DayInstance } from "./day-list";
 import { editHref } from "@/lib/ui/edit-href";
 import { formatReminder } from "./reminders-field";
 import { TagChipList } from "./tag-chip";
+import { confirmEarly } from "@/lib/ui/confirm-early";
 
 export function ActivityModal({
   instance,
@@ -93,9 +94,7 @@ export function ActivityModal({
 
   function handleComplete() {
     if (instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark complete anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "done");
       if (!ok) return;
     }
     if (activity.entry_kind) {
@@ -119,9 +118,7 @@ export function ActivityModal({
 
   function handleMissed() {
     if (instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark missed anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "missed");
       if (!ok) return;
     }
     onClose();
@@ -321,7 +318,7 @@ function DetailsBody({
   return (
     <div className="flex-1 overflow-y-auto px-5 py-4">
       <dl className="flex flex-col gap-2 text-sm">
-        <DetailRow label="Rhythm">
+        <DetailRow label="How often">
           {summarizeRhythm(activity.rhythm, activity.scheduled_times)}
         </DetailRow>
         {activity.scheduled_times.length > 0 && (

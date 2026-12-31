@@ -279,11 +279,11 @@ function parseInvitationForm(
           )
         );
     if (audienceCommunityIds.length === 0) {
-      return { error: "Pick at least one community to invite." };
+      return { error: "Pick at least one group to invite." };
     }
   }
   if (hostCommunityId && (audiences.includes("friends") || audiences.includes("people"))) {
-    return { error: "A community invitation can't target friends — pick Community, Nearby, or Anyone." };
+    return { error: "A group's invitation can't go to friends. Pick Group, Nearby or Anyone." };
   }
 
   let radiusKm: number | null = null;

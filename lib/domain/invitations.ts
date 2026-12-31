@@ -20,7 +20,7 @@ export type InvitationAudience = (typeof INVITATION_AUDIENCES)[number];
 export const AUDIENCE_LABEL: Record<InvitationAudience, string> = {
   friends: "All friends",
   people: "Some friends",
-  community: "Community",
+  community: "Group",
   nearby: "Nearby",
   public: "Anyone",
 };

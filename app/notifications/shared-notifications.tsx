@@ -98,7 +98,7 @@ export function SharedNotifications({ shares }: { shares: SharedActivity[] }) {
                 <span className="font-medium">“{s.name}”</span>
               </p>
               <p className="truncate text-xs text-zinc-500">
-                Tap to open chat — the shared rhythm is linked there
+                Tap to see it in your chat
               </p>
             </Link>
             <button

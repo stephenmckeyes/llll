@@ -416,7 +416,7 @@ function ArchiveButton({
   function archive() {
     if (
       !window.confirm(
-        `Archive "${name}"? It will be removed from the community calendar.`
+        `Archive "${name}"? It will be removed from the group's calendar.`
       )
     ) {
       return;
@@ -477,7 +477,7 @@ function DeleteButton({
   function del() {
     if (
       !window.confirm(
-        `Permanently delete "${name}"? This removes it and all its history for the community and can't be undone.`
+        `Permanently delete "${name}"? This removes it and all its history for the group and can't be undone.`
       )
     ) {
       return;

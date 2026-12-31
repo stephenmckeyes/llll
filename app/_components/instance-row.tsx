@@ -20,7 +20,7 @@ import {
   type MissInstanceResult,
   type UnlabelUndo,
 } from "@/app/actions/activities";
-import { rhythmCategoryLabel } from "@/lib/domain/rhythm-summary";
+import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { Slot } from "@/lib/domain/day-hours";
 import type { TagMap } from "@/lib/domain/tags";
 import { formatTimeRange } from "@/lib/ui/format-time";
@@ -35,6 +35,7 @@ import { CommentModal } from "./comment-modal";
 import type { DayInstance } from "./day-list";
 import { EditableProgressBadge } from "./editable-progress-badge";
 import { TagChipList, TagDot } from "./tag-chip";
+import { confirmEarly } from "@/lib/ui/confirm-early";
 
 const FREQUENCY_BADGE_CLASSES =
   "shrink-0 touch-manipulation rounded-md border border-zinc-300 bg-zinc-50 px-2 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
@@ -161,9 +162,8 @@ export function InstanceRow({
   const place = instance.overridePlace ?? activity.place;
 
   // Friendly category text ("Once", "Daily", "Mon · Wed · Fri", etc.)
-  // shown under the activity name, so the kind of rhythm is clear without
-  // opening it.
-  const rhythmCategory = rhythmCategoryLabel(
+  // shown under the activity name, so how often is clear without opening it.
+  const rhythmCategory = summarizeRhythm(
     activity.rhythm,
     scheduledTimes
   );
@@ -246,9 +246,7 @@ export function InstanceRow({
 
   function handleComplete() {
     if (confirmFuture && instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark complete anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "done");
       if (!ok) return;
     }
     if (entryKind) {
@@ -295,9 +293,7 @@ export function InstanceRow({
 
   function handleMissed() {
     if (confirmFuture && instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark missed anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "missed");
       if (!ok) return;
     }
     // Optimistic mark-in-place — same as Complete. We deliberately do NOT
@@ -349,9 +345,7 @@ export function InstanceRow({
   function handleCollectiveComplete() {
     if (!collective) return;
     if (confirmFuture && instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark complete anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "done");
       if (!ok) return;
     }
     onResolve(instance.id, "completed");
@@ -363,9 +357,7 @@ export function InstanceRow({
   function handleCollectiveMiss() {
     if (!collective) return;
     if (confirmFuture && instance.scheduled_for > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${instance.scheduled_for}, in the future. Mark missed anyway?`
-      );
+      const ok = confirmEarly(instance.scheduled_for, "missed");
       if (!ok) return;
     }
     onResolve(instance.id, "missed");
@@ -438,7 +430,7 @@ export function InstanceRow({
               </span>
             )}
           </div>
-          {/* When, then how often: "7:00 AM  Daily". */}
+          {/* When, then how often: "7:00 AM  Every day". */}
           <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-zinc-500">
             {times.length > 0 && (
               <span className="font-medium text-zinc-700 dark:text-zinc-300">
@@ -557,7 +549,7 @@ export function InstanceRow({
             <button
               type="button"
               onClick={handleCollectiveReset}
-              title="Reset this occurrence to pending for the community."
+              title="Reset this occurrence to pending for the group."
               className="min-h-11 shrink-0 touch-manipulation rounded-md border border-zinc-300 px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 active:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
             >
               Reset

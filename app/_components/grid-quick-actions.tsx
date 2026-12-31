@@ -23,6 +23,7 @@ import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
 import type { DayInstance } from "./day-list";
 import { StructuredCompleteModal } from "./entry-modals";
+import { confirmEarly } from "@/lib/ui/confirm-early";
 
 export type QuickTarget = { instance: DayInstance; rect: DOMRect };
 
@@ -92,11 +93,9 @@ export function GridQuickActions({
     };
   }, [entryOpen, onClose]);
 
-  function okFuture(verb: string) {
+  function okFuture(verb: "done" | "missed") {
     if (!confirmFuture || !isFuture) return true;
-    return window.confirm(
-      `This is scheduled for ${instance.scheduled_for}, in the future. Mark ${verb} anyway?`
-    );
+    return confirmEarly(instance.scheduled_for, verb);
   }
 
   function finished(status: "completed" | "missed") {
@@ -105,7 +104,7 @@ export function GridQuickActions({
   }
 
   function handleComplete() {
-    if (!okFuture("complete")) return;
+    if (!okFuture("done")) return;
     if (act.entry_kind) {
       setEntryOpen(true);
       return;

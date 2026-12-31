@@ -27,7 +27,7 @@ export default async function NotificationSettingsPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">New invitations</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          When a friend or one of your communities posts an invitation. You&rsquo;ll
+          When a friend or one of your groups posts an invitation. You&rsquo;ll
           still hear about changes to invitations you&rsquo;ve joined, and who joins
           yours.
         </p>

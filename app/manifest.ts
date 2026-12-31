@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Mission",
     short_name: "Mission",
-    description: "The best tool for building personal identity and community.",
+    description: "Pick an adventure. Do the weeks that get you there. Bring your friends.",
     start_url: "/",
     scope: "/",
     display: "standalone",

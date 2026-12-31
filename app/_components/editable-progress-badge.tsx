@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { setInstanceProgress } from "@/app/actions/activities";
+import { confirmEarly } from "@/lib/ui/confirm-early";
 
 export function EditableProgressBadge({
   instanceId,
@@ -71,9 +72,7 @@ export function EditableProgressBadge({
     // only warn when *increasing* — decreasing is always allowed (it's an
     // undo, can't accidentally do work in the future).
     if (clamped > current && scheduledFor > todayStr) {
-      const ok = window.confirm(
-        `This is scheduled for ${scheduledFor}, in the future. Mark progress anyway?`
-      );
+      const ok = confirmEarly(scheduledFor, "done");
       if (!ok) {
         setDraft(String(current));
         return;

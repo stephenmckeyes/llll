@@ -310,9 +310,9 @@ export function AdventuresView({
           <button
             type="button"
             onClick={() => setEditing("new")}
-            className="inline-flex items-center rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900"
           >
-            + Submit
+            + Add one
           </button>
         </div>
       </header>
@@ -411,8 +411,15 @@ export function AdventuresView({
             className={inputCls}
             aria-label="Search adventures"
           />
-          <CityButton city={here} open={picking} onToggle={() => setPicking((p) => !p)} />
+          {here && <CityButton city={here} open={picking} onToggle={() => setPicking((p) => !p)} />}
         </div>
+        {/* Without a city the list can only start at A, so that comes first. */}
+        {!here && (
+          <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 className="text-lg font-semibold tracking-tight">See what’s near you first</h2>
+            <CityPicker city={null} onChange={changeCity} bare />
+          </section>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex overflow-hidden rounded-md border border-zinc-300 text-xs dark:border-zinc-700">
@@ -450,7 +457,7 @@ export function AdventuresView({
             </select>
           )}
         </div>
-        {picking && <CityPicker city={here} onChange={changeCity} />}
+        {here && picking && <CityPicker city={here} onChange={changeCity} />}
 
         {showFilters && (
           <div className="flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 px-3 text-xs dark:divide-zinc-800 dark:border-zinc-800">

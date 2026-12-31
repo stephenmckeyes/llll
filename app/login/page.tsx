@@ -19,10 +19,7 @@ export default function LoginPage() {
   return (
     <main className="trail-top mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Welcome back to Mission.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">Log in</h1>
       </header>
 
       <form action={formAction} className="flex flex-col gap-4">

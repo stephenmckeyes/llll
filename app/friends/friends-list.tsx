@@ -226,7 +226,7 @@ export function FriendsList({ friends, unread, todayTotals = {} }: Props) {
                       }`}
                     >
                       {todayTotals[f.otherId].completed}/
-                      {todayTotals[f.otherId].total}
+                      {todayTotals[f.otherId].total} today
                     </span>
                   )}
                     </span>

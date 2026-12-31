@@ -41,7 +41,7 @@ export const HOME_WIDGET_META: Record<
   text: { label: "Text", help: "A heading + paragraph — description, rules, links." },
   activities: {
     label: "Upcoming activities",
-    help: "The next few of the community's scheduled activities.",
+    help: "The next few of the group's scheduled activities.",
   },
   image: { label: "Image", help: "A picture by URL (with an optional caption)." },
   members: { label: "Members", help: "The member roster + count." },
