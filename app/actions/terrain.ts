@@ -1,6 +1,6 @@
 "use server";
 
-// Terrain checks and "Road to ___" (migration 0107). Rules live in the database:
+// Terrain checks (migration 0107). Rules live in the database:
 // only people who did an adventure can check it, only admins can settle one.
 
 import { revalidatePath } from "next/cache";
@@ -34,13 +34,10 @@ export type AdventureTerrain = TerrainState & {
   answers: Array<{ name: string; at: string; terrain: Terrain; note: string | null }>;
 };
 
-export type AdventureRoad = { adventureId: string; steps: string[] };
-
 export type TerrainBundle = {
   byAdventure: Record<string, AdventureTerrain>;
   /** Hardest of each kind you've done, here or elsewhere. */
   done: Terrain;
-  roads: AdventureRoad[];
 };
 
 type Row = {
@@ -55,11 +52,10 @@ type Row = {
 
 export async function getTerrainBundle(): Promise<TerrainBundle> {
   const { supabase } = await authed();
-  const [rowsRes, elseRes, doneRes, roadRes] = await Promise.all([
+  const [rowsRes, elseRes, doneRes] = await Promise.all([
     supabase.rpc("get_adventure_terrain"),
     supabase.from("terrain_experience").select("terrain").maybeSingle(),
     supabase.from("adventure_completions").select("adventure_id"),
-    supabase.from("adventure_roads").select("adventure_id, steps").order("created_at"),
   ]);
   const grouped = new Map<string, Row[]>();
   for (const r of (rowsRes.data ?? []) as Row[])
@@ -104,10 +100,6 @@ export async function getTerrainBundle(): Promise<TerrainBundle> {
   return {
     byAdventure,
     done: hardest([...proven, parseTerrain((elseRes.data as { terrain: unknown } | null)?.terrain)]),
-    roads: ((roadRes.data ?? []) as Array<{ adventure_id: string; steps: string[] }>).map((r) => ({
-      adventureId: r.adventure_id,
-      steps: r.steps,
-    })),
   };
 }
 
@@ -142,28 +134,6 @@ export async function addTerrainExperience(raw: unknown): Promise<Result> {
     user_id: user.id,
     terrain: hardest([terrain, parseTerrain((data as { terrain: unknown } | null)?.terrain)]),
   });
-  if (error) return { error: error.message };
-  revalidatePath("/adventures");
-  return { ok: true };
-}
-
-export async function startRoad(adventureId: string, steps: string[]): Promise<Result> {
-  const { supabase, user } = await authed();
-  const { error } = await supabase
-    .from("adventure_roads")
-    .upsert({ user_id: user.id, adventure_id: adventureId, steps: steps.slice(0, 10) });
-  if (error) return { error: error.message };
-  revalidatePath("/adventures");
-  return { ok: true };
-}
-
-export async function dropRoad(adventureId: string): Promise<Result> {
-  const { supabase, user } = await authed();
-  const { error } = await supabase
-    .from("adventure_roads")
-    .delete()
-    .eq("user_id", user.id)
-    .eq("adventure_id", adventureId);
   if (error) return { error: error.message };
   revalidatePath("/adventures");
   return { ok: true };

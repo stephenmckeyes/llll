@@ -82,8 +82,7 @@ export async function completeOnboarding(
     return { error: error.message };
   }
 
-  // Done — bounce to the app. The next page-load's
-  // requireOnboardedUser will see onboarded_at and let the user
-  // through without redirecting again.
-  redirect(formData.get("next") === "import" ? "/settings/calendar/import" : "/");
+  // Straight to the mission planner, which is also how they learn the app. It has a way
+  // out to the calendar.
+  redirect(formData.get("next") === "import" ? "/settings/calendar/import" : "/mission/new");
 }

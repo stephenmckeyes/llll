@@ -1,61 +1,42 @@
 "use client";
 
-// "Road to ___": easier adventures that build up to a big one, with progress.
-// A started road keeps the steps it had when you started it.
+// What you're getting ready for, at the top of Adventures, and the easier adventures that
+// build up to a bigger one ("Road to ___") inside it.
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-
-import { dropRoad, startRoad, type AdventureRoad } from "@/app/actions/terrain";
+import { PendingLink } from "@/app/_components/pending-link";
 import type { Adventure } from "@/lib/domain/adventures";
+import { countdown } from "@/lib/domain/mission";
 import type { Road } from "@/lib/domain/road";
 import { TERRAIN } from "@/lib/domain/terrain";
+import type { MissionLine } from "@/lib/supabase/missions";
 
-const smallBtn =
-  "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const card =
+  "flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600";
 
-/** The roads you're on, at the top of the tab. */
-export function MyRoads({
-  roads,
-  adventures,
-  onOpen,
-}: {
-  roads: AdventureRoad[];
-  adventures: Adventure[];
-  onOpen: (id: string) => void;
-}) {
-  const byId = new Map(adventures.map((a) => [a.id, a]));
-  const live = roads.flatMap((r) => {
-    const goal = byId.get(r.adventureId);
-    if (!goal || goal.doneOn) return [];
-    const steps = r.steps.flatMap((s) => byId.get(s) ?? []);
-    return [{ goal, steps, done: steps.filter((s) => s.doneOn).length, next: steps.find((s) => !s.doneOn) ?? goal }];
-  });
-  if (live.length === 0) return null;
+export function MissionCard({ missions, today }: { missions: MissionLine[]; today: string }) {
+  if (missions.length === 0)
+    return (
+      <PendingLink href="/mission/new" className={card}>
+        <span className="min-w-0">
+          <span className="block text-lg font-semibold">What are you getting ready for?</span>
+          <span className="block text-sm text-zinc-600 dark:text-zinc-400">Pick one adventure or goal and get a week that builds up to it.</span>
+        </span>
+        <span aria-hidden className="text-xl text-zinc-400">›</span>
+      </PendingLink>
+    );
   return (
     <ul className="flex flex-col gap-2">
-      {live.map(({ goal, steps, done, next }) => (
-        <li key={goal.id} className="rounded-md border border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <button
-            type="button"
-            onClick={() => onOpen(goal.id)}
-            className="flex w-full items-baseline justify-between gap-2 text-left"
-          >
-            <span className="min-w-0 font-semibold">Road to {goal.name}</span>
-            <span className="shrink-0 text-sm text-zinc-500">
-              {done} of {steps.length + 1}
+      {missions.map((m) => (
+        <li key={m.id}>
+          <PendingLink href={`/mission?id=${m.id}`} className={card}>
+            <span className="min-w-0">
+              <span className="block truncate text-lg font-semibold">{m.name}</span>
+              <span className="block text-sm text-zinc-600 dark:text-zinc-400">
+                Your mission{countdown(m.targetDate, today) ? `, ${countdown(m.targetDate, today)}` : ""}
+              </span>
             </span>
-          </button>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-            <div className="h-full bg-emerald-500" style={{ width: `${(done / (steps.length + 1)) * 100}%` }} />
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpen(next.id)}
-            className="mt-2 text-left text-sm underline-offset-2 hover:underline"
-          >
-            Next: <span className="font-medium">{next.name}</span>
-          </button>
+            <span aria-hidden className="text-xl text-zinc-400">›</span>
+          </PendingLink>
         </li>
       ))}
     </ul>
@@ -64,73 +45,39 @@ export function MyRoads({
 
 export function RoadSection({
   goal,
-  suggested,
-  started,
+  road,
   adventures,
   onOpen,
 }: {
   goal: Adventure;
-  suggested: Road;
-  started: AdventureRoad | null;
+  road: Road;
   adventures: Adventure[];
   onOpen: (id: string) => void;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const byId = new Map(adventures.map((a) => [a.id, a]));
-  const steps = (started?.steps ?? suggested.steps).flatMap((s) => byId.get(s) ?? []);
-  if (goal.doneOn || (steps.length === 0 && !started)) return null;
-
-  function run(fn: () => Promise<{ ok: true } | { error: string }>) {
-    setError(null);
-    start(async () => {
-      const r = await fn();
-      if ("error" in r) setError(r.error);
-      else router.refresh();
-    });
-  }
-
+  const steps = road.steps.flatMap((s) => byId.get(s) ?? []);
+  if (goal.doneOn || steps.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs text-zinc-500">Road to {goal.name}</h3>
       <ol className="flex flex-col gap-1.5">
         {steps.map((s, i) => (
           <li key={s.id} className="flex items-center gap-2">
-            <span
-              className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-medium ${
-                s.doneOn ? "bg-emerald-600 text-white" : "bg-zinc-200 dark:bg-zinc-800"
-              }`}
-              aria-label={s.doneOn ? "Done" : `Step ${i + 1}`}
-            >
-              {s.doneOn ? "✓" : i + 1}
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-zinc-200 text-xs font-medium dark:bg-zinc-800" aria-label={`Step ${i + 1}`}>
+              {i + 1}
             </span>
-            <button
-              type="button"
-              onClick={() => onOpen(s.id)}
-              className="min-w-0 flex-1 text-left underline-offset-2 hover:underline"
-            >
+            <button type="button" onClick={() => onOpen(s.id)} className="min-w-0 flex-1 text-left underline-offset-2 hover:underline">
               {s.name}
             </button>
           </li>
         ))}
       </ol>
-      {!started && suggested.gaps.length > 0 && (
+      {road.gaps.length > 0 && (
         <p className="text-zinc-600 dark:text-zinc-400">
-          Nothing easier here covers{" "}
-          {suggested.gaps.map((k) => TERRAIN.find((t) => t.key === k)!.name.toLowerCase()).join(", ")}. Practice that
+          Nothing easier here covers {road.gaps.map((k) => TERRAIN.find((t) => t.key === k)!.name.toLowerCase()).join(", ")}. Practice that
           with someone experienced.
         </p>
       )}
-      {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => run(() => (started ? dropRoad(goal.id) : startRoad(goal.id, steps.map((s) => s.id))))}
-        className={`${smallBtn} self-start`}
-      >
-        {started ? "Leave this road" : "Start this road"}
-      </button>
     </section>
   );
 }

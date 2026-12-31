@@ -152,13 +152,13 @@ export function StructuredCompleteModal({
 
   useEffect(() => {
     let cancelled = false;
-    void getActivityEntrySchema(activityId).then((r) => {
+    void getActivityEntrySchema(activityId, instanceId).then((r) => {
       if (!cancelled) setLoaded(r);
     });
     return () => {
       cancelled = true;
     };
-  }, [activityId]);
+  }, [activityId, instanceId]);
 
   if (loaded === undefined) {
     return (
@@ -621,6 +621,8 @@ export function WorkoutSessionModal({
   const exercises = [...plan.exercises, ...session.extras];
   const allSets = exercises.flatMap((e) => session.sets[e.id] ?? []);
   const doneCount = allSets.filter((s) => s.done).length;
+  // With one thing to do, finishing is doing it: no need to tick it first.
+  const single = allSets.length === 1;
 
   function patchSet(exId: string, i: number, p: Partial<SetDraft>) {
     setSession((s) => ({
@@ -713,12 +715,12 @@ export function WorkoutSessionModal({
   }
 
   async function finish() {
-    if (doneCount === 0 && !window.confirm("Nothing is checked off yet. Finish anyway?")) return;
+    if (doneCount === 0 && !single && !window.confirm("Nothing is checked off yet. Finish anyway?")) return;
     const noDistance = exercises.find(
       (e) =>
         e.type &&
         (session.sets[e.id] ?? []).some(
-          (d) => d.done && draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type).distanceM === null
+          (d) => (d.done || single) && draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type).distanceM === null
         )
     );
     if (noDistance) {
@@ -729,7 +731,7 @@ export function WorkoutSessionModal({
     setSaving(true);
     const sets: WorkoutSetLog[] = [];
     for (const e of exercises) {
-      (session.sets[e.id] ?? []).forEach((d, i) => {
+      (session.sets[e.id] ?? []).map((d) => (single ? { ...d, done: true } : d)).forEach((d, i) => {
         if (e.type) {
           const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type);
           sets.push({
@@ -990,7 +992,7 @@ export function WorkoutSessionModal({
               Discard
             </button>
             <button type="button" onClick={() => void finish()} disabled={saving} className={`${primaryBtn} flex-1`}>
-              {saving ? "Saving…" : "Finish workout"}
+              {saving ? "Saving…" : single ? "Done" : "Finish workout"}
             </button>
           </div>
         </div>

@@ -1,0 +1,66 @@
+// /mission/new — "What are you getting ready for?": pick an adventure or say it yourself, and
+// it becomes a week on the calendar. ?adventure=<id> starts with that one picked. New people
+// land here right after signing up, so it's also how they learn the app.
+
+import { getSocialOverview } from "@/app/actions/friends";
+import { getMyCertificates } from "@/app/actions/kit";
+import { getMyLevelResults } from "@/app/actions/levels";
+import { getAdventureCatalog } from "@/app/actions/adventures";
+import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { certificateName, lackingCertificates } from "@/lib/domain/kit";
+import { ENDURANCE, knownStart } from "@/lib/domain/mission";
+import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
+import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
+import { readHomeCity } from "@/lib/supabase/home-city";
+import type { Rhythm } from "@/lib/validators/rhythm";
+
+import { Planner, type PlaceOption } from "./planner";
+
+export default async function NewMissionPage({ searchParams }: { searchParams: Promise<{ adventure?: string | string[] }> }) {
+  const [{ supabase, user, profile }, { adventure }] = await Promise.all([requireOnboardedUser(), searchParams]);
+  const today = todayInTimeZone(profile.timezone);
+  const [catalog, certificates, results, city, social, { data: mine }] = await Promise.all([
+    getAdventureCatalog(),
+    getMyCertificates(),
+    getMyLevelResults(),
+    readHomeCity(),
+    getSocialOverview(),
+    supabase
+      .from("activities")
+      .select("id, name, rhythm")
+      .eq("user_id", user.id)
+      .is("archived_at", null)
+      .is("mission_id", null)
+      .neq("rhythm->>type", "single")
+      .order("name")
+      .limit(40),
+  ]);
+  const places: PlaceOption[] = catalog.adventures
+    .filter((a) => a.status === "approved")
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      category: a.category,
+      place: a.locationLabel,
+      lat: a.lat,
+      lng: a.lng,
+      distanceKm: a.distanceKm,
+      elevationGainM: a.elevationGainM,
+      estDurationMinutes: a.estDurationMinutes,
+      done: a.doneOn !== null,
+      needs: lackingCertificates(a, certificates, today).map((kind) => certificateName({ kind })),
+    }));
+  return (
+    <main className="trail-top mx-auto flex min-h-svh w-full max-w-xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
+      <Planner
+        places={places}
+        initialCity={city}
+        known={Object.fromEntries(ENDURANCE.map((k) => [k, knownStart(results, k, today)]))}
+        friends={social.filter((s) => s.status === "accepted").map((s) => ({ id: s.otherId, name: s.otherDisplayName || s.otherUsername || "A friend" }))}
+        existing={((mine ?? []) as Array<{ id: string; name: string; rhythm: Rhythm }>).map((a) => ({ id: a.id, name: a.name, often: summarizeRhythm(a.rhythm) }))}
+        today={today}
+        initialAdventure={typeof adventure === "string" ? adventure : null}
+      />
+    </main>
+  );
+}

@@ -53,6 +53,7 @@ import { ConditionsSection, FeedbackSection, InvitationsSection } from "./advent
 import { MyOutings, OutingModal, Stars, outingDate } from "./outings";
 import type { TerrainBundle } from "@/app/actions/terrain";
 import type { Road } from "@/lib/domain/road";
+import type { MissionLine } from "@/lib/supabase/missions";
 import { NeedsSection } from "./needs";
 import { OutlookSection } from "./outlook";
 import { RoadSection } from "./road";
@@ -81,6 +82,7 @@ export function AdventureDetail({
   certificates,
   terrain,
   road,
+  mission,
   adventures,
   doneIds,
   userId,
@@ -106,6 +108,8 @@ export function AdventureDetail({
   terrain: TerrainBundle;
   /** The suggested way up to this one. */
   road: Road;
+  /** Set when they're already getting ready for it. */
+  mission: MissionLine | null;
   adventures: Adventure[];
   doneIds: ReadonlySet<string>;
   userId: string;
@@ -334,13 +338,7 @@ export function AdventureDetail({
           )}
 
           {a.status === "approved" && (
-            <RoadSection
-              goal={a}
-              suggested={road}
-              started={terrain.roads.find((r) => r.adventureId === a.id) ?? null}
-              adventures={adventures}
-              onOpen={onOpenOther}
-            />
+            <RoadSection goal={a} road={road} adventures={adventures} onOpen={onOpenOther} />
           )}
 
           {a.otherInfo && (
@@ -476,7 +474,12 @@ export function AdventureDetail({
 
         <div className="flex flex-wrap gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
           {a.status === "approved" && (
-            <button type="button" onClick={() => setAdding(true)} disabled={pending} className={primaryBtn}>
+            <Link href={mission ? `/mission?id=${mission.id}` : `/mission/new?adventure=${a.id}`} className={primaryBtn}>
+              {mission ? "My mission" : "Make this my mission"}
+            </Link>
+          )}
+          {a.status === "approved" && (
+            <button type="button" onClick={() => setAdding(true)} disabled={pending} className={smallBtn}>
               + Add to my calendar
             </button>
           )}

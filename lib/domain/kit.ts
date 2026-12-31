@@ -202,3 +202,7 @@ export const byExpiry = (a: Certificate, b: Certificate): number =>
 /** The ones to remind about: running out soon or already out, unless dismissed. */
 export const toRenew = (mine: Certificate[], today: string): Certificate[] =>
   mine.filter((c) => !c.dismissed && certificateState(c, today) !== "current").sort(byExpiry);
+
+/** Certificates it takes that they don't hold, or that ran out. */
+export const lackingCertificates = (a: { certificates: string[] }, mine: Certificate[], todayStr: string): string[] =>
+  a.certificates.filter((k) => holds(k, mine, todayStr) !== "yes");

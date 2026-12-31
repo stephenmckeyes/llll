@@ -49,9 +49,15 @@ async function requireUser() {
 }
 
 export async function getActivityEntrySchema(
-  activityId: string
+  activityId: string,
+  instanceId?: string
 ): Promise<{ kind: EntryKind; schema: EntrySchema } | null> {
   const { supabase } = await requireUser();
+  if (instanceId) {
+    const { data: day } = await supabase.from("activity_instances").select("workout").eq("id", instanceId).maybeSingle();
+    const own = day?.workout ? parseEntrySchema("workout", day.workout) : null;
+    if (own?.ok) return { kind: "workout", schema: own.value };
+  }
   const { data } = await supabase
     .from("activities")
     .select("entry_kind, entry_schema")
@@ -76,12 +82,15 @@ export async function completeInstanceWithEntry(
 
   const { data } = await supabase
     .from("activity_instances")
-    .select("id, activities ( entry_kind, entry_schema )")
+    .select("id, workout, activities ( entry_kind, entry_schema )")
     .eq("id", instanceId)
     .maybeSingle();
-  const act = (data as {
+  const row = data as {
+    workout: unknown;
     activities: { entry_kind: string | null; entry_schema: unknown } | null;
-  } | null)?.activities;
+  } | null;
+  // That day's own workout comes first (0134).
+  const act = row?.workout ? { entry_kind: "workout", entry_schema: row.workout } : row?.activities;
   if (!act) return { error: "That activity couldn't be found." };
   if (!isEntryKind(act.entry_kind)) {
     return { error: "This activity doesn't have a form or workout." };

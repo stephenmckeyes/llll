@@ -41,12 +41,13 @@ import {
 } from "@/lib/domain/adventures";
 import type { City } from "@/lib/domain/city";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
-import { gearFor, gearName, missingGear, type Certificate } from "@/lib/domain/kit";
+import { gearFor, gearName, lackingCertificates, missingGear, type Certificate } from "@/lib/domain/kit";
 import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, ownScale, type Fitness } from "@/lib/domain/levels";
 import { atMyStep, rangeText, stepSkillsOf } from "@/lib/domain/steps";
-import { roadTo, type RoadCandidate } from "@/lib/domain/road";
+import { roadCandidate, roadTo } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
-import { MyRoads } from "./road";
+import type { MissionLine } from "@/lib/supabase/missions";
+import { MissionCard } from "./road";
 import { hasTerrain, TerrainLine } from "./terrain-section";
 import type { TagMap } from "@/lib/domain/tags";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
@@ -54,7 +55,7 @@ import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-clien
 import { AdventureDetail } from "./adventure-detail";
 import { FeedbackQueue, InvitationsLine } from "./adventure-extras";
 import { AdventureFormModal } from "./adventure-form";
-import { NeedsLine, lackingCertificates } from "./needs";
+import { NeedsLine } from "./needs";
 import { VerdictChip } from "./outlook";
 
 const inputCls =
@@ -70,25 +71,10 @@ const AREA_KEY = "mission-adventure-area";
 type Sort = "name" | "nearest" | "rating" | "newest";
 type DoneFilter = "all" | "todo" | "done";
 
-function roadCandidate(a: Adventure, t: TerrainBundle): RoadCandidate {
-  const onFoot = (a.category === "hike" || a.category === "run") && a.distanceKm;
-  const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));
-  return {
-    id: a.id,
-    lat: a.lat,
-    lng: a.lng,
-    effort: onFoot
-      ? effortKm({ distanceM: a.distanceKm! * 1000, climbM: a.elevationGainM, packKg: null }) / days
-      : null,
-    terrain: t.byAdventure[a.id]?.terrain ?? null,
-    done: !!a.doneOn,
-    prerequisites: a.prerequisites.map((p) => p.id),
-  };
-}
-
 export function AdventuresView({
   bell,
   catalog,
+  missions,
   fitness,
   biggestDay,
   terrain,
@@ -122,6 +108,8 @@ export function AdventuresView({
   gear: string[];
   certificates: Certificate[];
   catalog: AdventureCatalog;
+  /** What they're getting ready for. */
+  missions: MissionLine[];
   /** What the viewer can do on foot and by bike, from their own logged results. */
   fitness: Fitness;
   /** Their biggest day on foot this past year (effort km). */
@@ -249,7 +237,7 @@ export function AdventuresView({
   }, [adventures, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, myGearOnly, gear, certificates, todayStr, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
 
   const candidates = useMemo(
-    () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain)),
+    () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain.byAdventure[a.id]?.terrain)),
     [adventures, terrain]
   );
   const disputed = isAdmin
@@ -370,7 +358,7 @@ export function AdventuresView({
         </section>
       )}
 
-      <MyRoads roads={terrain.roads} adventures={adventures} onOpen={setOpenId} />
+      <MissionCard missions={missions} today={todayStr} />
 
       <FeedbackQueue feedback={catalog.feedback} adventures={adventures} onOpen={setOpenId} />
 
@@ -780,7 +768,8 @@ export function AdventuresView({
           gear={gear}
           certificates={certificates}
           terrain={terrain}
-          road={roadTo(roadCandidate(open, terrain), candidates, { effort: biggestDay, terrain: terrain.done })}
+          mission={missions.find((m) => m.adventureId === open.id) ?? null}
+          road={roadTo(roadCandidate(open, terrain.byAdventure[open.id]?.terrain), candidates, { effort: biggestDay, terrain: terrain.done })}
           adventures={adventures}
           doneIds={doneIds}
           userId={userId}

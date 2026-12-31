@@ -9,6 +9,23 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **The mission planner** (0134, user, Dec 31: "this could be a new centering of the app"): `/mission/new` asks what you're
+  getting ready for (your own words, or an adventure near your city), where you are now and when, then lays out a week you can
+  change, and offers to share it. It took the place of "Road to ___" (`adventure_roads`, never used by anyone), of the adventure
+  link on the empty calendar, and of any tutorial: new people land on it after signing up. `/mission` shows the climb, one next
+  step at a time (`nextStep`), this week, easier adventures on the way, and moves, finishes or stops it. The name and countdown
+  sit under the Mission title. Rules: `lib/domain/mission.ts` (tested). Each long day is written once with its own size
+  (`activity_instances.workout`, what Complete opens that day) and never past the date, so topping up leaves them alone.
+  How the long day grows: a run at most 10% past the longest so far, because in 5,205 runners single runs beyond that went
+  with more injuries (Frandsen 2025, https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110); on foot, by bike and in the water 15%,
+  within the 10 to 20% a week and 80 to 90% of the goal that WTA suggests
+  (https://www.wta.org/go-outside/trail-smarts/how-to/peak-conditioning); every fourth week easier.
+- **Settings on top, and plainer rhythms** (user, Dec 31): the gear sits next to the bell (`top-buttons.tsx`), the bottom bar has
+  four, the clock under Mission is gone. "Specific" is **Set days** (weekdays, every N days, rotations: the days are fixed) and
+  "N per period" is **Flexible**, in Add Activity, Streaks and filters.
+- **Catch-up page** (user, Dec 31, instead of a "start fresh" button): Unlabeled and its notification open `/catch-up`. Repeating
+  ones are settled together (did some, let the rest go), one-time ones one by one: did it, move to a day, or drop. Nothing is
+  added to today, rows stay with an Undo, and nothing revalidates while you work through it (`app/actions/catch-up.ts`).
 - **What a new person sees** (user, Dec 30 night: find what could turn off new users): the front page says what Mission does, setup asks
   only a name and a username (`onboarding-form.tsx`, the time zone comes from the device), an empty calendar offers four activities
   that only need saving (`starters.ts`, `/activities/new?start=`), Adventures asks for a city first, "Specific" and "Daily" under an

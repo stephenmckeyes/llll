@@ -3,7 +3,8 @@
 // terrain on the goal is met on something easier first. An adventure's own
 // prerequisites always come first in the picking. Suggestions, never locks.
 
-import { haversineKm } from "./adventures";
+import { haversineKm, type Adventure } from "./adventures";
+import { effortKm } from "./levels";
 import { TERRAIN_KEYS, type Terrain, type TerrainKey } from "./terrain";
 
 export const MAX_ROAD_STEPS = 5;
@@ -22,6 +23,20 @@ export type RoadCandidate = {
   done: boolean;
   prerequisites: string[];
 };
+
+export function roadCandidate(a: Adventure, terrain: Terrain | null | undefined): RoadCandidate {
+  const onFoot = (a.category === "hike" || a.category === "run") && a.distanceKm;
+  const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));
+  return {
+    id: a.id,
+    lat: a.lat,
+    lng: a.lng,
+    effort: onFoot ? effortKm({ distanceM: a.distanceKm! * 1000, climbM: a.elevationGainM, packKg: null }) / days : null,
+    terrain: terrain ?? null,
+    done: !!a.doneOn,
+    prerequisites: a.prerequisites.map((p) => p.id),
+  };
+}
 
 export type Road = {
   /** Easiest first, without the goal itself. */

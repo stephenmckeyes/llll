@@ -142,7 +142,7 @@ export default async function ActivitiesPage() {
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       {/* Same frame as the Calendar and Streaks: a fixed header and bottom bar. */}
       <header className="shrink-0">
-        <DashboardHeader />
+        <DashboardHeader today={todayStr} />
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pt-4">

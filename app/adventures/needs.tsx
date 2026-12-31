@@ -9,13 +9,9 @@ import { useState, useTransition } from "react";
 
 import { setGear } from "@/app/actions/kit";
 import type { Adventure } from "@/lib/domain/adventures";
-import { canTick, certificateName, gearFor, gearName, hasGear, holds, missingGear, type Certificate } from "@/lib/domain/kit";
+import { canTick, certificateName, gearFor, gearName, hasGear, holds, lackingCertificates, missingGear, type Certificate } from "@/lib/domain/kit";
 
 const link = "tap shrink-0 text-xs font-medium underline underline-offset-2 disabled:opacity-50";
-
-/** Certificates the viewer doesn't hold, or that ran out. */
-export const lackingCertificates = (a: Adventure, mine: Certificate[], todayStr: string): string[] =>
-  a.certificates.filter((k) => holds(k, mine, todayStr) !== "yes");
 
 export function NeedsSection({
   adventure: a,

@@ -64,6 +64,8 @@ import {
 import { CalendarModifierChips } from "./_components/calendar-modifier-chips";
 import { GridSection } from "./_components/grid-section";
 import { type IncompleteInfo } from "./_components/incomplete-button";
+import { readMissions } from "@/lib/supabase/missions";
+
 import { DashboardHeader } from "./_components/dashboard-header";
 import {
   MONTH_INITIAL_RADIUS,
@@ -257,6 +259,7 @@ export default async function HomePage({
   // relative (default landing date, incomplete cutoff, isToday highlight)
   // keys off this single value, threaded into every view + helper.
   const todayStr = todayInTimeZone(profile.timezone ?? "UTC");
+  void readMissions(todayStr); // the header's; started now so nothing waits for it
   const date = parseDateParam(params.date, todayStr);
 
   // Streaks on the calendar (Settings → Streaks, migration 0082): Day shows each
@@ -301,7 +304,7 @@ export default async function HomePage({
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       {/* The header and the bar at the bottom stay put; the view scrolls between them. */}
       <header className="mb-3 shrink-0">
-        <DashboardHeader />
+        <DashboardHeader today={todayStr} />
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
