@@ -17,6 +17,7 @@ import { formatClimb, M_PER_FT, M_PER_MI, M_PER_YD, type CardioType, type DistUn
 import { newEntryId, type WorkoutPlan } from "./entries";
 import { haversineKm } from "./adventures";
 import type { LevelResult } from "./levels";
+import { askedRace, isTri, raceM, TRI_KEYS, triLegs, type RaceKey, type TriKey } from "./races";
 
 export const MISSION_KINDS = [
   "hike",
@@ -24,6 +25,7 @@ export const MISSION_KINDS = [
   "bike",
   "swim",
   "ski",
+  "triathlon",
   "climb",
   "paddle",
   "downhill",
@@ -42,7 +44,13 @@ export const ENDURANCE = ["hike", "run", "bike", "swim", "ski"] as const satisfi
 export const isEndurance = (k: MissionKind): k is CardioType => (ENDURANCE as readonly string[]).includes(k);
 
 export type Size = { distanceM: number; climbM: number };
-export type Goal = { kind: MissionKind; size: Size | null };
+/** `tri` = which triathlon: three sizes instead of one. */
+export type Goal = { kind: MissionKind; size: Size | null; tri?: TriKey | null };
+
+/** The parts of a triathlon, in the order they come. */
+export const TRI_LEGS = ["swim", "bike", "run"] as const;
+export type Leg = (typeof TRI_LEGS)[number];
+export const legSize = (tri: TriKey, leg: Leg): Size => ({ distanceM: triLegs(tri)[leg], climbM: 0 });
 
 const size = z.object({ distanceM: z.number().min(0).max(1_000_000), climbM: z.number().min(0).max(20_000) });
 /** What's saved with a mission, enough to lay the long days out again. */
@@ -54,6 +62,9 @@ export const missionPlanSchema = z.object({
   longId: z.string().uuid().nullable(),
   dayId: z.string().uuid().nullable().default(null),
   unit: z.enum(["km", "mi"]),
+  /** A triathlon: which one, and the activity for each part that grows. */
+  tri: z.enum(TRI_KEYS).nullable().default(null),
+  legs: z.array(z.object({ id: z.string().uuid(), kind: z.enum(TRI_LEGS), from: size.nullable() })).default([]),
 });
 export type MissionPlan = z.infer<typeof missionPlanSchema>;
 export const parseMissionPlan = (raw: unknown): MissionPlan | null => {
@@ -63,10 +74,26 @@ export const parseMissionPlan = (raw: unknown): MissionPlan | null => {
 
 // ---- What kind of thing is it ------------------------------------------------
 
-export type Place = { category: string; distanceKm: number | null; elevationGainM: number | null; estDurationMinutes: number | null };
+export type Place = {
+  category: string;
+  distanceKm: number | null;
+  elevationGainM: number | null;
+  estDurationMinutes: number | null;
+  /** The distances a race offers (races.ts). */
+  races?: RaceKey[];
+};
 
-/** An adventure as a goal: one day of it, when it takes several. */
-export function goalOfAdventure(a: Place): Goal {
+/** One of the distances people race. */
+export const goalOfRace = (key: RaceKey): Goal =>
+  isTri(key) ? { kind: "triathlon", size: null, tri: key } : { kind: "run", size: { distanceM: raceM(key), climbM: 0 } };
+
+/** An adventure as a goal: one day of it, when it takes several. `race` = which of its distances. */
+export function goalOfAdventure(a: Place, race: RaceKey | null = null): Goal {
+  const races = a.races ?? [];
+  const only = race && races.includes(race) ? race : races.length === 1 ? races[0] : null;
+  if (a.category === "triathlon") return only ? goalOfRace(only) : { kind: "triathlon", size: null, tri: null };
+  // Its own numbers know the hills; the shorter race on the same day has only its distance.
+  if (only && !isTri(only) && (!a.distanceKm || Math.abs(a.distanceKm * 1000 - raceM(only)) > 1000)) return goalOfRace(only);
   const days = Math.max(1, Math.ceil((a.estDurationMinutes ?? 0) / 1440));
   const oneDay = a.distanceKm ? { distanceM: (a.distanceKm * 1000) / days, climbM: (a.elevationGainM ?? 0) / days } : null;
   const own = MISSION_KINDS.find((k) => k === a.category);
@@ -95,17 +122,19 @@ const WORDS: Array<[MissionKind, RegExp]> = [
 /** A guess from their own words, only used to suggest a week. */
 export function goalOfText(text: string): Goal {
   const t = text.toLowerCase();
-  const kind = WORDS.find(([, re]) => re.test(t))?.[0] ?? "other";
+  const race = askedRace(text);
+  if (race?.sport === "triathlon") return { kind: "triathlon", size: null, tri: race.exact as TriKey | null };
+  const kind = race ? race.sport : WORDS.find(([, re]) => re.test(t))?.[0] ?? "other";
   if (!isEndurance(kind)) return { kind, size: null };
+  const exact = race?.exact && !isTri(race.exact) ? raceM(race.exact) : 0;
   const said = t.match(/(\d+(?:[.,]\d+)?)\s*-?\s*(kilomet\w*|km|k|miles?|miler|mi|met(?:er|re)s?|m|yards?|yd)\b/);
   const per: Record<string, number> = { k: 1000, m: 1, y: M_PER_YD };
   let distanceM = 0;
-  if (said) {
+  if (exact) distanceM = exact;
+  else if (said) {
     const unit = said[2].startsWith("mi") ? M_PER_MI : per[said[2][0]];
     distanceM = Number(said[1].replace(",", ".")) * unit;
-  } else if (/half.?marathon|\bhalf\b/.test(t)) distanceM = 21_097;
-  else if (/marathon/.test(t)) distanceM = 42_195;
-  else if (/century/.test(t)) distanceM = 100 * M_PER_MI;
+  } else if (/century/.test(t)) distanceM = 100 * M_PER_MI;
   else if (kind === "run" && /\bultra/.test(t)) distanceM = 50_000;
   const up = t.match(/(\d[\d,]*)\s*(feet|foot|ft)\b/);
   const climbM = up && kind !== "swim" ? Math.min(20_000, Number(up[1].replace(/,/g, "")) * M_PER_FT) : 0;
@@ -154,6 +183,9 @@ export function nextWeekday(from: string, day: DayOfWeek): string {
   return addDays(from, (names.indexOf(day) - now + 7) % 7);
 }
 
+/** The first of the picked weekdays to come around. */
+export const firstOf = (from: string, days: DayOfWeek[]): string => days.map((d) => nextWeekday(from, d)).sort()[0];
+
 /** How many long days it takes, the small last one included. */
 export function weeksNeeded(kind: CardioType, goal: Size, from: Size | null): number {
   const start = cost(kind, from ?? FIRST[kind]);
@@ -192,6 +224,23 @@ export function longDays(kind: CardioType, goal: Size, from: Size | null, firstL
   });
 }
 
+/** The same size on every day they picked that week. One a week is what's advised (`cautions`). */
+export const onDays = (weeks: LongDay[], days: DayOfWeek[], target: string): LongDay[] =>
+  days.length < 2
+    ? weeks
+    : weeks.flatMap((w) => days.map((d) => nextWeekday(w.date, d)).sort().flatMap((date) => (date < target ? [{ ...w, date }] : [])));
+
+/** One point a week for the chart, when some weeks have more than one: done once any of them is. */
+export function byWeek<T extends { date: string; share: number; done: boolean; missed: boolean }>(days: T[]): T[] {
+  const weeks: T[] = [];
+  for (const d of days) {
+    const w = weeks[weeks.length - 1];
+    if (!w || daysBetween(w.date, d.date) >= 7) weeks.push({ ...d });
+    else Object.assign(w, { share: Math.max(w.share, d.share), done: w.done || d.done, missed: w.missed && d.missed });
+  }
+  return weeks;
+}
+
 /** Does the plan get close enough to the goal? */
 export const falls = (days: LongDay[]): boolean => days.length === 0 || Math.max(...days.map((d) => d.share)) < PEAK - 0.05;
 
@@ -210,26 +259,24 @@ export function saySize(kind: CardioType, s: Size, u: DistUnit): string {
 
 const DO: Record<CardioType, string> = { hike: "Hike", run: "Run", bike: "Ride", swim: "Swim", ski: "Ski" };
 
-/** One outing as a workout, so completing it only asks for the time. */
-export const outingWorkout = (kind: CardioType, s: { distanceM: number; climbM: number | null }, u: DistUnit): WorkoutPlan => ({
-  unit: u === "mi" ? "lb" : "kg",
-  distUnit: u,
-  exercises: [
-    {
-      id: newEntryId("x"),
-      name: DO[kind],
-      sets: 1,
-      target: null,
-      measure: "reps",
-      weight: null,
-      restSec: 0,
-      type: kind,
-      distanceM: s.distanceM,
-      climbM: s.climbM || null,
-      packKg: null,
-    },
-  ],
+const outing = (kind: CardioType, s: { distanceM: number; climbM: number | null }) => ({
+  id: newEntryId("x"),
+  name: DO[kind],
+  sets: 1,
+  target: null,
+  measure: "reps" as const,
+  weight: null,
+  restSec: 0,
+  type: kind,
+  distanceM: s.distanceM,
+  climbM: s.climbM || null,
+  packKg: null,
 });
+const workoutOf = (exercises: WorkoutPlan["exercises"], u: DistUnit): WorkoutPlan => ({ unit: u === "mi" ? "lb" : "kg", distUnit: u, exercises });
+/** One outing as a workout, so completing it only asks for the time. */
+export const outingWorkout = (kind: CardioType, s: { distanceM: number; climbM: number | null }, u: DistUnit): WorkoutPlan => workoutOf([outing(kind, s)], u);
+/** The three parts of race day. */
+export const triWorkout = (tri: TriKey, u: DistUnit): WorkoutPlan => workoutOf(TRI_LEGS.map((leg) => outing(leg, legSize(tri, leg))), u);
 
 /** What the day's row says, and the workout that Complete opens with the distance filled in. */
 export function longDayRow(kind: CardioType, d: LongDay, u: DistUnit, tip = ""): { scheduled_for: string; notes: string; workout: WorkoutPlan } {
@@ -280,14 +327,18 @@ export type PlanItem = {
   notes?: string;
   /** The long day that grows. */
   long?: boolean;
+  /** Which part of a triathlon it is. */
+  leg?: Leg;
+  /** Works muscles that need a day off after. */
+  strength?: boolean;
   /** Offered, but not picked: a week that's easy to keep beats a full one. */
   extra?: boolean;
 };
 
 const LEGS = "Squats, step-ups, calf raises and planks. Lower yourself slowly: going down is what tires legs most.";
 const PULL = "Pull-ups or rows, dead hangs and planks.";
-const legs = (days: DayOfWeek[], extra = true): PlanItem => ({ key: "legs", name: "Leg and core strength, 20 minutes", days, notes: LEGS, extra });
-const pull = (days: DayOfWeek[], extra = false): PlanItem => ({ key: "pull", name: "Pull and core strength, 20 minutes", days, notes: PULL, extra });
+const legs = (days: DayOfWeek[], extra = true): PlanItem => ({ key: "legs", name: "Leg and core strength, 20 minutes", days, notes: LEGS, extra, strength: true });
+const pull = (days: DayOfWeek[], extra = false): PlanItem => ({ key: "pull", name: "Pull and core strength, 20 minutes", days, notes: PULL, extra, strength: true });
 
 const WEEKS: Record<MissionKind, PlanItem[]> = {
   hike: [
@@ -315,8 +366,15 @@ const WEEKS: Record<MissionKind, PlanItem[]> = {
     { key: "mid", name: "Ski, run or brisk walk, 40 minutes", days: ["tue", "thu"] },
     legs(["mon"]),
   ],
+  triathlon: [
+    { key: "swim", name: "Long swim", days: ["tue"], long: true, leg: "swim", notes: "Rest at the wall as often as you like. Never swim alone in open water." },
+    { key: "run", name: "Long run", days: ["thu"], long: true, leg: "run", notes: "Slow enough to talk." },
+    { key: "bike", name: "Long ride", days: ["sat"], long: true, leg: "bike", notes: "Some weeks, run for 10 minutes right after." },
+    { key: "mid", name: "Swim short repeats, 30 minutes", days: ["fri"], extra: true },
+    legs(["mon"]),
+  ],
   climb: [
-    { key: "main", name: "Climb", days: ["tue", "sat"], notes: "Mostly just below your limit. Rest a day in between." },
+    { key: "main", name: "Climb", days: ["tue", "sat"], notes: "Mostly just below your limit. Rest a day in between.", strength: true },
     pull(["thu"]),
   ],
   paddle: [
@@ -341,7 +399,7 @@ const WEEKS: Record<MissionKind, PlanItem[]> = {
     legs(["mon", "thu"]),
   ],
   strength: [
-    { key: "main", name: "Strength, 40 minutes", days: ["mon", "wed", "fri"], notes: "The lift you're after goes first, while you're fresh." },
+    { key: "main", name: "Strength, 40 minutes", days: ["mon", "wed", "fri"], notes: "The lift you're after goes first, while you're fresh.", strength: true },
     { key: "walk", name: "Walk 30 minutes", days: ["tue", "sat"], extra: true },
   ],
   fitness: [
@@ -358,13 +416,51 @@ const WEEKS: Record<MissionKind, PlanItem[]> = {
   ],
 };
 
-/** What to do each week. `certificates` = ones it takes and they don't have yet. */
-export function weekFor(goal: Goal, certificates: string[] = []): PlanItem[] {
+/** What to do each week. `certificates` = ones it takes and they don't have yet; `event` = an
+ *  official race, which starts with signing up. */
+export function weekFor(goal: Goal, certificates: string[] = [], event: { name: string; url: string } | null = null): PlanItem[] {
   return [
+    ...(event ? [{ key: "signup", name: `Sign up for ${event.name}`.slice(0, 120), days: [], notes: event.url }] : []),
     // Without a size there's nothing to grow toward.
-    ...WEEKS[goal.kind].map((i) => (goal.size ? i : { ...i, long: false })),
+    ...WEEKS[goal.kind].map((i) => (goal.size || goal.tri ? i : { ...i, long: false })),
     ...certificates.map((c, i) => ({ key: `cert${i}`, name: `Sign up for: ${c}`, days: [] })),
   ];
+}
+
+// ---- When a week is too much -----------------------------------------------------
+
+const WEEK: DayOfWeek[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export type Caution = { title: string; why: string; /** The days to mark. */ days: DayOfWeek[] };
+/** Under this key: about the week, not one thing in it. */
+export const WHOLE_WEEK = "week";
+const ONE_LONG: Record<CardioType, string> = { hike: "long hike", run: "long run", bike: "long ride", swim: "long swim", ski: "long ski" };
+/** Easy walking or practice every day is fine; these need a day off. */
+const NEEDS_REST: MissionKind[] = ["run", "swim", "bike", "ski", "triathlon", "climb", "strength"];
+
+/** What isn't recommended about a week, by item. They can still have it: this only says so. */
+export function cautions(
+  kind: MissionKind,
+  /** `keep` = the long day we suggested: the others are the extra ones. */
+  items: Array<Pick<PlanItem, "key" | "days" | "long" | "leg" | "strength"> & { keep?: DayOfWeek }>
+): Record<string, Caution> {
+  const out: Record<string, Caution> = {};
+  for (const i of items) {
+    const days = WEEK.filter((d) => i.days.includes(d));
+    const sport = i.leg ?? (isEndurance(kind) ? kind : null);
+    if (i.long && sport && days.length > 1)
+      out[i.key] = {
+        title: `More than one ${ONE_LONG[sport]} a week`,
+        why: "Most plans have one. It takes a few easy days to recover from, so a second one makes getting hurt more likely.",
+        days: days.filter((d) => d !== (i.keep && days.includes(i.keep) ? i.keep : days[0])),
+      };
+    // The day right after, Monday after Sunday too.
+    const after = i.strength ? days.filter((d) => days.length > 1 && days.includes(WEEK[(WEEK.indexOf(d) + 6) % 7])) : [];
+    if (after.length > 0)
+      out[i.key] = { title: "Strength two days in a row", why: "Muscles get stronger on the days in between. Give them a day off after each time.", days: after };
+  }
+  if (NEEDS_REST.includes(kind) && WEEK.every((d) => items.some((i) => i.days.includes(d))))
+    out[WHOLE_WEEK] = { title: "No day off", why: "There's something every day of the week. Most people need at least one day off to get stronger from the rest.", days: [] };
+  return out;
 }
 
 // ---- Where it stands ---------------------------------------------------------
@@ -382,7 +478,6 @@ export function countdown(target: string | null, today: string): string | null {
 export type NextStep =
   | { kind: "did-it" }
   | { kind: "plan-week" }
-  | { kind: "first" }
   | { kind: "friend" }
   | { kind: "road"; adventureId: string }
   | { kind: "invite" }
@@ -403,7 +498,8 @@ export function nextStep(m: {
   const left = m.targetDate ? daysBetween(m.today, m.targetDate) : null;
   if (left !== null && left < 0) return { kind: "did-it" };
   if (m.weekly === 0) return { kind: "plan-week" };
-  if (m.everDone === 0) return { kind: "first" };
+  // Today's list is on top of the page: that's the next step until something's done.
+  if (m.everDone === 0) return { kind: "keep-going" };
   if (m.withFriends === 0) return { kind: "friend" };
   if (m.adventure && !m.invited && left !== null && left <= 21) return { kind: "invite" };
   // An outing on the way once a couple of weeks are in.

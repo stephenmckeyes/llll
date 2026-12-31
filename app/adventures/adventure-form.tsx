@@ -12,6 +12,7 @@ import { useState, useTransition } from "react";
 
 import { submitAdventure, suggestAdventureEdit, updateAdventure } from "@/app/actions/adventures";
 import { geocodeAddress, type GeocodeResult } from "@/app/actions/geocode";
+import { Check } from "@/app/_components/check";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import {
   ADVENTURE_CATEGORIES,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/domain/adventures";
 import { CERTIFICATES, GEAR_GROUPS, NEEDS, canTick, certificateName, gearName, usualGear } from "@/lib/domain/kit";
 import { GRADES, ownScale } from "@/lib/domain/levels";
+import { isTri, RACE_KEYS, raceName, type RaceKey } from "@/lib/domain/races";
 import { stepRange, stepSkillsOf } from "@/lib/domain/steps";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 
@@ -101,6 +103,11 @@ export function AdventureFormModal({
   const [climbGrade, setClimbGrade] = useState(existing?.climbGrade ?? "");
   const [minPeople, setMinPeople] = useState(String(existing?.minPeople ?? 1));
   const [otherInfo, setOtherInfo] = useState(existing?.otherInfo ?? "");
+  const [isEvent, setIsEvent] = useState(!!existing?.eventUrl);
+  const [eventUrl, setEventUrl] = useState(existing?.eventUrl ?? "");
+  const [eventOn, setEventOn] = useState(existing?.eventOn ?? "");
+  const [races, setRaces] = useState<RaceKey[]>(existing?.races ?? []);
+  const raceKeys: RaceKey[] = category === "triathlon" ? RACE_KEYS.filter(isTri) : category === "run" ? RACE_KEYS.filter((k) => !isTri(k)) : [];
   const [prereqs, setPrereqs] = useState<Array<{ id: string; kind: "required" | "recommended" }>>(
     existing?.prerequisites.map((p) => ({ id: p.id, kind: p.kind })) ?? []
   );
@@ -167,6 +174,7 @@ export function AdventureFormModal({
   const gear = ownGear ?? usual;
 
   function save() {
+    if (isEvent && !eventUrl.trim()) return setError("Add its website, or untick the event.");
     setError(null);
     const dist = distValue.trim() === "" ? null : Number(distValue);
     const distKm = dist === null || !Number.isFinite(dist) ? null : dUnit === "mi" ? dist * 1.609344 : dist;
@@ -192,6 +200,9 @@ export function AdventureFormModal({
       climbGrade: category === "climb" ? climbGrade || null : null,
       minPeople: Number(minPeople) || 1,
       otherInfo,
+      eventUrl: isEvent ? eventUrl : null,
+      eventOn: isEvent ? eventOn : null,
+      races: isEvent ? races.filter((k) => raceKeys.includes(k)) : [],
       prerequisites: prereqs,
     };
     startTransition(async () => {
@@ -272,6 +283,54 @@ export function AdventureFormModal({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <Check on={isEvent} set={setIsEvent}>
+              It’s a race or another organized event
+            </Check>
+            {isEvent && (
+              <>
+                <label className="flex flex-col gap-1">
+                  <span className={labelCls}>Its website</span>
+                  <input
+                    value={eventUrl}
+                    onChange={(e) => setEventUrl(e.target.value)}
+                    maxLength={300}
+                    inputMode="url"
+                    autoCapitalize="none"
+                    placeholder="e.g. chicagomarathon.com"
+                    className={inputCls}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className={labelCls}>Next date, if you know it</span>
+                  <input type="date" value={eventOn} onChange={(e) => setEventOn(e.target.value)} className={`${inputCls} max-w-52`} />
+                </label>
+                {raceKeys.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Distances">
+                    {raceKeys.map((k) => {
+                      const on = races.includes(k);
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setRaces((l) => (on ? l.filter((x) => x !== k) : [...l, k]))}
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                            on
+                              ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
+                              : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                          }`}
+                        >
+                          {raceName(k)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <label className="flex flex-col gap-1">

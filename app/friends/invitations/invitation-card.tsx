@@ -15,6 +15,7 @@ import {
   leaveInvitation,
 } from "@/app/actions/invitations";
 import { BackButton } from "@/app/_components/back-button";
+import { Linked } from "@/app/_components/linked";
 import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { ShareLinkButton } from "@/app/_components/share-link";
 import { TagChip } from "@/app/_components/tag-chip";
@@ -23,7 +24,6 @@ import {
   audienceSummary,
   formatDistance,
   isFull,
-  linkParts,
   meetsMinLevel,
   minLevelLabel,
   type Invitation,
@@ -87,25 +87,6 @@ function StatusBadge({ inv }: { inv: Invitation }) {
           : [null, ""];
   if (!text) return null;
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>{text}</span>;
-}
-
-/** Text whose web addresses can be tapped. */
-function Linked({ text }: { text: string }) {
-  return linkParts(text).map((p, i) =>
-    p.href ? (
-      <a
-        key={i}
-        href={p.href}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        className="break-all font-medium underline underline-offset-2"
-      >
-        {p.text}
-      </a>
-    ) : (
-      p.text
-    )
-  );
 }
 
 export function InvitationCard({ inv, onOpen }: { inv: Invitation; onOpen: () => void }) {

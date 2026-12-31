@@ -3,9 +3,13 @@ import { describe, expect, it } from "vitest";
 import { M_PER_FT, M_PER_MI } from "@/lib/domain/cardio";
 import { workoutPlanSchema } from "@/lib/domain/entries";
 import {
+  byWeek,
+  cautions,
   countdown,
   falls,
+  firstOf,
   goalOfAdventure,
+  goalOfRace,
   goalOfText,
   isEndurance,
   knownStart,
@@ -14,9 +18,12 @@ import {
   MISSION_KINDS,
   nextStep,
   nextWeekday,
+  onDays,
+  parseMissionPlan,
   pickNearby,
   readyOn,
   saySize,
+  triWorkout,
   weekFor,
   weeksNeeded,
 } from "@/lib/domain/mission";
@@ -57,6 +64,70 @@ describe("what kind of goal it is", () => {
     expect(goalOfAdventure(trip)).toEqual({ kind: "hike", size: { distanceM: 20_000, climbM: 1000 } });
     expect(goalOfAdventure({ ...trip, category: "camp" }).kind).toBe("hike");
     expect(goalOfAdventure({ category: "skydive", distanceKm: null, elevationGainM: null, estDurationMinutes: null })).toEqual({ kind: "skydive", size: null });
+  });
+});
+
+describe("races", () => {
+  const race = { category: "run", distanceKm: 42.2, elevationGainM: 250, estDurationMinutes: 300, races: ["half" as const, "marathon" as const] };
+  it("trains for the distance they typed, at a race that has more than one", () => {
+    expect(goalOfText("1/2 marathon").size?.distanceM).toBe(21_097);
+    expect(goalOfAdventure(race, "half")).toEqual({ kind: "run", size: { distanceM: 21_097, climbM: 0 } });
+    // The race's own numbers know its hills.
+    expect(goalOfAdventure(race, "marathon").size).toEqual({ distanceM: 42_200, climbM: 250 });
+    expect(goalOfAdventure(race).size?.distanceM).toBe(42_200);
+  });
+  it("splits a triathlon in three", () => {
+    expect(goalOfText("Olympic triathlon")).toEqual({ kind: "triathlon", size: null, tri: "tri_olympic" });
+    expect(goalOfText("try a triathlon")).toEqual({ kind: "triathlon", size: null, tri: null });
+    const tri = { category: "triathlon", distanceKm: null, elevationGainM: null, estDurationMinutes: null };
+    expect(goalOfAdventure({ ...tri, races: ["tri_sprint", "tri_olympic"] }).tri).toBeNull();
+    expect(goalOfAdventure({ ...tri, races: ["tri_sprint", "tri_olympic"] }, "tri_sprint").tri).toBe("tri_sprint");
+    expect(goalOfAdventure({ ...tri, races: ["tri_full"] }).tri).toBe("tri_full");
+    expect(weekFor(goalOfRace("tri_sprint")).filter((i) => i.long).map((i) => i.leg)).toEqual(["swim", "run", "bike"]);
+    expect(weekFor({ kind: "triathlon", size: null, tri: null }).some((i) => i.long)).toBe(false);
+    const w = triWorkout("tri_sprint", "mi");
+    expect(workoutPlanSchema.safeParse(w).success).toBe(true);
+    expect(w.exercises.map((x) => x.distanceM)).toEqual([750, 20_000, 5_000]);
+  });
+  it("starts an official race with signing up", () => {
+    const [first] = weekFor(goalOfRace("half"), [], { name: "Chicago Marathon", url: "https://example.org" });
+    expect(first).toMatchObject({ name: "Sign up for Chicago Marathon", days: [], notes: "https://example.org" });
+  });
+  it("still reads a mission saved before triathlons", () => {
+    const old = { kind: "run", size: null, from: null, longId: null, dayId: null, unit: "mi" };
+    expect(parseMissionPlan(old)).toMatchObject({ kind: "run", tri: null, legs: [] });
+  });
+});
+
+describe("more days than advised", () => {
+  const weeks = longDays("run", { distanceM: 21_097, climbM: 0 }, null, firstOf("2027-01-04", ["sat", "wed"]), "2027-03-06");
+  it("puts the same distance on every day picked that week, and nothing on or after the day itself", () => {
+    const all = onDays(weeks, ["wed", "sat"], "2027-03-06");
+    expect(all[0].date).toBe("2027-01-06");
+    expect(all[1]).toEqual({ ...all[0], date: "2027-01-09" });
+    expect(all.every((d, i) => i === 0 || d.date > all[i - 1].date)).toBe(true);
+    expect(all[all.length - 1].date < "2027-03-06").toBe(true);
+    expect(onDays(weeks, ["wed"], "2027-03-06")).toEqual(weeks);
+  });
+  it("says so for a second long day, strength twice in a row, and a week without a day off", () => {
+    const long = { key: "long", days: ["wed", "sat"] as const, long: true };
+    const c = cautions("run", [{ ...long, days: [...long.days] }]);
+    expect(c.long).toMatchObject({ title: "More than one long run a week", days: ["sat"] });
+    // The one suggested stays as it is, whichever day comes first in the week.
+    expect(cautions("run", [{ ...long, days: ["mon", "sat"], keep: "sat" }]).long.days).toEqual(["mon"]);
+    expect(cautions("run", weekFor(goalOfRace("half")))).toEqual({});
+    expect(cautions("strength", [{ key: "main", days: ["sun", "mon", "thu"], strength: true }]).main.days).toEqual(["mon"]);
+    const daily = { key: "mid", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const };
+    expect(cautions("run", [{ ...daily, days: [...daily.days] }]).week.title).toBe("No day off");
+    // Walking or practicing every day is fine.
+    expect(cautions("fitness", weekFor({ kind: "fitness", size: null }))).toEqual({});
+    expect(cautions("learn", [{ ...daily, days: [...daily.days] }])).toEqual({});
+  });
+  it("has nothing to say about any week it suggests itself", () => {
+    for (const kind of MISSION_KINDS) {
+      const goal = kind === "triathlon" ? goalOfRace("tri_olympic") : { kind, size: isEndurance(kind) ? { distanceM: 10_000, climbM: 0 } : null };
+      expect([kind, cautions(kind, weekFor(goal))]).toEqual([kind, {}]);
+    }
   });
 });
 
@@ -146,7 +217,7 @@ describe("where it stands", () => {
   it("offers one next step at a time, in order", () => {
     const m = { targetDate: "2027-06-01", today: "2026-12-31", weekly: 2, everDone: 0, withFriends: 0, road: "a", adventure: true, invited: false };
     expect(nextStep({ ...m, weekly: 0 }).kind).toBe("plan-week");
-    expect(nextStep(m).kind).toBe("first");
+    expect(nextStep(m).kind).toBe("keep-going");
     expect(nextStep({ ...m, everDone: 1 }).kind).toBe("friend");
     expect(nextStep({ ...m, everDone: 1, withFriends: 1 }).kind).toBe("keep-going");
     expect(nextStep({ ...m, everDone: 3, withFriends: 1 })).toEqual({ kind: "road", adventureId: "a" });
@@ -171,5 +242,15 @@ describe("starting points", () => {
     ];
     expect(pickNearby(list, { lat: 61.2, lng: -149.9 }).map((a) => a.id)).toEqual(["h8", "h14", "h20", "bike", "sky"]);
     expect(pickNearby(list, { lat: 0, lng: 0 })).toEqual([]);
+  });
+});
+
+describe("one point a week", () => {
+  it("joins the long days of a week: done once any of them is", () => {
+    const day = (date: string, share: number, done = false, missed = false) => ({ date, share, done, missed });
+    expect(byWeek([day("2027-01-02", 0.4, true), day("2027-01-03", 0.5, false, true), day("2027-01-09", 0.6)])).toEqual([
+      day("2027-01-02", 0.5, true),
+      day("2027-01-09", 0.6),
+    ]);
   });
 });

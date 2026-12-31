@@ -45,11 +45,12 @@ import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
 import { asRun, goodRun } from "@/lib/domain/good-run";
 import { gearFor, gearName, lackingCertificates, missingGear, type Certificate } from "@/lib/domain/kit";
 import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, ownScale, type Fitness } from "@/lib/domain/levels";
+import { askedRace, eventWhen, isRaceFor, isRouteFor, raceName } from "@/lib/domain/races";
 import { atMyStep, rangeText, stepSkillsOf } from "@/lib/domain/steps";
 import { roadCandidate, roadTo } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
 import type { MissionLine } from "@/lib/supabase/missions";
-import { MissionCard } from "./road";
+import { MissionBox } from "./road";
 import { hasTerrain, TerrainLine } from "./terrain-section";
 import type { TagMap } from "@/lib/domain/tags";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
@@ -211,6 +212,7 @@ export function AdventuresView({
   );
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
+    const race = askedRace(needle);
     const list = listed.filter((a) => {
       if (a.status !== "approved") return false;
       if (inArea && areaOf(a) !== inArea) return false;
@@ -232,7 +234,8 @@ export function AdventuresView({
       if (maxHours !== null && (a.estDurationMinutes === null || a.estDurationMinutes > maxHours * 60))
         return false;
       if (maxAwayKm !== null && here && haversineKm(here, a) > maxAwayKm) return false;
-      if (needle) {
+      // "half marathon" also finds races that have one, and trails about that long.
+      if (needle && !(race && (isRaceFor(a, race) || isRouteFor({ ...a, goodRun: goodRun(a, terrain.byAdventure[a.id]?.terrain) }, race)))) {
         const hay = `${a.name} ${a.locationLabel} ${a.description ?? ""} ${[...a.equipment, ...gearFor(a).map(gearName)].join(" ")}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
@@ -370,7 +373,7 @@ export function AdventuresView({
         </section>
       )}
 
-      <MissionCard missions={missions} today={todayStr} />
+      <MissionBox />
 
       <FeedbackQueue feedback={catalog.feedback} adventures={adventures} onOpen={setOpenId} />
 
@@ -715,6 +718,8 @@ export function AdventuresView({
             const verdict = a.doneOn ? null : (size?.verdict ?? null);
             const chip = size ? outlookChip(size) : null;
             const meta = [
+              a.races.map(raceName).join(", ") || null,
+              eventWhen(a.eventOn, todayStr),
               formatDuration(a.estDurationMinutes),
               adventureBasics({ ...a, estDurationMinutes: null }, distUnit),
               a.minPeople > 1 ? `${a.minPeople}+ people` : null,

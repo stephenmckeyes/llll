@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { formatClimb } from "./cardio";
 import { certificateName, cleanCertificates, cleanNeeds, gearFor, gearName } from "./kit";
+import { cleanRaces, raceName, type RaceKey } from "./races";
 import { GRADES } from "./sports";
 import { stepRange, stepSkillsOf } from "./steps";
 
@@ -19,6 +20,7 @@ export const ADVENTURE_CATEGORIES = [
   "paddle",
   "swim",
   "ski",
+  "triathlon",
   "downhill",
   "surf",
   "dive",
@@ -38,6 +40,7 @@ export const CATEGORY_LABEL: Record<AdventureCategory, string> = {
   paddle: "🛶 Paddle",
   swim: "🏊 Swim",
   ski: "🎿 Cross-country ski",
+  triathlon: "🏅 Triathlon",
   downhill: "⛷️ Ski or snowboard",
   surf: "🏄 Surf",
   dive: "🤿 Dive",
@@ -226,6 +229,11 @@ export type Adventure = {
   skillMax: number | null;
   minPeople: number;
   otherInfo: string | null;
+  /** An organized event has an official website; its next day, when that's known; and the
+   *  distances it offers (races.ts, 0136). */
+  eventUrl: string | null;
+  eventOn: string | null;
+  races: RaceKey[];
   status: AdventureStatus;
   reviewNote: string | null;
   createdAt: string;
@@ -292,6 +300,11 @@ export const adventureInputSchema = z.object({
   skillMax: z.number().int().min(1).max(5).nullable(),
   minPeople: z.coerce.number().int().min(1).max(100),
   otherInfo: optionalText(2000),
+  eventUrl: optionalText(300)
+    .transform((s) => s && `https://${s.replace(/^https?:\/\//i, "")}`)
+    .refine((s) => s === null || (/^https:\/\/[^\s<>"]+\.[^\s<>"]+$/.test(s) && s.length <= 300), { message: "That doesn't look like a website." }),
+  eventOn: optionalText(10).refine((s) => s === null || /^20\d{2}-\d{2}-\d{2}$/.test(s), { message: "Check the date." }),
+  races: z.array(z.string()).transform(cleanRaces),
   prerequisites: z
     .array(
       z.object({
@@ -302,6 +315,10 @@ export const adventureInputSchema = z.object({
     .max(20),
 });
 export type AdventureInput = z.infer<typeof adventureInputSchema>;
+
+/** A date and distances only on an organized event. */
+const cleanEvent = (v: Pick<AdventureInput, "eventUrl" | "eventOn" | "races">) =>
+  v.eventUrl ? {} : { eventOn: null, races: [] };
 
 /** A rating only on a type that has one, both ends set, easiest first. */
 export function cleanRange(
@@ -331,10 +348,13 @@ export function parseAdventureInput(
     skillMin: null,
     skillMax: null,
     otherInfo: null,
+    eventUrl: null,
+    eventOn: null,
+    races: [],
     ...(raw && typeof raw === "object" ? raw : {}),
   });
   if (r.success)
-    return { ok: true, value: { ...r.data, ...cleanRange(r.data.category, r.data.skillMin, r.data.skillMax) } };
+    return { ok: true, value: { ...r.data, ...cleanRange(r.data.category, r.data.skillMin, r.data.skillMax), ...cleanEvent(r.data) } };
   const issue = r.error.issues[0];
   const field = issue?.path?.[0];
   const label: Record<string, string> = {
@@ -346,6 +366,8 @@ export function parseAdventureInput(
     elevationGainM: "Elevation gain",
     estDurationMinutes: "Length",
     minPeople: "People needed",
+    eventUrl: "Website",
+    eventOn: "Next date",
   };
   if (field === "lat" || field === "lng") return { ok: false, error: "Drop a pin on the map." };
   const msg = issue?.message ?? "Check the form.";
@@ -379,6 +401,9 @@ export function adventureToInput(a: Adventure): AdventureInput {
     skillMax: a.skillMax,
     minPeople: a.minPeople,
     otherInfo: a.otherInfo,
+    eventUrl: a.eventUrl,
+    eventOn: a.eventOn,
+    races: a.races,
     prerequisites: a.prerequisites.map((p) => ({ id: p.id, kind: p.kind })),
   };
 }
@@ -441,6 +466,7 @@ export function describeAdventureChanges(
     if (key === "equipment") return (v as string[]).join(", ") || "—";
     if (key === "gear") return (v as string[]).map(gearName).join(", ") || "None";
     if (key === "certificates") return (v as string[]).map((kind) => certificateName({ kind })).join(", ") || "—";
+    if (key === "races") return (v as RaceKey[]).map(raceName).join(", ") || "—";
     if (key === "prerequisites")
       return (
         (v as AdventureInput["prerequisites"]).map((p) => `${nameOf(p.id)} (${p.kind})`).join(", ") || "—"
@@ -463,6 +489,9 @@ export function describeAdventureChanges(
     climbGrade: "Hardest grade",
     minPeople: "People needed",
     otherInfo: "Good to know",
+    eventUrl: "Website",
+    eventOn: "Next date",
+    races: "Distances",
     prerequisites: "Do these first",
   };
   const rows: Array<{ label: string; from: string; to: string }> = [];

@@ -9,6 +9,21 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Races and events** (0136, user, Dec 31: "if you write something like "marathon"... help you select which marathon you are doing"):
+  an adventure can be an organized event with a website, its next day and its distances (`event_url`, `event_on`, `races`), and
+  triathlon is a type. The planner's box reads the words (`askedRace` in `lib/domain/races.ts`, tested: half and full marathon,
+  5K to 100 miles, sprint to full triathlon; "save $5k" isn't a race) and lists the races that fit below, nearest first, then
+  routes of about that length. The button under the box always goes on with their own words, so nobody has to pick. A race adds
+  "Sign up for …" to the week, and a triathlon gets a long swim, ride and run that each grow. Races live in `scripts/data`.
+- **Mission changes** (user, Dec 31, ten points): "When do you want to do this?" on its own, past days refused; any number of days
+  for the long one, with a popup and red when it isn't recommended (`cautions`); an optional time and place for the first day
+  (`first-up.tsx`, saved like Plan does); "Choose an accountability buddy"; today's activities with Complete and Missed on top of the
+  mission instead of "Open my calendar"; an open box on Adventures instead of the current mission.
+- **What you just added glows** (user, Dec 31): saving an activity or a mission opens its first day with that row lit for three
+  seconds (`?new=` on the Day view, `.just-added`).
+- **Share on an activity** (user, Dec 31): friends on Mission one tap each, and the link or picture for anyone else
+  (`share-activity.tsx`). It replaced "Send to someone" there. Web addresses in an activity's notes can be tapped.
+- **The four parts of Levels in a bar** (user, Dec 31): replaced "More" (`areas-bar.tsx`, `/levels/all`, `lib/domain/my-levels.ts`).
 - **Levels made small** (user, Dec 31: "highly intimidating right now... focus more on the activity and the levels are just
   resultant"): the first page shows what your mission takes next to what you've done (`lib/domain/needs.ts`, a flag on the bar at
   the level it needs), then only the levels you've starred or earned, then Sleep, Nutrition and Workout plan once they're in use.

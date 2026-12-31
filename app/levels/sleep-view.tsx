@@ -19,6 +19,7 @@ import {
 } from "@/lib/domain/sleep";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
+import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
 import { CoachLink } from "./coach-link";
 import { DayDots } from "./day-dots";
@@ -84,7 +85,7 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
           day={day}
           onPick={(d) => {
             setDay(d);
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            scrollToTop("smooth");
           }}
           valueOf={(d) => {
             const l = byDay.get(d);

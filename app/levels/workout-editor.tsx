@@ -30,6 +30,7 @@ import {
   type Session,
   type WorkoutPlan,
 } from "@/lib/domain/workout-plan";
+import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
 import { box, primary, quiet, secondary, useSave } from "./health-shared";
 
@@ -188,7 +189,7 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
                 },
                 () => {
                   onClose();
-                  window.scrollTo({ top: 0 });
+                  scrollToTop();
                 }
               )
             }

@@ -165,6 +165,7 @@ export type DayMarkedItem = {
 export function DayList({
   initialDate,
   initialAt,
+  justAdded,
   instances,
   completedByDate,
   missedByDate,
@@ -183,6 +184,8 @@ export function DayList({
   initialDate: string;
   /** By the hour: the time to open at, "HH:MM". */
   initialAt?: string;
+  /** The activity that was just added, to scroll to and light up on that day. */
+  justAdded?: string;
   completedByDate: Record<string, DayMarkedItem[]>;
   missedByDate: Record<string, DayMarkedItem[]>;
   instances: DayInstance[];
@@ -242,6 +245,23 @@ export function DayList({
     setWasOpened(opened);
     if (opened) setSpot(opened);
   }
+
+  // Found, seen, and then a row like any other.
+  const [lit, setLit] = useState(justAdded ?? null);
+  const [wasAdded, setWasAdded] = useState(justAdded);
+  if (wasAdded !== justAdded) {
+    setWasAdded(justAdded);
+    if (justAdded) setLit(justAdded);
+  }
+  useEffect(() => {
+    if (!lit) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", url.toString());
+    // After the scroll below has stopped trying.
+    const t = setTimeout(() => setLit(null), 6000);
+    return () => clearTimeout(t);
+  }, [lit]);
 
   // "I just resolved this" map: instanceId → "completed" | "missed".
   //
@@ -500,7 +520,7 @@ export function DayList({
       container.removeEventListener("touchstart", onTouch);
       container.removeEventListener("wheel", onTouch);
     };
-  }, [initialDate, hours, opened]);
+  }, [initialDate, hours, opened, justAdded]);
 
   // Sync the date input with the URL's initial date if it changes
   // externally (e.g., the user used the View Switcher to navigate and
@@ -768,6 +788,7 @@ export function DayList({
               tagMap={tagMap}
               hours={hours}
               spot={spot?.startsWith(d.dateStr) ? spot.slice(11) : null}
+              justAdded={d.dateStr === initialDate ? lit : null}
               first={d.dateStr === initialDate}
               collective={collective} aggregate={aggregate}
             />
@@ -882,6 +903,7 @@ const DaySection = memo(function DaySection({
   tagMap,
   hours,
   spot,
+  justAdded,
   first,
   collective,
   aggregate,
@@ -904,6 +926,8 @@ const DaySection = memo(function DaySection({
   hours: boolean;
   /** By the hour: the one to point at. */
   spot: string | null;
+  /** The activity just put on this day. */
+  justAdded: string | null;
   /** The day the list opened at. */
   first: boolean;
   collective?: CollectiveHandlers;
@@ -940,6 +964,7 @@ const DaySection = memo(function DaySection({
       tagMap={tagMap}
       collective={collective}
       aggregate={aggregate}
+      justAdded={inst.activity.id === justAdded}
     />
   );
   return (
@@ -1005,6 +1030,7 @@ const DaySection = memo(function DaySection({
           missed={missed}
           resolved={resolved}
           spot={spot}
+          justAdded={justAdded}
           first={first}
           tagMap={tagMap}
           readOnly={readOnly}
@@ -1210,10 +1236,14 @@ function MarkedRow({
 // Date / rhythm helpers (kept local so the file is self-contained).
 // ---------------------------------------------------------------------------
 
-/** Where a day is opened at: the hour being pointed out, else a few hours before now, else
- *  its top. The first two are only there by the hour. */
+/** Where a day is opened at: what was just added when that's far down, the hour being pointed
+ *  out, else a few hours before now, else its top. */
 function placeIn(container: HTMLElement, dateStr: string): HTMLElement | null {
   const day = container.querySelector<HTMLElement>(`#day-${cssEscape(dateStr)}`);
+  const added = day?.querySelector<HTMLElement>("[data-just-added]");
+  if (day && added)
+    return added.getBoundingClientRect().top - day.getBoundingClientRect().top > container.clientHeight / 2 ? added : day;
+  if (day?.querySelector(".just-added")) return day;
   return (
     day?.querySelector<HTMLElement>("[data-spot]") ?? day?.querySelector<HTMLElement>("[data-now-anchor]") ?? day
   );

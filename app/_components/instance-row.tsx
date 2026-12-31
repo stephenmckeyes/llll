@@ -79,6 +79,7 @@ export function InstanceRow({
   readOnly = false,
   collective,
   aggregate,
+  justAdded = false,
 }: {
   instance: DayInstance;
   /** The times to show under the name (see `timesOn`). */
@@ -124,6 +125,8 @@ export function InstanceRow({
    *  group's N/M and lets the viewer mark their own — overriding the
    *  collective/personal action buttons. */
   aggregate?: AggregateHandlers;
+  /** Lit up for a moment: it was just put on the calendar. */
+  justAdded?: boolean;
 }) {
   // We keep startTransition (marks the server-action call as a
   // non-blocking transition) but no longer read isPending — the buttons
@@ -401,8 +404,9 @@ export function InstanceRow({
           : instance.isPriority
             ? "border-sky-500 bg-sky-50 hover:bg-sky-100 dark:border-sky-500 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
             : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
-      } ${resolution === "missed" ? "opacity-60" : ""}`}
+      } ${resolution === "missed" ? "opacity-60" : ""} ${justAdded ? "just-added relative" : ""}`}
     >
+      {justAdded && <span data-just-added aria-hidden className="absolute -top-16" />}
       {/* Body — opens the activity. In the dashboard that's the mutation
           modal; in the read-only friend view it opens a read-only detail
           (both flow through onOpen). */}

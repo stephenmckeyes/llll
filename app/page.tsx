@@ -142,6 +142,8 @@ export default async function HomePage({
     date?: string;
     /** Day view by the hour: the time to open at, "HH:MM". */
     at?: string;
+    /** Day view: the activity that was just added, lit up on that day. */
+    new?: string;
     range?: string;
     /** Custom-range start (YYYY-MM-DD). Used only when range=custom. */
     from?: string;
@@ -312,6 +314,7 @@ export default async function HomePage({
         <DayView
           startDate={date}
           startAt={/^([01]\d|2[0-3]):[0-5]\d$/.test(params.at ?? "") ? params.at : undefined}
+          justAdded={params.new}
           todayStr={todayStr}
           timezone={profile.timezone ?? "UTC"}
           activities={activities}
@@ -590,6 +593,7 @@ async function DayView({
   activities,
   startDate,
   startAt,
+  justAdded,
   todayStr,
   timezone,
   incomplete,
@@ -602,6 +606,7 @@ async function DayView({
   activities: ReadonlyMap<string, CalendarActivity>;
   startDate: string;
   startAt?: string;
+  justAdded?: string;
   todayStr: string;
   timezone: string;
   incomplete: Promise<IncompleteInfo>;
@@ -887,6 +892,7 @@ async function DayView({
     <DayList
       initialDate={startDate}
       initialAt={startAt}
+      justAdded={justAdded}
       instances={instances}
       completedByDate={completedByDate}
       missedByDate={missedByDate}

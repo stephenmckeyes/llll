@@ -124,6 +124,9 @@ describe("suggested edits", () => {
     estDurationMinutes: 125,
     minPeople: 1,
     otherInfo: null,
+    eventUrl: null,
+    eventOn: null,
+    races: [],
     prerequisites: [{ id: "a", kind: "required" as const }],
   };
   it("ignores unit round-trip drift on untouched fields", () => {
@@ -156,6 +159,18 @@ describe("suggested edits", () => {
       { label: "Gear", from: "—", to: "None" },
       { label: "Rating", from: "Learner to small waves", to: "Learner to head-high waves" },
     ]);
+  });
+  it("keeps an event's website, date and distances together", () => {
+    const race = { ...base, category: "run" as const, eventUrl: "chicagomarathon.com", eventOn: "2027-10-10", races: ["marathon", "nope"], prerequisites: [] };
+    const saved = (x: object) => {
+      const r = parseAdventureInput(x);
+      return r.ok ? [r.value.eventUrl, r.value.eventOn, r.value.races] : r.error;
+    };
+    expect(saved(race)).toEqual(["https://chicagomarathon.com", "2027-10-10", ["marathon"]]);
+    expect(saved({ ...race, eventUrl: "http://a.org/b" })).toEqual(["https://a.org/b", "2027-10-10", ["marathon"]]);
+    expect(saved({ ...race, eventUrl: " " })).toEqual([null, null, []]);
+    expect(saved({ ...race, eventUrl: "javascript:alert(1)" })).toMatch(/website/);
+    expect(saved({ ...race, eventOn: "soon" })).toMatch(/date/i);
   });
   it("labels report age across a month boundary", () => {
     expect(daysAgoLabel("2026-11-30", "2026-12-01")).toBe("yesterday");

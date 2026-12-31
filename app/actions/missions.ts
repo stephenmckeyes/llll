@@ -27,24 +27,35 @@ import { parseEntrySchema, type WorkoutPlan } from "@/lib/domain/entries";
 import { biggestDay } from "@/lib/domain/levels";
 import {
   addDays,
+  byWeek,
   daysBetween,
+  firstOf,
   isEndurance,
+  legSize,
   longDayRow,
   longDays,
   MISSION_KINDS,
   nextStep,
-  nextWeekday,
+  onDays,
   outingWorkout,
   parseMissionPlan,
+  TRI_LEGS,
+  triWorkout,
   type MissionPlan,
   type NextStep,
   type Size,
 } from "@/lib/domain/mission";
 import { roadCandidate, roadTo } from "@/lib/domain/road";
+import { TRI_KEYS } from "@/lib/domain/races";
+import { frequencyPeriodEnd } from "@/lib/domain/frequency-period";
+import { plannedFrom } from "@/lib/domain/day-hours";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { weekOf } from "@/lib/domain/week";
+import type { CardioType } from "@/lib/domain/cardio";
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
-import { dayOfWeekSchema, type Rhythm } from "@/lib/validators/rhythm";
+import { dayOfWeekSchema, type DayOfWeek, type Rhythm } from "@/lib/validators/rhythm";
+import type { DayInstance } from "@/app/_components/day-list";
 
 type Result = { ok: true } | { error: string };
 const FAILED = { error: "Couldn't save that. Try again." };
@@ -67,6 +78,9 @@ const newMission = z.object({
   kind: z.enum(MISSION_KINDS),
   size: sizeSchema.nullable(),
   from: sizeSchema.nullable(),
+  /** A triathlon: which one, and the longest of each part they've done. */
+  tri: z.enum(TRI_KEYS).nullable().default(null),
+  legFrom: z.partialRecord(z.enum(TRI_LEGS), sizeSchema.nullable()).default({}),
   target: day.nullable(),
   unit: z.enum(["km", "mi"]),
   /** The first day anything can land on. */
@@ -78,6 +92,7 @@ const newMission = z.object({
         notes: z.string().trim().max(500).default(""),
         days: z.array(dayOfWeekSchema).max(7),
         long: z.boolean(),
+        leg: z.enum(TRI_LEGS).optional(),
       })
     )
     .max(10),
@@ -86,9 +101,12 @@ const newMission = z.object({
 });
 export type NewMission = z.input<typeof newMission>;
 
-type NewRow = { activity_id: string; scheduled_for: string; status: "pending"; tags: string[]; notes?: string; workout?: WorkoutPlan };
+type NewRow = { id?: string; activity_id: string; scheduled_for: string; status: "pending"; tags: string[]; notes?: string; workout?: WorkoutPlan };
 /** Everything at once needs the same columns in every row. */
-const even = (rows: NewRow[]) => rows.map((r) => ({ notes: null, workout: null, ...r }));
+const even = (rows: NewRow[]) => rows.map((r) => ({ id: crypto.randomUUID(), notes: null, workout: null, ...r }));
+/** Every day when it's all seven. */
+const onThese = (days: DayOfWeek[]): Rhythm => (days.length === 7 ? { type: "daily" } : { type: "weekdays", days });
+const ALL_DAYS: DayOfWeek[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 /** The adventure, and easier ones on the way to it. */
 async function withRoad(adventureId: string, today: string) {
@@ -104,7 +122,10 @@ async function withRoad(adventureId: string, today: string) {
   };
 }
 
-export async function createMission(input: NewMission): Promise<{ error: string } | { id: string }> {
+/** What's first on the calendar, to say when and where. */
+export type FirstUp = { id: string; activityId: string; name: string; date: string };
+
+export async function createMission(input: NewMission): Promise<{ error: string } | { id: string; first: FirstUp[] }> {
   const parsed = newMission.safeParse(input);
   if (!parsed.success) return { error: "Give it a name, and check the date." };
   const m = parsed.data;
@@ -118,25 +139,32 @@ export async function createMission(input: NewMission): Promise<{ error: string 
   const missionId = crypto.randomUUID();
   const activities: Array<Record<string, unknown> & { id: string }> = [];
   const rows: NewRow[] = [];
-  const plan: MissionPlan = { kind: m.kind, size: m.size, from: m.from, longId: null, dayId: null, unit: m.unit };
+  const plan: MissionPlan = { kind: m.kind, size: m.size, from: m.from, longId: null, dayId: null, unit: m.unit, tri: m.tri, legs: [] };
   const lastDay = m.target ? addDays(m.target, -1) : null;
   const base = { user_id: user.id, mission_id: missionId, scheduled_times: [] };
 
   for (const item of m.items) {
     const id = crypto.randomUUID();
-    if (item.long && m.target && m.size && isEndurance(m.kind) && item.days.length > 0) {
-      const first = nextWeekday(m.start, item.days[0]);
-      const days = longDays(m.kind, m.size, m.from, first, m.target);
+    const grows: { kind: CardioType; size: Size; from: Size | null } | null =
+      item.leg && m.tri
+        ? { kind: item.leg, size: legSize(m.tri, item.leg), from: m.legFrom[item.leg] ?? null }
+        : m.size && isEndurance(m.kind)
+          ? { kind: m.kind, size: m.size, from: m.from }
+          : null;
+    if (item.long && m.target && grows && item.days.length > 0) {
+      const { kind } = grows;
+      const first = firstOf(m.start, item.days);
+      const days = onDays(longDays(kind, grows.size, grows.from, first, m.target), item.days, m.target);
       if (days.length === 0) continue;
-      const kind = m.kind;
       const written = days.map((d) => longDayRow(kind, d, m.unit, item.notes));
-      plan.longId = id;
+      if (item.leg) plan.legs.push({ id, kind: item.leg, from: grows.from });
+      else plan.longId = id;
       activities.push({
         ...base,
         id,
         name: item.name,
         notes: item.notes || null,
-        rhythm: { type: "weekdays", days: [item.days[0]] } satisfies Rhythm,
+        rhythm: onThese(item.days),
         start_date: first,
         end_date: days[days.length - 1].date,
         track_on_grid: true,
@@ -148,7 +176,7 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     }
     const once = item.days.length === 0;
     const start_date = once ? addDays(m.start, 1) : m.start;
-    const rhythm: Rhythm = once ? { type: "single" } : item.days.length === 7 ? { type: "daily" } : { type: "weekdays", days: item.days };
+    const rhythm: Rhythm = once ? { type: "single" } : onThese(item.days);
     const end_date = once ? start_date : lastDay;
     activities.push({
       ...base,
@@ -170,11 +198,14 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     const id = crypto.randomUUID();
     plan.dayId = id;
     const end = (adv && adventureEndDate(m.target, adv.estDurationMinutes)) ?? m.target;
-    const workout = adv
-      ? adventureWorkout(m.kind === "run" && adv.category === "hike" ? asRun(adv) : adv, m.unit)
-      : m.size && isEndurance(m.kind)
-        ? outingWorkout(m.kind, m.size, m.unit)
-        : undefined;
+    const workout = m.tri
+      ? triWorkout(m.tri, m.unit)
+      : // A race can have several distances: theirs is the one they picked.
+        adv && adv.races.length === 0
+        ? adventureWorkout(m.kind === "run" && adv.category === "hike" ? asRun(adv) : adv, m.unit)
+        : m.size && isEndurance(m.kind)
+          ? outingWorkout(m.kind, m.size, m.unit)
+          : undefined;
     activities.push({
       ...base,
       id,
@@ -191,6 +222,13 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     for (let d = m.target; d <= end; d = addDays(d, 1)) rows.push({ activity_id: id, scheduled_for: d, status: "pending", tags: [] });
   }
 
+  const all = even(rows);
+  const soonest = all.filter((r) => r.activity_id !== plan.dayId).reduce((a, r) => (a && a <= r.scheduled_for ? a : r.scheduled_for), "");
+  const nameOf = new Map(activities.map((a) => [a.id, String(a.name)]));
+  const first = all
+    .filter((r) => r.activity_id !== plan.dayId && r.scheduled_for === soonest)
+    .slice(0, 3)
+    .map((r) => ({ id: r.id, activityId: r.activity_id, name: nameOf.get(r.activity_id)!, date: r.scheduled_for }));
   const { error } = await supabase.from("missions").insert({
     id: missionId,
     user_id: user.id,
@@ -210,15 +248,15 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     // Every row carries the same columns, or the missing ones would be sent as empty.
     const withLink = activities.map((a) => ({ adventure_id: null, ...a }));
     if ((await supabase.from("activities").insert(withLink)).error) return undo();
-    for (let i = 0; i < rows.length; i += 500)
-      if ((await supabase.from("activity_instances").insert(even(rows.slice(i, i + 500)))).error) return undo();
+    for (let i = 0; i < all.length; i += 500)
+      if ((await supabase.from("activity_instances").insert(all.slice(i, i + 500))).error) return undo();
   }
   if (m.counting.length > 0) await supabase.from("activities").update({ mission_id: missionId }).eq("user_id", user.id).in("id", m.counting);
   if (adv) await supabase.from("adventure_picks").update({ answer: "added" }).eq("user_id", user.id).eq("adventure_id", adv.id);
   invalidateBackfillCache(user.id);
   revalidatePath("/");
   revalidatePath("/adventures");
-  return { id: missionId };
+  return { id: missionId, first };
 }
 
 export type MissionDay = { date: string; share: number; done: boolean; missed: boolean };
@@ -229,8 +267,10 @@ export type MissionView = {
   targetDate: string | null;
   doneOn: string | null;
   plan: MissionPlan | null;
-  /** The long days, oldest first. */
+  /** The long days, one a week, oldest first. */
   long: MissionDay[];
+  /** What there is to do for it today, done or not; or the next day that has something. */
+  now: { date: string; items: DayInstance[] } | null;
   activities: Array<{ id: string; name: string; often: string; done: number; total: number }>;
   road: Array<{ id: string; name: string; done: boolean }>;
   people: Array<{ id: string; name: string }>;
@@ -263,21 +303,30 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
   const [from, to] = weekOf(today);
   const { data: actRows } = await supabase
     .from("activities")
-    .select("id, name, rhythm, mission_id")
+    .select(`${ROW_COLUMNS}, mission_id`)
     .eq("user_id", user.id)
     .in("mission_id", ids)
     .is("archived_at", null)
     .order("created_at")
     .order("id");
-  const activities = (actRows ?? []) as Array<{ id: string; name: string; rhythm: Rhythm; mission_id: string }>;
+  const activities = (actRows ?? []) as unknown as Array<DayInstance["activity"] & { mission_id: string }>;
   const actIds = activities.map((a) => a.id);
   const longIds = missions.flatMap((m) => m.plan?.longId ?? []);
   const goalIds = missions.flatMap((m) => m.adventure_id ?? []);
   const stepIds = [...new Set(missions.flatMap((m) => m.steps ?? []))];
 
-  const [weekRes, longRes, doneRes, dayRes, shareRes, roadRes, roadDoneRes, inviteRes, social] = await Promise.all([
+  const [soon, weekRes, longRes, doneRes, dayRes, shareRes, roadRes, roadDoneRes, inviteRes, social] = await Promise.all([
+    readSoon(supabase, activities, today),
     supabase.from("activity_instances").select("activity_id, status").in("activity_id", actIds).gte("scheduled_for", from).lte("scheduled_for", to),
-    supabase.from("activity_instances").select("activity_id, scheduled_for, status, workout").in("activity_id", longIds).order("scheduled_for").limit(400),
+    allRows((a, z) =>
+      supabase
+        .from("activity_instances")
+        .select("activity_id, scheduled_for, status, workout")
+        .in("activity_id", longIds)
+        .order("scheduled_for")
+        .order("id")
+        .range(a, z)
+    ),
     Promise.all(
       missions.map((m) =>
         supabase
@@ -318,13 +367,14 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
       targetDate: m.target_date,
       doneOn,
       plan: m.plan,
-      long: long
+      now: nowFor(soon.filter((r) => activities.find((a) => a.id === r.activity.id)?.mission_id === m.id), today),
+      long: byWeek(long
         .filter((l) => l.activity_id === m.plan?.longId)
         .flatMap((l) => {
           const w = parseEntrySchema("workout", l.workout);
           const far = w.ok ? ((w.value as WorkoutPlan).exercises[0]?.distanceM ?? 0) : 0;
           return goalKm && far ? [{ date: l.scheduled_for, share: far / goalKm, done: l.status === "completed", missed: l.status === "missed" }] : [];
-        }),
+        })),
       activities: mine.map((a) => {
         const w = week.filter((r) => r.activity_id === a.id);
         return { id: a.id, name: a.name, often: summarizeRhythm(a.rhythm), done: w.filter((r) => r.status === "completed").length, total: w.length };
@@ -343,6 +393,79 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
       }),
     };
   });
+}
+
+const ROW_COLUMNS =
+  "id, name, notes, place, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, track_on_grid, auto_archive, entry_kind";
+
+/** Today's and the next two weeks' rows, in the shape the Day view draws. */
+async function readSoon(supabase: Db, activities: Array<DayInstance["activity"]>, today: string): Promise<DayInstance[]> {
+  if (activities.length === 0) return [];
+  const byId = new Map(activities.map((a) => [a.id, a]));
+  const often = activities.filter((a) => a.rhythm.type === "frequency").map((a) => a.id);
+  const columns =
+    "id, activity_id, scheduled_for, status, tags, name, notes, place, priority, comment, planned_on, planned_time, planned_end_time, own_workout:workout->>unit, completion_instances ( completions ( deleted_at ) )";
+  const [days, periods] = await Promise.all([
+    supabase
+      .from("activity_instances")
+      .select(columns)
+      .in("activity_id", [...byId.keys()])
+      .gte("scheduled_for", today)
+      .lte("scheduled_for", addDays(today, 14))
+      .order("scheduled_for")
+      .order("id")
+      .limit(400),
+    // "3 times a week" sits on the first day of its week or month.
+    often.length > 0
+      ? supabase.from("activity_instances").select(columns).in("activity_id", often).eq("status", "pending").gte("scheduled_for", addDays(today, -31)).lt("scheduled_for", today)
+      : null,
+  ]);
+  type Row = {
+    id: string;
+    activity_id: string;
+    scheduled_for: string;
+    status: string;
+    tags: string[] | null;
+    name: string | null;
+    notes: string | null;
+    place: string | null;
+    priority: number | null;
+    comment: string | null;
+    planned_on: string | null;
+    planned_time: string | null;
+    planned_end_time: string | null;
+    own_workout: string | null;
+    completion_instances: Array<{ completions: { deleted_at: string | null } | null }> | null;
+  };
+  const rows = [...(days.data ?? []), ...(periods?.data ?? [])] as unknown as Row[];
+  return rows.flatMap((r): DayInstance[] => {
+    const activity = byId.get(r.activity_id);
+    if (!activity) return [];
+    if (activity.rhythm.type === "frequency" && frequencyPeriodEnd(r.scheduled_for, activity.rhythm) < today) return [];
+    return [
+      {
+        id: r.id,
+        scheduled_for: r.scheduled_for,
+        status: r.status === "completed" || r.status === "missed" ? r.status : "pending",
+        completionCount: (r.completion_instances ?? []).filter((c) => c.completions && !c.completions.deleted_at).length,
+        tags: r.tags ?? [],
+        overrideName: r.name,
+        overrideNotes: r.notes,
+        overridePriority: r.priority,
+        overridePlace: r.place,
+        comment: r.comment,
+        planned: plannedFrom(r),
+        activity: r.own_workout ? { ...activity, entry_kind: "workout" } : activity,
+      },
+    ];
+  });
+}
+
+/** Today's, or the first day that has something. */
+function nowFor(rows: DayInstance[], today: string): MissionView["now"] {
+  const on = (r: DayInstance) => (r.scheduled_for < today ? today : r.scheduled_for);
+  const date = rows.some((r) => on(r) === today) ? today : rows.find((r) => r.status === "pending")?.scheduled_for;
+  return date ? { date, items: rows.filter((r) => on(r) === date) } : null;
 }
 
 async function readOne(supabase: Db, userId: string, id: string) {
@@ -373,7 +496,7 @@ export async function moveMission(id: string, target: string, start: string): Pr
   const jobs: PromiseLike<{ error: unknown }>[] = [supabase.from("missions").update({ target_date: target }).eq("id", id)];
 
   for (const a of (acts ?? []) as Array<{ id: string; rhythm: Rhythm; end_date: string | null }>) {
-    if (a.rhythm.type === "single" || a.id === plan?.longId) continue;
+    if (a.rhythm.type === "single" || a.id === plan?.longId || plan?.legs.some((l) => l.id === a.id)) continue;
     // Only the ones that were to end with it: something they had before keeps its own end.
     if (!m.target_date || a.end_date !== addDays(m.target_date, -1)) continue;
     const end_date = addDays(target, -1);
@@ -383,7 +506,11 @@ export async function moveMission(id: string, target: string, start: string): Pr
 
   if (plan && !plan.dayId) {
     const dayId = crypto.randomUUID();
-    const workout = plan.size && isEndurance(plan.kind) ? outingWorkout(plan.kind, plan.size, plan.unit) : null;
+    const workout = plan.tri
+      ? triWorkout(plan.tri, plan.unit)
+      : plan.size && isEndurance(plan.kind)
+        ? outingWorkout(plan.kind, plan.size, plan.unit)
+        : null;
     const made = await supabase.from("activities").insert({
       id: dayId,
       user_id: user.id,
@@ -414,28 +541,34 @@ export async function moveMission(id: string, target: string, start: string): Pr
     }
   }
 
-  const longAct = (acts ?? []).find((a) => a.id === plan?.longId) as { rhythm: Rhythm } | undefined;
-  if (plan?.longId && plan.size && isEndurance(plan.kind) && longAct?.rhythm.type === "weekdays") {
+  // Whatever grows: one long day, or a triathlon's three.
+  const grows: Array<{ id: string; kind: CardioType; size: Size; from: Size | null }> = [
+    ...(plan?.longId && plan.size && isEndurance(plan.kind) ? [{ id: plan.longId, kind: plan.kind, size: plan.size, from: plan.from }] : []),
+    ...(plan?.tri ? plan.legs.map((l) => ({ id: l.id, kind: l.kind, size: legSize(plan.tri!, l.kind), from: l.from })) : []),
+  ];
+  for (const g of grows) {
+    const rhythm = (acts ?? []).find((a) => a.id === g.id)?.rhythm as Rhythm | undefined;
+    const picked = rhythm?.type === "daily" ? ALL_DAYS : rhythm?.type === "weekdays" ? rhythm.days : null;
+    if (!plan || !picked) continue;
     const { data: past } = await supabase
       .from("activity_instances")
       .select("workout, scheduled_for")
-      .eq("activity_id", plan.longId)
+      .eq("activity_id", g.id)
       .eq("status", "completed");
     const reached = (past ?? []).flatMap((p): Size[] => {
       const w = parseEntrySchema("workout", p.workout);
       const x = w.ok ? (w.value as WorkoutPlan).exercises[0] : null;
       return x?.distanceM ? [{ distanceM: x.distanceM, climbM: x.climbM ?? 0 }] : [];
     });
-    const from = reached.reduce<Size | null>((a, b) => (!a || b.distanceM > a.distanceM ? b : a), plan.from);
-    const { data: act } = await supabase.from("activities").select("notes").eq("id", plan.longId).maybeSingle();
-    const kind = plan.kind;
-    const days = longDays(kind, plan.size, from, nextWeekday(start, longAct.rhythm.days[0]), target);
-    const gone = await supabase.from("activity_instances").delete().eq("activity_id", plan.longId).eq("status", "pending").gte("scheduled_for", start);
+    const from = reached.reduce<Size | null>((a, b) => (!a || b.distanceM > a.distanceM ? b : a), g.from);
+    const { data: act } = await supabase.from("activities").select("notes").eq("id", g.id).maybeSingle();
+    const days = onDays(longDays(g.kind, g.size, from, firstOf(start, picked), target), picked, target);
+    const gone = await supabase.from("activity_instances").delete().eq("activity_id", g.id).eq("status", "pending").gte("scheduled_for", start);
     if (gone.error) return FAILED;
     if (days.length > 0) {
-      const rows = days.map((d) => ({ ...longDayRow(kind, d, plan.unit, act?.notes ?? ""), activity_id: plan.longId!, status: "pending" as const, tags: [] }));
+      const rows = days.map((d) => ({ ...longDayRow(g.kind, d, plan.unit, act?.notes ?? ""), activity_id: g.id, status: "pending" as const, tags: [] }));
       jobs.push(supabase.from("activity_instances").upsert(rows, { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true }));
-      jobs.push(supabase.from("activities").update({ end_date: days[days.length - 1].date }).eq("id", plan.longId));
+      jobs.push(supabase.from("activities").update({ end_date: days[days.length - 1].date }).eq("id", g.id));
     }
   }
   const failed = (await Promise.all(jobs)).some((r) => r.error);

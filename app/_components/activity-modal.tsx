@@ -41,7 +41,8 @@ import { CommentModal } from "./comment-modal";
 import type { DayInstance } from "./day-list";
 import { editHref } from "@/lib/ui/edit-href";
 import { formatReminder } from "./reminders-field";
-import { ShareLinkButton } from "./share-link";
+import { Linked } from "./linked";
+import { ShareActivity } from "./share-activity";
 import { TagChipList } from "./tag-chip";
 import { confirmEarly } from "@/lib/ui/confirm-early";
 
@@ -62,6 +63,7 @@ export function ActivityModal({
   const router = useRouter();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   // Form / Workout activities (0092): Complete opens the form / session.
   const [entryOpen, setEntryOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -242,13 +244,7 @@ export function ActivityModal({
               disabled={isPending}
               onClick={() => setHistoryOpen(true)}
             />
-            <ShareLinkButton
-              kind="activity"
-              refId={activity.id}
-              className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
-            >
-              Send to someone
-            </ShareLinkButton>
+            <Secondary label="Share" disabled={isPending} onClick={() => setShareOpen(true)} />
             <Danger
               label="Drop"
               disabled={isPending}
@@ -263,6 +259,13 @@ export function ActivityModal({
           onCancel={() => setDropOpen(false)}
           onChoose={handleDrop}
         />
+      )}
+
+      {shareOpen && (
+        // Kept from closing the popup underneath with a tap outside.
+        <div onClick={(e) => e.stopPropagation()}>
+          <ShareActivity activityId={activity.id} name={effectiveName} onClose={() => setShareOpen(false)} />
+        </div>
       )}
 
       {/* Nested history modal — lazy-mounts only when the user clicks
@@ -373,7 +376,7 @@ function DetailsBody({
             Notes
           </h3>
           <p className="whitespace-pre-wrap break-words text-sm">
-            {effectiveNotes}
+            <Linked text={effectiveNotes} />
           </p>
         </div>
       )}

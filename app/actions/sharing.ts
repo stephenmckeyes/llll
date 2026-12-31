@@ -20,6 +20,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { getSocialOverview } from "@/app/actions/friends";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
@@ -103,6 +104,28 @@ export async function getShareState(
     scheduledEndTimes: a.scheduled_end_times ?? [],
     trackOnGrid: a.track_on_grid,
   }));
+}
+
+// getActivityFriends — the caller's friends, and which of them already have this
+// activity. For the Share button on an activity.
+export async function getActivityFriends(
+  activityId: string
+): Promise<{ friends: Array<{ id: string; name: string }>; shared: string[] }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const [social, { data: shares }] = await Promise.all([
+    getSocialOverview(),
+    supabase.from("activity_shares").select("shared_with_id").eq("owner_id", user.id).eq("activity_id", activityId),
+  ]);
+  return {
+    friends: social
+      .filter((s) => s.status === "accepted")
+      .map((s) => ({ id: s.otherId, name: s.otherDisplayName || s.otherUsername || "A friend" })),
+    shared: ((shares ?? []) as Array<{ shared_with_id: string }>).map((s) => s.shared_with_id),
+  };
 }
 
 // shareActivity — share one activity with a friend. `shareProgress`

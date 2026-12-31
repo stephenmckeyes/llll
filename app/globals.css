@@ -334,6 +334,13 @@ html[data-title-display="shrink"] .activity-title {
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
 }
+/* What you just put on the calendar: lit up for a moment, so it's easy to find. It only fades,
+   so it's the same with reduced motion. */
+.just-added { animation: just-added 3s ease-in; }
+@keyframes just-added {
+  0%, 55% { box-shadow: inset 0 0 0 3px #059669, 0 0 16px 3px rgb(5 150 105 / 0.6); }
+  100% { box-shadow: inset 0 0 0 3px transparent, 0 0 16px 3px transparent; }
+}
 @media (prefers-reduced-motion: reduce) {
   .loading-bar { animation: none; background: #d97706; }
 }

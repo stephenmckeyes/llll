@@ -100,6 +100,7 @@ export function HoursDay({
   missed,
   resolved,
   spot,
+  justAdded,
   first,
   tagMap,
   readOnly,
@@ -111,6 +112,8 @@ export function HoursDay({
   resolved: Resolved;
   /** The hour to open at ("HH:MM"), pointed out for a moment. */
   spot: string | null;
+  /** The activity just put on this day, lit up for a moment. */
+  justAdded: string | null;
   tagMap: TagMap;
   readOnly: boolean;
   onOpen: (inst: DayInstance) => void;
@@ -138,7 +141,8 @@ export function HoursDay({
   // Open a little before that hour, or where what's on then starts, so its name shows.
   const then = at === null ? undefined : blocks.find((b) => b.from <= at && b.to > at);
   const land = at === null ? 0 : Math.min(at - 90, Math.max(at - 7 * 60, (then?.from ?? at) - 15));
-  const chips = allChips ? untimed : untimed.slice(0, MAX_CHIPS);
+  const isNew = (inst: DayInstance) => justAdded !== null && inst.activity.id === justAdded;
+  const chips = allChips || untimed.slice(MAX_CHIPS).some((u) => isNew(u.inst)) ? untimed : untimed.slice(0, MAX_CHIPS);
   const both = near ? clashes(timed) : [];
 
   useEffect(() => {
@@ -178,7 +182,7 @@ export function HoursDay({
                 <button
                   type="button"
                   onClick={() => onOpen(inst)}
-                  className={`flex min-h-10 max-w-full touch-manipulation items-center rounded-full border px-3.5 text-left text-sm font-medium ${chipLook(status, inst.isPriority)}`}
+                  className={`flex min-h-10 max-w-full touch-manipulation items-center rounded-full border px-3.5 text-left text-sm font-medium ${chipLook(status, inst.isPriority)} ${isNew(inst) ? "just-added" : ""}`}
                 >
                   <span className="min-w-0 truncate">{inst.overrideName ?? inst.activity.name}</span>
                 </button>
@@ -202,6 +206,9 @@ export function HoursDay({
       {/* The side has the hours, so everything lines up with it. */}
       <div ref={ref} className="relative mt-1.5 pl-12" style={{ height: (to - from) * PX }}>
         {at !== null && <span data-spot aria-hidden style={{ top: y(land) }} className="absolute left-0" />}
+        {timed.filter((t) => isNew(t.data.inst)).slice(0, 1).map((t) => (
+          <span key={t.key} data-just-added aria-hidden style={{ top: y(Number(t.start.slice(0, 2)) * 60 + Number(t.start.slice(3))) - 64 }} className="absolute left-0" />
+        ))}
         {/* Where today opens once most of it is behind you (see DayList). */}
         {now !== null && now >= 13 * 60 && (
           <span data-now-anchor aria-hidden style={{ top: y(now - 180) }} className="absolute left-0" />
@@ -294,7 +301,7 @@ export function HoursDay({
                       }}
                       className={`absolute flex touch-manipulation overflow-clip rounded border-l-[3px] px-2 text-left text-xs leading-4 ${
                         height < 36 ? "items-center" : "items-start pt-1"
-                      } ${blockLook(status, inst.isPriority)}`}
+                      } ${blockLook(status, inst.isPriority)} ${isNew(inst) ? "just-added" : ""}`}
                     >
                       {/* A wide one keeps its name in view when the others are scrolled to. */}
                       <span

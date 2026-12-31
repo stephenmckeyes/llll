@@ -116,9 +116,8 @@ export function shareMessage(s: Share): string {
     case "friend":
       return "I plan my weeks and adventures with Mission. Come join me:";
     case "mission":
-      return s.adventure
-        ? `I'm getting ready for ${name}${s.it.date ? ` on ${sayDay(s.it.date)}` : ""}. Want to do it with me?`
-        : `My mission: ${name}${s.it.date ? `, ${sayDay(s.it.date)}` : ""}. Want to do it with me?`;
+      // The user's own words (Dec 31).
+      return `My Mission: ${name}${s.it.date ? `, ${sayDay(s.it.date)}` : ""}. Help be my accountability buddy?`;
     case "activity":
       return `${name}, ${(shareWhen(s) ?? "").replace(/^Every/, "every")}. Want to do it with me?`;
     case "invitation":

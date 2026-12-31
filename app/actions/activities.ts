@@ -110,6 +110,8 @@ export async function createActivity(
     if (adv) adventureLink = { adventure_id: adventureIdRaw };
   }
 
+  // The first of what was added, for the calendar to open at.
+  let first: { id: string; date: string } | null = null;
   for (const startDate of startDates) {
     // Plain single: end == start (one day) unless multiDayEnd makes it a
     // span. Selection singles are always one day.
@@ -150,6 +152,7 @@ export async function createActivity(
           new Date().toISOString().slice(0, 10)
         );
 
+    if (dates[0] && (!first || dates[0] < first.date)) first = { id: activity.id, date: dates[0] };
     if (dates.length > 0) {
       // Snapshot the activity's tags into each freshly-generated
       // instance. From here on, Edit Activity changes to
@@ -185,7 +188,7 @@ export async function createActivity(
   // far-future view. Reset the per-user throttle so it runs immediately.
   invalidateBackfillCache(user.id);
 
-  redirect("/");
+  redirect(first ? `/?view=day&date=${first.date}&new=${first.id}` : "/");
 }
 
 // ---------------------------------------------------------------------------

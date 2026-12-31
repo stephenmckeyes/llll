@@ -36,7 +36,7 @@ const big =
 const small =
   "min-h-12 flex-1 rounded-lg border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
-function ShareLinkSheet({ kind, refId, onClose }: { kind: ShareKind; refId: string | null; onClose: () => void }) {
+export function ShareLinkSheet({ kind, refId, onClose }: { kind: ShareKind; refId: string | null; onClose: () => void }) {
   useBodyScrollLock();
   const [link, setLink] = useState<MadeLink | null>(null);
   const [picture, setPicture] = useState<{ file: File; src: string } | null>(null);

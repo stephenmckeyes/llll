@@ -1,7 +1,8 @@
 // /mission/new — "What are you getting ready for?": pick an adventure or say it yourself, and
 // it becomes a week on the calendar. ?adventure=<id> starts with that one picked (&as=run for a
-// hiking trail they'd run), ?goal= with
-// those words and ?date= with that day (from a friend's link, 0135). New people
+// hiking trail they'd run), ?goal= with those words and ?date= with that day (from a friend's
+// link, 0135); ?q= is what was typed on Adventures, which shows the races and places that fit
+// it first. New people
 // land here right after signing up, so it's also how they learn the app.
 
 import { getSocialOverview } from "@/app/actions/friends";
@@ -9,7 +10,7 @@ import { getMyCertificates } from "@/app/actions/kit";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getAdventureCatalog } from "@/app/actions/adventures";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { asRun } from "@/lib/domain/good-run";
+import { asRun, goodRun } from "@/lib/domain/good-run";
 import { certificateName, lackingCertificates } from "@/lib/domain/kit";
 import { ENDURANCE, knownStart } from "@/lib/domain/mission";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
@@ -19,8 +20,8 @@ import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { Planner, type PlaceOption } from "./planner";
 
-export default async function NewMissionPage({ searchParams }: { searchParams: Promise<{ adventure?: string | string[]; goal?: string | string[]; date?: string | string[]; as?: string | string[] }> }) {
-  const [{ supabase, user, profile }, { adventure, goal, date, as }] = await Promise.all([requireOnboardedUser(), searchParams]);
+export default async function NewMissionPage({ searchParams }: { searchParams: Promise<Record<"adventure" | "goal" | "q" | "date" | "as", string | string[] | undefined>> }) {
+  const [{ supabase, user, profile }, { adventure, goal, q, date, as }] = await Promise.all([requireOnboardedUser(), searchParams]);
   const today = todayInTimeZone(profile.timezone);
   const [catalog, certificates, results, city, social, { data: mine }] = await Promise.all([
     getAdventureCatalog(),
@@ -51,6 +52,10 @@ export default async function NewMissionPage({ searchParams }: { searchParams: P
       distanceKm: a.distanceKm,
       elevationGainM: a.elevationGainM,
       estDurationMinutes: a.estDurationMinutes,
+      eventUrl: a.eventUrl,
+      eventOn: a.eventOn,
+      races: a.races,
+      goodRun: goodRun(a),
       done: a.doneOn !== null,
       needs: lackingCertificates(a, certificates, today).map((kind) => certificateName({ kind })),
     }));
@@ -65,6 +70,7 @@ export default async function NewMissionPage({ searchParams }: { searchParams: P
         today={today}
         initialAdventure={typeof adventure === "string" ? adventure : null}
         initialGoal={typeof goal === "string" ? goal.trim().slice(0, 120) : ""}
+        initialText={typeof q === "string" ? q.trim().slice(0, 120) : ""}
         initialDate={typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today ? date : null}
       />
     </main>

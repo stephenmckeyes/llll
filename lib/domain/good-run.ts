@@ -34,7 +34,7 @@ export function goodRun(a: Trail, terrain?: Terrain | null): boolean {
 
 /** The trail as a run, so its time, level and calendar entry are a run's. The pace is
  *  the one runs are imported with (scripts/import-trails.mjs). */
-export function asRun(a: Adventure): Adventure {
+export function asRun<T extends Pick<Adventure, "category" | "distanceKm" | "elevationGainM" | "estDurationMinutes">>(a: T) {
   const hours = ((a.distanceKm ?? 0) + (a.elevationGainM ?? 0) / 100) / 8.5;
-  return { ...a, category: "run", trailRun: true, estDurationMinutes: Math.max(30, Math.round(hours * 2) * 30) };
+  return { ...a, category: "run" as const, trailRun: true as const, estDurationMinutes: Math.max(30, Math.round(hours * 2) * 30) };
 }

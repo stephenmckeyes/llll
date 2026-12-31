@@ -148,7 +148,7 @@ export default async function RootLayout({
             their own scroll containers (e.g. Day view). min-h-0 is
             required so the flex child can actually shrink below its
             content's natural height. */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <div data-app-scroll className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           <HoursProvider initial={cookieStore.get(HOURS_COOKIE)?.value === "1"}>{children}</HoursProvider>
         </div>
         {/* Persistent 5-slot bottom nav. Now an in-flow flex sibling

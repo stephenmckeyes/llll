@@ -790,7 +790,7 @@ export function ActivityFormModal({
   onSaved,
 }: {
   /** Prefill a NEW activity from an adventure (migration 0097). */
-  defaults?: { adventureId: string; name: string; notes: string; endDate: string | null };
+  defaults?: { adventureId: string; name: string; notes: string; startDate: string; endDate: string | null };
   /** Extra control above the fields (e.g. which community to add it to). */
   header?: React.ReactNode;
   communityId: string;
@@ -826,7 +826,7 @@ export function ActivityFormModal({
     scheduled_times: existing?.scheduledTimes ?? [],
     scheduled_end_times: existing?.scheduledEndTimes ?? [],
     default_skill_tags: existing?.defaultSkillTags ?? [],
-    start_date: existing?.startDate ?? todayStr,
+    start_date: existing?.startDate ?? defaults?.startDate ?? todayStr,
     end_date: existing?.endDate ?? defaults?.endDate ?? null,
     // ActivityFormInitial.reminders is legacy-typed {amount,unit}[]; real
     // data (and RemindersField) use {days,hours,minutes}, coerced by

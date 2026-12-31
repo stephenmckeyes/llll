@@ -37,6 +37,7 @@ import {
 } from "@/lib/domain/adventures";
 import { CARDIO_LIMITS } from "@/lib/domain/cardio";
 import { cleanCertificates, cleanNeeds } from "@/lib/domain/kit";
+import { cleanRaces } from "@/lib/domain/races";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
@@ -52,7 +53,7 @@ async function authed() {
 }
 
 const ADV_COLS =
-  "id, created_by, name, description, category, location_label, lat, lng, skill_level, skill_notes, equipment, gear, certificates, distance_km, elevation_gain_m, est_duration_minutes, climb_grade, skill_min, skill_max, min_people, other_info, status, review_note, created_at";
+  "id, created_by, name, description, category, location_label, lat, lng, skill_level, skill_notes, equipment, gear, certificates, distance_km, elevation_gain_m, est_duration_minutes, climb_grade, skill_min, skill_max, min_people, other_info, event_url, event_on, races, status, review_note, created_at";
 
 type AdvRow = {
   id: string;
@@ -76,6 +77,9 @@ type AdvRow = {
   skill_max: number | null;
   min_people: number;
   other_info: string | null;
+  event_url: string | null;
+  event_on: string | null;
+  races: string[];
   status: AdventureStatus;
   review_note: string | null;
   created_at: string;
@@ -110,6 +114,9 @@ function toAdventure(
     skillMax: r.skill_max,
     minPeople: r.min_people,
     otherInfo: r.other_info,
+    eventUrl: r.event_url,
+    eventOn: r.event_on,
+    races: cleanRaces(r.races),
     status: r.status,
     reviewNote: r.review_note,
     createdAt: r.created_at,
@@ -320,6 +327,9 @@ function toRow(a: AdventureInput) {
     skill_max: a.skillMax,
     min_people: a.minPeople,
     other_info: a.otherInfo,
+    event_url: a.eventUrl,
+    event_on: a.eventOn,
+    races: a.races,
   };
 }
 

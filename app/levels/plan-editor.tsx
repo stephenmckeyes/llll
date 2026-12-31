@@ -28,6 +28,7 @@ import {
 } from "@/lib/domain/nutrition";
 import { DAY_NAMES, parsePlanText, planInstructions } from "@/lib/domain/plan-text";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
+import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
 import { box, card, primary, quiet, secondary, useSave } from "./health-shared";
 
@@ -111,7 +112,7 @@ export default function PlanEditor({ plan: saved, todayStr, onClose }: { plan: N
                 () => saveNutritionPlan(todayStr, { ...plan, meals: plan.meals.filter((m) => m.foods.length > 0) }),
                 () => {
                   onClose();
-                  window.scrollTo({ top: 0 });
+                  scrollToTop();
                 }
               )
             }

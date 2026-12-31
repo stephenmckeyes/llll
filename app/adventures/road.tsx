@@ -1,45 +1,50 @@
 "use client";
 
-// What you're getting ready for, at the top of Adventures, and the easier adventures that
+// "What are you getting ready for?" at the top of Adventures, and the easier adventures that
 // build up to a bigger one ("Road to ___") inside it.
 
-import { PendingLink } from "@/app/_components/pending-link";
+import { useState } from "react";
+
+import { useGo } from "@/app/_components/loading-bar";
 import type { Adventure } from "@/lib/domain/adventures";
-import { countdown } from "@/lib/domain/mission";
 import type { Road } from "@/lib/domain/road";
 import { TERRAIN } from "@/lib/domain/terrain";
-import type { MissionLine } from "@/lib/supabase/missions";
 
-const card =
-  "flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600";
-
-export function MissionCard({ missions, today }: { missions: MissionLine[]; today: string }) {
-  if (missions.length === 0)
-    return (
-      <PendingLink href="/mission/new" className={card}>
-        <span className="min-w-0">
-          <span className="block text-lg font-semibold">What are you getting ready for?</span>
-          <span className="block text-sm text-zinc-600 dark:text-zinc-400">Pick one adventure or goal and get a week that builds up to it.</span>
-        </span>
-        <span aria-hidden className="text-xl text-zinc-400">›</span>
-      </PendingLink>
-    );
+/** Always open, whatever they already have: type it here and the planner takes it from there. */
+export function MissionBox() {
+  const [going, go] = useGo();
+  const [text, setText] = useState("");
   return (
-    <ul className="flex flex-col gap-2">
-      {missions.map((m) => (
-        <li key={m.id}>
-          <PendingLink href={`/mission?id=${m.id}`} className={card}>
-            <span className="min-w-0">
-              <span className="block truncate text-lg font-semibold">{m.name}</span>
-              <span className="block text-sm text-zinc-600 dark:text-zinc-400">
-                Your mission{countdown(m.targetDate, today) ? `, ${countdown(m.targetDate, today)}` : ""}
-              </span>
-            </span>
-            <span aria-hidden className="text-xl text-zinc-400">›</span>
-          </PendingLink>
-        </li>
-      ))}
-    </ul>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(text.trim() ? `/mission/new?q=${encodeURIComponent(text.trim())}` : "/mission/new");
+      }}
+      className="flex flex-col gap-2"
+    >
+      <label htmlFor="mission-box" className="font-display text-xl font-semibold tracking-tight">
+        What are you getting ready for?
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="mission-box"
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={120}
+          enterKeyHint="go"
+          placeholder="A marathon, a mountain…"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <button
+          type="submit"
+          disabled={going}
+          className="min-h-12 shrink-0 rounded-lg bg-zinc-900 px-5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        >
+          {going ? "…" : "Plan it"}
+        </button>
+      </div>
+    </form>
   );
 }
 

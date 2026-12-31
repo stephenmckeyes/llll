@@ -44,9 +44,11 @@ import {
 } from "@/lib/domain/adventures";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
 import { goodRun } from "@/lib/domain/good-run";
-import { linkParts, type Invitation, type InvitationCommunity } from "@/lib/domain/invitations";
+import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
+import { Linked } from "@/app/_components/linked";
 import type { Certificate } from "@/lib/domain/kit";
 import { outlook, ownScale, type Fitness } from "@/lib/domain/levels";
+import { eventWhen, raceName, siteName } from "@/lib/domain/races";
 import type { TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { mapsLink } from "@/lib/ui/maps-link";
@@ -133,7 +135,10 @@ export function AdventureDetail({
   const [shared, setShared] = useState<"invite" | "community" | null>(null);
   const addable = communities.filter((c) => c.canHost);
   const [communityId, setCommunityId] = useState(addable[0]?.id ?? "");
-  const endDate = adventureEndDate(todayStr, a.estDurationMinutes);
+  // A race goes on its own day.
+  const onDay = a.eventOn && a.eventOn >= todayStr ? a.eventOn : todayStr;
+  const endDate = adventureEndDate(onDay, a.estDurationMinutes);
+  const when = eventWhen(a.eventOn, todayStr);
   // The outing popup: a new one, or one being edited.
   const [logging, setLogging] = useState<"new" | Outing | null>(null);
   const [joining, setJoining] = useState<Invitation | null>(null);
@@ -151,8 +156,8 @@ export function AdventureDetail({
   const onOutingSaved = useCallback(() => {
     setLogging(null);
     setVersion((v) => v + 1);
-  }, []);
-  const closeOuting = useCallback(() => setLogging(null), []);
+  }, [setLogging, setVersion]);
+  const closeOuting = useCallback(() => setLogging(null), [setLogging]);
   const onJoined = useCallback(() => {
     setJoining(null);
     router.refresh();
@@ -273,6 +278,21 @@ export function AdventureDetail({
               Reviewer’s note: {a.reviewNote}
             </p>
           )}
+          {a.eventUrl && (
+            <section className="flex flex-col gap-1 rounded-lg bg-zinc-50 px-4 py-3 dark:bg-zinc-900">
+              {a.races.length > 0 && <p className="font-medium">{a.races.map(raceName).join(", ")}</p>}
+              {when && <p>{when.charAt(0).toUpperCase() + when.slice(1)}</p>}
+              <a
+                href={a.eventUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="tap self-start font-medium underline underline-offset-2"
+              >
+                Sign up at {siteName(a.eventUrl)}
+              </a>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">Check the date there before you plan around it.</p>
+            </section>
+          )}
           <MyOutings outings={a.outings} onEdit={setLogging} onDeleted={() => setVersion((v) => v + 1)} />
           <InvitationsSection invitations={invitations} minPeople={a.minPeople} onJoin={setJoining} />
           {size && <OutlookSection outlook={size} adventure={a} distUnit={distUnit} />}
@@ -350,21 +370,7 @@ export function AdventureDetail({
             <section>
               <h3 className="text-xs text-zinc-500">Good to know</h3>
               <p className="mt-1 whitespace-pre-wrap break-words">
-                {linkParts(a.otherInfo).map((p, i) =>
-                  p.href ? (
-                    <a
-                      key={i}
-                      href={p.href}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="underline underline-offset-2"
-                    >
-                      {p.text}
-                    </a>
-                  ) : (
-                    p.text
-                  )
-                )}
+                <Linked text={a.otherInfo} />
               </p>
             </section>
           )}
@@ -557,7 +563,7 @@ export function AdventureDetail({
                 locationName: a.locationLabel,
                 coords: { lat: a.lat, lng: a.lng },
                 minLevel: size?.skill && size.needs ? { skill: size.skill, level: size.needs } : undefined,
-                startDate: todayStr,
+                startDate: onDay,
                 endDate,
                 startTime: "09:00",
               }}
@@ -575,6 +581,7 @@ export function AdventureDetail({
                 adventureId: a.id,
                 name: a.name,
                 notes: adventureCalendarNotes(a),
+                startDate: onDay,
                 endDate,
               }}
               header={
@@ -621,7 +628,7 @@ export function AdventureDetail({
       {adding && (
         <div onClick={(e) => e.stopPropagation()}>
           <NewActivityModal
-            startDate={todayStr}
+            startDate={onDay}
             tagMap={tagMap}
             title="Add to my calendar"
             initial={{ name: a.name.slice(0, 120), notes: adventureCalendarNotes(a), end_date: endDate, entry_workout: adventureWorkout(a, distUnit) }}

@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0136**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0137**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -41,9 +41,11 @@ is done, move its details there and delete it from this page.
   when they say busy. Push keys live only in `push_private.config`, never in this PUBLIC repo.
 - **Adventures** added or edited by a non-admin always go back to 'pending' (the `adventures_guard`
   trigger), scripts included. Bulk drafts go in with `scripts/import-trails.mjs`.
-- **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock. The first page shows only
-  what the mission takes and what someone has; the rest is under More. The popup after a workout only says what went up.
+- **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock. The first page is
+  about five rows (the mission's, starred, last done) with the four parts always in a bar at the bottom. The popup after a workout only says what went up.
 - **Missions** (`/mission/new`, `lib/domain/mission.ts`) are the start and the tutorial: no tour, no first-week card, one next step at a time.
+  Races that fit the words (`lib/domain/races.ts`) are offered under the box; their own words always go on. Too much is said (`cautions`), never refused.
+  A race is an adventure with `event_url` (0136); its date only ever comes from the organizer. Pages scroll with `scrollToTop`, not `window`.
 - **Workout plan:** its activity's days carry their own name, notes, time and workout (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
 - Every new feature names who asked for it and what it replaces (docs/REPORT-2026-12-27.md, whose advice
   is no new features until 5 friends have used it for two weeks).
@@ -59,7 +61,6 @@ is done, move its details there and delete it from this page.
   adventures have to be good enough to plan from.
 - **Part done** (wanted, later): only for things with an amount (minutes, reps, pages), where it would help someone improve.
 - Sharing is open on purpose: what someone shares, their friend sees in full (Dec 30).
-- Home-made skills are wanted: each person picks a number or words. Not built.
 - Live weather on adventures: dropped. Skydiving as a level: dropped for now; the drop zones stay in Adventures, next to more of other types.
 - Skills support adventures and nothing else (Dec 31). They have five steps, not 1–99, and only exist where
   places are already rated for them.
@@ -78,7 +79,7 @@ is done, move its details there and delete it from this page.
 
 ## Next up
 
-- Home-made skills (number or words).
+- Home-made skills (wanted: each person picks a number or words).
 - Pasting between Mission and any AI, then a connector that can only suggest (docs/PLANS-2026-12-28.md).
 - Trails: 55 specs still unmeasured (`"osm": true` in `scripts/data/specs`), and five held back for a wrong route
   or elevation: Byron Glacier, Crow Pass, Bird to Gird, Near Point and Albert Loop.

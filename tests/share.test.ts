@@ -22,7 +22,7 @@ describe("codes", () => {
 describe("what it says", () => {
   it("a mission", () => {
     expect(shareMessage(make({ kind: "mission", it: { name: "Run a half marathon", date: "2027-06-12", kind: "run", unit: "mi" } }))).toBe(
-      "My mission: Run a half marathon, Saturday, June 12. Want to do it with me?"
+      "My Mission: Run a half marathon, Saturday, June 12. Help be my accountability buddy?"
     );
     const s = make({
       kind: "mission",
@@ -30,7 +30,7 @@ describe("what it says", () => {
       it: { name: "Wolverine Peak", date: "2027-03-27", kind: "hike", size: { distanceM: 15300, climbM: 1067 }, unit: "mi", week: [{ name: "Long hike", rhythm: { type: "weekdays", days: ["sat"] } }] },
     });
     expect(shareSize(s, "mi")).toBe("9.5 mi with 3,500 ft of climb");
-    expect(shareMessage(s)).toBe("I'm getting ready for Wolverine Peak on Saturday, March 27. Want to do it with me?");
+    expect(shareMessage(s)).toBe("My Mission: Wolverine Peak, Saturday, March 27. Help be my accountability buddy?");
   });
   it("an activity on set days with a time", () => {
     const s = make({ kind: "activity", it: { name: "Yoga", rhythm: { type: "weekdays", days: ["mon", "wed"] }, times: ["18:00"], date: "2027-01-01", end_date: null } });

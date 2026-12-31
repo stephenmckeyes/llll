@@ -99,6 +99,8 @@ function own(a: Trip): string[] {
   switch (a.category) {
     case "bike":
       return [a.skillMax && a.skillMax >= 3 ? "mtb" : "bike"];
+    case "triathlon":
+      return ["bike"];
     case "ski":
       return ["xc_skis"];
     case "downhill":

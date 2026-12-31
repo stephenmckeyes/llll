@@ -53,8 +53,9 @@ and anything that measures mobility or balance.
 
 ## The pages (built)
 
-**The first page is small on purpose** (user, Dec 31): what the next mission takes, the levels someone has starred or earned, and
-Sleep, Nutrition and Workout plan once they're used. The rest is behind "More". Levels are the result of what gets done, not a
+**The first page is small on purpose** (user, Dec 31): what the next mission takes, then starred levels, then the last ones someone
+did, about five rows in all. Sleep, Nutrition, Fitness and Skills & certs are always in a bar at the bottom ("the basic 4 should
+always be visible"), with a dot when something's waiting there. Every level is on `/levels/all`. Levels are the result of what gets done, not a
 list to fill in, and right after a workout a popup says what it moved (`lib/domain/gains.ts`).
 
 Levels (Fitness, Sleep, Nutrition, Skills) → ability → skill → results. Fitness is **one list of

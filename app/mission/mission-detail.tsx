@@ -1,20 +1,20 @@
 "use client";
 
-// One mission: the climb, one next step, this week, the way there, who's with you.
+// One mission: what to do today, the climb, one next step, this week, the way there, who's with you.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { addToMission, closeMission, finishMission, moveMission, type MissionView } from "@/app/actions/missions";
+import { addToMission, closeMission, finishMission, moveMission, shareMission, type MissionView } from "@/app/actions/missions";
+import { ShareLinkButton } from "@/app/_components/share-link";
+import { ShareWith, type Friend } from "@/app/_components/share-with";
 import { addDays, countdown, isEndurance, sayDistance, saySize } from "@/lib/domain/mission";
 import type { DayOfWeek } from "@/lib/validators/rhythm";
 
 import { Climb } from "./climb";
 import { DayPicker } from "./day-picker";
-import { ShareLinkButton } from "@/app/_components/share-link";
-
-import { ShareWith, type Friend } from "./share-with";
+import { Today } from "./today";
 
 const primary =
   "inline-flex min-h-12 items-center justify-center rounded-lg bg-zinc-900 px-5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
@@ -35,6 +35,19 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
   // After six there isn't much of today left.
   const [from] = useState(() => (new Date().getHours() < 18 ? today : addDays(today, 1)));
 
+  // Marked on this page, until the server has caught up.
+  const items = m.now?.items ?? [];
+  const seen = items.map((i) => `${i.id}:${i.status}:${i.completionCount}`).join();
+  const fromServer = () => new Map(items.flatMap((i) => (i.status === "pending" ? [] : [[i.id, i.status] as const])));
+  const [marks, setMarks] = useState(fromServer);
+  const [wasSeen, setWasSeen] = useState(seen);
+  if (wasSeen !== seen) {
+    setWasSeen(seen);
+    setMarks(fromServer());
+  }
+  const extra = (activityId: string) =>
+    items.filter((i) => i.activity.id === activityId).reduce((n, i) => n + Number(marks.get(i.id) === "completed") - Number(i.status === "completed"), 0);
+
   function run(job: () => Promise<{ ok: true } | { error: string }>, then?: () => void) {
     setError(null);
     start(async () => {
@@ -52,10 +65,78 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
   const size = plan?.size ?? null;
   const far = (share: number) => (kind && size ? sayDistance(kind, size.distanceM * share, plan!.unit) : "");
   const when = countdown(m.targetDate, today);
-  const done = m.activities.reduce((n, a) => n + a.done, 0);
-  const total = m.activities.reduce((n, a) => n + a.total, 0);
+  const activities = m.activities.map((a) => ({ ...a, done: Math.min(a.total, Math.max(0, a.done + extra(a.id))) }));
+  const done = activities.reduce((n, a) => n + a.done, 0);
+  const total = activities.reduce((n, a) => n + a.total, 0);
+  const tooEarly = date !== "" && date <= from;
+  const asking = m.doneOn !== null || m.next.kind === "did-it";
   const reach = Math.max(0, ...long.map((d) => d.share));
   const nextRoad = m.road.find((s) => !s.done);
+
+  // One thing at a time.
+  const nextUp = (
+    <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      {m.doneOn ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">You did it</h2>
+          <Link href="/mission/new" className={primary}>
+            Pick what&rsquo;s next
+          </Link>
+          <button type="button" disabled={pending} onClick={() => run(() => closeMission(m.id, false), () => router.push("/"))} className={secondary}>
+            Put this one away
+          </button>
+        </>
+      ) : m.next.kind === "did-it" ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Did you do it?</h2>
+          <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, m.targetDate))} className={primary}>
+            Yes
+          </button>
+          <button type="button" onClick={() => toggle("date")} className={secondary}>
+            Not yet, pick another date
+          </button>
+        </>
+      ) : m.next.kind === "plan-week" ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Next: something to do each week</h2>
+          <button type="button" onClick={() => toggle("add")} className={primary}>
+            Add one
+          </button>
+        </>
+      ) : m.next.kind === "friend" ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Next: choose an accountability buddy</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">They see your progress and motivate you to finish.</p>
+          <button type="button" aria-expanded={open === "share"} onClick={() => toggle("share")} className={primary}>
+            Choose someone
+          </button>
+        </>
+      ) : m.next.kind === "invite" ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Next: invite people for the day</h2>
+          <Link href={`/adventures?open=${m.adventureId}`} className={primary}>
+            Invite people
+          </Link>
+        </>
+      ) : m.next.kind === "road" && nextRoad ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Next: try {nextRoad.name}</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Smaller than {m.name}, and good practice for it.</p>
+          <Link href={`/adventures?open=${nextRoad.id}`} className={primary}>
+            Take a look
+          </Link>
+        </>
+      ) : null}
+      {open === "share" && (
+        <>
+          {friends.length > 0 && <ShareWith friends={friends} shared={m.people.map((p) => p.id)} onShare={(id) => shareMission(m.id, id)} />}
+          <ShareLinkButton kind="mission" refId={m.id} className={secondary}>
+            {friends.length > 0 ? "Ask someone who isn’t on Mission" : "Ask a friend"}
+          </ShareLinkButton>
+        </>
+      )}
+    </section>
+  );
 
   return (
     <>
@@ -66,6 +147,23 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
         </p>
       </div>
 
+      {asking && nextUp}
+      {!m.doneOn && m.now && (
+        <Today
+          now={m.now}
+          today={today}
+          marks={marks}
+          onMark={(id, status) =>
+            setMarks((was) => {
+              const now = new Map(was);
+              if (status) now.set(id, status);
+              else now.delete(id);
+              return now;
+            })
+          }
+        />
+      )}
+
       {kind && size && m.targetDate && long.length > 1 && (
         <Climb days={long} target={m.targetDate} first={far(long[0].share)} peak={far(Math.max(...long.map((d) => d.share)))} goal={saySize(kind, size, plan!.unit)} />
       )}
@@ -75,82 +173,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
         </p>
       )}
 
-      {/* One thing at a time. */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        {m.doneOn ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">You did it</h2>
-            <Link href="/mission/new" className={primary}>
-              Pick what&rsquo;s next
-            </Link>
-            <button type="button" disabled={pending} onClick={() => run(() => closeMission(m.id, false), () => router.push("/"))} className={secondary}>
-              Put this one away
-            </button>
-          </>
-        ) : m.next.kind === "did-it" ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Did you do it?</h2>
-            <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, m.targetDate))} className={primary}>
-              Yes
-            </button>
-            <button type="button" onClick={() => toggle("date")} className={secondary}>
-              Not yet, pick another date
-            </button>
-          </>
-        ) : m.next.kind === "plan-week" ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Next: something to do each week</h2>
-            <button type="button" onClick={() => toggle("add")} className={primary}>
-              Add one
-            </button>
-          </>
-        ) : m.next.kind === "first" ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Next: get the first one done</h2>
-            <Link href="/" className={primary}>
-              Open my calendar
-            </Link>
-          </>
-        ) : m.next.kind === "friend" ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Next: bring someone along</h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">They see what you do for this and cheer you on, or do it too.</p>
-            <button type="button" onClick={() => toggle("share")} className={primary}>
-              Share it with a friend
-            </button>
-          </>
-        ) : m.next.kind === "invite" ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Next: invite people for the day</h2>
-            <Link href={`/adventures?open=${m.adventureId}`} className={primary}>
-              Invite people
-            </Link>
-          </>
-        ) : m.next.kind === "road" && nextRoad ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Next: try {nextRoad.name}</h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Smaller than {m.name}, and good practice for it.</p>
-            <Link href={`/adventures?open=${nextRoad.id}`} className={primary}>
-              Take a look
-            </Link>
-          </>
-        ) : (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Keep going</h2>
-            <Link href="/" className={primary}>
-              Open my calendar
-            </Link>
-          </>
-        )}
-        {open === "share" && (
-          <>
-            {friends.length > 0 && <ShareWith missionId={m.id} friends={friends} shared={m.people.map((p) => p.id)} />}
-            <ShareLinkButton kind="mission" refId={m.id} className={secondary}>
-              {friends.length > 0 ? "Invite someone who isn’t on Mission" : "Invite a friend to do it with you"}
-            </ShareLinkButton>
-          </>
-        )}
-      </section>
+      {!asking && m.next.kind !== "keep-going" && nextUp}
 
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -168,7 +191,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
           )}
         </div>
         <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
-          {m.activities.map((a) => (
+          {activities.map((a) => (
             <li key={a.id}>
               <Link href={`/activities/${a.id}/edit`} className="flex min-h-12 items-center gap-3 py-2">
                 <span className="min-w-0 flex-1">
@@ -281,11 +304,19 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
               min={addDays(from, 1)}
               onChange={(e) => setDate(e.target.value)}
               aria-label="The date"
-              className="min-h-11 rounded-md border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
+              aria-invalid={tooEarly}
+              className={`min-h-11 rounded-md border bg-white px-3 text-base dark:bg-zinc-900 ${
+                tooEarly ? "border-red-600 text-red-700 dark:border-red-500 dark:text-red-400" : "border-zinc-300 dark:border-zinc-700"
+              }`}
             />
-            <button type="submit" disabled={pending || !date || date === m.targetDate} className={secondary}>
+            <button type="submit" disabled={pending || !date || tooEarly || date === m.targetDate} className={secondary}>
               {pending ? "Moving…" : "Move it"}
             </button>
+            {tooEarly && (
+              <p role="alert" className="basis-full text-sm font-medium text-red-700 dark:text-red-400">
+                {date < today ? "That day has already passed." : "That’s too soon."} Pick one from {fullDate(addDays(from, 1))} on.
+              </p>
+            )}
           </form>
         )}
         {open === "stop" && (
