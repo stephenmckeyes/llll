@@ -223,6 +223,10 @@ Home-made skills are wanted: each person picks a number or words. Certificates o
   drafts wait in Adventures (`scripts/data/more-types.json`, added with import-trails.mjs). Nothing is measured: every number comes from a
   named page we opened, linked in the entry, and is left out where the page doesn't give it. Climbs keep one grade (5.4 and up), with the
   exact one in the text. Only easy ski loops are "beginner". `tests/adventure-drafts.test.ts` checks sources and doubles within 2 km.
+- **Hiking trails that are good runs** (user, Dec 31: pick Run and see those too; replaces tagging trails by hand): `goodRun` in
+  `lib/domain/good-run.ts`, worked out each time and never saved. Up to 400 ft of climbing a mile, a mile or longer, done in a day, and
+  nothing in the notes or a terrain check that takes hands (scrambling, ladders, long drops, knee-deep rivers, ice). 177 of 223 hikes.
+  With Run picked they're shown as runs (`asRun`): running time, running level, a run on the calendar and in a mission (`&as=run`).
 - **Security** (migration 0114): column-level guards on profiles, friendships and messages.
 - **Finishing something** turns the row green, moves its goal bar, or says "3 this week"
   (`completeInstance` returns the count). Rows keep their height so fast taps don't miss.

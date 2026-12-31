@@ -31,7 +31,6 @@ import { LocationMapLazy } from "@/app/_components/location-map-lazy";
 import { NewActivityModal } from "@/app/_components/new-activity-modal";
 import { ShareLinkButton } from "@/app/_components/share-link";
 import {
-  CATEGORY_LABEL,
   SKILL_LABEL,
   adventureCalendarNotes,
   adventureEndDate,
@@ -39,10 +38,12 @@ import {
   formatDistance,
   formatDuration,
   neverSolo,
+  typeLabel,
   type Adventure,
   type Outing,
 } from "@/lib/domain/adventures";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
+import { goodRun } from "@/lib/domain/good-run";
 import { linkParts, type Invitation, type InvitationCommunity } from "@/lib/domain/invitations";
 import type { Certificate } from "@/lib/domain/kit";
 import { outlook, ownScale, type Fitness } from "@/lib/domain/levels";
@@ -230,7 +231,10 @@ export function AdventureDetail({
               {a.name}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
+              <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{typeLabel(a)}</span>
+              {goodRun(a, terrain.byAdventure[a.id]?.terrain) && (
+                <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">🏃 Good to run too</span>
+              )}
               {!ownScale(a.category) && !a.climbGrade && (
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{SKILL_LABEL[a.skillLevel]}</span>
               )}
@@ -475,7 +479,7 @@ export function AdventureDetail({
 
         <div className="flex flex-wrap gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
           {a.status === "approved" && (
-            <Link href={mission ? `/mission?id=${mission.id}` : `/mission/new?adventure=${a.id}`} className={primaryBtn}>
+            <Link href={mission ? `/mission?id=${mission.id}` : `/mission/new?adventure=${a.id}${a.trailRun ? "&as=run" : ""}`} className={primaryBtn}>
               {mission ? "My mission" : "Make this my mission"}
             </Link>
           )}

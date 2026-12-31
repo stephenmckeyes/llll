@@ -48,6 +48,10 @@ export const CATEGORY_LABEL: Record<AdventureCategory, string> = {
   other: "✨ Other",
 };
 
+/** What it's called on its chip: a hiking trail shown as a run says so. */
+export const typeLabel = (a: Pick<Adventure, "category" | "trailRun">) =>
+  a.trailRun ? "🏃 Trail run" : CATEGORY_LABEL[a.category];
+
 const STATES = new Set(
   (
     "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois," +
@@ -236,6 +240,8 @@ export type Adventure = {
   doneCount: number;
   /** Condition reports from about the last two weeks (0112). */
   hazardReports: HazardReport[];
+  /** A hiking trail shown as the run it also is (good-run.ts). Never saved. */
+  trailRun?: true;
 };
 
 // --- validation --------------------------------------------------------------

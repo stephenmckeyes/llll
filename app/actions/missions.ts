@@ -20,6 +20,7 @@ import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getTerrainBundle } from "@/app/actions/terrain";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
+import { asRun } from "@/lib/domain/good-run";
 import { adventureCalendarNotes, adventureEndDate } from "@/lib/domain/adventures";
 import { firstDays, invalidateBackfillCache } from "@/lib/domain/backfill";
 import { parseEntrySchema, type WorkoutPlan } from "@/lib/domain/entries";
@@ -170,7 +171,7 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     plan.dayId = id;
     const end = (adv && adventureEndDate(m.target, adv.estDurationMinutes)) ?? m.target;
     const workout = adv
-      ? adventureWorkout(adv, m.unit)
+      ? adventureWorkout(m.kind === "run" && adv.category === "hike" ? asRun(adv) : adv, m.unit)
       : m.size && isEndurance(m.kind)
         ? outingWorkout(m.kind, m.size, m.unit)
         : undefined;

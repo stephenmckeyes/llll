@@ -34,6 +34,7 @@ import {
   haversineKm,
   hazardLabel,
   recentHazards,
+  typeLabel,
   unmetPrereqs,
   type Adventure,
   type HazardReport,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/domain/adventures";
 import type { City } from "@/lib/domain/city";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
+import { asRun, goodRun } from "@/lib/domain/good-run";
 import { gearFor, gearName, lackingCertificates, missingGear, type Certificate } from "@/lib/domain/kit";
 import { SKILL_NAME, effortKm, hasLevel, levelInPlainWords, outlook, outlookChip, ownScale, type Fitness } from "@/lib/domain/levels";
 import { atMyStep, rangeText, stepSkillsOf } from "@/lib/domain/steps";
@@ -199,9 +201,17 @@ export function AdventuresView({
     ? adventures.filter((a) => a.status === "pending" && a.createdBy !== userId)
     : [];
 
+  // Looking for runs: hiking trails that are good to run count too, sized as runs.
+  const listed = useMemo(
+    () =>
+      category === "run"
+        ? adventures.map((a) => (goodRun(a, terrain.byAdventure[a.id]?.terrain) ? asRun(a) : a))
+        : adventures,
+    [adventures, category, terrain]
+  );
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const list = adventures.filter((a) => {
+    const list = listed.filter((a) => {
       if (a.status !== "approved") return false;
       if (inArea && areaOf(a) !== inArea) return false;
       if (category && a.category !== category) return false;
@@ -234,7 +244,7 @@ export function AdventuresView({
       if (sort === "newest") return y.createdAt.localeCompare(x.createdAt);
       return x.name.localeCompare(y.name);
     });
-  }, [adventures, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, myGearOnly, gear, certificates, todayStr, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
+  }, [listed, q, category, levelSkill, minLevel, maxLevel, doneFilter, readyOnly, fitOnly, myGearOnly, gear, certificates, todayStr, fitness, maxHours, maxAwayKm, here, sort, doneIds, inArea]);
 
   const candidates = useMemo(
     () => adventures.filter((a) => a.status === "approved").map((a) => roadCandidate(a, terrain.byAdventure[a.id]?.terrain)),
@@ -275,7 +285,9 @@ export function AdventuresView({
     else setDot(id);
   }
 
-  const open = openId ? adventures.find((a) => a.id === openId) ?? null : null;
+  const open = openId ? listed.find((a) => a.id === openId) ?? null : null;
+  // Edits are about the trail itself, not the run it's shown as.
+  const saved = (id: string) => adventures.find((a) => a.id === id) ?? null;
   const activeFilters =
     (category ? 1 : 0) +
     (minLevel !== null ? 1 : 0) +
@@ -677,7 +689,7 @@ export function AdventuresView({
                         {a.name}
                       </span>
                       <span className="block text-sm text-zinc-600 dark:text-zinc-400">
-                        {adventureBasics(a, distUnit) || CATEGORY_LABEL[a.category]}
+                        {adventureBasics(a, distUnit) || typeLabel(a)}
                       </span>
                       <InvitationsLine invitations={invitesBy.get(a.id) ?? []} todayStr={todayStr} />
                     </span>
@@ -730,7 +742,7 @@ export function AdventuresView({
                     {away !== null ? ` · ${formatDistance(away, distUnit)} away` : ""}
                   </span>
                   <span className="flex flex-wrap items-center gap-1 text-xs">
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{CATEGORY_LABEL[a.category]}</span>
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{typeLabel(a)}</span>
                     {(chip || !ownScale(a.category)) && (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
                         {chip ?? SKILL_LABEL[a.skillLevel]}
@@ -781,11 +793,11 @@ export function AdventuresView({
           invitations={invitesBy.get(open.id) ?? []}
           onClose={() => setOpenId(null)}
           onEdit={() => {
-            setEditing(open);
+            setEditing(saved(open.id));
             setOpenId(null);
           }}
           onSuggestEdit={() => {
-            setSuggesting(open);
+            setSuggesting(saved(open.id));
             setOpenId(null);
           }}
           onOpenOther={setOpenId}
