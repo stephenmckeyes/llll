@@ -26,18 +26,6 @@ export type Agreement = {
   acceptLabel?: string;
 };
 
-// --- First-run intros (dismissible; version 1) -----------------------------
-
-export const COACHES_INTRO: Agreement = {
-  key: "intro:coaches",
-  version: 1,
-  title: "Welcome to Coaches",
-  body: [
-    "Find a professional coach to help you reach your goals, or become one yourself.",
-    "Browse verified coaches, message them, share your activities for review, and accept plans they send straight to your calendar.",
-  ],
-};
-
 // --- Terms / disclaimers (blocking accept) ---------------------------------
 
 export const COACH_CONDUCT_TERMS: Agreement = {

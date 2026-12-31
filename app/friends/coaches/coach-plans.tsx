@@ -23,6 +23,8 @@ import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { PendingLink } from "@/app/_components/pending-link";
 
+import { PRIMARY, QUIET } from "./coach-ui";
+
 function fmtDate(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, {
@@ -37,11 +39,9 @@ function fmtDate(ymd: string): string {
 export function CoachOffersSection({ offers }: { offers: CoachPlanOffer[] }) {
   if (offers.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-      <h3 className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-        Plans from your coaches ({offers.length})
-      </h3>
-      <ul className="flex flex-col gap-2">
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold tracking-tight">{offers.length === 1 ? "A plan for you" : "Plans for you"}</h2>
+      <ul className="flex flex-col gap-3">
         {offers.map((o) => (
           <OfferRow key={o.id} offer={o} />
         ))}
@@ -68,53 +68,35 @@ function OfferRow({ offer }: { offer: CoachPlanOffer }) {
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{offer.planTitle}</p>
-        <p className="text-xs text-zinc-500">
-          from {offer.coachName} · {offer.activities.length} activit
-          {offer.activities.length === 1 ? "y" : "ies"} · starts{" "}
-          {fmtDate(offer.startDate)}
+    <li className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-600 bg-white p-4 dark:border-emerald-500 dark:bg-zinc-950">
+      <div>
+        <p className="font-display break-words text-lg font-semibold leading-tight">{offer.planTitle}</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          From {offer.coachName}, starting {fmtDate(offer.startDate)}
         </p>
-        {offer.planDescription && (
-          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">
-            {offer.planDescription}
-          </p>
-        )}
-        {offer.activities.length > 0 && (
-          <ul className="mt-1.5 flex flex-col gap-0.5">
-            {offer.activities.map((a, i) => (
-              <li key={i} className="text-xs text-zinc-600 dark:text-zinc-400">
-                • {a.name}{" "}
-                <span className="text-zinc-400">
-                  ({summarizeRhythm(a.rhythm, a.scheduledTimes)})
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
+      {offer.planDescription && <p className="whitespace-pre-wrap break-words text-sm">{offer.planDescription}</p>}
+      {offer.activities.length > 0 && (
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {offer.activities.map((a, i) => (
+            <li key={i}>
+              <span className="font-medium">{a.name}</span>{" "}
+              <span className="text-zinc-600 dark:text-zinc-400">{summarizeRhythm(a.rhythm, a.scheduledTimes)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() => act("accept")}
-          className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-        >
-          Add to my calendar
+      <div className="flex items-center gap-1">
+        <button type="button" disabled={isPending} onClick={() => act("accept")} className={`${PRIMARY} flex-1 !px-3`}>
+          {isPending ? "Working…" : "Add to my calendar"}
         </button>
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() => act("decline")}
-          className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          Decline
+        <button type="button" disabled={isPending} onClick={() => act("decline")} className={QUIET}>
+          No thanks
         </button>
       </div>
     </li>
@@ -127,50 +109,35 @@ export function CoachPlansSection({ plans }: { plans: CoachPlanSummary[] }) {
   const [creating, setCreating] = useState(false);
 
   return (
-    <section className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">
-          Your coaching plans
-        </h2>
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          + New plan
-        </button>
-      </div>
-      <p className="text-xs text-zinc-500">
-        A plan is a titled set of activities with its own notes. Open one to add
-        activities and send it to a client.
-      </p>
-
-      {plans.length === 0 ? (
-        <p className="rounded-xl bg-zinc-50 p-4 text-center text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-          No plans yet. Create one to start building.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-1.5">
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold tracking-tight">Your plans</h2>
+      {plans.length > 0 && (
+        <ul className="flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
           {plans.map((p) => (
             <li key={p.id}>
-              <PendingLink
-                href={`/friends/coaches/plans/${p.id}`}
-                className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{p.title}</p>
-                  <p className="truncate text-xs text-zinc-500">
-                    {p.activityCount} activit
-                    {p.activityCount === 1 ? "y" : "ies"}
-                    {p.visibility === "public" ? " · public" : ""}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-zinc-400">→</span>
+              <PendingLink href={`/friends/coaches/plans/${p.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{p.title}</span>
+                  <span className="block text-sm text-zinc-600 dark:text-zinc-400">
+                    {p.activityCount} {p.activityCount === 1 ? "activity" : "activities"}
+                    {p.visibility === "public" && ", anyone can read it"}
+                  </span>
+                </span>
               </PendingLink>
             </li>
           ))}
         </ul>
       )}
+      <button
+        type="button"
+        onClick={() => setCreating(true)}
+        className="flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 px-4 py-3 text-center hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        <span className="font-semibold">+ New plan</span>
+        {plans.length === 0 && (
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">Activities you put together once and send to anyone you coach</span>
+        )}
+      </button>
 
       {creating && <NewPlanModal onClose={() => setCreating(false)} />}
     </section>

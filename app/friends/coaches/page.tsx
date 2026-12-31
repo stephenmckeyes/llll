@@ -1,10 +1,6 @@
 // ---------------------------------------------------------------------------
-// /friends/coaches — Coaches tab (phase 1, migration 0072).
-//
-// Members browse a "Find a Coach" directory of verified coaches (photo, bio,
-// price, rating) and can apply to become a coach themselves. A platform admin
-// reviews pending applications here. Coach↔client chat, activity sharing, the
-// coach activity cache, and reviews land in later phases.
+// /friends/coaches — the Coaches tab: your coaches and clients, everyone listed,
+// and the way to becoming one. A platform admin reviews applications here too.
 // ---------------------------------------------------------------------------
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -40,7 +36,7 @@ export default async function CoachesTabPage() {
   return (
     <CommunityShell active="coaches">
       <CoachesTab
-        directoryCount={directory.length}
+        directory={directory}
         myProfile={myProfile}
         isAdmin={isAdmin}
         pending={pending}

@@ -1,8 +1,8 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// ApplyCoachView — the dedicated "Become a coach" page: the application form +
-// status, gated behind the coach-conduct agreement on first submission.
+// Coaching others: your card on top, exactly as people will see it, changing as you
+// type below. Sending it in the first time asks to agree to the coach agreement.
 // ---------------------------------------------------------------------------
 
 import { useState, useTransition } from "react";
@@ -18,14 +18,17 @@ import { COACH_CONDUCT_TERMS, needsAck } from "@/lib/domain/agreements";
 import { SPECIALTIES, type Specialty } from "@/lib/domain/coach-specialties";
 
 import { BackButton } from "@/app/_components/back-button";
-import { CoachStatusBadge, chip } from "../coach-ui";
+import { CoachCard, CoachStatusBadge, PRIMARY, chip } from "../coach-ui";
 import { CoachPlansSection } from "../coach-plans";
 
 export function ApplyCoachView({
+  me,
   myProfile,
   acks,
   plans,
 }: {
+  /** For the card. */
+  me: { userId: string; displayName: string | null; username: string | null };
   myProfile: MyCoachProfile | null;
   acks: Record<string, number>;
   plans: CoachPlanSummary[];
@@ -47,13 +50,15 @@ export function ApplyCoachView({
   const [showTerms, setShowTerms] = useState(false);
 
   const inputCls =
-    "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+    "min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base font-normal dark:border-zinc-700 dark:bg-zinc-900";
+  const label = "flex flex-col gap-1.5 text-sm font-semibold";
+  const amount = price.trim() === "" || !Number.isFinite(Number(price)) ? null : Number(price);
+  const photo = /^https?:\/\//.test(photoUrl.trim()) ? photoUrl.trim() : null;
 
   function persist() {
     setError(null);
     setSaved(false);
-    const amount = price.trim() === "" ? null : Number(price);
-    if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
+    if (price.trim() !== "" && (amount == null || amount < 0)) {
       setError("Enter a valid price, or leave it blank.");
       return;
     }
@@ -82,16 +87,30 @@ export function ApplyCoachView({
   }
 
   return (
-    <main className="trail-top mx-auto flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-4 dark:bg-zinc-950">
-      <header className="flex flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+    <main className="trail-top mx-auto flex h-full w-full max-w-2xl flex-col gap-6 overflow-y-auto bg-white p-6 dark:bg-zinc-950">
+      <div className="flex flex-col gap-3">
         <BackButton href="/friends/coaches" label="Coaches" />
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">
-            {myProfile ? "Your coach profile" : "Become a coach"}
-          </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight">{myProfile ? "Your coach profile" : "Coach others"}</h1>
           {myProfile && <CoachStatusBadge status={myProfile.status} />}
         </div>
-      </header>
+        {myProfile?.status === "rejected" && <p className="text-sm">It wasn’t approved. Change it below and send it again.</p>}
+      </div>
+
+      <ul aria-label="How people will see you">
+        <CoachCard
+          coach={{
+            ...me,
+            bio: bio.trim() || "What you've done, and how you help people get there.",
+            photoUrl: photo,
+            priceAmount: amount,
+            priceUnit: amount == null ? null : unit,
+            ratingAvg: null,
+            ratingCount: 0,
+            specialties,
+          }}
+        />
+      </ul>
 
       {showTerms && (
         <TermsModal
@@ -105,19 +124,8 @@ export function ApplyCoachView({
         />
       )}
 
-      {myProfile?.status === "pending" && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-          Your application is awaiting review.
-        </p>
-      )}
-      {myProfile?.status === "rejected" && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          Your application wasn’t approved. You can edit and resubmit below.
-        </p>
-      )}
-
       <fieldset>
-        <legend className="mb-1.5 text-sm">What do you coach?</legend>
+        <legend className="mb-1.5 text-sm font-semibold">What do you coach?</legend>
         <div className="flex flex-wrap gap-1.5">
           {SPECIALTIES.map((s) => {
             const on = specialties.includes(s.key);
@@ -129,77 +137,60 @@ export function ApplyCoachView({
                 onClick={() => setSpecialties((x) => (on ? x.filter((k) => k !== s.key) : [...x, s.key]))}
                 className={chip(on)}
               >
-                {s.name}
+                <span aria-hidden>{s.emoji}</span> {s.name}
               </button>
             );
           })}
         </div>
       </fieldset>
-      <textarea
-        value={bio}
-        onChange={(e) => setBio(e.target.value)}
-        rows={4}
-        placeholder="Bio — your coaching background, specialties, approach"
-        className={inputCls}
-      />
-      <input
-        type="url"
-        value={photoUrl}
-        onChange={(e) => setPhotoUrl(e.target.value)}
-        placeholder="Photo URL"
-        className={inputCls}
-      />
-      <div className="flex gap-2">
-        <input
-          type="number"
-          min={0}
-          step="0.01"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder="Price"
-          className={inputCls}
-        />
-        <select
-          value={unit}
-          onChange={(e) => setUnit(e.target.value as "day" | "week")}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-        >
-          <option value="day">per day</option>
-          <option value="week">per week</option>
-        </select>
+      <label className={label}>
+        About you
+        <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={5} className={inputCls} />
+      </label>
+      <div className={label}>
+        <label htmlFor="coach-price">Price</label>
+        <div className="flex gap-2">
+          <input
+            id="coach-price"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="Blank = ask me"
+            className={inputCls}
+          />
+          <select aria-label="Per" value={unit} onChange={(e) => setUnit(e.target.value as "day" | "week")} className={`${inputCls} !w-auto`}>
+            <option value="day">a day</option>
+            <option value="week">a week</option>
+          </select>
+        </div>
+        <span className="font-normal text-zinc-600 dark:text-zinc-400">Mission doesn’t handle payments. You and the person you coach settle that yourselves.</span>
       </div>
+      <label className={label}>
+        Link to a photo of you
+        <input type="url" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://" className={inputCls} />
+      </label>
 
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
-      {saved && !error && (
-        <p className="text-sm text-emerald-600 dark:text-emerald-400">
-          Saved — your profile is {myProfile?.status === "verified" ? "updated" : "awaiting review"}.
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={submit} disabled={isPending} className={`${PRIMARY} min-h-12 text-base`}>
+          {isPending ? "Sending…" : myProfile ? "Save" : "Send for review"}
+        </button>
+        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+          {saved
+            ? myProfile?.status === "verified"
+              ? "Saved."
+              : "Saved. You’ll be listed once it’s been read."
+            : !myProfile && "Someone reads it first. Then you’re listed."}
         </p>
-      )}
+      </div>
 
-      <button
-        type="button"
-        onClick={submit}
-        disabled={isPending}
-        className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-      >
-        {isPending
-          ? "Submitting…"
-          : myProfile
-            ? "Save changes"
-            : "Submit application"}
-      </button>
-      <p className="text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
-        Submitting sends your profile for admin review. You’ll appear in the
-        directory once verified.
-      </p>
-
-      {/* Your coaching plans — the coach's plan library lives on the profile
-          (only once you've applied / have a profile). Each plan opens its own
-          page to add activities + send. */}
       {myProfile && <CoachPlansSection plans={plans} />}
     </main>
   );

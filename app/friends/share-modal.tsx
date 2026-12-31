@@ -43,9 +43,13 @@ type ShareGroup = { key: string; label: string; items: ShareableActivity[] };
 export function ShareRhythmsButton({
   friendId,
   friendName,
+  label = "Share",
+  className = "shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900",
 }: {
   friendId: string;
   friendName: string;
+  label?: string;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -53,9 +57,9 @@ export function ShareRhythmsButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+        className={className}
       >
-        Share
+        {label}
       </button>
       {open && (
         <ShareModal

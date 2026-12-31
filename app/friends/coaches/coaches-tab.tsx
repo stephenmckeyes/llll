@@ -1,40 +1,37 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// CoachesTab — the main Coaches surface body.
-//   * First-run intro.
-//   * Admin review queue (verify / reject) for pending applications.
-//   * Plans from your coaches (offers inbox).
-//   * Your coaches / Your clients (chat, review, share, view shared).
-//   * Your coaching plans (template library) for coaches.
-//   * Links out to the dedicated "Find a Coach" + "Become a coach" pages.
+// The Coaches tab. It opens on the coaches themselves: yours first, then everyone
+// you could write to. Coaching others is one row at the bottom, until you do it,
+// and then your clients come first.
 // ---------------------------------------------------------------------------
 
-import { Avatar } from "@/app/_components/avatar";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { Avatar } from "@/app/_components/avatar";
+import { PendingLink } from "@/app/_components/pending-link";
 import {
   endCoaching,
   getMyCoachReview,
   setCoachStatus,
   submitCoachReview,
+  type CoachDirectoryEntry,
   type CoachPlanOffer,
   type CoachingParty,
   type MyCoachProfile,
   type PendingCoachApplication,
 } from "@/app/actions/coaches";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
-import { FirstRunPopup } from "@/app/_components/agreement-prompts";
-import { COACHES_INTRO, needsAck } from "@/lib/domain/agreements";
-import { PendingLink } from "@/app/_components/pending-link";
 
 import { ShareRhythmsButton } from "../share-modal";
-import { CoachStatusBadge, Specialties, priceLabel } from "./coach-ui";
+import { CoachDirectory, CoachStatusBadge, PRIMARY, QUIET, Specialties, nameOf, priceLabel } from "./coach-ui";
 import { CoachOffersSection } from "./coach-plans";
 
+const STEPS = ["Tell a coach what you're after.", "They send you a plan.", "Say yes, and it's on your calendar."];
+
 export function CoachesTab({
-  directoryCount,
+  directory,
   myProfile,
   isAdmin,
   pending,
@@ -43,7 +40,7 @@ export function CoachesTab({
   offers,
   acks,
 }: {
-  directoryCount: number;
+  directory: CoachDirectoryEntry[];
   myProfile: MyCoachProfile | null;
   isAdmin: boolean;
   pending: PendingCoachApplication[];
@@ -52,68 +49,64 @@ export function CoachesTab({
   offers: CoachPlanOffer[];
   acks: Record<string, number>;
 }) {
+  const active = myCoaches.filter((c) => c.status === "active").map((c) => c.otherUserId);
+  // The ones you already have are above, not in both lists.
+  const others = directory.filter((c) => !active.includes(c.userId));
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-6">
-      <FirstRunPopup
-        agreement={COACHES_INTRO}
-        seen={!needsAck(acks, COACHES_INTRO)}
-      />
+    <div className="flex flex-col gap-8 pb-6">
+      {isAdmin && pending.length > 0 && <AdminReviewQueue pending={pending} />}
+      <CoachOffersSection offers={offers} />
 
-      {/* Primary nav out to the dedicated pages. */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <PendingLink
-          href="/friends/coaches/find"
-          className="flex flex-1 items-center justify-between rounded-md border border-zinc-300 px-4 py-3 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          <span>Find a Coach</span>
-          <span className="text-xs text-zinc-500">{directoryCount} listed →</span>
-        </PendingLink>
-        <PendingLink
-          href="/friends/coaches/apply"
-          className="flex flex-1 items-center justify-between rounded-md border border-zinc-300 px-4 py-3 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          <span>{myProfile ? "Your coach profile" : "Become a coach"}</span>
-          {myProfile ? (
-            <CoachStatusBadge status={myProfile.status} />
-          ) : (
-            <span className="text-xs text-zinc-500">→</span>
-          )}
-        </PendingLink>
-      </div>
-
-      {/* Admin review queue */}
-      {isAdmin && <AdminReviewQueue pending={pending} />}
-
-      {/* Your coaches — the people who coach you, plus the plans they've sent
-          you (slotted here, per spec) so "plans you're using from other
-          coaches" live alongside the coaches themselves. */}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">Your coaches</h2>
-        <CoachOffersSection offers={offers} />
-        {myCoaches.length === 0 ? (
-          <p className="rounded-xl bg-zinc-50 p-6 text-center text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-            No coaches yet. Find one above and send a message to start.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {myCoaches.map((c) => (
-              <PartyRow key={c.otherUserId} party={c} role="coach" />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Your clients */}
       {myClients.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold tracking-tight">Your clients</h2>
-          <ul className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold tracking-tight">Your clients</h2>
+          <ul className="flex flex-col gap-3">
             {myClients.map((c) => (
               <PartyRow key={c.otherUserId} party={c} role="client" />
             ))}
           </ul>
         </section>
       )}
+
+      {myCoaches.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold tracking-tight">Your {myCoaches.length === 1 ? "coach" : "coaches"}</h2>
+          <ul className="flex flex-col gap-3">
+            {myCoaches.map((c) => (
+              <PartyRow key={c.otherUserId} party={c} role="coach" />
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <ol className="grid grid-cols-3 gap-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-900">
+          {STEPS.map((step, i) => (
+            <li key={step} className="flex flex-col gap-1 text-sm leading-snug">
+              <span aria-hidden className="font-display text-3xl font-semibold leading-none">{i + 1}</span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {(others.length > 0 || myCoaches.length === 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold tracking-tight">{myCoaches.length > 0 ? "More coaches" : "Find your coach"}</h2>
+          <CoachDirectory directory={others} engagedIds={active} acks={acks} />
+        </section>
+      )}
+
+      <PendingLink
+        href="/friends/coaches/apply"
+        className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-zinc-300 px-4 py-3 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold">{myProfile ? "Your coach profile" : "Coach others"}</span>
+          <span className="block text-sm text-zinc-600 dark:text-zinc-400">
+            {myProfile ? "Your card, your price and your plans" : "Set your own price and send people plans"}
+          </span>
+        </span>
+        {myProfile && <CoachStatusBadge status={myProfile.status} />}
+      </PendingLink>
     </div>
   );
 }
@@ -129,77 +122,62 @@ function PartyRow({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [reviewOpen, setReviewOpen] = useState(false);
-  const name =
-    party.displayName ?? (party.username ? `@${party.username}` : "Someone");
+  const name = nameOf(party, "Someone");
+  const page = `/friends/coaches/${party.otherUserId}`;
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-      <Avatar id={party.otherUserId} name={name} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{name}</p>
-        <p className="text-xs text-zinc-500">
-          {party.status === "ended" ? "Past" : "Active"}
-          {role === "client" ? " · your client" : " · your coach"}
+    <li className="flex flex-col gap-1 rounded-2xl border border-zinc-200 bg-white px-4 pb-1.5 pt-4 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex items-center gap-3">
+        <Avatar id={party.otherUserId} name={name} />
+        <p className="min-w-0 flex-1">
+          <span className="font-display block break-words text-lg font-semibold leading-tight">{name}</span>
+          {party.status === "ended" && <span className="block text-sm text-zinc-600 dark:text-zinc-400">Ended</span>}
         </p>
-      </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-1">
-        <button
-          type="button"
-          onClick={() => router.push(`/friends/coaches/${party.otherUserId}/chat`)}
-          className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
+        <PendingLink href={`${page}/chat`} className={PRIMARY}>
           Chat
-        </button>
-        {role === "coach" && (
+        </PendingLink>
+      </div>
+      <div className="-ml-2.5 flex flex-wrap items-center">
+        {role === "coach" ? (
           <>
-            <ShareRhythmsButton friendId={party.otherUserId} friendName={name} />
-            <button
-              type="button"
-              onClick={() => setReviewOpen(true)}
-              className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            >
+            <ShareRhythmsButton friendId={party.otherUserId} friendName={name} label="Share activities" className={QUIET} />
+            <button type="button" onClick={() => setReviewOpen(true)} className={QUIET}>
               Review
             </button>
           </>
-        )}
-        {role === "client" && (
-          <button
-            type="button"
-            onClick={() =>
-              router.push(`/friends/coaches/${party.otherUserId}/shared`)
-            }
-            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            View shared
-          </button>
-        )}
-        {reviewOpen && (
-          <ReviewModal
-            coachUserId={party.otherUserId}
-            coachName={name}
-            onClose={() => setReviewOpen(false)}
-            onSaved={() => {
-              setReviewOpen(false);
-              router.refresh();
-            }}
-          />
+        ) : (
+          <PendingLink href={`${page}/shared`} className={`${QUIET} inline-flex items-center`}>
+            What they share
+          </PendingLink>
         )}
         {party.status === "active" && (
           <button
             type="button"
             disabled={isPending}
-            onClick={() =>
+            onClick={() => {
+              if (!window.confirm(`End coaching with ${name}? What's on the calendar stays.`)) return;
               startTransition(async () => {
                 const res = await endCoaching(party.otherUserId);
                 if (!("error" in res)) router.refresh();
-              })
-            }
-            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              });
+            }}
+            className={QUIET}
           >
             End
           </button>
         )}
       </div>
+      {reviewOpen && (
+        <ReviewModal
+          coachUserId={party.otherUserId}
+          coachName={name}
+          onClose={() => setReviewOpen(false)}
+          onSaved={() => {
+            setReviewOpen(false);
+            router.refresh();
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -312,17 +290,11 @@ function AdminReviewQueue({ pending }: { pending: PendingCoachApplication[] }) {
       <h2 className="text-sm font-semibold text-amber-700 dark:text-amber-400">
         Coach applications ({pending.length})
       </h2>
-      {pending.length === 0 ? (
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          No applications awaiting review.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {pending.map((a) => (
-            <AdminReviewRow key={a.userId} app={a} />
-          ))}
-        </ul>
-      )}
+      <ul className="flex flex-col gap-2">
+        {pending.map((a) => (
+          <AdminReviewRow key={a.userId} app={a} />
+        ))}
+      </ul>
     </section>
   );
 }

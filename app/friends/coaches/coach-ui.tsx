@@ -1,57 +1,50 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// Shared Coaches UI bits used by both the main tab and the dedicated
-// Find-a-Coach / Apply pages.
+// What the coaches pages share: the list of coaches (on the Coaches tab, and on
+// its own page when someone comes from a level), a coach's card, and starting to
+// talk to one, which asks once to read the disclaimer.
 // ---------------------------------------------------------------------------
 
-import { Avatar } from "@/app/_components/avatar";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import {
-  getCoachReviews,
-  type CoachDirectoryEntry,
-  type CoachReview,
-} from "@/app/actions/coaches";
+import { startCoaching, type CoachDirectoryEntry, type CoachReview } from "@/app/actions/coaches";
+import { TermsModal } from "@/app/_components/agreement-prompts";
+import { Avatar } from "@/app/_components/avatar";
 import { PendingLink } from "@/app/_components/pending-link";
-import { specialtyName, type Specialty } from "@/lib/domain/coach-specialties";
+import { COACHING_CLIENT_DISCLAIMER, needsAck } from "@/lib/domain/agreements";
+import { SPECIALTIES, specialtyEmoji, specialtyName, type Specialty } from "@/lib/domain/coach-specialties";
 
-export function priceLabel(
-  amount: number | null,
-  unit: "day" | "week" | null
-): string {
-  if (amount == null || unit == null) return "Price on request";
+export const PRIMARY =
+  "inline-flex min-h-11 touch-manipulation items-center justify-center rounded-lg bg-zinc-900 px-5 text-sm font-semibold text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300";
+/** A small thing to do, beside others. */
+export const QUIET =
+  "min-h-11 touch-manipulation rounded-md px-2.5 text-sm font-medium text-zinc-700 underline-offset-2 hover:bg-zinc-100 hover:underline disabled:opacity-60 dark:text-zinc-300 dark:hover:bg-zinc-900";
+
+export function priceLabel(amount: number | null, unit: "day" | "week" | null): string {
+  if (amount == null || unit == null) return "Ask for a price";
   const n = Number(amount);
-  const money = Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
-  return `${money} / ${unit}`;
+  if (n === 0) return "Free";
+  return `${Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`} a ${unit}`;
 }
 
-export function CoachStatusBadge({
-  status,
-}: {
-  status: "pending" | "verified" | "rejected";
-}) {
+export function CoachStatusBadge({ status }: { status: "pending" | "verified" | "rejected" }) {
   const cls =
     status === "verified"
       ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
       : status === "rejected"
         ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
         : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300";
-  const label =
-    status === "verified"
-      ? "Verified"
-      : status === "rejected"
-        ? "Not approved"
-        : "Pending review";
   return (
-    <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${cls}`}>
-      {label}
+    <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${cls}`}>
+      {status === "verified" ? "Listed" : status === "rejected" ? "Not approved" : "Waiting for review"}
     </span>
   );
 }
 
 export const chip = (on: boolean) =>
-  `min-h-11 rounded-full border px-3 text-sm ${
+  `min-h-11 shrink-0 touch-manipulation whitespace-nowrap rounded-full border px-3.5 text-sm ${
     on
       ? "border-zinc-900 bg-zinc-900 font-medium text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
       : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
@@ -59,129 +52,231 @@ export const chip = (on: boolean) =>
 
 export function Specialties({ keys }: { keys: Specialty[] }) {
   if (keys.length === 0) return null;
-  return <p className="mt-0.5 text-xs font-medium">{keys.map(specialtyName).join(" · ")}</p>;
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
+      {keys.map((k) => (
+        <span key={k} className="whitespace-nowrap">
+          <span aria-hidden>{specialtyEmoji(k)}</span> {specialtyName(k)}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+export const nameOf = (p: { displayName: string | null; username: string | null }, or = "Coach") =>
+  p.displayName ?? (p.username ? `@${p.username}` : or);
+
+export function CoachPhoto({ coach, big = false }: { coach: Pick<CoachDirectoryEntry, "photoUrl" | "userId" | "displayName" | "username">; big?: boolean }) {
+  return coach.photoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={coach.photoUrl} alt="" className={`${big ? "h-24 w-24" : "h-16 w-16"} shrink-0 rounded-full object-cover`} />
+  ) : (
+    <Avatar id={coach.userId} name={nameOf(coach)} size="lg" />
+  );
+}
+
+export function Rating({ coach }: { coach: Pick<CoachDirectoryEntry, "ratingAvg" | "ratingCount"> }) {
+  if (coach.ratingCount === 0) return null;
+  return (
+    <span className="whitespace-nowrap">
+      <span aria-hidden className="text-amber-500">★</span> {coach.ratingAvg}{" "}
+      <span className="text-zinc-600 dark:text-zinc-400">
+        ({coach.ratingCount} {coach.ratingCount === 1 ? "review" : "reviews"})
+      </span>
+    </span>
+  );
+}
+
+export function ReviewList({ reviews }: { reviews: CoachReview[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+      {reviews.map((r, i) => (
+        <li key={i} className="flex flex-col gap-0.5 py-3 text-sm">
+          <span>
+            <span aria-label={`${r.rating} of 5 stars`} className="text-amber-500">
+              {"★".repeat(r.rating)}
+              <span className="text-zinc-300 dark:text-zinc-700">{"★".repeat(5 - r.rating)}</span>
+            </span>{" "}
+            <span className="font-medium">{r.reviewerName}</span>
+          </span>
+          {r.body && <span className="whitespace-pre-wrap break-words text-zinc-700 dark:text-zinc-300">{r.body}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Start talking to a coach. Render `asking` somewhere on the page. */
+export function useEngage(acks: Record<string, number>) {
+  const router = useRouter();
+  const [accepted, setAccepted] = useState(!needsAck(acks, COACHING_CLIENT_DISCLAIMER));
+  const [wanted, setWanted] = useState<string | null>(null);
+  const [going, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function go(coachId: string) {
+    setError(null);
+    start(async () => {
+      const r = await startCoaching(coachId);
+      if ("error" in r) setError(r.error);
+      else router.push(`/friends/coaches/${coachId}/chat`);
+    });
+  }
+  return {
+    engage: (coachId: string) => (accepted ? go(coachId) : setWanted(coachId)),
+    going,
+    asking: (
+      <>
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {wanted && (
+          <TermsModal
+            agreement={COACHING_CLIENT_DISCLAIMER}
+            onCancel={() => setWanted(null)}
+            onAccept={() => {
+              setAccepted(true);
+              setWanted(null);
+              go(wanted);
+            }}
+          />
+        )}
+      </>
+    ),
+  };
+}
+
+/** Below this many coaches there's nothing to search through. */
+const SEARCH_FROM = 8;
+
+/** Every listed coach. Filters only show what someone here coaches, so none leads nowhere. */
+export function CoachDirectory({
+  directory,
+  engagedIds,
+  acks,
+  start = null,
+}: {
+  directory: CoachDirectoryEntry[];
+  engagedIds: string[];
+  acks: Record<string, number>;
+  start?: Specialty | null;
+}) {
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<Specialty | null>(start);
+  const { engage, going, asking } = useEngage(acks);
+  const engaged = new Set(engagedIds);
+  const offered = SPECIALTIES.filter((s) => s.key === start || directory.some((c) => c.specialties.includes(s.key)));
+  const q = query.trim().toLowerCase();
+  const found = directory.filter(
+    (c) =>
+      (!only || c.specialties.includes(only)) &&
+      [c.displayName, c.username, c.bio, ...c.specialties.map(specialtyName)].some((x) => (x ?? "").toLowerCase().includes(q))
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      {asking}
+      {directory.length >= SEARCH_FROM && (
+        <input
+          type="search"
+          aria-label="Search coaches"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or what they coach"
+          className="min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      )}
+      {offered.length > 1 && (
+        <div className="-mx-6 flex gap-1.5 overflow-x-auto px-6 [scrollbar-width:none]">
+          <button type="button" aria-pressed={!only} onClick={() => setOnly(null)} className={chip(!only)}>
+            Everyone
+          </button>
+          {offered.map((s) => (
+            <button key={s.key} type="button" aria-pressed={only === s.key} onClick={() => setOnly(s.key)} className={chip(only === s.key)}>
+              <span aria-hidden>{s.emoji}</span> {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {found.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-zinc-100 px-6 py-8 text-center dark:bg-zinc-900">
+          <p className="text-zinc-700 dark:text-zinc-300">
+            {directory.length === 0
+              ? "The first coaches are on their way."
+              : only && !q
+                ? `No ${specialtyName(only).toLowerCase()} coach yet.`
+                : "No coach matches that."}
+          </p>
+          {directory.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setOnly(null);
+                setQuery("");
+              }}
+              className={PRIMARY}
+            >
+              See everyone
+            </button>
+          )}
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {found.map((c) => (
+            <CoachCard key={c.userId} coach={c} engaged={engaged.has(c.userId)} busy={going} onMessage={() => engage(c.userId)} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 export function CoachCard({
   coach,
-  engaged,
+  engaged = false,
+  busy = false,
   onMessage,
 }: {
   coach: CoachDirectoryEntry;
-  engaged: boolean;
-  onMessage: () => void;
+  engaged?: boolean;
+  busy?: boolean;
+  /** Left out = shown as it will look, with nothing to press. */
+  onMessage?: () => void;
 }) {
-  const name = coach.displayName ?? (coach.username ? `@${coach.username}` : "Coach");
-  return (
-    <li className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-      {coach.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={coach.photoUrl}
-          alt=""
-          className="h-14 w-14 shrink-0 rounded-full object-cover"
-        />
-      ) : (
-        <Avatar id={coach.userId} name={name} size="lg" />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <PendingLink
-            href={`/friends/coaches/${coach.userId}`}
-            className="truncate text-sm font-semibold underline-offset-2 hover:underline"
-          >
-            {name}
-          </PendingLink>
-          <span className="shrink-0 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            {priceLabel(coach.priceAmount, coach.priceUnit)}
-          </span>
-        </div>
-        <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
-          {coach.ratingCount > 0
-            ? `★ ${coach.ratingAvg} (${coach.ratingCount})`
-            : "No reviews yet"}
-        </p>
+  const body = (
+    <>
+      <CoachPhoto coach={coach} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-display break-words text-xl font-semibold leading-tight">{nameOf(coach)}</span>
         <Specialties keys={coach.specialties} />
-        {coach.bio && (
-          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-600 dark:text-zinc-400">
-            {coach.bio}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onMessage}
-            className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            {engaged ? "Message" : "Message coach"}
-          </button>
-          <PendingLink
-            href={`/friends/coaches/${coach.userId}`}
-            className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            View profile
-          </PendingLink>
-          {coach.ratingCount > 0 && <ReviewsExpander coach={coach} />}
-        </div>
-      </div>
-    </li>
+        <span className="flex flex-wrap gap-x-3 text-sm">
+          <span className="font-semibold">{priceLabel(coach.priceAmount, coach.priceUnit)}</span>
+          <Rating coach={coach} />
+        </span>
+      </span>
+    </>
   );
-}
-
-function ReviewsExpander({ coach }: { coach: CoachDirectoryEntry }) {
-  const [open, setOpen] = useState(false);
-  const [reviews, setReviews] = useState<CoachReview[] | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function toggle() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    setOpen(true);
-    if (reviews === null) {
-      startTransition(async () => {
-        setReviews(await getCoachReviews(coach.userId));
-      });
-    }
-  }
-
+  const bio = coach.bio && (
+    <span className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-sm text-zinc-700 dark:text-zinc-300">{coach.bio}</span>
+  );
   return (
-    <div className="w-full">
-      <button
-        type="button"
-        onClick={toggle}
-        className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-      >
-        {open ? "Hide reviews" : `See reviews (${coach.ratingCount})`}
-      </button>
-      {open && (
-        <ul className="mt-2 flex w-full flex-col gap-1.5">
-          {isPending && reviews === null ? (
-            <li className="text-xs text-zinc-500">Loading…</li>
-          ) : (
-            (reviews ?? []).map((r, i) => (
-              <li
-                key={i}
-                className="rounded-md bg-zinc-50 p-2 text-xs dark:bg-zinc-900"
-              >
-                <p className="font-medium text-amber-600 dark:text-amber-400">
-                  {"★".repeat(r.rating)}
-                  {"☆".repeat(5 - r.rating)}{" "}
-                  <span className="font-normal text-zinc-500">
-                    {r.reviewerName}
-                  </span>
-                </p>
-                {r.body && (
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-zinc-600 dark:text-zinc-400">
-                    {r.body}
-                  </p>
-                )}
-              </li>
-            ))
-          )}
-        </ul>
+    <li className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+      {onMessage ? (
+        <>
+          <PendingLink href={`/friends/coaches/${coach.userId}`} className="block p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+            <span className="flex items-start gap-4">{body}</span>
+            {bio}
+          </PendingLink>
+          <div className="px-4 pb-4">
+            <button type="button" disabled={busy} onClick={onMessage} className={`${PRIMARY} w-full`}>
+              {engaged ? "Open chat" : "Message"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="p-4">
+          <span className="flex items-start gap-4">{body}</span>
+          {bio}
+        </div>
       )}
-    </div>
+    </li>
   );
 }

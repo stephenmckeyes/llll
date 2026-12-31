@@ -9,6 +9,10 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Coaches open on the coaches** (user, Dec 30 night): the tab was two buttons and an empty list, behind a welcome popup. Now
+  it's your clients and coaches, then everyone listed (filters only for what someone here coaches, a search from 8 coaches
+  on), and "Coach others" at the bottom. Applying shows your card as people will see it while you type. "Verified" became
+  "Listed", since nobody's qualifications are checked. Ending with a coach asks first. `coach-ui.tsx` has the shared pieces.
 - **Hours, fourth go** (user, Dec 30 night): the days are stacked like List again, each with its own hours. What was slow
   the first time isn't there: only days near the screen draw (`useNear` in `hours-day.tsx`), the rest hold their exact height,
   and a day is `memo`. 84 ms to switch, 2,900 nodes, nothing moves while scrolling. **Overlaps**: an amber line across to

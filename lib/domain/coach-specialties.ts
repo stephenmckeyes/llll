@@ -8,21 +8,22 @@ import { stepSkillFor } from "./steps";
 import { areaFor, liftFor } from "./strength";
 
 export const SPECIALTIES = [
-  { key: "running", name: "Running" },
-  { key: "hiking", name: "Hiking" },
-  { key: "cycling", name: "Cycling" },
-  { key: "swimming", name: "Swimming" },
-  { key: "skiing", name: "Skiing" },
-  { key: "climbing", name: "Climbing" },
-  { key: "strength", name: "Strength" },
-  { key: "mobility", name: "Mobility & balance" },
-  { key: "sleep", name: "Sleep" },
-  { key: "nutrition", name: "Nutrition" },
+  { key: "running", name: "Running", emoji: "🏃" },
+  { key: "hiking", name: "Hiking", emoji: "🥾" },
+  { key: "cycling", name: "Cycling", emoji: "🚴" },
+  { key: "swimming", name: "Swimming", emoji: "🏊" },
+  { key: "skiing", name: "Skiing", emoji: "⛷️" },
+  { key: "climbing", name: "Climbing", emoji: "🧗" },
+  { key: "strength", name: "Strength", emoji: "🏋️" },
+  { key: "mobility", name: "Mobility & balance", emoji: "🧘" },
+  { key: "sleep", name: "Sleep", emoji: "😴" },
+  { key: "nutrition", name: "Nutrition", emoji: "🥦" },
 ] as const;
 export type Specialty = (typeof SPECIALTIES)[number]["key"];
 
 export const isSpecialty = (v: unknown): v is Specialty => SPECIALTIES.some((s) => s.key === v);
 export const specialtyName = (key: Specialty): string => SPECIALTIES.find((s) => s.key === key)!.name;
+export const specialtyEmoji = (key: Specialty): string => SPECIALTIES.find((s) => s.key === key)!.emoji;
 
 /** The name of a page under /levels, or null when there is none. */
 export const levelName = (key: string): string | null =>
