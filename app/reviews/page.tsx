@@ -3,7 +3,7 @@
 // finished ones, newest first.
 // ---------------------------------------------------------------------------
 
-import { NotificationBell } from "@/app/_components/notification-bell";
+import { TopButtons } from "@/app/_components/top-buttons";
 import { PendingLink } from "@/app/_components/pending-link";
 import { getReviewSetup } from "@/app/actions/reviews";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -25,7 +25,7 @@ export default async function ReviewsPage() {
             Choose which you get
           </PendingLink>
         </div>
-        <NotificationBell />
+        <TopButtons />
       </header>
 
       {cadences.length === 0 || !first || first > today ? (

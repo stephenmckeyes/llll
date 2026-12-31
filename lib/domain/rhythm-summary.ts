@@ -84,18 +84,17 @@ export function summarizeDateRange(
  * Buckets (base rhythm):
  *   - "Daily":        once every day (rhythm.type === 'daily', and the
  *                     1-per-day case of frequency / interval).
- *   - "Specific":     specific weekdays (rhythm.type === 'weekdays').
- *   - "N per Period": every-N-days intervals OR N-times-per-period
- *                     frequency (per user spec, these group together).
+ *   - "Set days":     the days are fixed: certain weekdays, every N days, or
+ *                     a rotation.
+ *   - "Flexible":     N times per week or month, on whichever days.
  *   - "Once":         single events. Grid view filters these out today,
  *                     so this is mostly defensive — surfacing the label
  *                     elsewhere is harmless.
  *
  * "Multi" prefix: prepended when the activity has more than one time of
- * day (e.g., "Multi Daily", "Multi Specific", "Multi N per Period").
- * For daily activities the form converts multi-times to a frequency
- * rhythm under the hood — that case ALSO returns "Multi Daily" so the
- * two flavors look identical in the grid.
+ * day ("Multi daily", "Multi set days"). For daily activities the form
+ * converts multi-times to a frequency rhythm under the hood; that case
+ * ALSO returns "Multi daily" so the two look identical in the grid.
  */
 export function rhythmCategoryLabel(
   rhythm: Rhythm,
@@ -113,9 +112,9 @@ export function rhythmCategoryLabel(
   const isMulti = scheduledTimes.length > 1 || isAutoMultiDaily;
   // For frequency-day-multi, the "base" is conceptually Daily (we just
   // store it as frequency to drive the X/Y progress UI). Override the
-  // base label so it reads "Multi Daily" rather than "Multi N per Period".
+  // base label so it reads "Multi daily" rather than "Multi flexible".
   const effectiveBase = isAutoMultiDaily ? "Daily" : base;
-  return isMulti ? `Multi ${effectiveBase}` : effectiveBase;
+  return isMulti ? `Multi ${effectiveBase.toLowerCase()}` : effectiveBase;
 }
 
 function baseCategoryLabel(rhythm: Rhythm): string {
@@ -125,17 +124,17 @@ function baseCategoryLabel(rhythm: Rhythm): string {
     case "daily":
       return "Daily";
     case "weekdays":
-      return "Specific";
+      return "Set days";
     case "interval":
-      return rhythm.days === 1 ? "Daily" : "N per Period";
+      return rhythm.days === 1 ? "Daily" : "Set days";
     case "cycle":
-      return "N per Period";
+      return "Set days";
     case "frequency": {
       const { perCount, perUnit } = normalizeFrequencyPeriod(rhythm);
       if (perUnit === "days" && perCount === 1 && rhythm.count === 1) {
         return "Daily";
       }
-      return "N per Period";
+      return "Flexible";
     }
   }
 }

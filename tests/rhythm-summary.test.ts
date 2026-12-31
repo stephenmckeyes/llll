@@ -1,6 +1,6 @@
 // Tests for the categorical rhythm label used in the Grid view's
-// "Type" column. The buckets are user-spec: Multi / Daily / Specific /
-// N per Period.
+// "Type" column. The buckets are user-spec: Multi / Daily / Set days /
+// Flexible.
 
 import { describe, expect, it } from "vitest";
 
@@ -15,22 +15,22 @@ describe("rhythmCategoryLabel — Grid type-column buckets", () => {
     expect(rhythmCategoryLabel({ type: "daily" })).toBe("Daily");
   });
 
-  it("weekdays → Specific", () => {
+  it("weekdays → Set days", () => {
     expect(
       rhythmCategoryLabel({ type: "weekdays", days: ["mon", "wed", "fri"] })
-    ).toBe("Specific");
+    ).toBe("Set days");
   });
 
   it("interval=1 → Daily (collapsed since every-1-day == daily)", () => {
     expect(rhythmCategoryLabel({ type: "interval", days: 1 })).toBe("Daily");
   });
 
-  it("interval=N (N>1) → N per Period", () => {
+  it("interval=N (N>1) → Set days, since they're fixed", () => {
     expect(rhythmCategoryLabel({ type: "interval", days: 3 })).toBe(
-      "N per Period"
+      "Set days"
     );
     expect(rhythmCategoryLabel({ type: "interval", days: 14 })).toBe(
-      "N per Period"
+      "Set days"
     );
   });
 
@@ -45,10 +45,10 @@ describe("rhythmCategoryLabel — Grid type-column buckets", () => {
     ).toBe("Daily");
   });
 
-  it("frequency 3× per day → Multi Daily (auto-multi-daily)", () => {
+  it("frequency 3× per day → Multi daily (auto-multi-daily)", () => {
     // The form converts "Daily + multi times" to a frequency rhythm
     // with perUnit=days perCount=1 count=N. The label collapses both
-    // shapes into "Multi Daily".
+    // shapes into "Multi daily".
     expect(
       rhythmCategoryLabel({
         type: "frequency",
@@ -56,10 +56,10 @@ describe("rhythmCategoryLabel — Grid type-column buckets", () => {
         perCount: 1,
         perUnit: "days",
       })
-    ).toBe("Multi Daily");
+    ).toBe("Multi daily");
   });
 
-  it("frequency 3× per week → N per Period", () => {
+  it("frequency 3× per week → Flexible", () => {
     expect(
       rhythmCategoryLabel({
         type: "frequency",
@@ -67,10 +67,10 @@ describe("rhythmCategoryLabel — Grid type-column buckets", () => {
         perCount: 1,
         perUnit: "weeks",
       })
-    ).toBe("N per Period");
+    ).toBe("Flexible");
   });
 
-  it("frequency 2× per 3 weeks → N per Period", () => {
+  it("frequency 2× per 3 weeks → Flexible", () => {
     expect(
       rhythmCategoryLabel({
         type: "frequency",
@@ -78,7 +78,7 @@ describe("rhythmCategoryLabel — Grid type-column buckets", () => {
         perCount: 3,
         perUnit: "weeks",
       })
-    ).toBe("N per Period");
+    ).toBe("Flexible");
   });
 });
 
@@ -87,37 +87,37 @@ describe("rhythmCategoryLabel — Multi prefix from scheduled_times", () => {
     expect(rhythmCategoryLabel({ type: "daily" }, ["09:00"])).toBe("Daily");
   });
 
-  it("daily + multi times → Multi Daily", () => {
+  it("daily + multi times → Multi daily", () => {
     expect(
       rhythmCategoryLabel({ type: "daily" }, ["09:00", "18:00"])
-    ).toBe("Multi Daily");
+    ).toBe("Multi daily");
   });
 
-  it("weekdays + multi times → Multi Specific", () => {
+  it("weekdays + multi times → Multi set days", () => {
     expect(
       rhythmCategoryLabel(
         { type: "weekdays", days: ["mon", "wed"] },
         ["08:00", "20:00"]
       )
-    ).toBe("Multi Specific");
+    ).toBe("Multi set days");
   });
 
-  it("interval=3 + multi times → Multi N per Period", () => {
+  it("interval=3 + multi times → Multi set days", () => {
     expect(
       rhythmCategoryLabel({ type: "interval", days: 3 }, ["08:00", "20:00"])
-    ).toBe("Multi N per Period");
+    ).toBe("Multi set days");
   });
 
-  it("3× per week (frequency) + multi times → Multi N per Period", () => {
+  it("3× per week (frequency) + multi times → Multi flexible", () => {
     expect(
       rhythmCategoryLabel(
         { type: "frequency", count: 3, perCount: 1, perUnit: "weeks" },
         ["08:00", "20:00"]
       )
-    ).toBe("Multi N per Period");
+    ).toBe("Multi flexible");
   });
 
-  it("frequency-day-multi (the converted Daily+multi) → Multi Daily even with empty times", () => {
+  it("frequency-day-multi (the converted Daily+multi) → Multi daily even with empty times", () => {
     expect(
       rhythmCategoryLabel({
         type: "frequency",
@@ -125,6 +125,6 @@ describe("rhythmCategoryLabel — Multi prefix from scheduled_times", () => {
         perCount: 1,
         perUnit: "days",
       })
-    ).toBe("Multi Daily");
+    ).toBe("Multi daily");
   });
 });

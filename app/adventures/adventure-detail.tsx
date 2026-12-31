@@ -6,7 +6,7 @@
 // people needed, prerequisites (with your ✓), anything else, reviews.
 //
 // Sharing (migration 0097, approved adventures): "Invite people" opens the
-// normal invitation form prefilled; "Add to a community" opens the community
+// normal invitation form prefilled; "Add to a group" opens the group
 // activity form (communities where you may add activities). Both keep the link,
 // so whoever then does it gets the adventure marked done.
 //
@@ -503,7 +503,7 @@ export function AdventureDetail({
               disabled={pending}
               className={smallBtn}
             >
-              Add to a community
+              Add to a group
             </button>
           )}
           {a.status === "approved" && (

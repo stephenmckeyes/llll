@@ -14,7 +14,7 @@ import {
   getMyInvitationCommunities,
   getMyInvitationTagMap,
 } from "@/app/actions/invitations";
-import { NotificationBell } from "@/app/_components/notification-bell";
+import { TopButtons } from "@/app/_components/top-buttons";
 import { openInvitations } from "@/lib/domain/invitations";
 import { biggestDay, fitnessFrom } from "@/lib/domain/levels";
 import { ADVENTURE_CATEGORIES } from "@/lib/domain/adventures";
@@ -54,7 +54,7 @@ export default async function AdventuresPage({
   return (
     <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <AdventuresView
-        bell={<NotificationBell />}
+        bell={<TopButtons />}
         catalog={catalog}
         fitness={fitnessFrom(results, todayStr, steps)}
         initialCity={city}

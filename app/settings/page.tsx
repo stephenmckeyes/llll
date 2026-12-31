@@ -11,7 +11,8 @@
 // ---------------------------------------------------------------------------
 
 import { TAGS_ON } from "@/lib/domain/tags";
-import { NotificationBell } from "@/app/_components/notification-bell";
+import { BackButton } from "@/app/_components/back-button";
+import { TopButtons } from "@/app/_components/top-buttons";
 import { PendingLink } from "@/app/_components/pending-link";
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
@@ -92,12 +93,11 @@ export default async function SettingsPage() {
   return (
     <main className="trail-top [--trail:-8rem] mx-auto flex h-full w-full max-w-2xl flex-col bg-white px-6 pt-6 dark:bg-zinc-950">
       <header className="mb-4 flex shrink-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Settings
-          </h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <BackButton href="/" label="Calendar" />
+          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         </div>
-        <NotificationBell />
+        <TopButtons gear={false} />
       </header>
 
       {/* Tiles scroll only when they don't fit — the header and Sign out

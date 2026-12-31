@@ -7,7 +7,7 @@ import { getHealth } from "@/app/actions/health";
 import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
-import { NotificationBell } from "@/app/_components/notification-bell";
+import { TopButtons } from "@/app/_components/top-buttons";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { planResult } from "@/lib/data/foods";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
@@ -29,7 +29,7 @@ export default async function LevelsPage() {
     <main className="trail-top [--trail:-22rem] mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 bg-white p-6 pb-28 dark:bg-zinc-950">
       <header className="flex items-start justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Levels</h1>
-        <NotificationBell />
+        <TopButtons />
       </header>
       <LevelsHome
         results={results}

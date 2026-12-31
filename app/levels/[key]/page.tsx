@@ -9,7 +9,7 @@ import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
 import { getMyWorkoutPlan } from "@/app/actions/workout-plan";
-import { NotificationBell } from "@/app/_components/notification-bell";
+import { TopButtons } from "@/app/_components/top-buttons";
 import { BackButton } from "@/app/_components/back-button";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { abilityFor } from "@/lib/domain/abilities";
@@ -109,7 +109,7 @@ export default async function LevelPage({
         <BackButton href={back.href} label={back.name} />
         <div className="flex items-center gap-1">
           {favorites && <FavoriteStar key={key} levelKey={key} favorite={(await favorites).includes(key)} />}
-          <NotificationBell />
+          <TopButtons />
         </div>
       </div>
       {body}

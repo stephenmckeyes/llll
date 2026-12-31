@@ -29,7 +29,7 @@ import { getSharedInstancesWithMe, getSharedWithMe } from "@/app/actions/sharing
 import { getWatches } from "@/app/actions/watches";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { toRenew } from "@/lib/domain/kit";
-import { groupOverdue, oldUnlabeled, type PendingRow } from "@/lib/domain/unlabeled";
+import { pastDays, type PendingRow } from "@/lib/domain/unlabeled";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { BackButton } from "@/app/_components/back-button";
@@ -49,7 +49,6 @@ import { CertificatesDue } from "./certificates-due";
 import { StaleLevels } from "./stale-levels";
 import { RequestActions } from "./request-actions";
 import { SharedNotifications } from "./shared-notifications";
-import { StartFresh } from "./start-fresh";
 
 function nameOf(e: SocialEntry): string {
   return e.otherDisplayName || (e.otherUsername ? `@${e.otherUsername}` : "Someone");
@@ -66,15 +65,6 @@ function todayInTimeZone(tz: string): string {
   } catch {
     return new Date().toISOString().slice(0, 10);
   }
-}
-
-function formatDmy(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 export default async function NotificationsPage() {
@@ -169,6 +159,7 @@ export default async function NotificationsPage() {
   const { data: activeRows } = await supabase
     .from("activities")
     .select("id, name, rhythm")
+    .eq("user_id", user.id)
     .is("archived_at", null);
   const active = (activeRows ?? []) as Array<{
     id: string;
@@ -190,10 +181,8 @@ export default async function NotificationsPage() {
       .limit(1000);
     pending = (data ?? []) as PendingRow[];
   }
-  const overdue = groupOverdue(pending, idToRhythm, todayStr);
-  const old = oldUnlabeled(pending, idToRhythm, todayStr).length;
-
-  void user;
+  const past = pastDays(pending, idToRhythm, todayStr);
+  const pastCount = past.reduce((sum, g) => sum + g.days.length, 0);
 
   return (
     <main className="trail-top mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 bg-white p-6 dark:bg-zinc-950">
@@ -317,29 +306,20 @@ export default async function NotificationsPage() {
         <FriendActivityNotifications notes={friendNotes} />
 
         {/* 2. Reminders */}
-        {overdue.length > 0 && (
+        {past.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Unlabeled ({overdue.length})
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {overdue.map((o) => (
-                <li key={o.activityId}>
-                  <Link
-                    href={`/?view=day&date=${o.oldest}`}
-                    className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
-                  >
-                    <span className="min-w-0 truncate font-medium">
-                      {idToName.get(o.activityId) ?? "Activity"}
-                    </span>
-                    <span className="shrink-0 text-xs text-zinc-500">
-                      {o.count === 1 ? formatDmy(o.oldest) : `${o.count} days, since ${formatDmy(o.oldest)}`}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {old > 0 && <StartFresh count={old} />}
+            <h2 className="text-lg font-semibold tracking-tight">Unlabeled</h2>
+            <Link
+              href="/catch-up"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+            >
+              <span className="min-w-0 truncate font-medium">
+                {past.length === 1 ? (idToName.get(past[0].activityId) ?? "Activity") : `${past.length} activities`}
+              </span>
+              <span className="shrink-0 text-xs text-zinc-500">
+                {pastCount >= 1000 ? "1,000 days or more" : pastCount === 1 ? "1 day" : `${pastCount} days`}
+              </span>
+            </Link>
           </section>
         )}
       </div>

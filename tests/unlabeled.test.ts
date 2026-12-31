@@ -1,26 +1,44 @@
 import { describe, expect, it } from "vitest";
 
 import { areaOf } from "@/lib/domain/adventures";
-import { groupOverdue, oldUnlabeled } from "@/lib/domain/unlabeled";
+import { pastDays } from "@/lib/domain/unlabeled";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 const today = "2026-12-27";
 const rhythms = new Map<string, Rhythm>([
-  ["daily", { type: "daily" } as Rhythm],
-  ["once", { type: "single" } as Rhythm],
+  ["daily", { type: "daily" }],
+  ["thrice", { type: "frequency", count: 3, perCount: 1, perUnit: "weeks" }],
+  ["once", { type: "single" }],
+  ["later", { type: "single" }],
 ]);
 const row = (activity_id: string, scheduled_for: string) => ({ id: activity_id + scheduled_for, activity_id, scheduled_for });
 
 describe("days not marked yet", () => {
-  const rows = [row("daily", "2026-12-26"), row("daily", "2026-12-20"), row("daily", "2026-12-19"), row("daily", "2026-11-29"), row("once", "2026-11-01"), row("daily", "2026-12-27"), row("gone", "2026-11-01")];
-  it("groups by activity, newest first, and leaves today out", () => {
-    expect(groupOverdue(rows, rhythms, today)).toEqual([
-      { activityId: "daily", count: 4, oldest: "2026-11-29" },
-      { activityId: "once", count: 1, oldest: "2026-11-01" },
+  const groups = pastDays(
+    [
+      row("thrice", "2026-12-14"),
+      row("thrice", "2026-12-21"),
+      row("daily", "2026-12-26"),
+      row("daily", "2026-11-29"),
+      row("daily", "2026-12-27"),
+      row("once", "2026-11-01"),
+      row("later", "2026-12-02"),
+      row("gone", "2026-11-01"),
+    ],
+    rhythms,
+    today
+  );
+  it("puts one-time things first, the latest on top, then what repeats", () => {
+    expect(groups.map((g) => [g.activityId, g.repeats])).toEqual([
+      ["later", false],
+      ["once", false],
+      ["daily", true],
+      ["thrice", true],
     ]);
   });
-  it("starting fresh keeps the last week and every one-time activity", () => {
-    expect(oldUnlabeled(rows, rhythms, today).map((r) => r.scheduled_for)).toEqual(["2026-12-19", "2026-11-29"]);
+  it("leaves today and a week that isn't over out, and lists the oldest day first", () => {
+    expect(groups[2].days.map((d) => d.day)).toEqual(["2026-11-29", "2026-12-26"]);
+    expect(groups[3].days.map((d) => d.day)).toEqual(["2026-12-20"]);
   });
 });
 

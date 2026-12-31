@@ -40,7 +40,7 @@ export type ShareableActivity = {
    *  default_skill_tags feeds "Group by tag"; track_on_grid feeds
    *  "Group by status" (Active · On grid vs Active · Off grid).
    *  scheduled_times is passed alongside rhythm so the group's label
-   *  matches how the activity appears elsewhere (e.g. "Multi Daily"). */
+   *  matches how the activity appears elsewhere (e.g. "Multi daily"). */
   rhythm: Rhythm;
   defaultSkillTags: string[];
   scheduledTimes: string[];

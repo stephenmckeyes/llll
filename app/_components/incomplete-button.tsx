@@ -3,8 +3,8 @@
 // ---------------------------------------------------------------------------
 // UnlabeledButton (file kept as `incomplete-button.tsx` for backward
 // import-path stability) — shown next to the "Today" button in every
-// view's navigator. Jumps the user to the day view at the OLDEST past-
-// dated activity_instance whose status is still `pending` — i.e. the
+// view's navigator. Opens the catch-up page, which lists every past
+// activity_instance whose status is still `pending` — i.e. the
 // user neither marked it completed nor missed. We call these "unlabeled"
 // in the UI because that's what they are from the user's POV: a
 // scheduled occurrence that's gone past without a verdict.
@@ -39,7 +39,7 @@ export function IncompleteButton({
   info: IncompleteInfo;
   /** Optional override for the click behavior. When set, the chip
    *  renders as a plain button that calls `onJump(oldestDate)` instead
-   *  of navigating to /?view=day. Used by the friend calendar, whose
+   *  of opening the catch-up page. Used by the friend calendar, whose
    *  sub-view + date are client state on one page rather than URL
    *  params. */
   onJump?: (date: string) => void;
@@ -73,8 +73,7 @@ export function IncompleteButton({
 
   const commonClass =
     "relative inline-flex shrink-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900";
-  const title = `${count} past-due activities still need a verdict — jump to oldest on ${info.oldestDate}`;
-  const label = `${count} unlabeled — jump to oldest on ${info.oldestDate}`;
+  const label = `${count} unlabeled`;
   const badge = (
     // Red circle badge — matches the inline UnlabeledBadge that appears
     // next to activity names in the grid view, so the two surfaces feel
@@ -90,7 +89,6 @@ export function IncompleteButton({
       <button
         type="button"
         onClick={() => onJump(oldest)}
-        title={title}
         aria-label={label}
         className={commonClass}
       >
@@ -102,8 +100,7 @@ export function IncompleteButton({
 
   return (
     <Link
-      href={`/?view=day&date=${info.oldestDate}`}
-      title={title}
+      href="/catch-up"
       aria-label={label}
       className={commonClass}
     >

@@ -1,19 +1,12 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// BottomNav — persistent 5-slot bottom banner:
-//   Settings · Community · [Schedule] · Levels · Adventures
-//                        ^ bigger, centered — represents Calendar / Streaks /
-//                          Total (all live at "/" via SectionTabs).
+// BottomNav — the four places in the app, the calendar first. Settings is a
+// button at the top instead (top-buttons.tsx).
 //
 // Rendered once at the layout level so every authed page shares it. Hidden
-// on the auth pages (login / signup / onboarding) — there's nothing to
+// on the auth pages (login / signup / onboarding): there's nothing to
 // navigate to yet.
-//
-// The component renders TWO nodes:
-//   1. A non-fixed spacer that reserves the nav's height in normal flow, so
-//      page content isn't clipped by the fixed bar.
-//   2. The fixed nav itself, honoring iOS safe-area-inset-bottom.
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
@@ -28,33 +21,21 @@ type NavItem = {
   href: string;
   match: (path: string) => boolean;
   icon: React.ReactNode;
-  /** Bigger, centered emphasis (the Schedule slot). */
-  primary?: boolean;
 };
 
 const ITEMS: NavItem[] = [
   {
-    label: "Settings",
-    href: "/settings",
-    match: (p) => p.startsWith("/settings"),
-    icon: <GearIcon />,
-  },
-  {
-    label: "Community",
-    href: "/friends",
-    match: (p) => p.startsWith("/friends"),
-    icon: <FriendsIcon />,
-  },
-  {
     label: "Schedule",
     href: "/",
-    // "Schedule" covers the three sub-sections (Calendar / Streaks live
-    // at "/", Total lives at "/activities"). All three light up the
-    // centered chip so the user always knows which top-level surface
-    // they're in.
+    // The Calendar, Streaks (both at "/") and Total View ("/activities").
     match: (p) => p === "/" || p === "/today" || p.startsWith("/activities"),
     icon: <ChecklistIcon />,
-    primary: true,
+  },
+  {
+    label: "Adventures",
+    href: "/adventures",
+    match: (p) => p.startsWith("/adventures"),
+    icon: <MountainIcon />,
   },
   {
     label: "Levels",
@@ -63,10 +44,10 @@ const ITEMS: NavItem[] = [
     icon: <LevelsIcon />,
   },
   {
-    label: "Adventures",
-    href: "/adventures",
-    match: (p) => p.startsWith("/adventures"),
-    icon: <MountainIcon />,
+    label: "Community",
+    href: "/friends",
+    match: (p) => p.startsWith("/friends"),
+    icon: <FriendsIcon />,
   },
 ];
 
@@ -85,10 +66,7 @@ export function BottomNav() {
     >
       <ul className="mx-auto flex w-full max-w-2xl items-stretch justify-between px-2">
         {ITEMS.map((item) => (
-          <li
-            key={item.href}
-            className={item.primary ? "flex-[1.6]" : "flex-1"}
-          >
+          <li key={item.href} className="flex-1">
             <NavButton item={item} active={item.match(pathname)} />
           </li>
         ))}
@@ -101,7 +79,6 @@ function NavButton({ item, active }: { item: NavItem; active: boolean }) {
   // py-3 (was py-2) makes each button ~15% taller per user request.
   const base =
     "group relative flex w-full flex-col items-center justify-center gap-0.5 py-3 text-[11px] font-medium transition-colors touch-manipulation";
-  const size = item.primary ? "text-[11px]" : "text-[11px]";
   const color = active
     ? "text-zinc-900 dark:text-zinc-50"
     : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100";
@@ -110,12 +87,10 @@ function NavButton({ item, active }: { item: NavItem; active: boolean }) {
       href={item.href}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
-      className={`${base} ${size} ${color}`}
+      className={`${base} ${color}`}
     >
       <span
-        className={`flex items-center justify-center ${
-          item.primary ? "h-8 w-8" : "h-6 w-6"
-        }`}
+        className="flex h-6 w-6 items-center justify-center"
       >
         {item.icon}
       </span>
@@ -149,15 +124,6 @@ function svgProps() {
     className: "h-full w-full",
     "aria-hidden": true,
   };
-}
-
-function GearIcon() {
-  return (
-    <svg {...svgProps()}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
-  );
 }
 
 function FriendsIcon() {

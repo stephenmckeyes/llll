@@ -50,9 +50,9 @@ const RHYTHMS: ReadonlyArray<{ kind: RhythmKind; label: string }> = [
   { kind: "single", label: "Once" },
   { kind: "selection", label: "Pick Dates" },
   { kind: "daily", label: "Daily" },
-  { kind: "weekdays", label: "Days per Week" },
+  { kind: "weekdays", label: "Set Days" },
   { kind: "interval", label: "Every N Days" },
-  { kind: "frequency", label: "Target Count" },
+  { kind: "frequency", label: "Flexible" },
 ];
 const doesRepeat = (k: RhythmKind) => k !== "single" && k !== "selection";
 
