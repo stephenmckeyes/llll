@@ -12,17 +12,18 @@
 //   custom        — TWO date inputs (From / To). Arrows shift the
 //                   entire window by its current width.
 //
-// In every mode the row also hosts the Unlabeled chip and any
+// In every mode the row also hosts the choice of range, the Unlabeled chip and any
 // children (used by GridSection to inline the TagFilterPopover so the
 // filter doesn't grow the sticky navigator's vertical footprint).
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
+import { LoadingBar, useGo } from "./loading-bar";
+import { RangeSelect } from "./range-select";
 
 type GridRange = "week" | "month" | "total" | "custom";
 
@@ -60,7 +61,7 @@ export function GridNavigator({
   incompleteInfo: IncompleteInfo;
   children?: React.ReactNode;
 }) {
-  const router = useRouter();
+  const [going, go] = useGo();
   // Derived state from `currentDate` (a prop coming from the URL).
   // React 19 lints the equivalent useEffect; the snapshot pattern
   // mirrors the prop into local state during render itself.
@@ -92,11 +93,12 @@ export function GridNavigator({
   function pushCustom(from: string, to: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
-    router.push(`/?view=grid&range=custom&from=${from}&to=${to}`);
+    go(`/?view=grid&range=custom&from=${from}&to=${to}`);
   }
 
   return (
     <div className="flex flex-col gap-2">
+      {going && <LoadingBar />}
       {(isTotal || isCustom) && (
         <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</p>
       )}
@@ -118,7 +120,7 @@ export function GridNavigator({
               width="w-[11rem]"
               onChange={(v) => {
                 setVal(v);
-                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) router.push(hrefFor(range, v));
+                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) go(hrefFor(range, v));
               }}
             />
             <Link
@@ -127,12 +129,6 @@ export function GridNavigator({
               className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
             >
               →
-            </Link>
-            <Link
-              href={`/?view=grid&range=${range}`}
-              className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            >
-              Today
             </Link>
           </>
         )}
@@ -187,6 +183,16 @@ export function GridNavigator({
           </>
         )}
 
+        {/* After the dates, so on a phone the arrows stay together on the first row. */}
+        <RangeSelect range={range} onChange={(r) => go(hrefFor(r, currentDate))} />
+        {!isTotal && !isCustom && (
+          <Link
+            href={`/?view=grid&range=${range}`}
+            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
+          >
+            Today
+          </Link>
+        )}
         <IncompleteButton info={incompleteInfo} />
         {children}
       </div>

@@ -344,12 +344,7 @@ function PlanActivityFormModal({
     start_date: todayStr,
     end_date: null,
     reminders: [] as unknown as ActivityFormInitial["reminders"],
-    track_on_grid: false,
-    rollover_missed_days: false,
-    rollover_change_rhythm: false,
     auto_archive: false,
-    pinned: false,
-    auto_resolve: false,
   };
 
   return (
@@ -367,10 +362,7 @@ function PlanActivityFormModal({
           initialValues={initialValues}
           tagMap={{}}
           showStreaks={false}
-          showPinned={false}
           showReminders={false}
-          showRollover={false}
-          showCompletionMode={false}
         />
         {state && "error" in state && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">

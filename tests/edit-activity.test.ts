@@ -12,8 +12,6 @@ const series: Series = {
   scheduled_end_times: ["08:00"],
   // Older rows keep reminders in this shape.
   reminders: [{ amount: 10, unit: "minutes" }],
-  rollover_missed_days: true,
-  completion_mode: "mark",
   entry_kind: "form",
   entry_schema: { fields: [{ id: "a", label: "Miles", type: "number" }] },
 };
@@ -40,8 +38,6 @@ function form(changes: Record<string, string | string[] | null> = {}) {
     reminderDays: ["0"],
     reminderHours: ["0"],
     reminderMinutes: ["10"],
-    rolloverMissedDays: "true",
-    completionMode: "mark",
     ...changes,
   };
   for (const [k, v] of Object.entries(base)) for (const x of v === null ? [] : [v].flat()) fd.append(k, x);
@@ -98,8 +94,6 @@ describe("changing just one day", () => {
   test("anything a day can't hold makes it its own activity", () => {
     expect(change({ reminderMinutes: ["30"] })).toBe("own");
     expect(change({ reminderDays: null })).toBe("own");
-    expect(change({ rolloverMissedDays: "false" })).toBe("own");
-    expect(change({ completionMode: "auto" })).toBe("own");
     expect(change({ entryKind: "" })).toBe("own");
     expect(change({ scheduledTime: null, scheduledEndTime: null })).toBe("own");
     expect(change({ scheduledTime: ["07:00", "19:00"], scheduledEndTime: ["", ""] })).toBe("own");

@@ -256,9 +256,6 @@ export type SharedActivity = {
    *  them); they round-trip the community add/edit form. */
   reminders?: Array<{ days: number; hours: number; minutes: number }>;
   trackOnGrid?: boolean;
-  pinned?: boolean;
-  rolloverMissedDays?: boolean;
-  rolloverChangeRhythm?: boolean;
 };
 
 // getSharedWithMe — every rhythm shared WITH the caller, via the

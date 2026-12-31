@@ -17,6 +17,7 @@ import Link from "next/link";
 import { memo } from "react";
 
 import { HoursWeek } from "@/app/_components/hours-week";
+import { LinkLoadingBar } from "@/app/_components/loading-bar";
 import { TagDotRow } from "@/app/_components/tag-chip";
 import { WeekBannerPill } from "@/app/_components/week-banner";
 import type { TagMap } from "@/lib/domain/tags";
@@ -126,6 +127,7 @@ function WeekList({
             >
               <span className={labelCls}>{label}</span>
               {list}
+              <LinkLoadingBar />
             </Link>
           ) : (
             <div key={d.date} className={rowCls}>
@@ -219,6 +221,7 @@ function WeekList({
               >
                 <span className="text-center">{head}</span>
                 {body}
+                <LinkLoadingBar />
               </Link>
             ) : (
               <div key={d.date} className={cls}>

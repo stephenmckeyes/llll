@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 
 import { dateField, readActivityForm, readRhythm, sameValue } from "@/lib/domain/activity-form-data";
 import { datesToAdd, invalidateBackfillCache } from "@/lib/domain/backfill";
+import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import { canSplitDay, oneDayChange, sameBeat, type DayRow, type Series } from "@/lib/domain/edit-one-day";
 import { addDaysTo } from "@/lib/domain/health";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
@@ -15,9 +16,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export type SaveState = { error: string } | { ok: true } | null;
-
-/** How far ahead days are made on saving. Looking further ahead makes more. */
-const DAYS_AHEAD = 30;
 
 async function me() {
   const supabase = await createClient();
@@ -159,7 +157,7 @@ async function remakeDays(
     { rhythm: overDays ? { type: "daily" } : a.rhythm, start_date: a.start, end_date: a.end },
     null,
     todayStr,
-    overDays ? (a.end as string) : addDaysTo(from, DAYS_AHEAD)
+    overDays ? (a.end as string) : addDaysTo(from, FILLED_AHEAD)
   );
   if (days.length === 0) return null;
   // Today may already be marked: that row stays, and the rest go in around it.
@@ -181,7 +179,7 @@ export async function saveOneDay(instanceId: string, _prev: SaveState, fd: FormD
     .select(
       `scheduled_for, status, name, notes, place, planned_on, planned_time, planned_end_time,
        activities!inner ( id, name, notes, place, rhythm, end_date, scheduled_times, scheduled_end_times, reminders,
-         rollover_missed_days, completion_mode, entry_kind, entry_schema, adventure_id, linked_community_activity_id )`
+         completion_mode, entry_kind, entry_schema, adventure_id, linked_community_activity_id )`
     )
     .eq("id", instanceId)
     .eq("activities.user_id", user.id)
@@ -192,6 +190,7 @@ export async function saveOneDay(instanceId: string, _prev: SaveState, fd: FormD
           id: string;
           rhythm: Rhythm;
           end_date: string | null;
+          completion_mode: string;
           adventure_id: string | null;
           linked_community_activity_id: string | null;
         };
@@ -230,8 +229,8 @@ export async function saveOneDay(instanceId: string, _prev: SaveState, fd: FormD
         end_date: date,
         // These belong to the whole activity, so the one day doesn't repeat them.
         track_on_grid: false,
-        pinned: false,
         auto_archive: true,
+        completion_mode: series.completion_mode,
         archived_at: done ? new Date().toISOString() : null,
         adventure_id: series.adventure_id,
       })

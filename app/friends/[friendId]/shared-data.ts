@@ -72,17 +72,9 @@ export function toDayInstance(
       // Friend's track_on_grid isn't shared; doesn't matter for the
       // read-only friend view.
       track_on_grid: false,
-      // Same story for rollover toggles — friend view is read-only
-      // (no missInstance calls), so these are pure defaults.
-      rollover_missed_days: false,
-      rollover_change_rhythm: false,
       // auto_archive is a personal setting that isn't shared. False
       // is a safe default for the friend-side read-only view.
       auto_archive: false,
-      // auto_resolve (migration 0059/0060): community-owned activities
-      // carry it so the shared visibleOnDay drops past-due unmarked
-      // occurrences. Friend shares leave it undefined → false.
-      auto_resolve: share.autoResolve ?? false,
       // completion_type (migration 0061): 'aggregate' community activities
       // render per-member N/M marking. Friend shares leave it undefined.
       completion_type: share.completionType,

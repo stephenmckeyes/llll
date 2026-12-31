@@ -10,18 +10,15 @@
 //
 // It starts short, with the rest behind "+ More options" (lib/domain/form-parts.ts).
 // A part that's tucked away stays mounted, so it still submits what it holds.
-// Everything is a plain field or a row of buttons: no dropdown rows (asked for).
+// Everything is a plain field, a dropdown or a checkbox: no rows that open (asked for).
+//
+// Not asked, because it's the same for everything: a missed activity is pushed to
+// tomorrow (missInstance), and you mark it done yourself.
 // ---------------------------------------------------------------------------
 
 import { useState } from "react";
 import { flushSync } from "react-dom";
 
-import {
-  COMPLETION_MODE_LABEL,
-  COMPLETION_MODES,
-  coerceCompletionMode,
-  type CompletionMode,
-} from "@/lib/domain/completion-mode";
 import type { WorkoutPlan } from "@/lib/domain/entries";
 import { FORM_PARTS, partsInUse, type FormPart } from "@/lib/domain/form-parts";
 import { TAGS_ON, type TagMap } from "@/lib/domain/tags";
@@ -34,10 +31,10 @@ import {
 } from "@/lib/validators/rhythm";
 
 import { CalendarPreview } from "./calendar-preview";
+import { Check } from "./check";
 import { EntryBuilder } from "./entry-builder";
 import { useFormParts } from "./form-parts-context";
 import { RemindersField } from "./reminders-field";
-import { RolloverButtonGroup } from "./rollover-button-group";
 import { TagPicker } from "./tag-picker";
 
 export type RhythmKind =
@@ -48,14 +45,15 @@ export type RhythmKind =
   | "interval"
   | "frequency";
 
-const RHYTHMS: ReadonlyArray<{ kind: RhythmKind; label: string; more?: boolean }> = [
+const RHYTHMS: ReadonlyArray<{ kind: RhythmKind; label: string }> = [
   { kind: "single", label: "Once" },
-  { kind: "selection", label: "Pick Dates", more: true },
+  { kind: "selection", label: "Pick Dates" },
   { kind: "daily", label: "Daily" },
   { kind: "weekdays", label: "Days per Week" },
-  { kind: "interval", label: "Every N Days", more: true },
-  { kind: "frequency", label: "Target Count", more: true },
+  { kind: "interval", label: "Every N Days" },
+  { kind: "frequency", label: "Target Count" },
 ];
+const doesRepeat = (k: RhythmKind) => k !== "single" && k !== "selection";
 
 const WEEKDAYS: ReadonlyArray<{ value: DayOfWeek; label: string }> = [
   { value: "mon", label: "Mon" },
@@ -79,41 +77,6 @@ const timeClasses =
 const smallButton =
   "rounded-md border border-zinc-300 px-2 py-0.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
-function choice(on: boolean): string {
-  return on
-    ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900";
-}
-
-/** Off on the left, on on the right. */
-function Pair({
-  on,
-  set,
-  off,
-  onLabel,
-}: {
-  on: boolean;
-  set: (v: boolean) => void;
-  off: string;
-  onLabel: string;
-}) {
-  return (
-    <div className="flex gap-1">
-      {([false, true] as const).map((v) => (
-        <button
-          key={String(v)}
-          type="button"
-          onClick={() => set(v)}
-          aria-pressed={on === v}
-          className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${choice(on === v)}`}
-        >
-          {v ? onLabel : off}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Minimal shape this component needs from an activity. Compatible
  *  with both `DayInstance["activity"]` and the `ActivityRow` used in
  *  /activities — both expose every one of these fields. */
@@ -132,26 +95,16 @@ export type ActivityFormInitial = {
   start_date: string;
   end_date: string | null;
   reminders: Array<{ amount: number; unit: string }>;
-  /** Show this activity in the Grid view (migration 0016). Everything is
-   *  still tracked; this only gates grid display. */
-  track_on_grid: boolean;
-  /** Migration 0021 — how a MISSED recurring occurrence should behave.
-   *  Both default false (legacy: just mark missed). Hidden on single. */
-  rollover_missed_days: boolean;
-  rollover_change_rhythm: boolean;
+  /** Show it on Streaks (migration 0016); it's tracked either way. Left out for a
+   *  new activity: then it follows the rhythm, on for anything that repeats. */
+  track_on_grid?: boolean;
   /** Migration 0026. When true, the activity archives itself as soon
    *  as its instance completes (or is finalised as missed for a
    *  single). Default true for new singles, false for recurring. */
   auto_archive: boolean;
-  /** Migration 0035 — user-pinned "may want to re-initiate" flag.
-   *  Independent of auto_archive. Defaults false. */
-  pinned?: boolean;
-  /** Migration 0059 — "auto-drop when past". Legacy; superseded by
-   *  completion_mode. Kept so old callers still typecheck. */
+  /** Group activities: completes itself once it's past (migration 0060). Left out
+   *  for a new one: then only something over several days does. */
   auto_resolve?: boolean;
-  /** Migration 0065 — completion mode: 'mark' (must mark), 'auto' (comment-
-   *  only, auto-completes when past), 'both'. Defaults 'mark'. */
-  completion_mode?: CompletionMode;
   /** Migration 0092 — 'form' | 'workout' | null. The schema is loaded on
    *  demand by the EntryBuilder (needs the activity id). */
   entry_kind?: "form" | "workout" | null;
@@ -168,13 +121,10 @@ export function ActivityFormFields({
   todayStr,
   onMore,
   showStreaks = true,
-  showPinned = true,
   showReminders = true,
-  showRollover = true,
   showCompletionType = false,
   initialCompletionType = "collective",
   showSelection = false,
-  showCompletionMode = true,
   showAutoResolve = false,
   showEntry = false,
   activityId,
@@ -192,16 +142,13 @@ export function ActivityFormFields({
   /** Told when "+ More options" opens or closes. */
   onMore?: (open: boolean) => void;
   showStreaks?: boolean;
-  showPinned?: boolean;
   showReminders?: boolean;
-  showRollover?: boolean;
   /** Group activities: one shared mark, or one per member (migration 0061). */
   showCompletionType?: boolean;
   initialCompletionType?: "collective" | "aggregate";
   /** Offer "Pick Dates", which makes one activity per date. Only when adding. */
   showSelection?: boolean;
-  showCompletionMode?: boolean;
-  /** Group activities: stays until marked, or completes itself (migration 0060). */
+  /** Group activities: offer "Completes itself once it's past" (migration 0060). */
   showAutoResolve?: boolean;
   /** Offer a form or a workout to fill in (migration 0092). */
   showEntry?: boolean;
@@ -226,20 +173,13 @@ export function ActivityFormFields({
   const [reminders, setReminders] = useState<Reminder[]>(
     initialValues.reminders.map(normalizeReminder)
   );
-  const [trackOnGrid, setTrackOnGrid] = useState(initialValues.track_on_grid);
-  const [rolloverMissedDays, setRolloverMissedDays] = useState(initialValues.rollover_missed_days);
-  const [rolloverChangeRhythm, setRolloverChangeRhythm] = useState(
-    initialValues.rollover_change_rhythm
+  const repeats = doesRepeat(rhythmKind);
+  // Follows the rhythm until someone says otherwise, here or when it was saved.
+  const [streaksPicked, setStreaksPicked] = useState<boolean | null>(
+    initialValues.track_on_grid === doesRepeat(init.kind) ? null : (initialValues.track_on_grid ?? null)
   );
-  // Falls back to the old auto_resolve flag for rows saved before 0065.
-  const [completionMode, setCompletionMode] = useState<CompletionMode>(
-    initialValues.completion_mode
-      ? coerceCompletionMode(initialValues.completion_mode)
-      : initialValues.auto_resolve
-        ? "auto"
-        : "mark"
-  );
-  const [modeTouched, setModeTouched] = useState(false);
+  const trackOnGrid = streaksPicked ?? repeats;
+  const [selfPicked, setSelfPicked] = useState<boolean | null>(initialValues.auto_resolve ?? null);
   const [startDate, setStartDate] = useState(blankStartDate ? "" : initialValues.start_date);
   const [endDate, setEndDate] = useState(initialValues.end_date ?? "");
   const [completionType, setCompletionType] = useState<"collective" | "aggregate">(
@@ -247,7 +187,6 @@ export function ActivityFormFields({
   );
   // "Pick Dates": the dates after the first.
   const [extraDates, setExtraDates] = useState<string[]>([]);
-  const [pinned, setPinned] = useState(initialValues.pinned ?? false);
   const [place, setPlace] = useState(initialValues.place ?? "");
 
   const [more, setMore] = useState(false);
@@ -259,11 +198,7 @@ export function ActivityFormFields({
     notes: true,
     place: !full,
     tags: TAGS_ON,
-    rhythms: !oneDay,
     streaks: showStreaks && !oneDay,
-    pinned: showPinned && !oneDay,
-    missed: showRollover,
-    completion: showCompletionMode,
     entry: showEntry,
     preview: todayStr !== undefined && !oneDay,
   };
@@ -296,11 +231,10 @@ export function ActivityFormFields({
 
   const intervalDays = Math.max(1, parseInt(intervalDaysStr, 10) || 1);
   const isSelection = rhythmKind === "selection";
-  // A "Once" that ends after it starts is a multi-day event, which completes itself
-  // unless someone says otherwise.
+  // A "Once" that ends after it starts is an event over several days.
   const isMultiDay =
     rhythmKind === "single" && endDate !== "" && startDate !== "" && endDate > startDate;
-  const effectiveMode: CompletionMode = !modeTouched && isMultiDay ? "auto" : completionMode;
+  const completesItself = selfPicked ?? isMultiDay;
 
   function addExtraDate() {
     setExtraDates((prev) => [...prev, startDate || initialValues.start_date]);
@@ -308,24 +242,13 @@ export function ActivityFormFields({
   const updateExtraDate = (i: number, v: string) => setExtraDates(setAt(i, v));
   const removeExtraDate = (i: number) => setExtraDates(dropAt(i));
 
-  const rhythms = RHYTHMS.filter(
-    (r) =>
-      (r.kind !== "selection" || showSelection) &&
-      (!r.more || shown("rhythms") || r.kind === rhythmKind)
-  );
-
   return (
     <div className="flex flex-col gap-2">
       <input type="hidden" name="rhythmType" value={rhythmKind} />
       <input type="hidden" name="priority" value={initialValues.priority} />
-      <input type="hidden" name="trackOnGrid" value={String(trackOnGrid)} />
-      <input type="hidden" name="rolloverMissedDays" value={String(rolloverMissedDays)} />
-      <input type="hidden" name="rolloverChangeRhythm" value={String(rolloverChangeRhythm)} />
+      <input type="hidden" name="trackOnGrid" value={String(offered.streaks && trackOnGrid)} />
       <input type="hidden" name="autoArchive" value={String(initialValues.auto_archive)} />
-      <input type="hidden" name="pinned" value={String(pinned)} />
-      <input type="hidden" name="completionMode" value={effectiveMode} />
-      {/* Group and plan activities still read this older field. */}
-      <input type="hidden" name="autoResolve" value={String(effectiveMode === "auto")} />
+      {showAutoResolve && <input type="hidden" name="autoResolve" value={String(completesItself)} />}
 
       <input
         type="text"
@@ -373,23 +296,20 @@ export function ActivityFormFields({
         />
       </div>
 
-      {/* --- Rhythm --- */}
-      <div
-        hidden={oneDay}
-        className={oneDay ? undefined : `grid gap-1 ${rhythms.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
-      >
-        {rhythms.map(({ kind, label }) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => setRhythmKind(kind)}
-            aria-pressed={rhythmKind === kind}
-            className={`touch-manipulation rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${choice(rhythmKind === kind)}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!oneDay && (
+        <select
+          aria-label="How often"
+          value={rhythmKind}
+          onChange={(e) => setRhythmKind(e.target.value as RhythmKind)}
+          className={inputClasses}
+        >
+          {RHYTHMS.filter((r) => r.kind !== "selection" || showSelection).map(({ kind, label }) => (
+            <option key={kind} value={kind}>
+              {label}
+            </option>
+          ))}
+        </select>
+      )}
 
       {rhythmKind === "weekdays" && (
         <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
@@ -616,45 +536,10 @@ export function ActivityFormFields({
       </div>
 
       {offered.streaks && (
-        <div hidden={!shown("streaks")}>
-          <Pair on={trackOnGrid} set={setTrackOnGrid} off="Off Streaks" onLabel="On Streaks" />
-        </div>
-      )}
-      {offered.pinned && (
-        <div hidden={!shown("pinned")}>
-          <Pair on={pinned} set={setPinned} off="Not pinned" onLabel="Pinned on Total View" />
-        </div>
-      )}
-      {offered.missed && (
-        <div hidden={!shown("missed")}>
-          <RolloverButtonGroup
-            rhythmKind={isSelection || oneDay ? "single" : rhythmKind}
-            rolloverMissedDays={rolloverMissedDays}
-            setRolloverMissedDays={setRolloverMissedDays}
-            rolloverChangeRhythm={rolloverChangeRhythm}
-            setRolloverChangeRhythm={setRolloverChangeRhythm}
-          />
-        </div>
-      )}
-      {/* You mark it, it completes itself once it's past, or both (migration 0065). */}
-      {offered.completion && (
-        <div hidden={!shown("completion")}>
-          <div className="flex gap-1">
-            {COMPLETION_MODES.map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setCompletionMode(m);
-                  setModeTouched(true);
-                }}
-                aria-pressed={effectiveMode === m}
-                className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${choice(effectiveMode === m)}`}
-              >
-                {COMPLETION_MODE_LABEL[m]}
-              </button>
-            ))}
-          </div>
+        <div hidden={!shown("streaks") && !repeats}>
+          <Check on={trackOnGrid} set={setStreaksPicked}>
+            Show on Streaks
+          </Check>
         </div>
       )}
       {offered.entry && (
@@ -663,46 +548,11 @@ export function ActivityFormFields({
         </div>
       )}
 
-      {/* --- Auto-resolve (community-owned, migration 0059/0060) --------- */}
-      {/* Reuses the completion-mode state (drives the hidden autoResolve
-          input) but shows only the 2-way auto axis, since community-owned
-          activities don't expose the Mark/Auto/Both mode. "Auto-complete
-          when past" lets leadership drop occurrences on the calendar for
-          scheduling without each one nagging to be marked. Multi-day events
-          still default to auto via effectiveMode. */}
+      {/* A group's calendar holds events nobody has to mark (migration 0060). */}
       {showAutoResolve && (
-        <div className="mt-1 flex gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setCompletionMode("mark");
-              setModeTouched(true);
-            }}
-            aria-pressed={effectiveMode !== "auto"}
-            className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${
-              effectiveMode !== "auto"
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            }`}
-          >
-            Stays until marked
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCompletionMode("auto");
-              setModeTouched(true);
-            }}
-            aria-pressed={effectiveMode === "auto"}
-            className={`flex-1 touch-manipulation rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors ${
-              effectiveMode === "auto"
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            }`}
-          >
-            Auto-complete when past
-          </button>
-        </div>
+        <Check on={completesItself} set={setSelfPicked}>
+          Completes itself once it’s past
+        </Check>
       )}
 
       {/* --- Completion type (community-owned only, migration 0061) ------ */}

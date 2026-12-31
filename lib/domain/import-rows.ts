@@ -1,13 +1,11 @@
 // Events from another calendar → the rows Mission saves (pure).
 
+import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import type { ImportEvent } from "@/lib/domain/ics-import";
 import { generateInstances } from "@/lib/domain/rhythms";
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const least = (a: string, b: string | null) => (b && b < a ? b : a);
-
-/** Days filled in right away; the calendar adds the rest as it's needed. */
-const AHEAD = 30;
 
 export function daysFor(e: ImportEvent): string[] {
   if (e.rhythm.type === "single") {
@@ -17,7 +15,7 @@ export function daysFor(e: ImportEvent): string[] {
   // Past the last day it doesn't happen, or topping up would put that day back.
   const lastSkip = e.skip.at(-1);
   const step = e.rhythm.type === "interval" ? e.rhythm.days : 7;
-  const filled = addDays(e.start, AHEAD);
+  const filled = addDays(e.start, FILLED_AHEAD);
   const past = lastSkip ? addDays(lastSkip, step) : filled;
   const skip = new Set(e.skip);
   return generateInstances(e.rhythm, { from: e.start, to: least(past > filled ? past : filled, e.end) }, { anchor: e.start })

@@ -26,6 +26,20 @@ export function isTimeFormat(v: unknown): v is TimeFormat {
  * timestamp). Falls back to the raw string if parsing fails.
  */
 export function formatTime(hhmm: string, format: TimeFormat = "auto"): string {
+  const key = `${format} ${hhmm}`;
+  let text = said.get(key);
+  if (text === undefined) {
+    text = sayTime(hhmm, format);
+    if (said.size < 5000) said.set(key, text);
+  }
+  return text;
+}
+
+// Asking the browser to word a time is slow (a calendar by the hour asked over a
+// thousand times), and a day only has so many of them.
+const said = new Map<string, string>();
+
+function sayTime(hhmm: string, format: TimeFormat): string {
   const [h, m] = hhmm.split(":").map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
   if (format === "24h") {

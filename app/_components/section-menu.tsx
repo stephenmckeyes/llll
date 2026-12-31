@@ -1,6 +1,7 @@
 "use client";
 
-// "⋯" beside Day / Week / Month / Year: the pages you only need now and then.
+// "⋯" beside Day / Week / Month / Year: the pages you only need now and then,
+// and the way back from them.
 // Picking one closes the list right away, and "⋯" spins until the page is there.
 
 import Link from "next/link";
@@ -8,17 +9,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 const PAGES = [
+  { id: "calendar", name: "Calendar", about: "Day, week, month and year" },
   { id: "total", name: "Total View", about: "Everything you've added, in one list" },
   { id: "grid", name: "Streaks", about: "How often you've kept each one up" },
 ];
 
-export function SectionMenu({ date, current }: { date: string; current: string }) {
+export function SectionMenu({ date, current: view }: { date: string; current: string }) {
+  const current = view === "total" || view === "grid" ? view : "calendar";
   const [open, setOpen] = useState(false);
   const [going, startGoing] = useTransition();
   const router = useRouter();
   const ref = useRef<HTMLDivElement | null>(null);
 
-  const hrefOf = (id: string) => (id === "grid" ? `/?view=grid&date=${date}` : "/activities");
+  const hrefOf = (id: string) =>
+    id === "total" ? "/activities" : `/?view=${id === "grid" ? "grid" : "day"}&date=${date}`;
 
   useEffect(() => {
     if (!open) return;
@@ -42,7 +46,7 @@ export function SectionMenu({ date, current }: { date: string; current: string }
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={`tap flex h-full min-h-9 w-11 touch-manipulation items-center justify-center rounded-md border ${
-          PAGES.some((p) => p.id === current)
+          current !== "calendar"
             ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
             : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
         }`}

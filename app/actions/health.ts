@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { archiveActivity } from "@/app/actions/activities";
+import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import { asCompletionEntry, type FormSchema } from "@/lib/domain/entries";
 import { WINDOW_DAYS, addDaysTo, isClock, toClock, toMin, type HealthKey, type LinkedActivity } from "@/lib/domain/health";
 import {
@@ -194,9 +195,6 @@ export async function saveNutritionPlan(today: string, input: NutritionPlan): Pr
 
 // ---- On the calendar -------------------------------------------------------------
 
-/** How far ahead to fill in; the calendar keeps extending it from there. */
-const DAYS_AHEAD = 60;
-
 export async function addHealthActivity(area: HealthKey, kind: string, today: string): Promise<Result> {
   if (!validDay(today)) return FAILED;
   const { supabase, user } = await authed();
@@ -227,7 +225,7 @@ export async function addHealthActivity(area: HealthKey, kind: string, today: st
     .single();
   if (error || !activity) return FAILED;
   const { error: e2 } = await supabase.from("activity_instances").insert(
-    generateInstances(rhythm, { from: today, to: addDaysTo(today, DAYS_AHEAD) }).map((i) => ({
+    generateInstances(rhythm, { from: today, to: addDaysTo(today, FILLED_AHEAD) }).map((i) => ({
       activity_id: activity.id as string,
       scheduled_for: i.scheduledFor,
       status: "pending" as const,

@@ -4,12 +4,12 @@
 
 "use server";
 
-import { addDays } from "date-fns";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { afterMiss } from "@/lib/domain/after-miss";
 import { dateField, readActivityForm, readRhythm } from "@/lib/domain/activity-form-data";
-import { invalidateBackfillCache } from "@/lib/domain/backfill";
+import { firstDays, invalidateBackfillCache } from "@/lib/domain/backfill";
 import { logCompletion, maybeAutoArchive } from "@/lib/domain/completions";
 import { weekOf } from "@/lib/domain/week";
 import { generateInstances } from "@/lib/domain/rhythms";
@@ -17,11 +17,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export type ActivityFormState = { error: string } | null;
-
-// How many days of instances to generate up front. Far enough that the
-// today view rarely needs to backfill; small enough that recurrence edits
-// don't strand many "stale" future instances.
-const INSTANCE_HORIZON_DAYS = 30;
 
 // ---------------------------------------------------------------------------
 // createActivity — insert one activity + pre-generate its instances.
@@ -138,14 +133,6 @@ export async function createActivity(
       return { error: aerr?.message ?? "Could not save activity." };
     }
 
-    const horizonStr = addDays(parseISODate(startDate), INSTANCE_HORIZON_DAYS)
-      .toISOString()
-      .slice(0, 10);
-    const generationTo =
-      perActivityEndDate !== null && perActivityEndDate < horizonStr
-        ? perActivityEndDate
-        : horizonStr;
-
     // A multi-day event materializes one occurrence per day across its span
     // (so it appears on every day + can render as a connected bar). Other
     // rhythms (incl. one-day singles) use their normal generation.
@@ -153,24 +140,24 @@ export async function createActivity(
       rhythm.type === "single" &&
       perActivityEndDate !== null &&
       perActivityEndDate > startDate;
-    const instances = isSpan
+    const dates = isSpan
       ? generateInstances(
           { type: "daily" },
           { from: startDate, to: perActivityEndDate as string }
-        )
-      : generateInstances(rhythm, {
-          from: startDate,
-          to: generationTo,
-        });
+        ).map((i) => i.scheduledFor)
+      : firstDays(
+          { rhythm, start_date: startDate, end_date: perActivityEndDate },
+          new Date().toISOString().slice(0, 10)
+        );
 
-    if (instances.length > 0) {
+    if (dates.length > 0) {
       // Snapshot the activity's tags into each freshly-generated
       // instance. From here on, Edit Activity changes to
       // `default_skill_tags` will NOT affect this instance —
       // it owns its own tag copy.
-      const rows = instances.map((i) => ({
+      const rows = dates.map((d) => ({
         activity_id: activity.id,
-        scheduled_for: i.scheduledFor,
+        scheduled_for: d,
         status: "pending" as const,
         tags: columns.default_skill_tags,
       }));
@@ -552,6 +539,23 @@ export async function setTrackOnGrid(activityId: string, value: boolean) {
   revalidatePath("/activities");
 }
 
+/** The star in Total View (the `pinned` column, 0035). Nothing is reloaded, so the row
+ *  stays under your finger; it's at the top the next time the page opens. */
+export async function setStarred(activityId: string, value: boolean) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase
+    .from("activities")
+    .update({ pinned: value })
+    .eq("id", activityId)
+    .eq("user_id", user.id);
+  return { ok: !error };
+}
+
 export async function unarchiveActivity(activityId: string) {
   const supabase = await createClient();
   const {
@@ -645,16 +649,6 @@ function ymdInUserTz(tz: string): string {
   }
 }
 
-function ymdPlusDays(ymd: string, delta: number): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + delta);
-  const yy = dt.getFullYear();
-  const mm = String(dt.getMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getDate()).padStart(2, "0");
-  return `${yy}-${mm}-${dd}`;
-}
-
 export async function missInstance(
   instanceId: string
 ): Promise<MissInstanceResult> {
@@ -664,31 +658,16 @@ export async function missInstance(
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  // Pull the instance + parent activity's rhythm + rollover toggles in
-  // one round-trip. The rhythm and toggles together decide whether we
-  // reschedule (single), shift the rhythm, insert a make-up, or just
-  // record the miss.
   const { data: instRow } = await supabase
     .from("activity_instances")
-    .select(
-      "id, scheduled_for, activities ( id, rhythm, start_date, end_date, rollover_missed_days, rollover_change_rhythm, auto_archive )"
-    )
+    .select("id, scheduled_for, activities ( id, rhythm, start_date, end_date )")
     .eq("id", instanceId)
     .maybeSingle();
 
-  type ActivityMeta = {
-    id: string;
-    rhythm: Rhythm;
-    start_date: string;
-    end_date: string | null;
-    rollover_missed_days: boolean;
-    rollover_change_rhythm: boolean;
-    auto_archive: boolean;
-  };
   type Row = {
     id: string;
     scheduled_for: string;
-    activities: ActivityMeta | null;
+    activities: { id: string; rhythm: Rhythm; start_date: string; end_date: string | null } | null;
   };
   const inst = instRow as Row | null;
 
@@ -702,232 +681,54 @@ export async function missInstance(
   }
 
   const activity = inst.activities;
-  const rhythm = activity.rhythm;
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("timezone")
+    .eq("id", user.id)
+    .maybeSingle();
+  const next = afterMiss(
+    activity,
+    inst.scheduled_for,
+    ymdInUserTz((profile as { timezone?: string | null } | null)?.timezone ?? "UTC")
+  );
 
-  // ---------- Single: reschedule instead of finalising missed ----------
-  // The reschedule is now opt-in via activity.rollover_missed_days
-  // (default TRUE per migration 0022, exposed as a checkbox on the
-  // Once form). Users who want the classic "hard-missed" verdict for a
-  // one-off task uncheck it.
-  if (rhythm.type === "single") {
-    if (!activity.rollover_missed_days) {
-      await supabase
-        .from("activity_instances")
-        .update({ status: "missed" })
-        .eq("id", instanceId);
-      // Finalising a single as missed counts as "done" for auto-archive
-      // (once nothing of it is left — a multi-day event waits for its last day).
-      await maybeAutoArchive(supabase, instanceId);
-      return { rescheduled: false };
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("timezone")
-      .eq("id", user.id)
-      .maybeSingle();
-    const tz = ((profile as { timezone?: string | null } | null)?.timezone) ?? "UTC";
-    const today = ymdInUserTz(tz);
-    const nextDay = ymdPlusDays(inst.scheduled_for, 1);
-    const newDate = today > nextDay ? today : nextDay;
-
-    if (newDate === inst.scheduled_for) {
-      await supabase
-        .from("activity_instances")
-        .update({ status: "missed" })
-        .eq("id", instanceId);
-      await maybeAutoArchive(supabase, instanceId);
-      return { rescheduled: false };
-    }
-
+  if (next && "move" in next) {
     await Promise.all([
       supabase
         .from("activity_instances")
-        .update({ scheduled_for: newDate })
+        .update({ scheduled_for: next.move })
         .eq("id", instanceId),
       supabase
         .from("activities")
-        .update({ start_date: newDate, end_date: newDate })
+        .update({ start_date: next.move, end_date: next.move })
         .eq("id", activity.id),
     ]);
     invalidateBackfillCache(user.id);
-    return { rescheduled: true, newDate, fromDate: inst.scheduled_for };
+    return { rescheduled: true, newDate: next.move, fromDate: inst.scheduled_for };
   }
 
-  // ---------- Recurring: mark missed, then apply rollover toggles ------
   await supabase
     .from("activity_instances")
     .update({ status: "missed" })
     .eq("id", instanceId);
-
-  const nextDay = ymdPlusDays(inst.scheduled_for, 1);
-  let anySchemaChange = false;
-  let makeupInstanceId: string | undefined;
-
-  // "Rollover and change rhythm" runs FIRST so the schedule-shift's
-  // regen defines a clean canvas; "Rollover missed days" then either
-  // inserts a make-up on next-day (or hits the unique index harmlessly
-  // if the shifted schedule already put an occurrence there).
-  if (activity.rollover_change_rhythm) {
-    const changed = await shiftRhythmForward({
-      supabase,
-      activityId: activity.id,
-      rhythm,
-      currentStartDate: activity.start_date,
-      currentEndDate: activity.end_date,
-      missedDate: inst.scheduled_for,
-      newAnchor: nextDay,
-    });
-    if (changed) anySchemaChange = true;
+  if (!next) {
+    // The last day of an event over several days finishes it.
+    if (activity.rhythm.type === "single") await maybeAutoArchive(supabase, instanceId);
+    return { rescheduled: false };
   }
 
-  if (activity.rollover_missed_days) {
-    // Idempotent via the (activity_id, scheduled_for) unique index —
-    // any collision (e.g. daily activity where tomorrow already exists)
-    // is silently ignored. The returned row (only present when one was
-    // actually inserted) is the make-up an Unlabel should remove.
-    const { data: inserted } = await supabase
-      .from("activity_instances")
-      .upsert(
-        {
-          activity_id: activity.id,
-          scheduled_for: nextDay,
-          status: "pending",
-          tags: [],
-        },
-        { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true }
-      )
-      .select("id");
-    makeupInstanceId = (inserted as Array<{ id: string }> | null)?.[0]?.id;
-    anySchemaChange = true;
-  }
-
-  if (anySchemaChange) invalidateBackfillCache(user.id);
-  return { rescheduled: false, makeupInstanceId };
-}
-
-// ---------------------------------------------------------------------------
-// shiftRhythmForward — implements the "Rollover and change rhythm" toggle.
-//
-// Different rhythm types shift differently:
-//   - interval:  bump start_date to newAnchor (missed_date + 1). The
-//                anchor becomes the new phase.
-//   - weekdays:  rotate the selected days by +1 (mon → tue, etc.). A day
-//                that was "sun" wraps to "mon".
-//   - frequency: bump start_date so the period anchor moves forward by 1
-//                day. Progress on the current-period instance stays put.
-//   - daily:     no-op (every day is already scheduled).
-//   - single:    unreachable — handled by the caller before we get here.
-//
-// After mutating the activity row, DELETE all pending future instances
-// from missed_date+1 onward and regenerate from the new anchor. Past
-// instances (completed, missed, or pending-before-the-miss) stay put —
-// they're history.
-//
-// Returns true when it changed something the caller should revalidate.
-// ---------------------------------------------------------------------------
-
-async function shiftRhythmForward({
-  supabase,
-  activityId,
-  rhythm,
-  currentStartDate,
-  currentEndDate,
-  missedDate,
-  newAnchor,
-}: {
-  supabase: Awaited<ReturnType<typeof createClient>>;
-  activityId: string;
-  rhythm: Rhythm;
-  currentStartDate: string;
-  currentEndDate: string | null;
-  missedDate: string;
-  newAnchor: string;
-}): Promise<boolean> {
-  let updatedRhythm: Rhythm = rhythm;
-  let updatedStartDate: string = currentStartDate;
-
-  switch (rhythm.type) {
-    case "daily":
-      // Every day is already scheduled — nothing to shift.
-      return false;
-    case "interval":
-    case "frequency":
-      // Both anchor to start_date. Moving the anchor forward by 1 day
-      // shifts every future occurrence by 1 day.
-      updatedStartDate = newAnchor;
-      break;
-    case "weekdays": {
-      const nextByName: Record<string, "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"> = {
-        sun: "mon",
-        mon: "tue",
-        tue: "wed",
-        wed: "thu",
-        thu: "fri",
-        fri: "sat",
-        sat: "sun",
-      };
-      updatedRhythm = {
-        type: "weekdays",
-        days: rhythm.days.map((d) => nextByName[d] ?? d),
-      };
-      break;
-    }
-    case "single":
-      return false;
-  }
-
-  await supabase
-    .from("activities")
-    .update({
-      rhythm: updatedRhythm,
-      start_date: updatedStartDate,
-    })
-    .eq("id", activityId);
-
-  // Wipe every pending instance from the day AFTER the miss onward, so
-  // regen can lay the shifted schedule down cleanly. missedDate itself
-  // already has status=missed (set by the caller); we don't touch it.
-  await supabase
+  // A day that already has one keeps it: the unique index (activity_id, scheduled_for)
+  // skips the extra. A row only comes back when one was added, for Unlabel to remove.
+  const { data: inserted } = await supabase
     .from("activity_instances")
-    .delete()
-    .eq("activity_id", activityId)
-    .eq("status", "pending")
-    .gt("scheduled_for", missedDate);
-
-  // Regenerate from the new anchor out to a comfortable horizon. The
-  // ensureInstancesBackfilled pass on the next page render will extend
-  // further if needed; here we just make sure the near-term calendar
-  // stays populated.
-  const horizonYmd = ymdPlusDays(newAnchor, INSTANCE_HORIZON_DAYS);
-  const rangeTo =
-    currentEndDate !== null && currentEndDate < horizonYmd
-      ? currentEndDate
-      : horizonYmd;
-
-  if (rangeTo >= newAnchor) {
-    const fresh = generateInstances(updatedRhythm, {
-      from: newAnchor,
-      to: rangeTo,
-    });
-    if (fresh.length > 0) {
-      const rows = fresh.map((i) => ({
-        activity_id: activityId,
-        scheduled_for: i.scheduledFor,
-        status: "pending" as const,
-        tags: [],
-      }));
-      await supabase
-        .from("activity_instances")
-        .upsert(rows, {
-          onConflict: "activity_id,scheduled_for",
-          ignoreDuplicates: true,
-        });
-    }
-  }
-  return true;
+    .upsert(
+      { activity_id: activity.id, scheduled_for: next.makeUp, status: "pending", tags: [] },
+      { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true }
+    )
+    .select("id");
+  invalidateBackfillCache(user.id);
+  return { rescheduled: false, makeupInstanceId: (inserted as Array<{ id: string }> | null)?.[0]?.id };
 }
-
 
 // ---------------------------------------------------------------------------
 // unlabelInstance — revert a completed/missed occurrence back to pending.
@@ -941,8 +742,7 @@ async function shiftRhythmForward({
 
 /** What an in-place Unlabel should undo from the miss it reverts (the
  *  MissInstanceResult the row got back): move a rescheduled one-off back to
- *  its original day, and/or drop the make-up occurrence the miss inserted.
- *  A "rollover and change rhythm" shift is NOT undone. */
+ *  its original day, or drop the make-up occurrence the miss inserted. */
 export type UnlabelUndo = { restoreDate?: string; makeupInstanceId?: string };
 
 export async function unlabelInstance(instanceId: string, undo?: UnlabelUndo) {
@@ -1060,9 +860,3 @@ export async function deleteActivity(activityId: string) {
   revalidatePath("/");
 }
 
-// ---------------------------------------------------------------------------
-
-function parseISODate(yyyyMmDd: string): Date {
-  const [y, m, d] = yyyyMmDd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
-}

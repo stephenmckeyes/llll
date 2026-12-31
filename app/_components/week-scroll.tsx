@@ -7,7 +7,6 @@
 // ---------------------------------------------------------------------------
 
 import { addDays, format, startOfWeek } from "date-fns";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { WeekItem } from "@/lib/domain/week-layout";
@@ -17,6 +16,7 @@ import { useLandOn } from "@/lib/ui/use-land-on";
 
 import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
+import { LoadingBar, useGo } from "./loading-bar";
 import { WeekBoard, type WeekViewProps } from "./week-board";
 
 const NONE: WeekItem[] = [];
@@ -46,7 +46,7 @@ export function WeekScroll({
   /** A week further away than what's drawn. On your own calendar the page loads it. */
   onOutside?: (date: string) => void;
 }) {
-  const router = useRouter();
+  const [going, push] = useGo();
   const list = useRef<HTMLDivElement>(null);
   const hours = useHours();
   const opened = monday(week);
@@ -123,14 +123,15 @@ export function WeekScroll({
       if (el && to) {
         el.scrollTo({ top: el.scrollTop + to.getBoundingClientRect().top - el.getBoundingClientRect().top });
       } else if (onOutside) onOutside(key);
-      else router.push(`/?view=week&date=${key}`);
+      else push(`/?view=week&date=${key}`);
     },
-    [router, onOutside]
+    [push, onOutside]
   );
   const step = (n: number) => go(ymd(addDays(toDate(current), n * 7)));
 
   return (
     <div className={`flex flex-col gap-3 ${fillHeight ? "min-h-0 flex-1" : ""}`}>
+      {going && <LoadingBar />}
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
         <button type="button" onClick={() => step(-1)} aria-label="Previous week" className={BUTTON}>
           ←

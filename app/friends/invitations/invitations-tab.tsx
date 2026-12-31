@@ -841,12 +841,7 @@ export function InvitationFormModal({
     start_date: was?.startDate ?? defaults?.startDate ?? todayStr,
     end_date: was?.endDate ?? defaults?.endDate ?? null,
     reminders: [] as unknown as ActivityFormInitial["reminders"],
-    track_on_grid: false,
-    rollover_missed_days: false,
-    rollover_change_rhythm: false,
     auto_archive: false,
-    pinned: false,
-    auto_resolve: false,
   };
 
   return (
@@ -909,10 +904,7 @@ export function InvitationFormModal({
           initialValues={initialValues}
           tagMap={tagMap}
           showStreaks={false}
-          showPinned={false}
           showReminders={false}
-          showRollover={false}
-          showCompletionMode={false}
         />
 
         {existing?.hostSchedule && existing.timeZone && (

@@ -25,6 +25,8 @@ import { useEffect, useState } from "react";
 
 import { subscribeInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
+import { LinkLoadingBar } from "./loading-bar";
+
 export type IncompleteInfo = {
   count: number;
   oldestDate: string | null;
@@ -107,6 +109,7 @@ export function IncompleteButton({
     >
       Unlabeled
       {badge}
+      <LinkLoadingBar />
     </Link>
   );
 }

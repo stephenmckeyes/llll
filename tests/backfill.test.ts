@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesToAdd } from "@/lib/domain/backfill";
+import { datesToAdd, firstDays } from "@/lib/domain/backfill";
 import { generateInstances } from "@/lib/domain/rhythms";
 
 const weekly = { type: "frequency", count: 3, perCount: 1, perUnit: "weeks" } as const;
@@ -40,5 +40,23 @@ describe("topping up repeats keeps their beat", () => {
       generateInstances({ type: "interval", days: 2 }, { from: today, to: "2026-01-10" }, { anchor: "2026-01-01" }).map((i) => i.scheduledFor);
     expect(on("2026-01-06")).toEqual(["2026-01-07", "2026-01-09"]);
     expect(on("2026-01-07")).toEqual(["2026-01-07", "2026-01-09"]);
+  });
+});
+
+describe("the days written down for a new activity", () => {
+  const every3 = { type: "interval", days: 3 } as const;
+  it("covers its first month and everything from today on, on the same beat", () => {
+    const days = firstDays({ ...base, rhythm: every3 }, "2026-06-01");
+    expect(days.slice(0, 3)).toEqual(["2026-01-01", "2026-01-04", "2026-01-07"]);
+    expect(days.filter((d) => d > "2026-01-31" && d < "2026-06-01")).toEqual([]);
+    const ahead = days.filter((d) => d >= "2026-06-01");
+    const beat = generateInstances(every3, { from: "2026-01-01", to: "2026-09-09" }).map((i) => i.scheduledFor);
+    expect(ahead).toEqual(beat.filter((d) => d >= "2026-06-01"));
+    expect(ahead.length).toBeGreaterThan(30);
+  });
+  it("starts later when it starts later, and stops at its end", () => {
+    expect(firstDays({ ...base, rhythm: { type: "daily" }, end_date: "2026-01-03" }, "2025-12-01")).toEqual([
+      "2026-01-01", "2026-01-02", "2026-01-03",
+    ]);
   });
 });

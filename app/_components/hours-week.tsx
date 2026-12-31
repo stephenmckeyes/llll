@@ -8,7 +8,6 @@
 
 import { addDays, format } from "date-fns";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { DAY, freeGaps, gridHours, layoutLanes, shortHours, toHhmm, type HourItem } from "@/lib/domain/day-hours";
@@ -18,6 +17,7 @@ import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { useNowMinutes } from "@/lib/ui/use-now";
 
 import { blockLook, HOUR_LINES, HourLabels, NowLine } from "./hour-grid";
+import { LinkLoadingBar, LoadingBar, useGo } from "./loading-bar";
 import type { WeekViewProps } from "./week-board";
 
 /** Pixels per hour: a whole day fits on a phone. And the shortest a block gets. */
@@ -27,7 +27,7 @@ const MIN_BLOCK = 6;
 const COLUMNS = "ml-9 grid grid-cols-7";
 
 export function HoursWeek({ weekStart, todayStr, items, linkDays = false, onOpen, onDay }: WeekViewProps) {
-  const router = useRouter();
+  const [going, go] = useGo();
   const timeFormat = useTimeFormat();
   const { days, spans } = layoutWeek(weekStart, items);
   const thisWeek = days.some((d) => d.date === todayStr);
@@ -45,12 +45,13 @@ export function HoursWeek({ weekStart, todayStr, items, linkDays = false, onOpen
   function open(date: string, minutes: number) {
     const at = Math.floor(minutes / 30) * 30;
     setTapped({ date, at });
-    if (linkDays) router.push(`${href(date)}&at=${toHhmm(at)}`);
+    if (linkDays) go(`${href(date)}&at=${toHhmm(at)}`);
     else onDay?.(date, toHhmm(at));
   }
 
   return (
     <div className="flex flex-col">
+      {going && <LoadingBar />}
       <div className={COLUMNS}>
         {days.map((d, i) => {
           const date = addDays(first, i);
@@ -72,6 +73,7 @@ export function HoursWeek({ weekStart, todayStr, items, linkDays = false, onOpen
           return linkDays ? (
             <Link key={d.date} href={href(d.date)} aria-label={label} className={cls}>
               {body}
+              <LinkLoadingBar />
             </Link>
           ) : (
             <button key={d.date} type="button" onClick={() => onDay?.(d.date)} aria-label={label} className={cls}>

@@ -38,7 +38,6 @@ export function ViewBar({
             label={v.label}
             href={`/?view=${v.value}&date=${date}`}
             active={v.value === current}
-            tall
           />
         ))}
       </nav>
@@ -47,24 +46,12 @@ export function ViewBar({
   );
 }
 
-export function ViewTab({
-  label,
-  href,
-  active,
-  tall = false,
-}: {
-  label: string;
-  href: string;
-  active: boolean;
-  tall?: boolean;
-}) {
+function ViewTab({ label, href, active }: { label: string; href: string; active: boolean }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-1 touch-manipulation items-center justify-center rounded text-center transition-colors ${
-        tall ? "min-h-10 px-1 text-sm font-semibold" : "min-h-8 px-3 text-xs font-medium"
-      } ${
+      className={`flex min-h-10 flex-1 touch-manipulation items-center justify-center rounded px-1 text-center text-sm font-semibold transition-colors ${
         active
           ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
           : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"

@@ -22,10 +22,12 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { SharedActivity, SharedInstance } from "@/app/actions/sharing";
 import { rhythmCategoryLabel } from "@/lib/domain/rhythm-summary";
+import type { StreaksRange } from "@/lib/domain/streaks-range";
 import { computeStreakValue, type StreakMode } from "@/lib/domain/streak";
 import type { TagMap } from "@/lib/domain/tags";
 
 import type { DayInstance } from "@/app/_components/day-list";
+import { RangeSelect } from "@/app/_components/range-select";
 import {
   GridTable,
   TagFilterPopover,
@@ -42,7 +44,7 @@ import {
   type Occurrence,
 } from "./shared-data";
 
-type Range = "week" | "month" | "total" | "custom";
+type Range = StreaksRange;
 
 export function FriendGrid({
   friendId,
@@ -143,35 +145,11 @@ export function FriendGrid({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Range tabs on top, like your own Streaks. */}
-      <nav className="flex gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800">
-        {(
-          [
-            ["week", "Week"],
-            ["month", "Month"],
-            ["total", "Total"],
-            ["custom", "Custom"],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setRange(val)}
-            className={`flex flex-1 items-center justify-center rounded min-h-8 px-3 text-center text-xs font-medium transition-colors ${
-              range === val
-                ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
       {/* Navigator: prev / next / today for week+month; two date inputs for
           custom; total has no nav. Plus the tag filter. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <RangeSelect range={range} onChange={setRange} />
           {(range === "week" || range === "month") && (
             <>
               <button

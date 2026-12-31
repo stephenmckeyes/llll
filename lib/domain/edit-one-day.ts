@@ -2,12 +2,10 @@
 // Changing a repeating activity on just one day.
 //
 // A name, notes, where, day or time is kept on that day's own row. Anything else
-// (reminders, what happens if missed, how it's completed, a form or workout) can
-// only belong to an activity, so the day becomes an activity of its own.
+// (reminders, a form or workout) can only belong to an activity, so the day becomes an activity of its own.
 // ---------------------------------------------------------------------------
 
 import { sameValue, type ActivityColumns } from "./activity-form-data";
-import { coerceCompletionMode } from "./completion-mode";
 import { plannedFrom, timesOn } from "./day-hours";
 import { normalizeReminder } from "@/lib/validators/reminder";
 import { normalizeFrequencyPeriod, type Rhythm } from "@/lib/validators/rhythm";
@@ -19,8 +17,6 @@ export type Series = {
   scheduled_times: string[];
   scheduled_end_times: string[] | null;
   reminders: Array<{ amount: number; unit: string }>;
-  rollover_missed_days: boolean;
-  completion_mode: string | null;
   entry_kind: string | null;
   entry_schema: unknown;
 };
@@ -44,8 +40,6 @@ export function oneDayChange(
 ): Omit<DayRow, "scheduled_for"> | "own" {
   const differs =
     !sameValue(form.reminders.map(normalizeReminder), series.reminders.map(normalizeReminder)) ||
-    form.rollover_missed_days !== series.rollover_missed_days ||
-    form.completion_mode !== coerceCompletionMode(series.completion_mode) ||
     (form.entry_kind !== undefined &&
       ((form.entry_kind ?? null) !== (series.entry_kind ?? null) ||
         !sameValue(form.entry_schema, series.entry_schema)));

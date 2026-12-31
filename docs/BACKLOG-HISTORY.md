@@ -9,6 +9,21 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Hours, third go** (user, Dec 30: "incredibly slow", and the next days beside a day read as the whole calendar). Day by the
+  hour draws one day, and scrolls sideways only when things at the same time don't fit (7.5rem each, container query units);
+  the arrows change the day in place. It drew 91 days with six more beside each: 6,518 elements, now about 150, and 287 ms to
+  switch to it, now 26. Also slow: every clock time was worked out again (`formatTime` remembers now), each view read the
+  activities again with every occurrence, and once an hour a year of repeats was filled in before the page showed.
+  `loading-bar.tsx`: `LinkLoadingBar` in a link, `useGo` for the rest.
+- **Add Activity, dropdown and checkboxes** (user, Dec 30): rhythm is a `<select>`; one "Show on Streaks" checkbox, on for
+  anything that repeats and off for Once and Pick Dates until someone touches it; Form and Workout are two checkboxes, neither
+  is one tap. Gone: pin, push or drop if missed, change the rhythm if missed, and by you / by itself / both. 0130 sets what
+  completed itself back to being marked, events from another calendar aside. A missed day from last week lands today, not on
+  another day that's past; daily and "3 times a week" add nothing; one day of a trip stays where it is.
+- **Total View is one list** (user, Dec 30: "klunky"): a search box that looks everywhere, one row of filters with counts,
+  Repeating and One time. The pin became a star on the row and in the details (`setStarred`, the `pinned` column): starred
+  ones stay on top even when they're finished. Group by is gone. `total-list.tsx` is shared with friends and groups.
+- **Streaks' range** (user, Dec 30) is a dropdown in the date row (`range-select.tsx`), not a bar on top; "⋯" has Calendar.
 - **Review button** (user, Dec 30; 0129 `activity_instances.glad`, `day_notes`) beside Plan: what isn't marked yet (Done or
   Missed), "Glad you did it?" for what's done, and one line, "What would make tomorrow better?", which comes back on top of
   the next day's Plan. Today or yesterday. Plan then says "Glad 5 of 6 times" from the second answer on, and period reviews

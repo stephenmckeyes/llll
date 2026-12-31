@@ -56,10 +56,8 @@ export type ActivityRow = ActivityFormInitial & {
   archived_at: string | null;
   created_at: string;
   track_on_grid: boolean;
-  rollover_missed_days: boolean;
-  rollover_change_rhythm: boolean;
   auto_archive: boolean;
-  /** Pinned (migration 0035) — Total View's default filter. */
+  /** Starred (migration 0035): stays at the top of Total View, whatever became of it. */
   pinned: boolean;
   /** Saved to Archive on purpose (migration 0094). */
   keep_archived: boolean;
@@ -74,10 +72,13 @@ export type ActivityRow = ActivityFormInitial & {
 export function ActivityDetailModal({
   activity,
   tagMap,
+  star,
   onClose,
 }: {
   activity: ActivityRow;
   tagMap: TagMap;
+  /** The same star as on its row. */
+  star: React.ReactNode;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -166,14 +167,17 @@ export function ActivityDetailModal({
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-          >
-            <span className="text-xl leading-none">×</span>
-          </button>
+          <div className="-my-2 -mr-3 flex shrink-0">
+            {star}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              <span className="text-xl leading-none">×</span>
+            </button>
+          </div>
         </div>
 
           <>

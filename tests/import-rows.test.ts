@@ -15,12 +15,12 @@ describe("saving events from another calendar", () => {
     expect(daysFor({ ...base, end: "2040-01-01" })).toHaveLength(367);
   });
   it("leaves out the days it doesn't happen, and topping up doesn't bring them back", () => {
-    const e: ImportEvent = { ...base, rhythm: { type: "weekdays", days: ["mon"] }, end: null, skip: ["2027-01-11", "2027-03-01"] };
+    const e: ImportEvent = { ...base, rhythm: { type: "weekdays", days: ["mon"] }, end: null, skip: ["2027-01-11", "2027-05-03"] };
     const days = daysFor(e);
     expect(days).not.toContain("2027-01-11");
-    expect(days).not.toContain("2027-03-01");
-    expect(days.at(-1)).toBe("2027-03-08");
-    expect(datesToAdd({ rhythm: e.rhythm, start_date: e.start, end_date: null }, days.at(-1)!, "2027-01-04", "2027-03-22")).toEqual(["2027-03-15", "2027-03-22"]);
+    expect(days).not.toContain("2027-05-03");
+    expect(days.at(-1)).toBe("2027-05-10");
+    expect(datesToAdd({ rhythm: e.rhythm, start_date: e.start, end_date: null }, days.at(-1)!, "2027-01-04", "2027-05-24")).toEqual(["2027-05-17", "2027-05-24"]);
   });
   it("handles every other week with a skip near the end", () => {
     const e: ImportEvent = { ...base, rhythm: { type: "interval", days: 14 }, end: "2027-03-01", skip: ["2027-02-15"] };

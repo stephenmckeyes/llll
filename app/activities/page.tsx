@@ -43,7 +43,7 @@ export default async function ActivitiesPage() {
     supabase
       .from("activities")
       .select(
-        "id, name, notes, place, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_archive, pinned, keep_archived"
+        "id, name, notes, place, rhythm, start_date, end_date, priority, default_skill_tags, scheduled_times, scheduled_end_times, reminders, archived_at, created_at, track_on_grid, auto_archive, pinned, keep_archived"
       ),
     supabase.from("tags").select("id, name, color").is("archived_at", null),
     supabase.from("profiles").select("priority_activity_id").eq("id", user.id).maybeSingle(),
@@ -77,9 +77,6 @@ export default async function ActivitiesPage() {
     })
   );
   const active = all.filter((a) => a.archived_at === null);
-  const pastCount = all.filter((a) => a.bucket === "past").length;
-  const keptCount = all.filter((a) => a.bucket === "archived").length;
-  const liveCount = all.filter((a) => a.bucket === "active").length;
 
   // For auto-archived (Past-filter) activities we surface both the
   // originally-scheduled date and the day the user actually completed
@@ -151,10 +148,6 @@ export default async function ActivitiesPage() {
       </header>
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pt-4">
-        <p className="text-sm text-zinc-500">
-          {liveCount} active · {pastCount} past · {keptCount} archived · {all.length} total
-        </p>
-
         <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
           <TotalView
             activities={all}

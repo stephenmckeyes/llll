@@ -26,6 +26,7 @@ import {
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { parseFormParts } from "@/lib/domain/form-parts";
 import { FormPartsProvider } from "./_components/form-parts-context";
@@ -82,7 +83,7 @@ import { plannedFrom, timesOn } from "@/lib/domain/day-hours";
 import { StarterCard } from "./_components/starter-card";
 import { WeekScroll } from "./_components/week-scroll";
 import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
-import { ViewBar, ViewTab } from "./_components/view-bar";
+import { ViewBar } from "./_components/view-bar";
 
 // Force a fresh server render on every request. The dashboard is a
 // per-user personalized page anyway — nothing about it is meaningfully
@@ -93,6 +94,15 @@ import { ViewBar, ViewTab } from "./_components/view-bar";
 // suspenders proof against future cache misconfiguration.
 export const dynamic = "force-dynamic";
 
+/** An activity as every view of the calendar reads it. */
+type CalendarActivity = DayInstance["activity"] & {
+  streak_mode: string | null;
+  streak_goal: number | null;
+};
+
+const ACTIVITY_COLUMNS =
+  "id, name, notes, place, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, track_on_grid, auto_archive, completion_mode, streak_mode, streak_goal, entry_kind";
+
 type ViewKind = "day" | "week" | "month" | "year" | "grid";
 type GridRange = "week" | "month" | "total" | "custom";
 
@@ -100,13 +110,6 @@ type GridRange = "week" | "month" | "total" | "custom";
 // picked an explicit `from` / `to`. 30 days lets first-time visitors
 // see a useful window without forcing them to pick dates first.
 const CUSTOM_DEFAULT_DAYS = 30;
-
-const GRID_SUB_OPTIONS: ReadonlyArray<{ value: GridRange; label: string }> = [
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-  { value: "total", label: "Total" },
-  { value: "custom", label: "Custom" },
-];
 
 // DayInstance (the shape passed to DayList) is imported from
 // _components/day-list. WeekView still uses its own internal type below.
@@ -188,28 +191,31 @@ export default async function HomePage({
   const customFrom = parseOptionalDateParam(params.from);
   const customTo = parseOptionalDateParam(params.to);
 
-  // ---- Batch 1: profile + tag palette -----------------------------------
-  // The profile gives us BOTH the onboarding gate AND the user's
-  // timezone (which we need to compute "today" correctly — see below).
-  // The tag palette is independent of today, so it rides along in the
-  // same parallel batch.
-  const [profileResult, tagFetch] = await Promise.all([
+  // ---- Everything that doesn't depend on what day it is, in one trip ------
+  // The profile is the onboarding gate and the time zone "today" is counted in.
+  // The activities are read once here and shared by every view: joined to each
+  // day they'd come back hundreds of times over.
+  const [profileResult, { data: tagRows }, { data: activityRows }] = await Promise.all([
     supabase
       .from("profiles")
       .select(
-        "timezone, onboarded_at, add_activity_fields, calendar_filters, priority_activity_id, default_streaks_range, default_calendar_hidden_tags"
+        "timezone, onboarded_at, add_activity_fields, calendar_filters, priority_activity_id, default_streaks_range, default_calendar_hidden_tags, streak_on_calendar, streak_scope, streak_mode, streak_goal, streak_stats, streak_stats_accuracy"
       )
       .eq("id", user.id)
       .maybeSingle(),
-    Promise.all([
-      // Archived tags don't show up in the picker or filter surfaces.
-      supabase.from("tags").select("id, name, color").is("archived_at", null),
+    // Archived tags don't show up in the picker or filter surfaces.
+    supabase.from("tags").select("id, name, color").is("archived_at", null),
+    allRows((a, z) =>
       supabase
         .from("activities")
-        .select("default_skill_tags")
-        .is("archived_at", null),
-    ]),
+        .select(ACTIVITY_COLUMNS)
+        .eq("user_id", user.id)
+        .is("archived_at", null)
+        .order("id")
+        .range(a, z)
+    ),
   ]);
+  const activities = new Map(((activityRows ?? []) as unknown as CalendarActivity[]).map((a) => [a.id, a]));
 
   // Onboarding gate: a signed-in user who hasn't completed onboarding
   // (profiles.onboarded_at IS NULL) gets bounced to /onboarding before
@@ -259,72 +265,31 @@ export default async function HomePage({
   const todayStr = todayInTimeZone(profile.timezone ?? "UTC");
   const date = parseDateParam(params.date, todayStr);
 
-  // Streak-on-calendar display (Settings → Streaks, migration 0082). When ON,
-  // the Day view annotates each row with its current streak value, using the
-  // same scope/mode/goal the Grid uses. OFF → DayView skips the extra history
-  // fetch entirely, so there's no cost for users who don't opt in.
-  //
-  // Fetched in its OWN tolerant query (not the onboarding-gating profile read
-  // above): `streak_on_calendar` is new in 0082, so before the migration is
-  // applied this select errors — isolating it here keeps that error from
-  // nulling the main profile read (which would bounce everyone to onboarding).
-  const { data: streakRow } =
-    view === "day"
-      ? await supabase
-          .from("profiles")
-          .select("streak_on_calendar, streak_scope, streak_mode, streak_goal")
-          .eq("id", user.id)
-          .maybeSingle()
-      : { data: null };
-  const streakProfile = (streakRow ?? {}) as {
-    streak_on_calendar?: boolean;
-    streak_scope?: string;
-    streak_mode?: string;
-    streak_goal?: number | null;
-  };
+  // Streaks on the calendar (Settings → Streaks, migration 0082): Day shows each
+  // row's streak the way Streaks counts it. Off → no history is read.
   const streakCalendar = {
-    on: Boolean(streakProfile.streak_on_calendar ?? false),
-    scope: (streakProfile.streak_scope === "independent"
-      ? "independent"
-      : "same") as "same" | "independent",
-    globalMode: (isStreakMode(streakProfile.streak_mode)
-      ? streakProfile.streak_mode
-      : "none") as StreakMode,
-    globalGoal: streakProfile.streak_goal ?? null,
+    on: Boolean(profile.streak_on_calendar),
+    scope: (profile.streak_scope === "independent" ? "independent" : "same") as "same" | "independent",
+    globalMode: (isStreakMode(profile.streak_mode) ? profile.streak_mode : "none") as StreakMode,
+    globalGoal: (profile.streak_goal ?? null) as number | null,
   };
 
-  // Top up the user's activity_instances out to ~1 year ahead of whatever
-  // they're looking at. Indefinite rhythms (no end_date) only get N days
-  // of instances generated up front; without this, the calendar "runs
-  // out" of future days after that window. Idempotent — already-present
-  // instances are skipped via the unique index + ignoreDuplicates.
-  const backfillThrough = (() => {
-    const [y, m, d] = date.split("-").map(Number);
-    const ref = new Date(y, m - 1, d);
-    ref.setFullYear(ref.getFullYear() + 1);
-    return format(ref, "yyyy-MM-dd");
-  })();
+  // Repeats with no end are topped up to a year past what's being looked at.
+  // Day and Week near today never reach the end of what's there (adding or editing
+  // fills in FILLED_AHEAD days), so there it happens after the page is sent:
+  // waiting for it held up the first page of every hour by a second or two.
+  const topUp = () =>
+    ensureInstancesBackfilled(supabase, user.id, format(addDays(parseDate(date), 366), "yyyy-MM-dd"));
+  const nearToday = date <= format(addDays(parseDate(todayStr), 7), "yyyy-MM-dd");
+  if ((view === "day" || view === "week") && nearToday) after(topUp);
+  else await topUp();
+  await autoCompletePastDue(supabase, activities, todayStr);
 
-  // ---- Batch 2: backfill + incomplete count -----------------------------
-  // Both need the resolved `todayStr` / `date`, so they run after Batch 1.
-  // They're mutually independent (backfill WRITES future instances,
-  // fetchIncompleteInfo READS past ones — disjoint rows), so they
-  // parallelize. The per-view fetch (inside DayView / GridView / etc.)
-  // runs after this resolves and therefore sees the backfilled rows.
-  const [, , incompleteInfo] = await Promise.all([
-    ensureInstancesBackfilled(supabase, user.id, backfillThrough),
-    autoCompletePastDue(supabase, todayStr),
-    fetchIncompleteInfo(supabase, todayStr),
-  ]);
+  // Started here and waited for in the view, beside its own reading.
+  const incomplete = fetchIncompleteInfo(supabase, activities, todayStr);
 
-  // ---- Tag palette ------------------------------------------------------
-  // Per-user name → color lookup (queries ran in Batch 1). `usageByName`
-  // tallies how many active activities use each tag so the picker's
-  // "Most frequent" list sorts by popularity.
-  const [{ data: tagRows }, { data: activityTagRows }] = tagFetch;
-  const usageByName = computeTagUsage(
-    (activityTagRows ?? []) as Array<{ default_skill_tags: string[] | null }>
-  );
+  // Tag name → color. `usageByName` puts the most used first in the picker.
+  const usageByName = computeTagUsage([...activities.values()]);
   const tagMap: TagMap = buildTagMap(
     (tagRows ?? []) as Array<{ id: string; name: string; color: string }>,
     usageByName
@@ -346,23 +311,6 @@ export default async function HomePage({
         <DashboardHeader />
       </header>
 
-      {/* Streaks' own tabs go on top, so the bar at the bottom is the same everywhere. */}
-      {view === "grid" && (
-        <nav
-          className="flex shrink-0 gap-1 rounded-md border border-zinc-200 p-0.5 dark:border-zinc-800"
-          aria-label="Streaks range"
-        >
-          {GRID_SUB_OPTIONS.map((opt) => (
-            <ViewTab
-              key={opt.value}
-              label={opt.label}
-              href={`/?view=grid&range=${opt.value}&date=${date}`}
-              active={opt.value === range}
-            />
-          ))}
-        </nav>
-      )}
-
       <FormPartsProvider parts={parseFormParts(profile.add_activity_fields)}>
       <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
       {view === "day" && (
@@ -371,7 +319,8 @@ export default async function HomePage({
           startAt={/^([01]\d|2[0-3]):[0-5]\d$/.test(params.at ?? "") ? params.at : undefined}
           todayStr={todayStr}
           timezone={profile.timezone ?? "UTC"}
-          incompleteInfo={incompleteInfo}
+          activities={activities}
+          incomplete={incomplete}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
           priorityId={profile.priority_activity_id ?? null}
@@ -381,9 +330,10 @@ export default async function HomePage({
       )}
       {view === "week" && (
         <WeekView
+          activities={activities}
           weekDate={date}
           todayStr={todayStr}
-          incompleteInfo={incompleteInfo}
+          incomplete={incomplete}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
           priorityId={profile.priority_activity_id ?? null}
@@ -392,9 +342,10 @@ export default async function HomePage({
       )}
       {view === "month" && (
         <MonthView
+          activities={activities}
           monthDate={date}
           todayStr={todayStr}
-          incompleteInfo={incompleteInfo}
+          incomplete={incomplete}
           tagMap={tagMap}
           hiddenTags={hiddenTagsSet}
           chipsNode={chips}
@@ -402,22 +353,29 @@ export default async function HomePage({
       )}
       {view === "year" && (
         <YearView
+          activities={activities}
           yearDate={date}
           todayStr={todayStr}
-          incompleteInfo={incompleteInfo}
+          incomplete={incomplete}
           hiddenTags={hiddenTagsSet}
           chipsNode={chips}
         />
       )}
       {view === "grid" && (
         <GridView
+          activities={activities}
+          streaks={{
+            ...streakCalendar,
+            stats: profile.streak_stats ?? true,
+            accuracy: profile.streak_stats_accuracy ?? true,
+          }}
           gridDate={date}
           todayStr={todayStr}
           range={range}
           customFrom={customFrom}
           customTo={customTo}
           userId={user.id}
-          incompleteInfo={incompleteInfo}
+          incomplete={incomplete}
           tagMap={tagMap}
         />
       )}
@@ -481,14 +439,10 @@ function ymdInTimeZone(iso: string, timezone: string): string {
 // and the day dropdowns all reflect it (RLS scopes the update to the user).
 async function autoCompletePastDue(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  activities: ReadonlyMap<string, CalendarActivity>,
   todayStr: string
 ): Promise<void> {
-  const { data: autoRows } = await supabase
-    .from("activities")
-    .select("id")
-    .is("archived_at", null)
-    .in("completion_mode", ["auto", "both"]);
-  const ids = ((autoRows ?? []) as Array<{ id: string }>).map((a) => a.id);
+  const ids = [...activities.values()].filter((a) => a.start_date < todayStr && completesItself(a)).map((a) => a.id);
   if (ids.length === 0) return;
   await supabase
     .from("activity_instances")
@@ -498,12 +452,15 @@ async function autoCompletePastDue(
     .lt("scheduled_for", todayStr);
 }
 
+const completesItself = (a: CalendarActivity) => autoCompletesWhenPast(coerceCompletionMode(a.completion_mode));
+
 // fetchIncompleteInfo — used by every view's navigator to power the
 // "Incomplete (N)" chip + jump-to-oldest behavior.
 // ---------------------------------------------------------------------------
 
 async function fetchIncompleteInfo(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  activities: ReadonlyMap<string, CalendarActivity>,
   todayStr: string
 ): Promise<IncompleteInfo> {
   // What counts as "unlabeled":
@@ -520,19 +477,8 @@ async function fetchIncompleteInfo(
   // (typically O(10s)) so we accept the row-level fetch in exchange
   // for the rule fix.
   //
-  // Two-step pattern (rather than a single nested-FK query): PostgREST's
-  // count semantics when an inner-join filter is layered on a head-only
-  // query were undercounting in practice — see git history. Two simple
-  // queries cost a tiny extra round-trip but are reliable.
-  const { data: activeRows } = await supabase
-    .from("activities")
-    .select("id, rhythm, completion_mode")
-    .is("archived_at", null)
-    // Only Mark-Complete activities can be "unlabeled" — Auto-Complete/Both
-    // resolve themselves once past (migration 0065), so they never nag.
-    .or("completion_mode.is.null,completion_mode.eq.mark");
-
-  const active = (activeRows ?? []) as Array<{ id: string; rhythm: Rhythm }>;
+  // Events from another calendar resolve themselves once past, so they never nag.
+  const active = [...activities.values()].filter((a) => a.start_date < todayStr && !completesItself(a));
   if (active.length === 0) return { count: 0, oldestDate: null };
 
   const rhythmById = new Map(active.map((a) => [a.id, a.rhythm] as const));
@@ -660,22 +606,24 @@ function SignedOutLanding() {
 // ---------------------------------------------------------------------------
 
 async function DayView({
+  activities,
   startDate,
   startAt,
   todayStr,
   timezone,
-  incompleteInfo,
+  incomplete,
   tagMap,
   hiddenTags,
   chipsNode,
   priorityId,
   streakCalendar,
 }: {
+  activities: ReadonlyMap<string, CalendarActivity>;
   startDate: string;
   startAt?: string;
   todayStr: string;
   timezone: string;
-  incompleteInfo: IncompleteInfo;
+  incomplete: Promise<IncompleteInfo>;
   tagMap: TagMap;
   hiddenTags: ReadonlySet<string>;
   chipsNode?: React.ReactNode;
@@ -700,11 +648,8 @@ async function DayView({
   const windowStartStr = format(windowStartD, "yyyy-MM-dd");
   const windowEndStr = format(windowEndD, "yyyy-MM-dd");
 
-  // ONE query fetches every instance in the window (pending + completed
-  // + missed), with the full activity payload + completion-count needed
-  // for the modal. We bucket by status on the client. This replaces the
-  // older two-query split (one for pending, one for completions joined
-  // back to instances).
+  // ONE query fetches every day in the window (pending + completed + missed);
+  // what they're days OF comes from the shared list. Bucketed by status below.
   //
   // Dropdown bucketing:
   //   - Non-frequency: keyed by scheduled_for. A user who completes
@@ -725,6 +670,7 @@ async function DayView({
       .select(
         `
         id,
+        activity_id,
         scheduled_for,
         status,
         tags,
@@ -736,36 +682,14 @@ async function DayView({
         planned_on,
         planned_time,
         planned_end_time,
-        activities (
-          id,
-          name,
-          notes,
-          place,
-          rhythm,
-          priority,
-          scheduled_times,
-          scheduled_end_times,
-          default_skill_tags,
-          start_date,
-          end_date,
-          archived_at,
-          reminders,
-          track_on_grid,
-          rollover_missed_days,
-          rollover_change_rhythm,
-          auto_archive,
-          auto_resolve,
-          completion_mode,
-          streak_mode,
-          streak_goal,
-          entry_kind
-        ),
+        activities!inner(),
         completion_instances (
           completion_id,
           completions ( occurred_at, deleted_at )
         )
       `
       )
+      .is("activities.archived_at", null)
       .gte("scheduled_for", windowStartStr)
       .lte("scheduled_for", windowEndStr)
       .order("scheduled_for")
@@ -779,6 +703,7 @@ async function DayView({
   };
   type RawInstance = {
     id: string;
+    activity_id: string;
     scheduled_for: string;
     status: string;
     tags: string[] | null;
@@ -792,21 +717,17 @@ async function DayView({
     planned_on: string | null;
     planned_time: string | null;
     planned_end_time: string | null;
-    activities: DayInstance["activity"] | null;
     completion_instances: RawCompletionLink[] | null;
   };
+  type LiveInstance = RawInstance & { activities: CalendarActivity };
   const raw = (data ?? []) as unknown as RawInstance[];
-  const live = raw.filter(
-    (r): r is RawInstance & { activities: DayInstance["activity"] } => {
-      if (!r.activities) return false;
-      if (r.activities.archived_at) return false;
-      if (!keepForCalendar(r.activities.default_skill_tags ?? [], hiddenTags))
-        return false;
-      return true;
-    }
-  );
+  const live: LiveInstance[] = [];
+  for (const r of raw) {
+    const act = activities.get(r.activity_id);
+    if (act && keepForCalendar(act.default_skill_tags ?? [], hiddenTags)) live.push({ ...r, activities: act });
+  }
 
-  const toInstance = (r: RawInstance & { activities: DayInstance["activity"] }): DayInstance => ({
+  const toInstance = (r: LiveInstance): DayInstance => ({
     id: r.id,
     scheduled_for: r.scheduled_for,
     status:
@@ -921,18 +842,13 @@ async function DayView({
         arr.push(row); // already DESC from the query
         historyByActivity.set(row.activity_id, arr);
       }
-      // Per-activity streak mode/goal (independent scope) from the joined
-      // activity payload; the base DayInstance activity type omits these
-      // columns, so read them off the raw rows.
+      // Per-activity streak mode/goal (independent scope).
       const modeByActivity = new Map<
         string,
         { mode: StreakMode; goal: number | null }
       >();
       for (const r of live) {
-        const act = r.activities as DayInstance["activity"] & {
-          streak_mode?: string | null;
-          streak_goal?: number | null;
-        };
+        const act = r.activities;
         if (modeByActivity.has(act.id)) continue;
         // Only activities the user set to "On Streaks" (track_on_grid) get a
         // calendar streak chip — same gate the Grid uses. Everything else is
@@ -975,12 +891,13 @@ async function DayView({
 
   // An empty calendar might be a brand-new account: point at a first step.
   let isNew = false;
-  if (instances.length === 0 && hiddenTags.size === 0) {
+  if (activities.size === 0) {
     const { count, error } = await supabase
       .from("activities")
       .select("id", { count: "exact", head: true });
     isNew = !error && count === 0;
   }
+  const incompleteInfo = await incomplete;
 
   return (
     <DayList
@@ -1004,17 +921,19 @@ async function DayView({
 // ---------------------------------------------------------------------------
 
 async function WeekView({
+  activities,
   weekDate,
   todayStr,
-  incompleteInfo,
+  incomplete,
   tagMap,
   hiddenTags,
   priorityId,
   chipsNode,
 }: {
+  activities: ReadonlyMap<string, CalendarActivity>;
   weekDate: string;
   todayStr: string;
-  incompleteInfo: IncompleteInfo;
+  incomplete: Promise<IncompleteInfo>;
   tagMap: TagMap;
   hiddenTags: ReadonlySet<string>;
   priorityId: string | null;
@@ -1032,6 +951,7 @@ async function WeekView({
     .select(
       `
       id,
+      activity_id,
       scheduled_for,
       status,
       name,
@@ -1039,11 +959,10 @@ async function WeekView({
       planned_on,
       planned_time,
       planned_end_time,
-      activities (
-        id, name, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at
-      )
+      activities!inner()
     `
     )
+    .is("activities.archived_at", null)
     .gte("scheduled_for", from)
     .lte("scheduled_for", to)
     .order("scheduled_for")
@@ -1053,6 +972,7 @@ async function WeekView({
 
   type WeekInstance = {
     id: string;
+    activity_id: string;
     scheduled_for: string;
     status: string;
     /** This one's own name, if it has one. */
@@ -1064,25 +984,13 @@ async function WeekView({
     planned_on: string | null;
     planned_time: string | null;
     planned_end_time: string | null;
-    activities: {
-      id: string;
-      name: string;
-      rhythm: Rhythm;
-      priority: number;
-      scheduled_times: string[];
-      scheduled_end_times: string[] | null;
-      default_skill_tags: string[];
-      start_date: string;
-      end_date: string | null;
-      archived_at: string | null;
-    } | null;
   };
 
   const all = (data ?? []) as unknown as WeekInstance[];
   const weekItems: WeekItem[] = [];
   for (const i of all) {
-    const a = i.activities;
-    if (!a || a.archived_at) continue;
+    const a = activities.get(i.activity_id);
+    if (!a) continue;
     if (!keepForCalendar(a.default_skill_tags ?? [], hiddenTags)) continue;
     const slots = timesOn({ planned: plannedFrom(i), activity: a }, i.scheduled_for);
     weekItems.push({
@@ -1099,6 +1007,8 @@ async function WeekView({
       ...spanFields(a.rhythm.type, a.start_date, a.end_date),
     });
   }
+
+  const incompleteInfo = await incomplete;
 
   return (
     <WeekScroll
@@ -1151,16 +1061,18 @@ function toMonthBanner(
 // ---------------------------------------------------------------------------
 
 async function MonthView({
+  activities,
   monthDate,
   todayStr,
-  incompleteInfo,
+  incomplete,
   tagMap,
   hiddenTags,
   chipsNode,
 }: {
+  activities: ReadonlyMap<string, CalendarActivity>;
   monthDate: string;
   todayStr: string;
-  incompleteInfo: IncompleteInfo;
+  incomplete: Promise<IncompleteInfo>;
   tagMap: TagMap;
   hiddenTags: ReadonlySet<string>;
   chipsNode?: React.ReactNode;
@@ -1196,7 +1108,7 @@ async function MonthView({
     supabase
       .from("activity_instances")
       .select(
-        "id, scheduled_for, status, tags, activities!inner(id, name, rhythm, start_date, end_date, archived_at, default_skill_tags)"
+        "id, activity_id, scheduled_for, status, tags, activities!inner()"
       )
       .gte("scheduled_for", format(eagerFrom, "yyyy-MM-dd"))
       .lte("scheduled_for", format(eagerTo, "yyyy-MM-dd"))
@@ -1206,27 +1118,18 @@ async function MonthView({
       .range(a, z)
   );
 
-  type MonthActRow = {
-    id: string;
-    name: string;
-    rhythm: Rhythm;
-    start_date: string;
-    end_date: string | null;
-    archived_at: string | null;
-    default_skill_tags: string[] | null;
-  };
   type Row = {
     id: string;
+    activity_id: string;
     scheduled_for: string;
     status: string;
     tags: string[] | null;
-    activities: MonthActRow | MonthActRow[] | null;
   };
   // Flat byDate map (from eager fetch), then re-bucket by monthKey to
   // match the shape MonthList expects (Record<monthKey, MonthBannersByDate>).
   const flat: Record<string, MonthBanner[]> = {};
-  for (const r of (data ?? []) as Row[]) {
-    const act = Array.isArray(r.activities) ? r.activities[0] : r.activities;
+  for (const r of (data ?? []) as unknown as Row[]) {
+    const act = activities.get(r.activity_id);
     if (!act) continue;
     if (!keepForCalendar(act.default_skill_tags ?? [], hiddenTags)) continue;
     (flat[r.scheduled_for] ??= []).push(
@@ -1247,6 +1150,8 @@ async function MonthView({
     }
     initialData[key] = byDate;
   }
+
+  const incompleteInfo = await incomplete;
 
   // MonthList fills the outer
   // scroll region itself — its header is a shrink-0 flex row and only its
@@ -1273,15 +1178,17 @@ async function MonthView({
 // ---------------------------------------------------------------------------
 
 async function YearView({
+  activities,
   yearDate,
   todayStr,
-  incompleteInfo,
+  incomplete,
   hiddenTags,
   chipsNode,
 }: {
+  activities: ReadonlyMap<string, CalendarActivity>;
   yearDate: string;
   todayStr: string;
-  incompleteInfo: IncompleteInfo;
+  incomplete: Promise<IncompleteInfo>;
   hiddenTags: ReadonlySet<string>;
   chipsNode?: React.ReactNode;
 }) {
@@ -1306,7 +1213,7 @@ async function YearView({
     supabase
       .from("activity_instances")
       .select(
-        "scheduled_for, status, activities!inner(archived_at, default_skill_tags)"
+        "activity_id, scheduled_for, status, activities!inner()"
       )
       .gte("scheduled_for", eagerFrom)
       .lte("scheduled_for", eagerTo)
@@ -1316,18 +1223,11 @@ async function YearView({
       .range(a, z)
   );
 
-  type YearRow = {
-    scheduled_for: string;
-    status: string;
-    activities:
-      | { default_skill_tags: string[] | null }
-      | Array<{ default_skill_tags: string[] | null }>
-      | null;
-  };
+  type YearRow = { activity_id: string; scheduled_for: string; status: string };
   const initialData: Record<string, YearCountsByDate> = {};
   for (const y of eagerYears) initialData[`${y}-01-01`] = {};
-  for (const r of (data ?? []) as YearRow[]) {
-    const act = Array.isArray(r.activities) ? r.activities[0] : r.activities;
+  for (const r of (data ?? []) as unknown as YearRow[]) {
+    const act = activities.get(r.activity_id);
     if (!act) continue;
     if (!keepForCalendar(act.default_skill_tags ?? [], hiddenTags)) continue;
     const yearKey = `${r.scheduled_for.slice(0, 4)}-01-01`;
@@ -1337,6 +1237,8 @@ async function YearView({
     if (r.status === "pending") c.pending += 1;
     else if (r.status === "completed") c.completed += 1;
   }
+
+  const incompleteInfo = await incomplete;
 
   // YearList fills the outer
   // scroll region and only its inner year body scrolls.
@@ -1380,15 +1282,27 @@ async function YearView({
 // ---------------------------------------------------------------------------
 
 async function GridView({
+  activities: all,
+  streaks,
   gridDate,
   todayStr,
   range,
   customFrom,
   customTo,
   userId,
-  incompleteInfo,
+  incomplete,
   tagMap,
 }: {
+  activities: ReadonlyMap<string, CalendarActivity>;
+  /** Settings → Streaks. scope 'same' → one way of counting for everything;
+   *  'independent' → each activity's own, or the shared one when it has none. */
+  streaks: {
+    scope: "same" | "independent";
+    globalMode: StreakMode;
+    globalGoal: number | null;
+    stats: boolean;
+    accuracy: boolean;
+  };
   gridDate: string;
   todayStr: string;
   range: GridRange;
@@ -1399,78 +1313,23 @@ async function GridView({
    *  defaults to today. */
   customTo: string | null;
   userId: string;
-  incompleteInfo: IncompleteInfo;
+  incomplete: Promise<IncompleteInfo>;
   tagMap: TagMap;
 }) {
   const supabase = await createClient();
   const refDate = parseDate(gridDate);
 
-  // ---- 1. Fetch ALL non-archived activities (need start_date BEFORE we
-  // compute Total's range, since Total spans from the earliest activity
-  // start to today) + the user's streak display settings ------------------
-  const [{ data: activitiesRaw }, { data: streakProfile }] = await Promise.all([
-    supabase
-      .from("activities")
-      .select(
-        "id, name, notes, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags, start_date, end_date, archived_at, reminders, streak_mode, streak_goal, track_on_grid, rollover_missed_days, rollover_change_rhythm, auto_resolve, completion_mode, goal_target, goal_period, goal_metric, entry_kind"
-      )
-      .eq("user_id", userId)
-      .is("archived_at", null)
-      .order("name"),
-    supabase
-      .from("profiles")
-      .select(
-        "streak_scope, streak_mode, streak_stats, streak_stats_accuracy, streak_goal"
-      )
-      .eq("id", userId)
-      .maybeSingle(),
-  ]);
-
-  type ActivityRow = {
-    id: string;
-    name: string;
-    notes: string | null;
-    rhythm: Rhythm;
-    priority: number;
-    scheduled_times: string[];
-    scheduled_end_times: string[];
-    default_skill_tags: string[];
-    start_date: string;
-    end_date: string | null;
-    archived_at: string | null;
-    reminders: Array<{ amount: number; unit: string }>;
-    streak_mode: string | null;
-    streak_goal: number | null;
-    track_on_grid: boolean;
-    rollover_missed_days: boolean;
-    rollover_change_rhythm: boolean;
-    auto_resolve: boolean;
-    completion_mode: string | null;
-    entry_kind?: string | null;
-  };
-  // Grid only DISPLAYS activities the user opted into (track_on_grid).
-  // Everything is still tracked elsewhere; this is a display filter.
-  const activities = (
-    (activitiesRaw ?? []) as ActivityRow[]
-  ).filter((a) => a.track_on_grid);
-
-  // Streak display config (Settings → Streaks). scope 'same' → globalMode
-  // for every activity; 'independent' → each activity's own mode (falling
-  // back to globalMode when unset).
-  const sp = (streakProfile ?? {}) as {
-    streak_scope?: string;
-    streak_mode?: string;
-    streak_stats?: boolean;
-    streak_stats_accuracy?: boolean;
-    streak_goal?: number | null;
-  };
-  const streakScope = sp.streak_scope === "independent" ? "independent" : "same";
-  const globalStreakMode: StreakMode = isStreakMode(sp.streak_mode)
-    ? sp.streak_mode
-    : "none";
-  const globalStreakGoal = sp.streak_goal ?? null;
-  const showStats = sp.streak_stats ?? true;
-  const statsAccuracy = sp.streak_stats_accuracy ?? true;
+  // ---- 1. The ones on Streaks (track_on_grid), by name -------------------
+  const activities = [...all.values()]
+    .filter((a) => a.track_on_grid)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const {
+    scope: streakScope,
+    globalMode: globalStreakMode,
+    globalGoal: globalStreakGoal,
+    stats: showStats,
+    accuracy: statsAccuracy,
+  } = streaks;
 
   // ---- 2. Range bounds ---------------------------------------------------
   // Total = first rhythmic activity's start_date → today. NOT a fixed
@@ -1856,6 +1715,8 @@ async function GridView({
           ? "in this range"
           : "in the visible range";
 
+  const incompleteInfo = await incomplete;
+
   return (
     // GridSection owns the sticky navigator + tag-filter popover and
     // the table itself, so the filter button can live INSIDE the
@@ -1988,10 +1849,7 @@ function toDayInstance(
     archived_at: string | null;
     reminders: Array<{ amount: number; unit: string }>;
     track_on_grid: boolean;
-    rollover_missed_days?: boolean;
-    rollover_change_rhythm?: boolean;
     auto_archive?: boolean;
-    auto_resolve?: boolean;
     completion_mode?: string | null;
     entry_kind?: string | null;
   }
@@ -2027,12 +1885,7 @@ function toDayInstance(
       archived_at: act.archived_at,
       reminders: act.reminders ?? [],
       track_on_grid: act.track_on_grid,
-      // Toggles default to false when the query didn't select them —
-      // the Edit Rhythm form just reflects the last-saved state.
-      rollover_missed_days: act.rollover_missed_days ?? false,
-      rollover_change_rhythm: act.rollover_change_rhythm ?? false,
       auto_archive: act.auto_archive ?? false,
-      auto_resolve: act.auto_resolve ?? false,
       completion_mode: coerceCompletionMode(act.completion_mode),
       entry_kind: isEntryKind(act.entry_kind) ? act.entry_kind : null,
     },

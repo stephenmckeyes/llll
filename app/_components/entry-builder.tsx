@@ -2,8 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // EntryBuilder — what completing an activity LOOKS like (migration 0092):
-//   One tap (classic Complete) · Form (fill a small form) · Workout (guided
-//   sets × reps/weight with a rest timer).
+//   a small form to fill in, a workout (guided sets × reps/weight with a rest
+//   timer), or, with neither checked, one tap.
 //
 // Drops into any <form>: it renders hidden inputs `entryKind` + `entrySchema`
 // (JSON) that the create / edit actions parse with the shared validators.
@@ -15,6 +15,8 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useState } from "react";
+
+import { Check } from "./check";
 
 import { getActivityEntrySchema } from "@/app/actions/entries";
 import {
@@ -226,22 +228,16 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 export function EntryBuilder({
   activityId,
   initialWorkout,
-  onKind,
 }: {
   activityId?: string;
-  /** Told when One tap, Form or Workout is picked. */
-  onKind?: (kind: EntryKind | null) => void;
   /** Start a new activity on this workout (e.g. an adventure's hike). */
   initialWorkout?: WorkoutPlan;
 }) {
   const [loaded, setLoaded] = useState(!activityId);
-  const [kind, setKindHere] = useState<EntryKind | null>(
+  /** Null is one tap. */
+  const [kind, setKind] = useState<EntryKind | null>(
     initialWorkout ? "workout" : null
   );
-  function setKind(k: EntryKind | null) {
-    setKindHere(k);
-    onKind?.(k);
-  }
   const [fields, setFields] = useState<FieldDraft[]>(() => [newField()]);
   const [exercises, setExercises] = useState<ExerciseDraft[]>(() =>
     initialWorkout
@@ -269,7 +265,7 @@ export function EntryBuilder({
           setDistUnit(p.distUnit ?? "km");
           setExercises(p.exercises.map((e) => exerciseDraft(e, p)));
         }
-        setKindHere(res?.kind ?? null);
+        setKind(res?.kind ?? null);
         setLoaded(true);
       })
       .catch(() => {
@@ -309,19 +305,16 @@ export function EntryBuilder({
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <input type="hidden" name="entryKind" value={kind ?? ""} />
       <input type="hidden" name="entrySchema" value={schemaJson} />
-      <div className="flex flex-wrap gap-1">
-        <button type="button" onClick={() => setKind(null)} className={chip(kind === null)}>
-          ✓ One tap
-        </button>
-        <button type="button" onClick={() => setKind("form")} className={chip(kind === "form")}>
-          📋 Form
-        </button>
-        <button type="button" onClick={() => setKind("workout")} className={chip(kind === "workout")}>
-          🏋 Workout
-        </button>
+      <div className="flex flex-wrap gap-x-6">
+        <Check on={kind === "form"} set={(on) => setKind(on ? "form" : null)}>
+          Form
+        </Check>
+        <Check on={kind === "workout"} set={(on) => setKind(on ? "workout" : null)}>
+          Workout
+        </Check>
       </div>
 
       {kind === "form" && (

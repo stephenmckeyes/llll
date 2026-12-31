@@ -283,7 +283,7 @@ form[data-density="compact"] .grid.grid-cols-2 {
 }
 
 /* Small labels above inputs (e.g. Start date / End date) — halve gap. */
-form[data-density="compact"] label {
+form[data-density="compact"] label:not(:has(> input[type="checkbox"])) {
   gap: 0.125rem;
 }
 

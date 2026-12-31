@@ -2,7 +2,7 @@
 // ensureInstancesBackfilled — call this when serving any view that depends
 // on activity_instances being populated up to some future date.
 //
-// At activity-creation time we only generate INSTANCE_HORIZON_DAYS of
+// At activity-creation time we only generate FILLED_AHEAD days of
 // instances. For indefinite rhythms (no end_date), the calendar would
 // silently "run out" once the user looks past that horizon. This helper
 // extends every active activity's instance set up to `throughDateStr`,
@@ -25,8 +25,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { allRows } from "@/lib/supabase/all-rows";
-import { addDays } from "date-fns";
 
+import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import { generateInstances } from "@/lib/domain/rhythms";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -35,6 +35,20 @@ const lastBackfillByUser = new Map<string, number>();
 
 export function invalidateBackfillCache(userId: string): void {
   lastBackfillByUser.delete(userId);
+}
+
+/** The dates to write down for a new activity: its first month, and from today through
+ *  FILLED_AHEAD, so the calendar is right the first time it's opened. */
+export function firstDays(
+  activity: { rhythm: Rhythm; start_date: string; end_date: string | null },
+  todayStr: string
+): string[] {
+  const { rhythm, start_date: start, end_date: end } = activity;
+  const ahead = plusDays(start > todayStr ? start : todayStr, FILLED_AHEAD);
+  const firstMonth = plusDays(start, 30);
+  return generateInstances(rhythm, { from: start, to: end && end < ahead ? end : ahead })
+    .map((i) => i.scheduledFor)
+    .filter((d) => d <= firstMonth || d >= todayStr);
 }
 
 /** The dates an activity is missing between its last one ahead and `through`. */
@@ -49,7 +63,7 @@ export function datesToAdd(
   // With nothing ahead, start at today (past days stay as they are) or at the
   // start date if that's still to come.
   const from = latestFuture
-    ? addOneDay(latestFuture)
+    ? plusDays(latestFuture, 1)
     : activity.start_date > todayStr
       ? activity.start_date
       : todayStr;
@@ -69,6 +83,9 @@ export async function ensureInstancesBackfilled(
 ): Promise<void> {
   const last = lastBackfillByUser.get(userId);
   if (last && Date.now() - last < THROTTLE_MS) return;
+  // Said up front: it runs behind the page, and two pages opened together
+  // shouldn't both do it.
+  lastBackfillByUser.set(userId, Date.now());
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -78,10 +95,7 @@ export async function ensureInstancesBackfilled(
     .eq("user_id", userId)
     .is("archived_at", null);
 
-  if (!activities || activities.length === 0) {
-    lastBackfillByUser.set(userId, Date.now());
-    return;
-  }
+  if (!activities || activities.length === 0) return;
 
   const activityIds = activities.map((a) => a.id);
 
@@ -106,6 +120,7 @@ export async function ensureInstancesBackfilled(
     }
   }
 
+  const rows: Array<{ activity_id: string; scheduled_for: string; status: "pending"; tags: string[] }> = [];
   for (const activity of activities as Array<{
     id: string;
     rhythm: Rhythm;
@@ -125,33 +140,28 @@ export async function ensureInstancesBackfilled(
       continue;
     }
 
-    if (toGenerate.length === 0) continue;
-
     // Snapshot the activity's CURRENT tags into each generated
     // instance. Background backfill is one of the paths that creates
     // new instances; without this, those instances would land with
     // empty tags. From here on Edit Activity changes don't propagate
     // backward through these rows.
     const tagsSnapshot = activity.default_skill_tags ?? [];
-    const rows = toGenerate.map((date) => ({
-      activity_id: activity.id,
-      scheduled_for: date,
-      status: "pending" as const,
-      tags: tagsSnapshot,
-    }));
-
-    await supabase
-      .from("activity_instances")
-      .upsert(rows, {
-        onConflict: "activity_id,scheduled_for",
-        ignoreDuplicates: true,
-      });
+    for (const date of toGenerate) {
+      rows.push({ activity_id: activity.id, scheduled_for: date, status: "pending", tags: tagsSnapshot });
+    }
   }
 
-  lastBackfillByUser.set(userId, Date.now());
+  // Everything together, not one trip per activity.
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await supabase.from("activity_instances").upsert(rows.slice(i, i + 500), {
+      onConflict: "activity_id,scheduled_for",
+      ignoreDuplicates: true,
+    });
+    // Left for the next page to try again.
+    if (error) return invalidateBackfillCache(userId);
+  }
 }
 
-function addOneDay(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-").map(Number);
-  return addDays(new Date(y, m - 1, d), 1).toISOString().slice(0, 10);
+function plusDays(yyyyMmDd: string, n: number): string {
+  return new Date(Date.parse(`${yyyyMmDd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }

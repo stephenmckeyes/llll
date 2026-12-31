@@ -4,7 +4,6 @@
 // read the form here, so none of them can drop a field the others save.
 // ---------------------------------------------------------------------------
 
-import { coerceCompletionMode, type CompletionMode } from "./completion-mode";
 import { isEntryKind, parseEntrySchema } from "./entries";
 import { remindersSchema, type Reminder } from "@/lib/validators/reminder";
 import { rhythmSchema, type Rhythm } from "@/lib/validators/rhythm";
@@ -19,13 +18,7 @@ export type ActivityColumns = {
   scheduled_end_times: string[];
   reminders: Reminder[];
   track_on_grid: boolean;
-  rollover_missed_days: boolean;
-  rollover_change_rhythm: boolean;
   auto_archive: boolean;
-  pinned: boolean;
-  /** Older column, still written. */
-  auto_resolve: boolean;
-  completion_mode: CompletionMode;
   /** Left out when the form didn't offer it, so saving keeps what's there. */
   place?: string | null;
   entry_kind?: string | null;
@@ -104,7 +97,6 @@ export function readActivityForm(
   if ("error" in entry && !draft) return entry;
 
   const { starts, ends } = readTimes(fd);
-  const completion_mode = coerceCompletionMode(fd.get("completionMode"));
   return {
     columns: {
       name,
@@ -115,12 +107,7 @@ export function readActivityForm(
       scheduled_end_times: ends,
       reminders: reminders.success ? reminders.data : [],
       track_on_grid: on("trackOnGrid"),
-      rollover_missed_days: on("rolloverMissedDays"),
-      rollover_change_rhythm: on("rolloverChangeRhythm"),
       auto_archive: on("autoArchive"),
-      pinned: on("pinned"),
-      auto_resolve: completion_mode === "auto",
-      completion_mode,
       ...(fd.has("place") ? { place: text("place") || null } : {}),
       ...("error" in entry ? {} : entry.fields),
     },

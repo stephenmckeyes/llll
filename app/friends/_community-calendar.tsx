@@ -835,8 +835,7 @@ export function ActivityFormModal({
 
   // Reuse the SAME shared field body as the personal edit-rhythm modal
   // (activity-form-fields.tsx), driven by native FormData. Fields that
-  // don't map to a community are hidden (priority / streaks / pinned /
-  // reminders / rollover); "auto-drop when past" stays. Submission goes
+  // don't map to a community are hidden (priority). Submission goes
   // through a FormData server action bound with the community/activity id,
   // so there's ONE form body shared with the personal calendar.
   const boundAction = existing
@@ -864,12 +863,9 @@ export function ActivityFormModal({
     // normalizeReminder. Cast through unknown at the boundary.
     reminders: (existing?.reminders ??
       []) as unknown as ActivityFormInitial["reminders"],
-    track_on_grid: existing?.trackOnGrid ?? false,
-    rollover_missed_days: existing?.rolloverMissedDays ?? false,
-    rollover_change_rhythm: existing?.rolloverChangeRhythm ?? false,
+    track_on_grid: existing?.trackOnGrid,
     auto_archive: false,
-    pinned: existing?.pinned ?? false,
-    auto_resolve: existing?.autoResolve ?? false,
+    auto_resolve: existing?.autoResolve,
   };
 
   return (
@@ -885,10 +881,8 @@ export function ActivityFormModal({
           {existing ? "Edit activity" : "Add activity"}
         </h2>
 
-        {/* Full option parity with the personal add/edit form: Streaks,
-            Pinned, Rollover, Reminders all show (Priority stays hidden by
-            the compact density, matching the personal compact form) — plus
-            the community-only completion-type toggle. */}
+        {/* The same form as your own, plus what only a group has: who marks it,
+            and whether it completes itself. */}
         {header}
         {!existing && defaults && (
           <input type="hidden" name="adventureId" value={defaults.adventureId} />
@@ -902,7 +896,6 @@ export function ActivityFormModal({
             existing?.completionType ?? (defaults ? "aggregate" : "collective")
           }
           showSelection={!existing}
-          showCompletionMode={false}
           showAutoResolve
         />
 

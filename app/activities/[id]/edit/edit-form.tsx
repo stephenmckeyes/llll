@@ -133,8 +133,6 @@ function Fields({
         todayStr={todayStr}
         oneDay={day !== null}
         showReminders={canSplit}
-        showRollover={canSplit}
-        showCompletionMode={canSplit}
         showEntry={canSplit}
         // Only something with a form or workout has one to load.
         activityId={whole.entry_kind ? activityId : undefined}

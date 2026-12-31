@@ -33,13 +33,6 @@ export function blankActivity(startDate: string): ActivityFormInitial {
     start_date: startDate,
     end_date: null,
     reminders: [],
-    track_on_grid: false,
-    // Default rhythm is single, and singles default to the reschedule-
-    // on-miss behavior (see migration 0022 + missInstance). Rhythmic
-    // rhythms should uncheck this on selection — the form retains the
-    // last state, so users can still opt into either interpretation.
-    rollover_missed_days: true,
-    rollover_change_rhythm: false,
     // Default rhythm is single, and singles default to auto-archive
     // so completed tasks don't clutter Total View → Active (migration
     // 0026). Recurring rhythms typically stay Active — the user can

@@ -12,7 +12,6 @@ import { parseFormParts } from "@/lib/domain/form-parts";
 import { parseYmd } from "@/lib/domain/reviews";
 import { buildTagMap } from "@/lib/domain/tags";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
-import type { CompletionMode } from "@/lib/domain/completion-mode";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { EditForm } from "./edit-form";
@@ -31,11 +30,7 @@ type Row = {
   end_date: string | null;
   reminders: Array<{ amount: number; unit: string }>;
   track_on_grid: boolean;
-  rollover_missed_days: boolean;
-  rollover_change_rhythm: boolean;
   auto_archive: boolean;
-  pinned: boolean;
-  completion_mode: CompletionMode | null;
   entry_kind: "form" | "workout" | null;
   linked_community_activity_id: string | null;
 };
@@ -59,8 +54,8 @@ export default async function EditActivityPage({
       .from("activities")
       .select(
         `id, name, notes, place, rhythm, priority, scheduled_times, scheduled_end_times, default_skill_tags,
-         start_date, end_date, reminders, track_on_grid, rollover_missed_days, rollover_change_rhythm,
-         auto_archive, pinned, completion_mode, entry_kind, linked_community_activity_id`
+         start_date, end_date, reminders, track_on_grid,
+         auto_archive, entry_kind, linked_community_activity_id`
       )
       .eq("id", id)
       .eq("user_id", user.id)
@@ -81,7 +76,6 @@ export default async function EditActivityPage({
     ...data,
     scheduled_end_times: data.scheduled_end_times ?? [],
     default_skill_tags: data.default_skill_tags ?? [],
-    completion_mode: data.completion_mode ?? undefined,
   };
   // A one-time activity can carry its name or time on its one day: show what's really in use.
   const whole = isOneDay && onlyRow ? { ...activity, ...oneDayInitial(activity, onlyRow) } : activity;

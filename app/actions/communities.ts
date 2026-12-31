@@ -898,9 +898,6 @@ type OwnedActivityRow = {
   completion_type: string | null;
   reminders: Array<{ days: number; hours: number; minutes: number }> | null;
   track_on_grid: boolean | null;
-  pinned: boolean | null;
-  rollover_missed_days: boolean | null;
-  rollover_change_rhythm: boolean | null;
   created_at: string;
   archived_at: string | null;
 };
@@ -926,9 +923,6 @@ function mapOwnedActivity(r: OwnedActivityRow): SharedActivity {
     completionType: r.completion_type === "aggregate" ? "aggregate" : "collective",
     reminders: r.reminders ?? [],
     trackOnGrid: r.track_on_grid ?? false,
-    pinned: r.pinned ?? false,
-    rolloverMissedDays: r.rollover_missed_days ?? false,
-    rolloverChangeRhythm: r.rollover_change_rhythm ?? false,
     archivedAt: r.archived_at,
     createdAt: r.created_at,
   };
@@ -950,7 +944,7 @@ async function getCommunityOwnedBundle(
   const { data: actRows } = await supabase
     .from("community_owned_activities")
     .select(
-      "id, community_id, name, notes, rhythm, scheduled_times, scheduled_end_times, priority, default_skill_tags, start_date, end_date, auto_resolve, completion_type, reminders, track_on_grid, pinned, rollover_missed_days, rollover_change_rhythm, created_at, archived_at"
+      "id, community_id, name, notes, rhythm, scheduled_times, scheduled_end_times, priority, default_skill_tags, start_date, end_date, auto_resolve, completion_type, reminders, track_on_grid, created_at, archived_at"
     )
     .eq("community_id", communityId)
     .order("name", { ascending: true });
@@ -1202,9 +1196,6 @@ export async function createCommunityCalendarActivity(input: {
   completionType?: "collective" | "aggregate";
   reminders?: Array<{ days: number; hours: number; minutes: number }>;
   trackOnGrid?: boolean;
-  pinned?: boolean;
-  rolloverMissedDays?: boolean;
-  rolloverChangeRhythm?: boolean;
   /** Added from an adventure (migration 0097). */
   adventureId?: string | null;
 }): Promise<{ error: string } | { ok: true; id: string }> {
@@ -1236,9 +1227,10 @@ export async function createCommunityCalendarActivity(input: {
     p_completion_type: input.completionType ?? "collective",
     p_reminders: input.reminders ?? [],
     p_track_on_grid: input.trackOnGrid ?? false,
-    p_pinned: input.pinned ?? false,
-    p_rollover_missed_days: input.rolloverMissedDays ?? false,
-    p_rollover_change_rhythm: input.rolloverChangeRhythm ?? false,
+    // The function still takes these; nothing in a group uses them.
+    p_pinned: false,
+    p_rollover_missed_days: false,
+    p_rollover_change_rhythm: false,
   });
   if (error) return { error: error.message };
 
@@ -1304,9 +1296,6 @@ export async function updateCommunityCalendarActivity(input: {
   completionType?: "collective" | "aggregate";
   reminders?: Array<{ days: number; hours: number; minutes: number }>;
   trackOnGrid?: boolean;
-  pinned?: boolean;
-  rolloverMissedDays?: boolean;
-  rolloverChangeRhythm?: boolean;
 }): Promise<{ error: string } | { ok: true }> {
   const name = input.name.trim();
   if (name.length === 0 || name.length > 120) {
@@ -1336,9 +1325,10 @@ export async function updateCommunityCalendarActivity(input: {
     p_completion_type: input.completionType ?? "collective",
     p_reminders: input.reminders ?? [],
     p_track_on_grid: input.trackOnGrid ?? false,
-    p_pinned: input.pinned ?? false,
-    p_rollover_missed_days: input.rolloverMissedDays ?? false,
-    p_rollover_change_rhythm: input.rolloverChangeRhythm ?? false,
+    // The function still takes these; nothing in a group uses them.
+    p_pinned: false,
+    p_rollover_missed_days: false,
+    p_rollover_change_rhythm: false,
   });
   if (error) return { error: error.message };
 
@@ -1382,9 +1372,8 @@ export async function updateCommunityCalendarActivity(input: {
 // attributes); these actions parse that FormData into the object shape the
 // create/update actions above expect, so there's one form body for both
 // surfaces. Bound with communityId / activityId at the call site and driven
-// by useActionState. Fields that don't apply to communities (pinned,
-// streaks, reminders, rollover, priority) are hidden by the form and simply
-// ignored here.
+// by useActionState. Fields that don't apply to communities (priority) are
+// hidden by the form and simply ignored here.
 // ---------------------------------------------------------------------------
 
 type CommunityActivityFormResult = { error: string } | { ok: true } | null;
@@ -1406,9 +1395,6 @@ function parseCommunityActivityForm(formData: FormData):
       completionType: "collective" | "aggregate";
       reminders: Array<{ days: number; hours: number; minutes: number }>;
       trackOnGrid: boolean;
-      pinned: boolean;
-      rolloverMissedDays: boolean;
-      rolloverChangeRhythm: boolean;
       /** Present only for the "Pick Dates" (selection) rhythm — the create
        *  action fans out one single activity per date. */
       selectionDates?: string[];
@@ -1434,11 +1420,6 @@ function parseCommunityActivityForm(formData: FormData):
       ? "aggregate"
       : "collective";
   const trackOnGrid = String(formData.get("trackOnGrid")) === "true";
-  const pinned = String(formData.get("pinned")) === "true";
-  const rolloverMissedDays =
-    String(formData.get("rolloverMissedDays")) === "true";
-  const rolloverChangeRhythm =
-    String(formData.get("rolloverChangeRhythm")) === "true";
 
   // Reminders: zip the parallel reminderDays/Hours/Minutes arrays (same
   // field names the shared RemindersField emits), clamped + capped at 10.
@@ -1571,9 +1552,6 @@ function parseCommunityActivityForm(formData: FormData):
     completionType,
     reminders,
     trackOnGrid,
-    pinned,
-    rolloverMissedDays,
-    rolloverChangeRhythm,
     selectionDates,
   };
 }
