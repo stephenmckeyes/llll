@@ -6,16 +6,12 @@
 // Ski areas, surf spots and rivers (scripts/data/skill-places.json) have a rating from
 // 1 to 5 (lib/domain/steps.ts) and where it came from.
 // `official` marks one taken from a park's own page instead: gainM null = not listed.
+// Races, swims, ski routes and climbs (scripts/data/more-types.json) use published figures:
+// each of their `sources` has a name and a url. tests/adventure-drafts.test.ts checks that file.
 import fs from "fs";
+import { pathToFileURL } from "url";
 import postgres from "postgres";
 
-const [file, dry] = process.argv.slice(2);
-const env = Object.fromEntries(
-  fs.readFileSync(".env.local", "utf8").split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => {
-    const i = l.indexOf("=");
-    return [l.slice(0, i), l.slice(i + 1).replace(/^["']|["']$/g, "")];
-  })
-);
 const MI = 1.609344;
 const ft = (m) => (Math.round((m * 3.28084) / 50) * 50).toLocaleString("en-US");
 
@@ -30,7 +26,16 @@ function credit(src) {
   return [...new Set(names)].join(" and ");
 }
 // Hours: hiking 4.2 effort km/h, running about twice that, cycling 14 km/h.
-const PACE = { bike: (t) => t.km / 14, run: (t) => (t.km + t.gainM / 100) / 8.5 };
+// Skiing an easy 8 km/h, swimming 2:30 per 100 m.
+const PACE = {
+  bike: (t) => t.km / 14,
+  run: (t) => (t.km + t.gainM / 100) / 8.5,
+  ski: (t) => (t.km + t.gainM / 100) / 8,
+  swim: (t) => t.km / 2.4,
+};
+const halfHours = (hours) => Math.max(30, Math.round((hours * 60) / 30) * 30);
+const names = (sources) => [...new Set(sources.map((s) => s.name ?? s))].join(" and ");
+const links = (sources) => sources.filter((s) => s.url).map((s) => `\n${s.url}`).join("");
 
 // Where someone can jump (scripts/data/dropzones.json): nothing to measure, so its own website has the details.
 const dropZone = (t) => ({
@@ -65,25 +70,75 @@ const rated = (t) => ({
   gear: t.gear ?? null,
   equipment: t.equipment ?? [],
   distance_km: t.miles ? Math.round(t.miles * MI * 100) / 100 : null,
+  // Only the river trips people camp on.
+  est_duration_minutes: t.days ? t.days * 1440 : null,
   description:
     t.about ?? `A ski area with about ${t.dropFt.toLocaleString("en-US")} ft from top to bottom. Its runs: ${t.runs}.`,
-  other_info: `${t.sources ? `Based on what ${t.sources.join(" and ")} ${t.sources.length > 1 || /parks$/i.test(t.sources[0]) ? "say" : "says"} about it. ` : ""}${HOW[t.cat](t)}`,
+  other_info: `${t.sources ? `Based on what ${names(t.sources)} ${t.sources.length > 1 || /parks$/i.test(names(t.sources)) ? "say" : "says"} about it. ` : ""}${HOW[t.cat](t)}${links(t.sources ?? [])}`,
 });
 
-export function draft(t) {
-  if (t.cat === "skydive") return dropZone(t);
-  if (t.min) return rated(t);
+// How much of a day out it is: distance plus climbing, in km.
+function skillOf(t) {
   const effort = t.km + t.gainM / 100;
   // A mile by bike is far less work than one on foot.
   const hard = t.cat === "bike" ? effort / 3 : effort;
   // Out and back or a loop: about half of it goes up.
   const upPerKm = t.gainM / (t.mode === "ow" ? t.km : t.km / 2);
   // Steep but over within the hour isn't advanced.
-  const skill =
-    (upPerKm > 150 && hard > 6) || hard > 34 ? "advanced" : upPerKm > 80 || hard > 15 ? "intermediate" : "beginner";
-  const minutes = t.days
-    ? t.days * 1440
-    : Math.max(30, Math.round(((PACE[t.cat]?.(t) ?? effort / 4.2) * 60) / 30) * 30);
+  return (upPerKm > 150 && hard > 6) || hard > 34 ? "advanced" : upPerKm > 80 || hard > 15 ? "intermediate" : "beginner";
+}
+
+// Races, swims, ski routes and climbs: the figures are someone else's, so the entry says whose.
+// A race is nobody's first outing, so only a ski route marked `easy` is for beginners.
+const raceSkill = (t) => {
+  const skill = skillOf(t);
+  return t.easy ? "beginner" : t.hard ? "advanced" : skill === "beginner" ? "intermediate" : skill;
+};
+const LISTED = {
+  run: { skill: raceSkill, check: "Check the date, entry and course before you plan around it." },
+  ski: { skill: raceSkill, check: "Check the snow and grooming that day." },
+  // Open water is never a first swim.
+  swim: { skill: (t) => (t.km > 5 ? "advanced" : "intermediate"), check: "Check the date, water and rules, and never swim open water alone." },
+  climb: {
+    skill: (t) => (parseInt(t.grade.slice(2)) <= (t.style === "sport" ? 9 : 7) ? "intermediate" : "advanced"),
+    check: "Grades are other climbers' opinion. Check access, closures and the way down, and go with someone who knows the gear.",
+  },
+};
+const listed = (t) => {
+  const { skill, check } = LISTED[t.cat];
+  const what =
+    t.cat === "climb"
+      ? "The grade and height are"
+      : t.gainM === null
+        ? "The distance is"
+        : "The distance and climb are";
+  // With a current behind you the pace says nothing.
+  const timed = t.cat !== "climb" && !t.current;
+  return {
+    name: t.name,
+    category: t.cat,
+    location_label: t.place,
+    lat: t.lat,
+    lng: t.lng,
+    skill_level: skill(t),
+    distance_km: t.km ?? null,
+    elevation_gain_m: t.gainM ?? null,
+    est_duration_minutes: timed ? halfHours(PACE[t.cat](t)) : null,
+    climb_grade: t.grade ?? null,
+    gear: t.gear ?? null,
+    description: t.about,
+    other_info: `${what} from ${names(t.sources)}${
+      t.gainM === null && t.cat !== "swim" ? "; the climb isn't listed" : ""
+    }.${timed ? " The time comes from size only." : ""} ${t.race && t.cat === "ski" ? "Check the race date and course too. " : ""}${check}${links(t.sources)}`,
+  };
+};
+
+/** One entry as a row of `adventures`. @returns {Record<string, any>} */
+export function draft(t) {
+  if (t.cat === "skydive") return dropZone(t);
+  if (t.min) return rated(t);
+  if (t.sources) return listed(t);
+  const minutes = t.days ? t.days * 1440 : halfHours(PACE[t.cat]?.(t) ?? (t.km + t.gainM / 100) / 4.2);
   const shape =
     t.mode === "loop" ? "A loop" : t.mode === "ow" ? "One way" : "Out and back";
   return {
@@ -92,7 +147,7 @@ export function draft(t) {
     location_label: t.place,
     lat: t.lat,
     lng: t.lng,
-    skill_level: skill,
+    skill_level: skillOf(t),
     distance_km: t.km,
     elevation_gain_m: t.gainM,
     est_duration_minutes: minutes,
@@ -109,25 +164,38 @@ export function draft(t) {
   };
 }
 
-const rows = JSON.parse(fs.readFileSync(file, "utf8")).map(draft);
-if (dry) {
-  for (const r of rows)
-    if (r.skill_min) console.log(r.category, r.skill_min, r.skill_max, "|", r.name, "|", r.location_label, "|", r.description, "|", r.other_info);
-    else if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
-    else console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
-} else {
-  const sql = postgres(env.DATABASE_URL || env.DIRECT_URL, { prepare: false, max: 1, ssl: "require" });
-  let added = 0;
-  await sql.begin(async (q) => {
-    for (const r of rows) {
-      const had = await q`select 1 from adventures where lower(name) = lower(${r.name})
-        and abs(lat - ${r.lat}) < 0.02 and abs(lng - ${r.lng}) < 0.04`;
-      if (had.length) continue;
-      await q`insert into adventures ${q({ ...r, status: "pending" })}`;
-      added++;
-    }
-  });
-  const [{ n }] = await sql`select count(*)::int n from adventures where status = 'pending' and created_by is null`;
-  console.log(`added ${added}, skipped ${rows.length - added}; ${n} drafts waiting`);
-  await sql.end();
+async function main() {
+  const [file, dry] = process.argv.slice(2);
+  const rows = JSON.parse(fs.readFileSync(file, "utf8")).map(draft);
+  if (dry) {
+    for (const r of rows)
+      if (r.skill_min) console.log(r.category, r.skill_min, r.skill_max, "|", r.name, "|", r.location_label, "|", r.description, "|", r.other_info);
+      else if (r.climb_grade) console.log(r.name, "|", r.location_label, "|", r.climb_grade, "|", r.skill_level, "|", r.description);
+      else if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
+      else console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
+  } else {
+    const env = Object.fromEntries(
+      fs.readFileSync(".env.local", "utf8").split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => {
+        const i = l.indexOf("=");
+        return [l.slice(0, i), l.slice(i + 1).replace(/^["']|["']$/g, "")];
+      })
+    );
+    const sql = postgres(env.DATABASE_URL || env.DIRECT_URL, { prepare: false, max: 1, ssl: "require" });
+    let added = 0;
+    await sql.begin(async (q) => {
+      for (const r of rows) {
+        const had = await q`select 1 from adventures where lower(name) = lower(${r.name})
+          and abs(lat - ${r.lat}) < 0.02 and abs(lng - ${r.lng}) < 0.04`;
+        if (had.length) continue;
+        await q`insert into adventures ${q({ ...r, status: "pending" })}`;
+        added++;
+      }
+    });
+    const [{ n }] = await sql`select count(*)::int n from adventures where status = 'pending' and created_by is null`;
+    console.log(`added ${added}, skipped ${rows.length - added}; ${n} drafts waiting`);
+    await sql.end();
+  }
 }
+
+// Only when run as a script: the test imports `draft`.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

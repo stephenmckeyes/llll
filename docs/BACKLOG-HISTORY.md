@@ -219,6 +219,10 @@ Home-made skills are wanted: each person picks a number or words. Certificates o
   Service, Smokies, Shenandoah) and drops any that disagree with published figures. Specs with
   `"osm": true` are still unmeasured (55, the server was busy). The volunteer OpenStreetMap server blocked us for a second for
   retrying too fast: one request at a time, and stop when it says busy.
+- **Races, swims, ski routes, rivers and climbs** (user, Dec 31: more of the other types, so skydiving stops taking over): 120
+  drafts wait in Adventures (`scripts/data/more-types.json`, added with import-trails.mjs). Nothing is measured: every number comes from a
+  named page we opened, linked in the entry, and is left out where the page doesn't give it. Climbs keep one grade (5.4 and up), with the
+  exact one in the text. Only easy ski loops are "beginner". `tests/adventure-drafts.test.ts` checks sources and doubles within 2 km.
 - **Security** (migration 0114): column-level guards on profiles, friendships and messages.
 - **Finishing something** turns the row green, moves its goal bar, or says "3 this week"
   (`completeInstance` returns the count). Rows keep their height so fast taps don't miss.
