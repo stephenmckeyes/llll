@@ -682,7 +682,7 @@ async function DayView({
         planned_on,
         planned_time,
         planned_end_time,
-        activities!inner(),
+        activities!inner(id),
         completion_instances (
           completion_id,
           completions ( occurred_at, deleted_at )
@@ -959,7 +959,7 @@ async function WeekView({
       planned_on,
       planned_time,
       planned_end_time,
-      activities!inner()
+      activities!inner(id)
     `
     )
     .is("activities.archived_at", null)
@@ -1108,7 +1108,7 @@ async function MonthView({
     supabase
       .from("activity_instances")
       .select(
-        "id, activity_id, scheduled_for, status, tags, activities!inner()"
+        "id, activity_id, scheduled_for, status, tags, activities!inner(id)"
       )
       .gte("scheduled_for", format(eagerFrom, "yyyy-MM-dd"))
       .lte("scheduled_for", format(eagerTo, "yyyy-MM-dd"))
@@ -1213,7 +1213,7 @@ async function YearView({
     supabase
       .from("activity_instances")
       .select(
-        "activity_id, scheduled_for, status, activities!inner()"
+        "activity_id, scheduled_for, status, activities!inner(id)"
       )
       .gte("scheduled_for", eagerFrom)
       .lte("scheduled_for", eagerTo)
