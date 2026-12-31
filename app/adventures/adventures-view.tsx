@@ -305,16 +305,7 @@ export function AdventuresView({
     <div className="flex flex-col gap-4">
       <header className="flex items-start justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Adventures</h1>
-        <div className="flex shrink-0 items-center gap-2">
-          {bell}
-          <button
-            type="button"
-            onClick={() => setEditing("new")}
-            className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900"
-          >
-            + Add one
-          </button>
-        </div>
+        {bell}
       </header>
 
       {flash && (
@@ -437,6 +428,9 @@ export function AdventuresView({
           </div>
           <button type="button" onClick={() => setShowFilters((s) => !s)} className={smallBtn} aria-expanded={showFilters}>
             Filters{activeFilters > 0 ? ` (${activeFilters})` : ""}
+          </button>
+          <button type="button" onClick={() => setEditing("new")} className={smallBtn}>
+            + Add one
           </button>
           {areas.length > 1 && (
             <select value={inArea} onChange={(e) => pickArea(e.target.value)} className={selectCls} aria-label="Place">
