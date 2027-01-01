@@ -17,6 +17,7 @@ import {
 } from "@/app/actions/adventures";
 import { checkTerrain } from "@/app/actions/terrain";
 import { TimeBoxes } from "@/app/_components/cardio-fields";
+import { Check } from "@/app/_components/check";
 import type { Adventure, Hazard, Outing } from "@/lib/domain/adventures";
 import { cardioToDraft, draftTime, formatClock } from "@/lib/domain/cardio";
 import { TERRAIN_KEYS, terrainSchema, type Terrain } from "@/lib/domain/terrain";
@@ -48,6 +49,7 @@ export function OutingModal({
   adventure: a,
   outing,
   myTerrain,
+  runnable,
   userId,
   todayStr,
   onClose,
@@ -58,6 +60,8 @@ export function OutingModal({
   outing: Outing | null;
   /** The viewer's earlier terrain check, if any. */
   myTerrain: Terrain | null;
+  /** A hiking trail that's good to run: asks whether they did. */
+  runnable: boolean;
   userId: string;
   todayStr: string;
   onClose: () => void;
@@ -71,6 +75,7 @@ export function OutingModal({
   });
   // How long a day at a ski area, beach or drop zone took says nothing.
   const timed = !["downhill", "surf", "dive", "skydive"].includes(a.category);
+  const [ran, setRan] = useState(outing ? outing.ran : !!a.trailRun);
   const [rating, setRating] = useState<number | null>(outing?.rating ?? null);
   const [review, setReview] = useState(outing?.review ?? "");
   const [hazards, setHazards] = useState<Hazard[] | null>(null);
@@ -120,6 +125,7 @@ export function OutingModal({
       const r = await saveOuting(a.id, outing?.id ?? null, {
         on: day,
         timeSec: timed ? draftTime(time) : null,
+        ran,
         rating,
         review,
         condition: hazards ? { hazards, body: note } : null,
@@ -169,6 +175,11 @@ export function OutingModal({
             </label>
             {timed && <TimeBoxes value={time} onChange={setTime} label="Time it took" />}
           </div>
+          {(runnable || ran) && (
+            <Check on={ran} set={setRan}>
+              I ran it
+            </Check>
+          )}
           {sameDay && (
             <p className="-mt-3 text-xs text-amber-700 dark:text-amber-300">
               You already logged this day. Saving adds a second one.
@@ -274,6 +285,7 @@ export function MyOutings({
           <li key={o.id} className="rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center gap-x-2">
               <span className="font-medium">{outingDate(o.on)}</span>
+              {o.ran && <span role="img" aria-label="Run">🏃</span>}
               {o.timeSec !== null && <span className="tabular-nums text-zinc-500">{formatClock(o.timeSec)}</span>}
               {o.rating !== null && <Stars rating={o.rating} />}
               <span className="ml-auto flex gap-3 text-xs text-zinc-500">

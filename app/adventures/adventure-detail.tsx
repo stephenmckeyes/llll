@@ -153,6 +153,7 @@ export function AdventureDetail({
   const canEdit = isAdmin || (isOwner && a.status !== "approved");
   const done = a.doneOn !== null;
   const size = outlook(a, fitness);
+  const runnable = !!a.trailRun || goodRun(a, terrain.byAdventure[a.id]?.terrain);
   const onOutingSaved = useCallback(() => {
     setLogging(null);
     setVersion((v) => v + 1);
@@ -237,7 +238,7 @@ export function AdventureDetail({
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{typeLabel(a)}</span>
-              {goodRun(a, terrain.byAdventure[a.id]?.terrain) && (
+              {!a.trailRun && runnable && (
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">🏃 Good to run too</span>
               )}
               {!ownScale(a.category) && !a.climbGrade && (
@@ -611,6 +612,7 @@ export function AdventureDetail({
             adventure={a}
             outing={logging === "new" ? null : logging}
             myTerrain={terrain.byAdventure[a.id]?.mine ?? null}
+            runnable={runnable}
             userId={userId}
             todayStr={todayStr}
             onClose={closeOuting}

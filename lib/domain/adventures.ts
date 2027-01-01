@@ -200,6 +200,8 @@ export type Outing = {
   timeSec: number | null;
   rating: number | null;
   review: string | null;
+  /** A hiking trail they ran (0137). */
+  ran: boolean;
 };
 
 export type Adventure = {

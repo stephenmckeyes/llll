@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0137**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0138**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,

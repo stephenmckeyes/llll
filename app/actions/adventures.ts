@@ -158,7 +158,7 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
     supabase.from("adventure_prerequisites").select("adventure_id, requires_id, kind"),
     supabase
       .from("adventure_completions")
-      .select("id, adventure_id, completed_on, time_sec, rating, review")
+      .select("id, adventure_id, completed_on, time_sec, rating, review, did_as")
       .order("completed_on", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase.rpc("get_adventure_stats"),
@@ -194,6 +194,7 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
     time_sec: number | null;
     rating: number | null;
     review: string | null;
+    did_as: string | null;
   }>) {
     const list = outingsBy.get(d.adventure_id) ?? [];
     list.push({
@@ -202,6 +203,7 @@ export async function getAdventureCatalog(): Promise<AdventureCatalog> {
       timeSec: d.time_sec,
       rating: d.rating,
       review: d.review,
+      ran: d.did_as === "run",
     });
     outingsBy.set(d.adventure_id, list);
   }
@@ -432,6 +434,8 @@ export type OutingInput = {
   timeSec: number | null;
   rating: number | null;
   review: string;
+  /** They ran it: a hiking trail then counts as a run. */
+  ran: boolean;
   condition: { hazards: string[]; body: string } | null;
   /** Editing: the condition report this replaces (its day or answer changed). */
   dropConditionId?: string | null;
@@ -459,6 +463,7 @@ export async function saveOuting(
     time_sec: typeof t === "number" && t > 0 && t <= CARDIO_LIMITS.timeSec ? Math.round(t) : null,
     rating,
     review,
+    did_as: input.ran === true ? "run" : null,
     updated_at: new Date().toISOString(),
   };
 

@@ -242,6 +242,7 @@ Home-made skills are wanted: each person picks a number or words. Certificates o
   `lib/domain/good-run.ts`, worked out each time and never saved. Up to 400 ft of climbing a mile, a mile or longer, done in a day, and
   nothing in the notes or a terrain check that takes hands (scrambling, ladders, long drops, knee-deep rivers, ice). 177 of 223 hikes.
   With Run picked they're shown as runs (`asRun`): running time, running level, a run on the calendar and in a mission (`&as=run`).
+  "I've done this" has an "I ran it" checkbox on them (`adventure_completions.did_as`, 0137), which makes it a run in Levels.
 - **Security** (migration 0114): column-level guards on profiles, friendships and messages.
 - **Finishing something** turns the row green, moves its goal bar, or says "3 this week"
   (`completeInstance` returns the count). Rows keep their height so fast taps don't miss.
