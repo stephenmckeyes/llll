@@ -37,6 +37,7 @@ import {
 import { clashes, timesOn, toHhmm, type Planned } from "@/lib/domain/day-hours";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { TagMap } from "@/lib/domain/tags";
+import { lastToday } from "@/lib/domain/last-today";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { useHours } from "@/lib/ui/hours-mode";
@@ -350,6 +351,13 @@ export function DayList({
       return { date, dateStr, visible };
     });
   }, [windowStart, live, todayStr]);
+  const lastOne =
+    readOnly || collective
+      ? null
+      : lastToday(todayStr, days.find((d) => d.dateStr === todayStr)?.visible ?? [], resolved, {
+          completed: completedByDate[todayStr]?.length ?? 0,
+          missed: missedByDate[todayStr]?.length ?? 0,
+        });
 
   // Snap the scroll to `initialDate` on mount, and back to the day being
   // looked at when the List | Hours switch changes what's there. By the hour,
@@ -789,6 +797,7 @@ export function DayList({
               hours={hours}
               spot={spot?.startsWith(d.dateStr) ? spot.slice(11) : null}
               justAdded={d.dateStr === initialDate ? lit : null}
+              lastOne={d.dateStr === todayStr ? lastOne : null}
               first={d.dateStr === initialDate}
               collective={collective} aggregate={aggregate}
             />
@@ -827,6 +836,7 @@ export function DayList({
           todayStr={todayStr}
           onClose={() => setOpenInstance(null)}
           tagMap={tagMap}
+          lastToday={openInstance.id === lastOne}
         />
       )}
 
@@ -904,6 +914,7 @@ const DaySection = memo(function DaySection({
   hours,
   spot,
   justAdded,
+  lastOne,
   first,
   collective,
   aggregate,
@@ -928,6 +939,8 @@ const DaySection = memo(function DaySection({
   spot: string | null;
   /** The activity just put on this day. */
   justAdded: string | null;
+  /** The only one left today, once the rest is done. */
+  lastOne: string | null;
   /** The day the list opened at. */
   first: boolean;
   collective?: CollectiveHandlers;
@@ -965,6 +978,7 @@ const DaySection = memo(function DaySection({
       collective={collective}
       aggregate={aggregate}
       justAdded={inst.activity.id === justAdded}
+      lastToday={inst.id === lastOne}
     />
   );
   return (

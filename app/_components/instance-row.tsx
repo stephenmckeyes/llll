@@ -23,6 +23,7 @@ import {
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import type { Slot } from "@/lib/domain/day-hours";
 import type { TagMap } from "@/lib/domain/tags";
+import { ALL_TODAY, celebrate } from "@/lib/ui/celebrate";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { useConfirmFutureComplete } from "@/lib/ui/confirm-future-client";
@@ -80,6 +81,7 @@ export function InstanceRow({
   collective,
   aggregate,
   justAdded = false,
+  lastToday = false,
 }: {
   instance: DayInstance;
   /** The times to show under the name (see `timesOn`). */
@@ -127,6 +129,8 @@ export function InstanceRow({
   aggregate?: AggregateHandlers;
   /** Lit up for a moment: it was just put on the calendar. */
   justAdded?: boolean;
+  /** Everything else today is done already. */
+  lastToday?: boolean;
 }) {
   // We keep startTransition (marks the server-action call as a
   // non-blocking transition) but no longer read isPending — the buttons
@@ -154,6 +158,7 @@ export function InstanceRow({
   const aggInfo = isAggregate ? aggregate!.getInfo(instance.id) : undefined;
   function handleSetMine(next: "completed" | "missed" | "none") {
     if (!aggregate) return;
+    if (next === "completed") celebrate();
     startTransition(async () => {
       await aggregate.onSetMine(instance.id, next);
     });
@@ -278,6 +283,7 @@ export function InstanceRow({
     if (willFinish) {
       holdHeight();
       onResolve(instance.id, "completed");
+      celebrate(lastToday ? ALL_TODAY : undefined);
       // Drop the Unlabeled chip immediately when an actually-unlabeled
       // instance gets resolved. Skipped for mid-accumulation +1s and
       // future-scheduled rows (those weren't unlabeled to begin with).
@@ -354,6 +360,7 @@ export function InstanceRow({
       if (!ok) return;
     }
     onResolve(instance.id, "completed");
+    celebrate();
     if (isCurrentlyUnlabeled) dispatchInstanceResolved({ wasUnlabeled: true });
     startTransition(async () => {
       await collective.onComplete(instance.id);

@@ -40,7 +40,7 @@ const TILES: TileItem[] = [
   {
     href: "/settings/appearance",
     label: "Appearance",
-    hint: "Light, dark or sleep mode, and how things look.",
+    hint: "Light or dark, confetti when you finish, and how things look.",
   },
   {
     href: "/settings/calendar",

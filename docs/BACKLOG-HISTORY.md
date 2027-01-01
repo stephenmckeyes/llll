@@ -9,6 +9,17 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Celebrations** (user, Dec 31: "one where you can get confetti and some small celebration when you complete activities.
+  Choose a default one that is fun but that doesn't make noise"). It replaces nothing: completing used to only turn the row green.
+  Settings, Appearance has Confetti (what everyone starts with, silent), Fireworks (confetti, a firework and sound) and Plain
+  (as before). Picking one shows it. It's kept on the device (`mission-celebration`), so a phone can have sound when a work
+  computer doesn't. `celebrate()` in `lib/ui/celebrate.ts` runs from the row, the activity popup, the Grid's quick buttons, Review,
+  catch-up, `/today`, the group calendars and a typed-in count that reaches the target. It starts at the last tap. Completing the
+  last thing left today (`lastToday` in `lib/domain/last-today.ts`, tested: not with something missed, not "3 times a week", not
+  when it's the only one) gets a bigger one and "All done for today!", and so does a finished mission. Nothing on a +1 that
+  isn't the last. The pieces are drawn on a canvas that catches no taps and is gone when they are (`lib/ui/confetti.ts`, tested). With
+  reduced motion they stand still and fade, and in sleep mode they're warm colors only. The sound (`lib/ui/chime.ts`) is made in the
+  browser, no file: each one within two minutes of the last is a note higher. It plays along with music, and a silenced iPhone stays silent.
 - **Races and events** (0136, user, Dec 31: "if you write something like "marathon"... help you select which marathon you are doing"):
   an adventure can be an organized event with a website, its next day and its distances (`event_url`, `event_on`, `races`), and
   triathlon is a type. The planner's box reads the words (`askedRace` in `lib/domain/races.ts`, tested: half and full marathon,

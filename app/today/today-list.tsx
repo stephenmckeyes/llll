@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { syncTodayNotices } from "@/app/_components/today-notices";
 import type { TodayItem } from "@/lib/domain/today";
+import { ALL_TODAY, celebrate } from "@/lib/ui/celebrate";
 
 export function TodayList({
   day,
@@ -36,7 +37,10 @@ export function TodayList({
       if (json.item) {
         const next = json.item;
         setRows((rs) => rs.map((r) => (r.instance === next.instance ? next : r)));
-      } else setDone((d) => [...d, item.instance]);
+      } else {
+        setDone((d) => [...d, item.instance]);
+        celebrate(rows.length > 1 && left === 1 ? ALL_TODAY : undefined);
+      }
       void syncTodayNotices(false).catch(() => {});
     } catch (e) {
       setError((e instanceof Error && e.message) || "Couldn't save that. Try again.");

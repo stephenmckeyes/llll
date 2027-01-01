@@ -13,6 +13,7 @@ import { TimeFormatPicker } from "./time-format-picker";
 import { ConfirmFuturePicker } from "./confirm-future-picker";
 import { TitleDisplayPicker } from "./title-display-picker";
 import { ReplayIntros } from "./replay-intros";
+import { ThemePicker } from "./theme-picker";
 import { ThemeToggle } from "../theme-toggle";
 
 export default async function AppearanceSettingsPage() {
@@ -50,6 +51,17 @@ export default async function AppearanceSettingsPage() {
         at high brightness, since black pixels are switched off. On LCD
         screens it makes no meaningful difference.
       </p>
+
+      <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
+
+      <div className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold">Celebrations</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          What happens when you complete an activity. Finishing everything for
+          the day gets a bigger one.
+        </p>
+        <ThemePicker />
+      </div>
 
       <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
 

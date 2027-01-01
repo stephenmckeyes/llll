@@ -10,6 +10,7 @@ import { addToMission, closeMission, finishMission, moveMission, setFinishLine, 
 import { ShareLinkButton } from "@/app/_components/share-link";
 import { ShareWith, type Friend } from "@/app/_components/share-with";
 import { addDays, countdown, isEndurance, sayDistance, saySize } from "@/lib/domain/mission";
+import { celebrate } from "@/lib/ui/celebrate";
 import type { DayOfWeek } from "@/lib/validators/rhythm";
 
 import { Climb } from "./climb";
@@ -90,7 +91,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
       ) : m.next.kind === "did-it" ? (
         <>
           <h2 className="text-xl font-semibold tracking-tight">Did you do it?</h2>
-          <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, m.targetDate))} className={primary}>
+          <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, m.targetDate), () => celebrate("You did it!"))} className={primary}>
             Yes
           </button>
           <button type="button" onClick={() => toggle("date")} className={secondary}>
@@ -277,7 +278,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
             </button>
           )}
           {!m.doneOn && m.next.kind !== "did-it" && (
-            <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, today))} className={secondary}>
+            <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, today), () => celebrate("You did it!"))} className={secondary}>
               I did it
             </button>
           )}

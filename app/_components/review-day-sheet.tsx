@@ -18,6 +18,7 @@ import { getDayReview, saveDayNote, setGlad } from "@/app/actions/day-review";
 import { dayToPlan, type DayItem } from "@/lib/domain/day-review";
 import { addDaysTo } from "@/lib/domain/health";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { celebrate } from "@/lib/ui/celebrate";
 
 import type { DayInstance } from "./day-list";
 import { StructuredCompleteModal } from "./entry-modals";
@@ -116,6 +117,7 @@ export function ReviewDaySheet({
   function change(id: string, as: "done" | "missed" | undefined, save: () => Promise<unknown>) {
     const before = marked.get(id);
     put(id, as);
+    if (as === "done") celebrate();
     setChanged(true);
     setError(null);
     save().catch(() => {
@@ -346,6 +348,7 @@ export function ReviewDaySheet({
             onClose={() => setEntry(null)}
             onCompleted={() => {
               put(entry.id, "done");
+              celebrate();
               setChanged(true);
               setEntry(null);
             }}

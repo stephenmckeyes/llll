@@ -39,6 +39,7 @@ import {
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { type TagMap } from "@/lib/domain/tags";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { celebrate } from "@/lib/ui/celebrate";
 
 import { FriendCalendar } from "./[friendId]/friend-calendar";
 import { FriendGrid } from "./[friendId]/friend-grid";
@@ -529,6 +530,7 @@ function CompletionModal({
 
   function set(next: "pending" | "completed" | "missed") {
     setError(null);
+    if (next === "completed") celebrate();
     startTransition(async () => {
       const res = await setCommunityInstanceStatus(instanceId, next);
       if ("error" in res) setError(res.error);
@@ -658,6 +660,7 @@ function AggregateModal({
 
   function setMine(next: "completed" | "missed" | "none") {
     setError(null);
+    if (next === "completed") celebrate();
     startTransition(async () => {
       const res = await setCommunityMemberStatus(instanceId, next);
       if (res && "error" in res) setError(res.error);

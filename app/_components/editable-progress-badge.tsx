@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { setInstanceProgress } from "@/app/actions/activities";
+import { celebrate } from "@/lib/ui/celebrate";
 import { confirmEarly } from "@/lib/ui/confirm-early";
 
 export function EditableProgressBadge({
@@ -78,6 +79,7 @@ export function EditableProgressBadge({
         return;
       }
     }
+    if (clamped === target) celebrate();
     startTransition(async () => {
       await setInstanceProgress(instanceId, clamped);
     });

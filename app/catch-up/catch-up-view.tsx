@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { dropOnce, finishOnce, moveOnce, reopenOnce, settleDays, unsettleDays } from "@/app/actions/catch-up";
+import { celebrate } from "@/lib/ui/celebrate";
 import type { PastGroup } from "@/lib/domain/unlabeled";
 
 type Group = PastGroup & { name: string; severalDays: boolean };
@@ -146,7 +147,9 @@ function OnceRow({ group: g, today }: { group: Group; today: string }) {
             onClick={() =>
               run(async () => {
                 const r = await finishOnce(ids);
-                return "error" in r ? r : { text: "Done.", made: r.made };
+                if ("error" in r) return r;
+                celebrate();
+                return { text: "Done.", made: r.made };
               })
             }
             className={btn}
@@ -293,8 +296,9 @@ function Repeating({ groups }: { groups: Group[] }) {
             start(async () => {
               setError(null);
               const r = await settleDays([...did], missed);
-              if ("error" in r) setError(r.error);
-              else setSaved({ made: r.made, done: did.size, missed: missed.length });
+              if ("error" in r) return setError(r.error);
+              if (did.size > 0) celebrate();
+              setSaved({ made: r.made, done: did.size, missed: missed.length });
             })
           }
           className={primary}

@@ -32,6 +32,7 @@ is done, move its details there and delete it from this page.
 - **Where** (`place`) is part of the activity: friends it's shared with see it. The priority, "glad" and day notes (0129) are private.
 - **Completing in place:** `completeInstance` / `missInstance` don't revalidate, so rows don't jump.
 - **Overlaps** (`clashes` in `lib/domain/day-hours.ts`) are amber wherever hours are drawn. Amber means nothing else there.
+- **Celebrations:** whatever completes something calls `celebrate()` (`lib/ui/celebrate.ts`), never Missed. Confetti is the default and stays silent.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
   National Park for headings, `trail-top` on a page with a title, `Avatar` for people and groups, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
   `ViewBar` at the bottom of Calendar, Streaks (Day, Week, Month, Custom) and Total View, for friends and groups too, and nothing like it on top.
@@ -54,7 +55,7 @@ is done, move its details there and delete it from this page.
 
 - Live calendar linking (Google, Outlook, Apple) comes right after the app is in an app store, not before.
 - Tags: "not all tags are skills, but all skills should be tags"; they're for finding things. Out of the app until needed.
-- Coaches stay. "Unlabeled" keeps its name. Groups, clubs and guilds are ONE thing: a group that is
+- Coaches stay (payments deliberately last). "Unlabeled" keeps its name. Groups, clubs and guilds are ONE thing: a group that is
   private or public. Every group has the same standard pages for now.
 - "Plans" and the jump master idea are a separate product (docs/PLANS-2026-12-28.md).
 - **Head start** (wanted, later): the road to an adventure opens with what you've already done counted. First levels and
@@ -99,7 +100,6 @@ is done, move its details there and delete it from this page.
   with dams, a line for numbers, one calendar with dots).
 - **Groups:** members and activity feed as page sections, what outsiders see per section, a public page at
   `/c/<handle>`, marking on the group copying back to your own calendar. Guild tracks: deferred.
-- **Coaches:** payments (deliberately last).
 - **Reviews:** share one with a friend or coach, group reviews, notes.
 - **Accounts:** two-step sign-in, "forgot password", default visibility.
 - **Phone polish:** 44-pixel touch targets everywhere, Year view columns on small screens, tiny text.

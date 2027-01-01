@@ -31,6 +31,7 @@ import type { TagMap } from "@/lib/domain/tags";
 
 import { normalizeReminder } from "@/lib/validators/reminder";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { ALL_TODAY, celebrate } from "@/lib/ui/celebrate";
 import { formatTimeRange } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
@@ -51,6 +52,7 @@ export function ActivityModal({
   todayStr,
   onClose,
   tagMap,
+  lastToday,
 }: {
   instance: DayInstance;
   todayStr: string;
@@ -59,6 +61,8 @@ export function ActivityModal({
    *  TagChipList and the edit-mode TagPicker. Pass `{}` if you have
    *  none — chips fall back to gray. */
   tagMap: TagMap;
+  /** Everything else today is done already. */
+  lastToday?: boolean;
 }) {
   const router = useRouter();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -95,6 +99,12 @@ export function ActivityModal({
   // one shouldn't tick the chip down.
   const isCurrentlyUnlabeled = instance.scheduled_for < todayStr;
 
+  /** Not for one of several: that's only part of it. */
+  function cheer() {
+    const target = activity.rhythm.type === "frequency" ? activity.rhythm.count : activity.scheduled_times.length;
+    if (instance.completionCount + 1 >= target) celebrate(lastToday ? ALL_TODAY : undefined);
+  }
+
   function handleComplete() {
     if (instance.scheduled_for > todayStr) {
       const ok = confirmEarly(instance.scheduled_for, "done");
@@ -104,6 +114,7 @@ export function ActivityModal({
       setEntryOpen(true);
       return;
     }
+    cheer();
     onClose();
     if (isCurrentlyUnlabeled) {
       dispatchInstanceResolved({ wasUnlabeled: true });
@@ -286,6 +297,7 @@ export function ActivityModal({
           activityName={instance.overrideName ?? activity.name}
           onClose={() => setEntryOpen(false)}
           onCompleted={() => {
+            cheer();
             setEntryOpen(false);
             onClose();
             if (isCurrentlyUnlabeled) {

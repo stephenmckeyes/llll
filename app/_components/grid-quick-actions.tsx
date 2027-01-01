@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { completeInstance, missInstance } from "@/app/actions/activities";
+import { celebrate } from "@/lib/ui/celebrate";
 import { useConfirmFutureComplete } from "@/lib/ui/confirm-future-client";
 import { dispatchInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
@@ -110,6 +111,7 @@ export function GridQuickActions({
       return;
     }
     const willFinish = !accumulating || instance.completionCount + 1 >= target_;
+    if (willFinish) celebrate();
     startTransition(async () => {
       await completeInstance(instance.id);
       if (willFinish) finished("completed");
@@ -137,7 +139,10 @@ export function GridQuickActions({
         onClose={onClose}
         onCompleted={() => {
           const willFinish = !accumulating || instance.completionCount + 1 >= target_;
-          if (willFinish) finished("completed");
+          if (willFinish) {
+            celebrate();
+            finished("completed");
+          }
           onClose();
           router.refresh();
         }}
