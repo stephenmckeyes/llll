@@ -30,6 +30,7 @@ import {
   byWeek,
   daysBetween,
   firstOf,
+  goalDay,
   isEndurance,
   legSize,
   longDayRow,
@@ -47,6 +48,7 @@ import {
 } from "@/lib/domain/mission";
 import { roadCandidate, roadTo } from "@/lib/domain/road";
 import { TRI_KEYS } from "@/lib/domain/races";
+import { besideName, finishNotes } from "@/lib/domain/finish-line";
 import { frequencyPeriodEnd } from "@/lib/domain/frequency-period";
 import { plannedFrom } from "@/lib/domain/day-hours";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
@@ -74,6 +76,8 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const sizeSchema = z.object({ distanceM: z.number().min(0).max(1_000_000), climbM: z.number().min(0).max(20_000) });
 const newMission = z.object({
   name: z.string().trim().min(1).max(120),
+  /** How they'll know they did it, when the name doesn't say. */
+  finish: z.string().trim().max(80).nullable().default(null),
   adventureId: z.string().uuid().nullable(),
   kind: z.enum(MISSION_KINDS),
   size: sizeSchema.nullable(),
@@ -139,7 +143,7 @@ export async function createMission(input: NewMission): Promise<{ error: string 
   const missionId = crypto.randomUUID();
   const activities: Array<Record<string, unknown> & { id: string }> = [];
   const rows: NewRow[] = [];
-  const plan: MissionPlan = { kind: m.kind, size: m.size, from: m.from, longId: null, dayId: null, unit: m.unit, tri: m.tri, legs: [] };
+  const plan: MissionPlan = { kind: m.kind, size: m.size, from: m.from, longId: null, dayId: null, unit: m.unit, tri: m.tri, legs: [], finish: m.finish || null };
   const lastDay = m.target ? addDays(m.target, -1) : null;
   const base = { user_id: user.id, mission_id: missionId, scheduled_times: [] };
 
@@ -198,6 +202,8 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     const id = crypto.randomUUID();
     plan.dayId = id;
     const end = (adv && adventureEndDate(m.target, adv.estDurationMinutes)) ?? m.target;
+    const finish = besideName(m.name, plan.finish);
+    const { name } = goalDay({ ...m, finish, adventure: adv !== null });
     const workout = m.tri
       ? triWorkout(m.tri, m.unit)
       : // A race can have several distances: theirs is the one they picked.
@@ -209,8 +215,8 @@ export async function createMission(input: NewMission): Promise<{ error: string 
     activities.push({
       ...base,
       id,
-      name: m.name,
-      notes: adv ? adventureCalendarNotes(adv) : null,
+      name,
+      notes: finishNotes(besideName(name, finish), adv && adventureCalendarNotes(adv)),
       rhythm: { type: "single" } satisfies Rhythm,
       start_date: m.target,
       end_date: end,
@@ -267,6 +273,10 @@ export type MissionView = {
   targetDate: string | null;
   doneOn: string | null;
   plan: MissionPlan | null;
+  /** How they'll know they did it, when the name doesn't say. */
+  finish: string | null;
+  /** They can say it, or say it better: nothing else is worked out from it. */
+  ownFinish: boolean;
   /** The long days, one a week, oldest first. */
   long: MissionDay[];
   /** What there is to do for it today, done or not; or the next day that has something. */
@@ -367,6 +377,8 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
       targetDate: m.target_date,
       doneOn,
       plan: m.plan,
+      finish: besideName(m.name, m.plan?.finish),
+      ownFinish: ownFinish(m),
       now: nowFor(soon.filter((r) => activities.find((a) => a.id === r.activity.id)?.mission_id === m.id), today),
       long: byWeek(long
         .filter((l) => l.activity_id === m.plan?.longId)
@@ -506,6 +518,8 @@ export async function moveMission(id: string, target: string, start: string): Pr
 
   if (plan && !plan.dayId) {
     const dayId = crypto.randomUUID();
+    const finish = besideName(m.name, plan.finish);
+    const { name } = goalDay({ name: m.name, finish, adventure: m.adventure_id !== null, kind: plan.kind, size: plan.size, tri: plan.tri });
     const workout = plan.tri
       ? triWorkout(plan.tri, plan.unit)
       : plan.size && isEndurance(plan.kind)
@@ -516,7 +530,8 @@ export async function moveMission(id: string, target: string, start: string): Pr
       user_id: user.id,
       mission_id: id,
       adventure_id: m.adventure_id,
-      name: m.name,
+      name,
+      notes: finishNotes(besideName(name, finish), null),
       rhythm: { type: "single" },
       start_date: target,
       end_date: target,
@@ -574,6 +589,27 @@ export async function moveMission(id: string, target: string, start: string): Pr
   const failed = (await Promise.all(jobs)).some((r) => r.error);
   refresh(user.id);
   return failed ? { error: "Part of that didn't save. Try the date again." } : { ok: true };
+}
+
+/** A 5K or an adventure is its own finish line: the week is built on it. */
+const ownFinish = (m: { name: string; adventure_id: string | null; plan: MissionPlan | null }) =>
+  m.plan !== null && !m.adventure_id && !m.plan.size && !m.plan.tri && (!m.plan.finish || besideName(m.name, m.plan.finish) !== null);
+
+/** How they'll know they did it, in their own words. Empty = they'll just keep at it. */
+export async function setFinishLine(id: string, finish: string): Promise<Result> {
+  const { supabase, user } = await authed();
+  const said = z.string().trim().max(80).safeParse(finish);
+  if (!said.success) return { error: "Keep it under 80 letters." };
+  const m = await readOne(supabase, user.id, id);
+  if (!m?.plan || !ownFinish(m)) return FAILED;
+  const plan: MissionPlan = { ...m.plan, finish: said.data || null };
+  if ((await supabase.from("missions").update({ plan }).eq("id", id).eq("user_id", user.id)).error) return FAILED;
+  if (plan.dayId) {
+    const { data: act } = await supabase.from("activities").select("notes").eq("id", plan.dayId).maybeSingle();
+    if (act) await supabase.from("activities").update({ notes: finishNotes(plan.finish, act.notes) }).eq("id", plan.dayId).eq("user_id", user.id);
+  }
+  refresh(user.id);
+  return { ok: true };
 }
 
 /** Did it, or not after all (null). The day itself on the calendar follows, which also

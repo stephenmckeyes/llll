@@ -1,10 +1,11 @@
 "use client";
 
-// For a mission in their own words: what we took it for, and, when it has no end of its own
-// ("learn Spanish"), what to get to first (user, Dec 31).
+// What their own words were taken for, and where the goal ends (user, Dec 31: specific and
+// measurable for everyone, in one question). Rules: lib/domain/finish-line.ts.
 
 import { useState } from "react";
 
+import type { FinishLine } from "@/lib/domain/finish-line";
 import type { MissionKind } from "@/lib/domain/mission";
 
 import { choice, field } from "./styles";
@@ -56,17 +57,33 @@ export function KindOf({ kind, onChange }: { kind: MissionKind; onChange: (k: Mi
   );
 }
 
-/** `value`: undefined = not answered yet, null = no finish line. */
-export function FirstFinish({ offers, value, onChange }: { offers: string[]; value: string | null | undefined; onChange: (v: string | null) => void }) {
+/** `value`: undefined = not answered yet (or what the goal says itself), null = no finish line. */
+export function FinishLineQuestion({
+  line,
+  value,
+  onChange,
+}: {
+  line: FinishLine;
+  value: string | null | undefined;
+  onChange: (v: string | null | undefined) => void;
+}) {
+  const { said, offers } = line;
   const [own, setOwn] = useState(typeof value === "string" && !offers.includes(value));
-  const pick = (v: string | null) => {
+  const pick = (v: string | null | undefined) => {
     setOwn(false);
     onChange(v);
   };
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-3 text-xl font-semibold tracking-tight">What do you want to get to first?</legend>
-      <div className="flex flex-col gap-2">
+    <fieldset className="flex flex-col">
+      <legend className="text-xl font-semibold tracking-tight">What’s the finish line?</legend>
+      <p className="mb-3 mt-1 text-zinc-600 dark:text-zinc-400">How you’ll know you did it.</p>
+      {/* One short row when the goal says it already, so it's only there to change. */}
+      <div className={`flex gap-2 ${said ? "flex-wrap" : "flex-col"}`}>
+        {said && (
+          <button type="button" aria-pressed={!own && value === undefined} onClick={() => pick(undefined)} className={choice(!own && value === undefined)}>
+            {said}
+          </button>
+        )}
         {offers.map((o) => (
           <button key={o} type="button" aria-pressed={!own && value === o} onClick={() => pick(o)} className={choice(!own && value === o)}>
             {o}
@@ -81,25 +98,27 @@ export function FirstFinish({ offers, value, onChange }: { offers: string[]; val
           }}
           className={choice(own)}
         >
-          {offers.length > 0 ? "Something else" : "Something I can finish"}
+          {said || offers.length > 0 ? line.own.label : "Something I can finish"}
         </button>
         {own && (
           <input
             type="text"
             autoFocus
             value={value ?? ""}
-            maxLength={60}
+            maxLength={80}
             enterKeyHint="done"
-            placeholder="What will you be able to do?"
-            aria-label="What you want to get to first"
+            placeholder={line.own.hint}
+            aria-label="Your finish line"
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             className={field}
           />
         )}
-        <button type="button" aria-pressed={value === null} onClick={() => pick(null)} className={choice(value === null)}>
-          No finish line, I’ll just keep at it
-        </button>
+        {!said && (
+          <button type="button" aria-pressed={value === null} onClick={() => pick(null)} className={choice(value === null)}>
+            No finish line, I’ll just keep at it
+          </button>
+        )}
       </div>
     </fieldset>
   );

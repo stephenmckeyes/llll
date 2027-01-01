@@ -57,9 +57,16 @@ When something on the current page is finished, move its details here, newest fi
   that tab, for 30 minutes). Found on the way: Put it on my calendar could sit right where Next was, so a double tap could save a week nobody
   read (it ignores the first half second now), and the name with its minutes looked like plain text. Names are boxes now and minutes their own − 20 +
   (`minutes` on a `PlanItem`, written into the name by `withMinutes`).
-- **Goals without an end** (user, Dec 31: "learn Spanish" doesn't have a set end-point): what we took it for is a sentence with Change
-  instead of a question, and goals that never end by themselves ask what to get to first, with a few to pick, your own words or
-  "No finish line", which skips the date (`lib/domain/first-finish.ts`, tested). One that's a run with a distance ("Run a 5K") plans like a run.
+- **A finish line for every goal** (user, Dec 31: SMART goals without a longer process, and "it isn't necessarily clear which is which" between the
+  goal and what's on the schedule): one question, "What's the finish line?", for everyone. It took the place of "What do you want to get to
+  first?" (only asked of goals like "learn Spanish") and of "How far do you want to go?". A goal that says it already has it picked ("Finish it",
+  "Pass it", "Hit that number"), a race can "Beat a time", the rest get a few to pick, their own words or "No finish line", which skips the date.
+  By when comes right under it, with three months suggested; an exam or an outing has its own day, so they say it. It's saved in the
+  mission's plan (`finish`, no migration). "Study Spanish 20 minutes a day" is the week, not the goal: the finish line becomes the goal's name
+  (`doesEach`). The week has the goal on top, the calendar's top line says "Goal:", and the goal's own day is "Goal: Learn Spanish" unless
+  it's what you do that day (`goalDay`). It can be changed on the mission's page, not for a race or a distance, which the week is built on.
+  Rules in `lib/domain/finish-line.ts`, tested. Relevance was left out on purpose (user).
+- **The planner's back arrow** (user, Dec 31) goes to where they came from (`?from=`): Adventures (the same adventure), Levels or the mission.
 - **The mission planner** (0134, user, Dec 31: "this could be a new centering of the app"): `/mission/new` asks what you're
   getting ready for (your own words, or an adventure near your city), where you are now and when, then lays out a week you can
   change, and offers to share it. It took the place of "Road to ___" (`adventure_roads`, never used by anyone), of the adventure

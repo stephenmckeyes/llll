@@ -16,7 +16,7 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 import { formatClimb, M_PER_FT, M_PER_MI, M_PER_YD, type CardioType, type DistUnit } from "./cardio";
 import { newEntryId, type WorkoutPlan } from "./entries";
 import { haversineKm } from "./adventures";
-import { INSTRUMENTS, LANGUAGES } from "./first-finish";
+import { INSTRUMENTS, isDated, LANGUAGES } from "./finish-line";
 import type { LevelResult } from "./levels";
 import { askedRace, isTri, raceM, TRI_KEYS, triLegs, type RaceKey, type TriKey } from "./races";
 
@@ -66,6 +66,8 @@ export const missionPlanSchema = z.object({
   /** A triathlon: which one, and the activity for each part that grows. */
   tri: z.enum(TRI_KEYS).nullable().default(null),
   legs: z.array(z.object({ id: z.string().uuid(), kind: z.enum(TRI_LEGS), from: size.nullable() })).default([]),
+  /** How they'll know they did it, when the name doesn't say (finish-line.ts). */
+  finish: z.string().nullable().default(null),
 });
 export type MissionPlan = z.infer<typeof missionPlanSchema>;
 export const parseMissionPlan = (raw: unknown): MissionPlan | null => {
@@ -115,18 +117,19 @@ const WORDS: Array<[MissionKind, RegExp]> = [
   ["bike", /\bbik|cycl|\bride\b|gravel|century/],
   ["run", /\brun|marathon|\b(5|10)k\b|\bjog|\bultra|\brace\b|\bmiler\b/],
   ["hike", /\bhik|trek|summit|backpack|\bpeaks?\b|\bmount(ain)?s?\b|\bmt\.?\b|\bwalk|trail/],
-  ["strength", /pull.?up|push.?up|bench|squat|dead ?lift|muscle|stronger|strength|\blift/],
+  ["strength", /pull.?up|push.?up|sit.?up|\bplank|bench|squat|dead ?lift|muscle|stronger|strength|\blift/],
   ["learn", /learn|exam|study|\btest\b|\bread|writ|language|speak|fluent|book|course|degree|certif/],
   ["learn", new RegExp(`\\b(${LANGUAGES}|${INSTRUMENTS})\\b`)],
   ["fitness", /\bfit|shape|weight|health|energy|sleep/],
 ];
 
-/** A guess from their own words, only used to suggest a week. */
-export function goalOfText(text: string): Goal {
+/** A guess from their own words, only used to suggest a week. `is` = what they say it is. */
+export function goalOfText(text: string, is?: MissionKind): Goal {
   const t = text.toLowerCase();
-  const race = askedRace(text);
+  const asked = askedRace(text);
+  const race = !is || asked?.sport === is ? asked : null;
   if (race?.sport === "triathlon") return { kind: "triathlon", size: null, tri: race.exact as TriKey | null };
-  const kind = race ? race.sport : WORDS.find(([, re]) => re.test(t))?.[0] ?? "other";
+  const kind = is ?? (race ? race.sport : WORDS.find(([, re]) => re.test(t))?.[0] ?? "other");
   if (!isEndurance(kind)) return { kind, size: null };
   const exact = race?.exact && !isTri(race.exact) ? raceM(race.exact) : 0;
   const said = t.match(/(\d+(?:[.,]\d+)?)\s*-?\s*(kilomet\w*|km|k|miles?|miler|mi|met(?:er|re)s?|m|yards?|yd)\b/);
@@ -142,6 +145,18 @@ export function goalOfText(text: string): Goal {
   const climbM = up && kind !== "swim" ? Math.min(20_000, Number(up[1].replace(/,/g, "")) * M_PER_FT) : 0;
   const sane = distanceM >= 100 && distanceM <= 500_000;
   return { kind, size: sane ? { distanceM, climbM } : null };
+}
+
+/** The day it ends, on the calendar. A race is what you do that day. Next to "Practice Spanish",
+ *  "Learn Spanish" would look like one more thing to do, so it says what it is. */
+export function goalDay(m: { name: string; finish: string | null; adventure: boolean } & Goal): { name: string; /** Done on that day, not by then. */ onDay: boolean } {
+  if (m.adventure || m.tri) return { name: m.name, onDay: true };
+  if (m.size) {
+    // "Get fit", with a 5K as the finish line: that day is the 5K.
+    const fromFinish = m.finish && !goalOfText(m.name, m.kind).size && goalOfText(m.finish, m.kind).size;
+    return { name: fromFinish ? m.finish!.charAt(0).toUpperCase() + m.finish!.slice(1) : m.name, onDay: true };
+  }
+  return isDated(m.name) ? { name: m.name, onDay: true } : { name: `Goal: ${m.name}`.slice(0, 120), onDay: false };
 }
 
 // ---- The long day ------------------------------------------------------------

@@ -36,7 +36,7 @@ export async function DashboardHeader({ today }: { today: string }) {
           className="tap flex max-w-full items-center gap-1.5 self-start text-sm text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
         >
           <span aria-hidden className="text-emerald-600 dark:text-emerald-500">⚑</span>
-          <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">{mission.name}</span>
+          <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">Goal: {mission.name}</span>
           {when && <span className="shrink-0">{when}</span>}
         </PendingLink>
       )}

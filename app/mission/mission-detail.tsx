@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { addToMission, closeMission, finishMission, moveMission, shareMission, type MissionView } from "@/app/actions/missions";
+import { addToMission, closeMission, finishMission, moveMission, setFinishLine, shareMission, type MissionView } from "@/app/actions/missions";
 import { ShareLinkButton } from "@/app/_components/share-link";
 import { ShareWith, type Friend } from "@/app/_components/share-with";
 import { addDays, countdown, isEndurance, sayDistance, saySize } from "@/lib/domain/mission";
@@ -22,7 +22,7 @@ const secondary =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-zinc-300 bg-white px-4 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900";
 const fullDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
-type Open = "date" | "share" | "add" | "stop" | null;
+type Open = "date" | "finish" | "share" | "add" | "stop" | null;
 
 export function MissionDetail({ mission: m, today, friends }: { mission: MissionView; today: string; friends: Friend[] }) {
   const router = useRouter();
@@ -30,6 +30,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [date, setDate] = useState(m.targetDate ?? "");
+  const [finish, setFinish] = useState(m.finish ?? "");
   const [name, setName] = useState("");
   const [days, setDays] = useState<DayOfWeek[]>(["mon", "wed", "fri"]);
   // After six there isn't much of today left.
@@ -143,6 +144,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{m.name}</h1>
         <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+          {m.finish && <span className="block font-medium text-zinc-900 dark:text-zinc-50">Finish line: {m.finish}</span>}
           {m.doneOn ? `Done on ${fullDate(m.doneOn)}` : m.targetDate ? `${fullDate(m.targetDate)}${when ? `, ${when}` : ""}` : "No date yet"}
         </p>
       </div>
@@ -269,6 +271,11 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
               {m.targetDate ? "Change the date" : "Set a date"}
             </button>
           )}
+          {!m.doneOn && m.ownFinish && (
+            <button type="button" aria-expanded={open === "finish"} onClick={() => toggle("finish")} className={secondary}>
+              {m.finish ? "Change the finish line" : "Set a finish line"}
+            </button>
+          )}
           {!m.doneOn && m.next.kind !== "did-it" && (
             <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, today))} className={secondary}>
               I did it
@@ -317,6 +324,29 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
                 {date < today ? "That day has already passed." : "That’s too soon."} Pick one from {fullDate(addDays(from, 1))} on.
               </p>
             )}
+          </form>
+        )}
+        {open === "finish" && (
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(() => setFinishLine(m.id, finish));
+            }}
+          >
+            <input
+              type="text"
+              value={finish}
+              onChange={(e) => setFinish(e.target.value)}
+              maxLength={80}
+              autoFocus
+              placeholder="How will you know you did it?"
+              aria-label="Your finish line"
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 text-base focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50"
+            />
+            <button type="submit" disabled={pending || finish.trim() === (m.finish ?? "")} className={secondary}>
+              {pending ? "Saving…" : "Save"}
+            </button>
           </form>
         )}
         {open === "stop" && (

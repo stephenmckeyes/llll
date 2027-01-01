@@ -87,7 +87,7 @@ export function LevelsHome({
           </p>
           {!mission && (
             <PendingLink
-              href="/mission/new"
+              href="/mission/new?from=levels"
               className="inline-flex min-h-12 items-center rounded-lg bg-zinc-900 px-5 text-base font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Pick something to get ready for

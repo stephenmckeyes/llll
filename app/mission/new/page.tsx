@@ -2,7 +2,7 @@
 // it becomes a week on the calendar. ?adventure=<id> starts with that one picked (&as=run for a
 // hiking trail they'd run), ?goal= with those words and ?date= with that day (from a friend's
 // link, 0135); ?q= is what was typed on Adventures, which shows the races and places that fit
-// it first. New people
+// it first. ?from= is where they came from, for the back arrow. New people
 // land here right after signing up, so it's also how they learn the app.
 
 import { getSocialOverview } from "@/app/actions/friends";
@@ -20,9 +20,17 @@ import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { Planner, type PlaceOption } from "./planner";
 
-export default async function NewMissionPage({ searchParams }: { searchParams: Promise<Record<"adventure" | "goal" | "q" | "date" | "as", string | string[] | undefined>> }) {
-  const [{ supabase, user, profile }, { adventure, goal, q, date, as }] = await Promise.all([requireOnboardedUser(), searchParams]);
+/** Where the back arrow goes, by `?from=`. Anything else: the calendar. */
+const FROM: Record<string, { href: string; label: string }> = {
+  adventures: { href: "/adventures", label: "Adventures" },
+  levels: { href: "/levels", label: "Levels" },
+  mission: { href: "/mission", label: "My mission" },
+};
+
+export default async function NewMissionPage({ searchParams }: { searchParams: Promise<Record<"adventure" | "goal" | "q" | "date" | "as" | "from", string | string[] | undefined>> }) {
+  const [{ supabase, user, profile }, { adventure, goal, q, date, as, from }] = await Promise.all([requireOnboardedUser(), searchParams]);
   const today = todayInTimeZone(profile.timezone);
+  const back = typeof from === "string" && Object.hasOwn(FROM, from) ? FROM[from] : null;
   const [catalog, certificates, results, city, social, { data: mine }] = await Promise.all([
     getAdventureCatalog(),
     getMyCertificates(),
@@ -71,6 +79,8 @@ export default async function NewMissionPage({ searchParams }: { searchParams: P
         initialAdventure={typeof adventure === "string" ? adventure : null}
         initialGoal={typeof goal === "string" ? goal.trim().slice(0, 120) : ""}
         initialText={typeof q === "string" ? q.trim().slice(0, 120) : ""}
+        // Back to the adventure itself when that's what was open.
+        from={back && from === "adventures" && typeof adventure === "string" ? { ...back, href: `/adventures?open=${encodeURIComponent(adventure)}` } : back}
         initialDate={typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today ? date : null}
       />
     </main>

@@ -18,7 +18,7 @@ export function MissionBox() {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        go(text.trim() ? `/mission/new?q=${encodeURIComponent(text.trim())}` : "/mission/new");
+        go(`/mission/new?from=adventures${text.trim() ? `&q=${encodeURIComponent(text.trim())}` : ""}`);
       }}
       className="flex flex-col gap-2"
     >

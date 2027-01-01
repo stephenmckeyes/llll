@@ -28,6 +28,7 @@ export function GoalStep({
   onText,
   unit,
   today,
+  back,
   onSay,
   onPick,
 }: {
@@ -38,6 +39,8 @@ export function GoalStep({
   onText: (t: string) => void;
   unit: "km" | "mi";
   today: string;
+  /** Where they came from. */
+  back: { href: string; label: string } | null;
   /** Their own words. */
   onSay: (text: string) => void;
   onPick: (p: PlaceOption, race: RaceKey | null) => void;
@@ -55,7 +58,7 @@ export function GoalStep({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <BackButton href="/" label="Calendar" />
+        <BackButton {...(back ?? { href: "/", label: "Calendar" })} />
       </div>
       <h1 className="text-3xl font-semibold tracking-tight">What are you getting ready for?</h1>
       <form

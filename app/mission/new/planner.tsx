@@ -4,7 +4,7 @@
 // The mission planner: what it is, where you are now, your week, when and where you start,
 // who's with you. Only the first needs an answer. Everything it suggests can be changed or
 // unticked before it reaches the calendar. Rules: lib/domain/mission.ts, races.ts and
-// first-finish.ts. What's filled in survives the page reloading (lib/ui/page-draft.ts).
+// finish-line.ts. What's filled in survives the page reloading (lib/ui/page-draft.ts).
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
@@ -19,13 +19,14 @@ import { ShareWith, type Friend } from "@/app/_components/share-with";
 import type { AdventureCategory } from "@/lib/domain/adventures";
 import { M_PER_MI, M_PER_YD, type CardioType } from "@/lib/domain/cardio";
 import type { City } from "@/lib/domain/city";
-import { firstFinishes, practiceOf, withFinish } from "@/lib/domain/first-finish";
+import { besideName, doesEach, finishLine, inCapitals, isDated, minutesIn, practiceOf, sayFinish } from "@/lib/domain/finish-line";
 import {
   addDays,
   byWeek,
   cautions,
   falls,
   firstOf,
+  goalDay,
   goalOfAdventure,
   goalOfText,
   isEndurance,
@@ -59,10 +60,10 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 import { Climb } from "../climb";
 import { DayPicker } from "../day-picker";
 import { WhenAndWhere } from "./first-up";
+import { FinishLineQuestion, KindOf } from "./finish-line";
 import { GoalStep } from "./goal-step";
 import { Minutes } from "./minutes";
 import { choice, field, primary, quiet } from "./styles";
-import { FirstFinish, KindOf } from "./their-words";
 
 export type PlaceOption = {
   id: string;
@@ -85,11 +86,11 @@ export type PlaceOption = {
   needs: string[];
 };
 
-/** In their own words: what those say it is, and what they want to get to first (null = no end,
- *  missing = not answered). */
-type Said = { words: string; goal: Goal; finish?: string | null };
-/** `race` = which distance, at a race that has several. */
-type Mission = { name: string; place: PlaceOption | null; race: RaceKey | null; goal: Goal; said: Said | null };
+/** In their own words, and what those say it is. */
+type Said = { words: string; goal: Goal };
+/** `race` = which distance, at a race that has several. `finish` = their finish line: null = none,
+ *  missing = not answered, which is fine when the goal says it. */
+type Mission = { name: string; place: PlaceOption | null; race: RaceKey | null; goal: Goal; said: Said | null; finish?: string | null };
 type Item = PlanItem & { on: boolean; keep?: DayOfWeek };
 type Step = "goal" | "start" | "week" | "first" | "friend";
 /** What comes back after a reload. Raise the number below when this changes. */
@@ -104,19 +105,24 @@ type Draft = {
   counting: string[];
   made: { id: string; first: FirstUp[] } | null;
 };
-const draft = pageDraft<Draft>("mission-planner", 1);
+const draft = pageDraft<Draft>("mission-planner", 2);
 const never = () => () => {};
 const ONE: Record<CardioType, string> = { hike: "hike or walk", run: "run", bike: "ride", swim: "swim", ski: "ski" };
 
 const say = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const isSize = (a: Size | null | undefined, b: Size | null) => !!a && !!b && a.distanceM === b.distanceM && a.climbM === b.climbM;
 const sameSize = (a: Size | null, b: Size | null) => a === b || isSize(a, b);
+/** What the finish line says about how far: "Run a 5K", or just "8 miles" when it's a run. */
+const sizedBy = (finish: string | null | undefined, kind: MissionKind): Goal | null =>
+  finish ? ([goalOfText(finish), goalOfText(finish, kind)].find((g) => g.size) ?? null) : null;
 function fromWords(said: string, is?: Goal, finish?: string | null): Mission {
-  const words = said.charAt(0).toUpperCase() + said.slice(1);
+  const words = inCapitals(said);
   const goal = is ?? goalOfText(words);
-  // "Get fit", and a 5K first: that's a run to build up to.
-  const first = finish ? goalOfText(finish) : null;
-  return { name: withFinish(words, finish), place: null, race: null, goal: first?.size ? first : goal, said: { words, goal, finish } };
+  const end = finish?.trim();
+  // "Study 20 minutes a day" is the week. Where it gets them is the goal.
+  const name = end && doesEach(words, goal.kind) ? end.charAt(0).toUpperCase() + end.slice(1) : words;
+  // "Get fit", and a 5K to get to: that's a run to build up to.
+  return { name, place: null, race: null, goal: sizedBy(finish, goal.kind) ?? goal, said: { words, goal }, finish };
 }
 function fromPlace(p: PlaceOption, wanted: RaceKey | null): Mission {
   const race = wanted && p.races.includes(wanted) ? wanted : p.races.length === 1 ? p.races[0] : null;
@@ -127,7 +133,9 @@ function fromPlace(p: PlaceOption, wanted: RaceKey | null): Mission {
 const itemsFor = (m: Mission): Item[] =>
   weekFor(m.goal, m.place?.needs, m.place?.eventUrl ? { name: m.place.name, url: m.place.eventUrl } : null).map((i) => ({
     ...i,
-    name: m.goal.kind === "learn" && i.key === "main" && m.said ? practiceOf(m.said.words) : i.name,
+    name: m.said && i.key === "main" ? (doesEach(m.said.words, m.said.goal.kind) ?? (m.goal.kind === "learn" ? practiceOf(m.said.words) : i.name)) : i.name,
+    // "Study 45 minutes a day": then that's how long.
+    minutes: (i.key === "main" && i.minutes && m.said && minutesIn(m.said.words)) || i.minutes,
     on: !i.extra,
     keep: i.long ? i.days[0] : undefined,
   }));
@@ -153,6 +161,7 @@ function Steps({
   initialGoal,
   initialText,
   initialDate,
+  from: cameFrom,
   again,
 }: {
   places: PlaceOption[];
@@ -168,6 +177,8 @@ function Steps({
   initialText: string;
   /** The day a friend is doing it. */
   initialDate: string | null;
+  /** Where the back arrow goes. */
+  from: { href: string; label: string } | null;
   again: Draft | null;
 }) {
   const router = useRouter();
@@ -176,13 +187,14 @@ function Steps({
   const [error, setError] = useState<string | null>(null);
   const [city, setCity] = useState(initialCity);
   const [text, setText] = useState(again?.text ?? initialText);
-  const [mission, setMission] = useState<Mission | null>(() => {
-    if (again) return again.mission;
+  /** What they came in with, so the first question was answered somewhere else. */
+  const [opened] = useState<Mission | null>(() => {
     const p = places.find((x) => x.id === initialAdventure);
     if (p) return fromPlace(p, null);
     if (initialGoal) return fromWords(initialGoal);
     return initialText && !foundAny(findPlaces(places, initialText, initialCity, today)) ? fromWords(initialText) : null;
   });
+  const [mission, setMission] = useState<Mission | null>(again ? again.mission : opened);
   const [step, show] = useState<Step>(again?.step ?? (mission ? "start" : "goal"));
   /** When Next was pressed. */
   const nextAt = useRef(0);
@@ -218,10 +230,10 @@ function Steps({
     setMission(next);
     setItems(itemsFor(next));
   };
-  const changeGoal = (goal: Goal) => mission?.said && change(fromWords(mission.said.words, goal));
-  const changeFinish = (finish: string | null) => {
-    if (!mission?.said) return;
-    const next = fromWords(mission.said.words, mission.said.goal, finish);
+  const changeGoal = (goal: Goal) => mission?.said && change(fromWords(mission.said.words, goal, mission.finish));
+  const changeFinish = (finish: string | null | undefined) => {
+    if (!mission) return;
+    const next = mission.said ? fromWords(mission.said.words, mission.said.goal, finish) : { ...mission, finish };
     // The week only starts over when it's for something else now.
     if (next.goal.kind === mission.goal.kind && sameSize(next.goal.size, mission.goal.size)) setMission(next);
     else change(next);
@@ -240,12 +252,13 @@ function Steps({
         onText={setText}
         unit={unit}
         today={today}
+        back={cameFrom}
         onSay={(said) => choose(fromWords(said))}
         onPick={(p, race) => choose(fromPlace(p, race))}
       />
     );
 
-  const { goal, place, said } = mission;
+  const { goal, place, said, finish } = mission;
   const size = goal.size;
   // What gets longer week by week: one thing, or a triathlon's three.
   const sports: Array<{ leg: Leg | null; kind: CardioType; size: Size }> = goal.tri
@@ -255,15 +268,25 @@ function Steps({
       : [];
   const growing = sports.length > 0;
   const itemOf = (leg: Leg | null) => items.find((i) => i.long && (i.leg ?? null) === leg);
-  const finishes = said ? firstFinishes(said.words, said.goal.kind) : null;
-  const keepsGoing = finishes !== null && said?.finish === null;
-  const answered = sports.every((s) => from[s.kind] !== undefined) && (!finishes || keepsGoing || !!said?.finish?.trim());
+  // From their words alone, so what's offered stays put while they answer.
+  const inWords = said && goalOfText(said.words, said.goal.kind);
+  const line = finishLine(said?.words ?? mission.name, inWords ?? goal, unit, place && { race: place.eventUrl !== null || place.races.length > 0 });
+  const keepsGoing = finish === null;
+  const finishSaid = keepsGoing || (finish === undefined ? line.said !== null : finish.trim() !== "");
+  const answered = finishSaid && sports.every((s) => from[s.kind] !== undefined);
+  const dated = said !== null && isDated(said.words);
+  const end = besideName(mission.name, finish);
+  const day = goalDay({ name: mission.name, finish: end, adventure: place !== null, ...goal });
   const firstOn = (leg: Leg | null) => firstOf(start, itemOf(leg)?.days ?? ["sat"]);
   const ready = growing && answered ? sports.map((s) => readyOn(s.kind, s.size, from[s.kind] ?? null, firstOn(s.leg))).sort().pop()! : null;
   const lastDay = addDays(today, growing ? 371 : 3650);
   // A race's own day, unless that's behind us or too far off to plan.
   const raceDay = place?.eventOn && place.eventOn > start && place.eventOn <= lastDay ? place.eventOn : null;
-  const target = keepsGoing ? null : picked === undefined ? (raceDay ?? ready) : picked;
+  // A goal with no day of its own gets one suggested. An exam or an outing has its own: they say.
+  const ownDay = !growing && (place !== null || dated);
+  const suggested = raceDay ?? ready ?? (growing || ownDay ? null : addDays(today, /\bmonth\b/i.test(finish ?? "") ? 30 : 91));
+  const target = keepsGoing ? null : picked === undefined ? suggested : picked;
+  const needsDay = ownDay && !keepsGoing && picked === undefined && !raceDay;
   const past = target !== null && target <= start;
   const parts = sports.map((s) => {
     const weeks = target && !past ? longDays(s.kind, s.size, from[s.kind] ?? null, firstOn(s.leg), target) : [];
@@ -284,9 +307,8 @@ function Steps({
     ] as const;
     return (
       <>
-        <BackButton label="Back" onClick={back} />
+        {cameFrom && opened ? <BackButton {...cameFrom} /> : <BackButton label="Back" onClick={back} />}
         <div>
-          {/* Their words alone: with the finish line in it, the buttons would move as they pick one. */}
           <h1 className="text-3xl font-semibold tracking-tight">{said?.words ?? mission.name}</h1>
           {place && size && isEndurance(goal.kind) && (
             <p className="mt-1 text-zinc-600 dark:text-zinc-400">
@@ -301,8 +323,7 @@ function Steps({
           )}
         </div>
 
-        {said && <KindOf key={said.words} kind={said.goal.kind} onChange={(kind) => changeGoal({ kind, size: null })} />}
-        {said && finishes && <FirstFinish key={said.goal.kind} offers={finishes} value={said.finish} onChange={changeFinish} />}
+        {said && <KindOf key={said.words} kind={said.goal.kind} onChange={(kind) => change(fromWords(said.words, goalOfText(said.words, kind)))} />}
 
         {(pickDistance || (goal.kind === "triathlon" && !place)) && (
           <fieldset className="flex flex-col gap-2">
@@ -315,7 +336,7 @@ function Steps({
                     key={k}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => (place ? change(fromPlace(place, k)) : changeGoal({ kind: "triathlon", size: null, tri: k as (typeof TRI_KEYS)[number] }))}
+                    onClick={() => (place ? change({ ...fromPlace(place, k), finish }) : changeGoal({ kind: "triathlon", size: null, tri: k as (typeof TRI_KEYS)[number] }))}
                     className={choice(on)}
                   >
                     {raceName(k)}
@@ -326,9 +347,11 @@ function Steps({
           </fieldset>
         )}
 
-        {isEndurance(goal.kind) && !place?.distanceKm && !pickDistance && !mission.race && !said?.finish && (
+        <FinishLineQuestion key={said?.goal.kind ?? "place"} line={line} value={finish} onChange={changeFinish} />
+
+        {inWords && !inWords.size && isEndurance(goal.kind) && finishSaid && !keepsGoing && !sizedBy(finish, goal.kind) && (
           <label className="flex flex-col gap-1.5">
-            <span className="font-medium">How far do you want to go?</span>
+            <span className="font-medium">How far is it, if you know?</span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -377,7 +400,7 @@ function Steps({
 
         {answered && !keepsGoing && (
           <section className="flex flex-col gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-            <h2 className="text-xl font-semibold tracking-tight">{growing || place ? "When do you want to do this?" : said?.finish ? "By when?" : "Is there a date for it?"}</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{growing || place ? "When do you want to do this?" : dated ? "When is it?" : "By when?"}</h2>
             {place?.eventUrl && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {raceDay ? `Race day is ${say(raceDay)}. ` : usually ? `It's ${usually}. ` : ""}
@@ -391,7 +414,7 @@ function Steps({
             {!growing && (
               <div className="flex flex-wrap gap-2">
                 {later.map(([label, d]) => (
-                  <button key={label} type="button" aria-pressed={target === d} onClick={() => setPicked(d)} className={choice(target === d)}>
+                  <button key={label} type="button" aria-pressed={target === d && !needsDay} onClick={() => setPicked(d)} className={choice(target === d && !needsDay)}>
                     {label}
                   </button>
                 ))}
@@ -432,7 +455,7 @@ function Steps({
           </section>
         )}
 
-        <button type="button" disabled={!answered || past || (pickDistance && !mission.race)} onClick={(e) => {
+        <button type="button" disabled={!answered || past || needsDay || (pickDistance && !mission.race)} onClick={(e) => {
             nextAt.current = e.timeStamp;
             setStep("week");
           }}
@@ -493,6 +516,7 @@ function Steps({
     startTransition(async () => {
       const r = await createMission({
         name: mission.name,
+        finish: finish?.trim() || null,
         adventureId: place?.id ?? null,
         kind: goal.kind,
         size,
@@ -522,9 +546,17 @@ function Steps({
   return (
     <>
       <BackButton label="Back" onClick={back} />
+      {/* The goal, then what they do for it: two things, so they're never taken for one. */}
+      <div className="flex gap-2.5">
+        <span aria-hidden className="text-lg leading-6 text-emerald-600 dark:text-emerald-500">⚑</span>
+        <div className="min-w-0">
+          <p className="font-medium">Goal: {mission.name}</p>
+          {(end || target) && <p className="text-zinc-600 dark:text-zinc-400">{sayFinish(end, target && say(target).replaceAll(" ", "\u00a0"), day.onDay)}</p>}
+        </div>
+      </div>
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Your week</h1>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">Only a suggestion. Change the names, how long and the days to fit you.</p>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">What you’ll do to get there. Only a suggestion: change the names, how long and the days.</p>
       </div>
       {single && single.weeks.length > 1 && target && (
         <Climb
