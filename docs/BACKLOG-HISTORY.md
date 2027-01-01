@@ -13,7 +13,8 @@ When something on the current page is finished, move its details here, newest fi
   an adventure can be an organized event with a website, its next day and its distances (`event_url`, `event_on`, `races`), and
   triathlon is a type. The planner's box reads the words (`askedRace` in `lib/domain/races.ts`, tested: half and full marathon,
   5K to 100 miles, sprint to full triathlon; "save $5k" isn't a race) and lists the races that fit below, nearest first, then
-  routes of about that length. The button under the box always goes on with their own words, so nobody has to pick. A race adds
+  routes of about that length (`findPlaces` in `lib/domain/find-places.ts`, tested: the one they named first and once, nothing
+  from another sport, and Mount Marathon is a place). The button under the box always goes on with their own words, so nobody has to pick. A race adds
   "Sign up for …" to the week, and a triathlon gets a long swim, ride and run that each grow.
   89 of them are in `scripts/data/races.json` (61 runs, 28 triathlons), put in as drafts with `node scripts/import-trails.mjs
   scripts/data/races.json`. Every website, date and distance was read on the organizer's own page on Dec 31, 2026; no date there

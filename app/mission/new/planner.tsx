@@ -44,7 +44,8 @@ import {
   type PlanItem,
   type Size,
 } from "@/lib/domain/mission";
-import { eventWhen, raceName, siteName, TRI_KEYS, type RaceKey } from "@/lib/domain/races";
+import { findPlaces, foundAny } from "@/lib/domain/find-places";
+import { eventWhen, raceInWords, raceName, siteName, TRI_KEYS, type RaceKey } from "@/lib/domain/races";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { scrollToTop } from "@/lib/ui/scroll-to-top";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
@@ -53,7 +54,7 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 import { Climb } from "../climb";
 import { DayPicker } from "../day-picker";
 import { WhenAndWhere } from "./first-up";
-import { findPlaces, foundAny, GoalStep } from "./goal-step";
+import { GoalStep } from "./goal-step";
 import { choice, field, primary, quiet } from "./styles";
 
 export type PlaceOption = {
@@ -112,7 +113,7 @@ function fromPlace(p: PlaceOption, wanted: RaceKey | null): Mission {
   const race = wanted && p.races.includes(wanted) ? wanted : p.races.length === 1 ? p.races[0] : null;
   // The Chicago Marathon's own name says which one it is; the half that same day doesn't.
   const says = !race || p.races.length < 2 || p.name.toLowerCase().includes(raceName(race).toLowerCase());
-  return { name: (says ? p.name : `${p.name} (${raceName(race).toLowerCase()})`).slice(0, 120), place: p, race, goal: goalOfAdventure(p, race) };
+  return { name: (says ? p.name : `${p.name} (${raceInWords(race)})`).slice(0, 120), place: p, race, goal: goalOfAdventure(p, race) };
 }
 const itemsFor = (m: Mission): Item[] =>
   weekFor(m.goal, m.place?.needs, m.place?.eventUrl ? { name: m.place.name, url: m.place.eventUrl } : null).map((i) => ({ ...i, on: !i.extra, keep: i.long ? i.days[0] : undefined }));

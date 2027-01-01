@@ -37,6 +37,8 @@ export const RACE_KEYS = [...RUNS.map((r) => r.key), ...TRI_KEYS] as [RaceKey, .
 const isRaceKey = (k: unknown): k is RaceKey => (RACE_KEYS as readonly unknown[]).includes(k);
 export const isTri = (k: RaceKey): k is TriKey => k.startsWith("tri_");
 export const raceName = (k: RaceKey): string => [...RUNS, ...TRIS].find((r) => r.key === k)!.name;
+/** In the middle of a sentence: "half marathon", but still "5K". */
+export const raceInWords = (k: RaceKey): string => raceName(k).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 export const triLegs = (k: TriKey): Legs => TRIS.find((t) => t.key === k)!.legs;
 /** How far a run is, in meters. */
 export const raceM = (k: RunKey): number => RUNS.find((r) => r.key === k)!.m;

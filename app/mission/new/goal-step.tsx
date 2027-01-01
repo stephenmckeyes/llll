@@ -9,42 +9,14 @@ import { useMemo, useState } from "react";
 
 import { BackButton } from "@/app/_components/back-button";
 import { CityPicker } from "@/app/_components/city-picker";
-import { adventureBasics, CATEGORY_LABEL, haversineKm } from "@/lib/domain/adventures";
+import { adventureBasics, CATEGORY_LABEL } from "@/lib/domain/adventures";
 import { shortCity, type City } from "@/lib/domain/city";
-import { asRun } from "@/lib/domain/good-run";
+import { findPlaces, foundAny } from "@/lib/domain/find-places";
 import { pickNearby } from "@/lib/domain/mission";
-import { askedRace, eventWhen, isRaceFor, isRouteFor, raceName, type RaceKey } from "@/lib/domain/races";
+import { askedRace, eventWhen, raceInWords, type RaceKey } from "@/lib/domain/races";
 
 import type { PlaceOption } from "./planner";
 import { field, primary } from "./styles";
-
-/** Words that say what kind of thing it is, not which one. */
-const GENERIC = new Set(
-  "hike hiking climb climbing run running ride riding biking bike swim swimming ski skiing walk walking paddle surf dive learn get the and with for first all half full marathon marathons ultra ultramarathon triathlon triathlons tri ironman sprint olympic race official mile miles mount mountain trail lake peak river point ridge loop creek pass day days week month year my our from into over under".split(" ")
-);
-
-export type Found = { races: PlaceOption[]; routes: PlaceOption[]; named: PlaceOption[] };
-
-/** What fits the words so far: races and routes for a distance, else places with that name. */
-export function findPlaces(places: PlaceOption[], text: string, city: City | null, today: string): Found {
-  const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !GENERIC.has(w));
-  const hits = (s: string) => words.filter((w) => s.toLowerCase().includes(w)).length;
-  const scored = places.map((p) => ({ p, name: hits(p.name), score: hits(p.name) * 2 + hits(p.place), away: city ? haversineKm(city, p) : 0 }));
-  type Scored = (typeof scored)[number];
-  // The one they named, then the nearest; without a city, the next one to come.
-  const day = (p: PlaceOption) => (p.eventOn && p.eventOn >= today ? p.eventOn : "9999");
-  const best = (a: Scored, b: Scored) => b.score - a.score || a.away - b.away || day(a.p).localeCompare(day(b.p)) || a.p.name.localeCompare(b.p.name);
-  const list = (keep: (x: Scored) => boolean) => scored.filter(keep).sort(best).map((x) => x.p);
-  const asked = askedRace(text);
-  if (!asked) return { races: [], routes: [], named: list((x) => x.name > 0).slice(0, 4) };
-  return {
-    races: list((x) => isRaceFor(x.p, asked)),
-    // They asked to run it, so a hiking trail is planned as a run too.
-    routes: list((x) => isRouteFor(x.p, asked)).slice(0, 3).map((p) => (p.category === "hike" ? asRun(p) : p)),
-    named: list((x) => x.name > 0 && !isRaceFor(x.p, asked)).slice(0, 2),
-  };
-}
-export const foundAny = (f: Found) => f.races.length + f.routes.length + f.named.length > 0;
 
 const FEW = 4;
 
@@ -167,7 +139,7 @@ function Places({ list, unit, today, onPick }: { list: PlaceOption[]; unit: "km"
       {list.map((p) => {
         const when = eventWhen(p.eventOn, today);
         const facts = p.eventUrl
-          ? [p.place.split(",").slice(-2).join(",").trim(), when, p.races.length > 0 ? p.races.map(raceName).join(", ").toLowerCase() : CATEGORY_LABEL[p.category]]
+          ? [p.place.split(",").slice(-2).join(",").trim(), when, p.races.length > 0 ? p.races.map(raceInWords).join(", ") : CATEGORY_LABEL[p.category]]
           : [CATEGORY_LABEL[p.category], adventureBasics(p, unit).replace(" · ", ", ")];
         return (
           <li key={p.id}>
