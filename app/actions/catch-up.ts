@@ -1,8 +1,9 @@
 "use server";
 
-// The catch-up page: what to do with past days nobody marked. Nothing here pushes
-// a missed day to tomorrow; coming back after a gap shouldn't fill today.
-// Nothing is revalidated either, so the page keeps its rows and their Undo.
+// The catch-up page: what to do with past days nobody marked. Everything on it is saved
+// at once and can be taken back at once. Nothing here pushes a missed day to tomorrow;
+// coming back after a gap shouldn't fill today. Nothing is revalidated either, so the
+// page keeps its Undo.
 // NOTE: "use server" — only async functions may be exported.
 
 import { redirect } from "next/navigation";
@@ -29,8 +30,47 @@ async function authed() {
 const parts = <T,>(all: T[]): T[][] =>
   Array.from({ length: Math.ceil(all.length / 100) }, (_, i) => all.slice(i * 100, i * 100 + 100));
 
+const catchUpSchema = z.object({
+  /** Days of repeating activities. */
+  done: ids,
+  missed: ids,
+  /** One-time things, each with all its days. */
+  finish: z.array(ids.min(1).max(100)).max(1000),
+  drop: z.array(ids.min(1).max(100)).max(1000),
+  move: z.array(z.object({ id: z.string().uuid(), from: day })).max(1000),
+  today: day,
+});
+export type CatchUp = z.infer<typeof catchUpSchema>;
+
+export async function saveCatchUp(raw: CatchUp): Promise<{ made: string[] } | { error: string }> {
+  const parsed = catchUpSchema.safeParse(raw);
+  if (!parsed.success) return FAILED;
+  const { done, missed, finish, drop, move, today } = parsed.data;
+  const results = await Promise.all([
+    settleDays(done, missed),
+    ...finish.map(finishOnce),
+    ...drop.map(dropOnce),
+    ...move.map((m) => moveOnce(m.id, today)),
+  ]);
+  const failed = results.find((r) => "error" in r);
+  if (failed && "error" in failed) return failed;
+  return { made: results.flatMap((r) => ("made" in r ? r.made : [])) };
+}
+
+/** Takes a `saveCatchUp` back: what it marked is unmarked, what it moved goes back. */
+export async function undoCatchUp(raw: CatchUp, made: string[]): Promise<Result> {
+  const parsed = catchUpSchema.safeParse(raw);
+  if (!parsed.success) return FAILED;
+  const { done, missed, finish, drop, move } = parsed.data;
+  const once = [...finish, ...drop];
+  const first = await unsettleDays([...done, ...missed, ...once.flat()], made);
+  if ("error" in first) return first;
+  const results = await Promise.all([...once.map((x) => bringBack(x[0])), ...move.map((m) => moveOnce(m.id, m.from))]);
+  return results.find((r) => "error" in r) ?? { ok: true };
+}
+
 /** Days of repeating activities, all at once: the ones that were done, and the rest as missed. */
-export async function settleDays(rawDone: unknown, rawMissed: unknown): Promise<{ made: string[] } | { error: string }> {
+async function settleDays(rawDone: unknown, rawMissed: unknown): Promise<{ made: string[] } | { error: string }> {
   const { supabase, user } = await authed();
   const done = ids.safeParse(rawDone);
   const missed = ids.safeParse(rawMissed);
@@ -104,7 +144,7 @@ export async function settleDays(rawDone: unknown, rawMissed: unknown): Promise<
 }
 
 /** Takes a `settleDays` back: every day unmarked again, and only what it made removed. */
-export async function unsettleDays(rawDays: unknown, rawMade: unknown): Promise<Result> {
+async function unsettleDays(rawDays: unknown, rawMade: unknown): Promise<Result> {
   const { supabase, user } = await authed();
   const all = ids.safeParse(rawDays);
   const made = ids.safeParse(rawMade);
@@ -121,7 +161,7 @@ export async function unsettleDays(rawDays: unknown, rawMade: unknown): Promise<
 }
 
 /** A one-time thing goes to another day. */
-export async function moveOnce(instanceId: string, to: string): Promise<Result> {
+async function moveOnce(instanceId: string, to: string): Promise<Result> {
   const { supabase, user } = await authed();
   if (!z.string().uuid().safeParse(instanceId).success || !day.safeParse(to).success) return FAILED;
   const { data } = await supabase
@@ -145,7 +185,7 @@ export async function moveOnce(instanceId: string, to: string): Promise<Result> 
 }
 
 /** Not doing it after all. It goes to Past in Total View, not to the bin. */
-export async function dropOnce(rawIds: unknown): Promise<Result> {
+async function dropOnce(rawIds: unknown): Promise<Result> {
   const { supabase } = await authed();
   const some = ids.safeParse(rawIds);
   if (!some.success || some.data.length === 0 || some.data.length > 100) return FAILED;
@@ -175,7 +215,7 @@ export async function dropOnce(rawIds: unknown): Promise<Result> {
 }
 
 /** Every past day of a one-time thing, done. */
-export async function finishOnce(rawIds: unknown): Promise<{ made: string[] } | { error: string }> {
+async function finishOnce(rawIds: unknown): Promise<{ made: string[] } | { error: string }> {
   const some = ids.safeParse(rawIds);
   if (!some.success || some.data.length === 0) return FAILED;
   const res = await settleDays(some.data, []);
@@ -185,16 +225,11 @@ export async function finishOnce(rawIds: unknown): Promise<{ made: string[] } | 
   return res;
 }
 
-/** Back to how it was before finishing or dropping it. */
-export async function reopenOnce(rawIds: unknown, rawMade: unknown): Promise<Result> {
-  const res = await unsettleDays(rawIds, rawMade);
-  if ("error" in res) return res;
+/** Finishing or dropping a one-time thing put it away. */
+async function bringBack(instanceId: string): Promise<Result> {
   const { supabase } = await authed();
-  const { data } = await supabase
-    .from("activity_instances")
-    .select("activity_id")
-    .in("id", ids.parse(rawIds).slice(0, 1))
-    .maybeSingle();
-  if (data) await supabase.from("activities").update({ archived_at: null }).eq("id", data.activity_id);
-  return { ok: true };
+  const { data } = await supabase.from("activity_instances").select("activity_id").eq("id", instanceId).maybeSingle();
+  if (!data) return FAILED;
+  const { error } = await supabase.from("activities").update({ archived_at: null }).eq("id", data.activity_id);
+  return error ? FAILED : { ok: true };
 }

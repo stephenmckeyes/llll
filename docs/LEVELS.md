@@ -161,6 +161,9 @@ The design:
 
 ## Nutrition (built, migration 0120)
 
+Since 0138 someone can have several plans and switch: each has its own level, and the days since a plan was started count for
+that plan only.
+
 What the evidence says:
 - **Logging often goes with losing weight**, but [fewer than half still logged after week 10](https://pubmed.ncbi.nlm.nih.gov/31155473/).
 - **Simple logging did about as well** in small trials: [high-calorie foods only vs. everything](https://pmc.ncbi.nlm.nih.gov/articles/PMC9469733)

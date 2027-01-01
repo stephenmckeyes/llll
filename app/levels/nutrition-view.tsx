@@ -1,21 +1,24 @@
 "use client";
 
-// Nutrition: the week's food plan someone wrote themselves, one level for it, and
-// what would raise it most. The editor (and its food list) loads when needed.
+// Nutrition: the food plans someone wrote themselves, a level for each, and what would
+// raise it most. One of them is the one they're on; with more than one, what switching did
+// (plan-compare.tsx). The editor (and its food list) loads when needed.
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
-import type { HealthData } from "@/app/actions/health";
+import { moveFoodPlanStart, startFoodPlan, type FoodPlans, type HealthData } from "@/app/actions/health";
 import type { PlanResult } from "@/lib/data/foods";
-import { MIN_MARKED_DAYS, TOO_FEW_CALORIES, emptyDays, nutritionActivities, type Line } from "@/lib/domain/nutrition";
+import { addDaysTo } from "@/lib/domain/health";
+import { MAX_PLANS, MIN_MARKED_DAYS, TOO_FEW_CALORIES, emptyDays, nextPlanName, nutritionActivities, type Line, type NutritionPlan } from "@/lib/domain/nutrition";
 import { DAY_NAMES, daysLabel } from "@/lib/domain/plan-text";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
 import { CoachLink } from "./coach-link";
 import { FoodDays } from "./food-days";
-import { CalendarList, list, primary, quiet } from "./health-shared";
+import { CalendarList, dayName, list, primary, quiet, secondary, useSave } from "./health-shared";
+import { PlanCompare } from "./plan-compare";
 
 const PlanEditor = dynamic(() => import("./plan-editor"), {
   loading: () => <p className="py-6 text-sm text-zinc-500">Loading foods…</p>,
@@ -24,9 +27,27 @@ const PlanEditor = dynamic(() => import("./plan-editor"), {
 const amount = (l: Line) =>
   `${(l.yours < 10 && l.yours % 1 ? Math.round(l.yours * 10) / 10 : Math.round(l.yours)).toLocaleString("en-US")}${l.unit ? ` ${l.unit}` : ""}`;
 
-export function NutritionView({ data, result, todayStr }: { data: HealthData; result: PlanResult | null; todayStr: string }) {
-  const [editing, setEditing] = useState(false);
-  const { plan, followed } = data;
+export function NutritionView({
+  data,
+  food,
+  results,
+  todayStr,
+}: {
+  data: HealthData;
+  food: FoodPlans;
+  /** By plan. */
+  results: Record<string, PlanResult | null>;
+  todayStr: string;
+}) {
+  const [editing, setEditing] = useState<"this" | "new" | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const { save, pending, alert } = useSave();
+  const { followed } = data;
+  const { plans, stretches } = food;
+  const current = stretches[0]?.planId;
+  const shown = plans.find((p) => p.id === picked) ?? plans.find((p) => p.id === current) ?? plans[0];
+  const plan = shown?.plan;
+  const result = shown && results[shown.id];
   const title = (
     <h1 className="text-3xl font-semibold tracking-tight">
       <span aria-hidden>🥦</span> Nutrition
@@ -37,14 +58,25 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
       <div className="flex flex-col gap-6">
         {title}
         {editing ? (
-          <PlanEditor plan={plan} todayStr={todayStr} onClose={() => setEditing(false)} />
+          <PlanEditor
+            saved={editing === "this" ? (shown ?? null) : null}
+            from={editing === "new" ? (shown ?? null) : null}
+            name={nextPlanName(plans.map((p) => p.name))}
+            only={plans.length < 2}
+            todayStr={todayStr}
+            onClose={() => setEditing(null)}
+            onSaved={(id) => {
+              setPicked(id);
+              setEditing(null);
+            }}
+          />
         ) : (
           <>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Put in what you eat in a normal week. You get a level for how it covers what a body needs, and what would
               raise it most.
             </p>
-            <button type="button" onClick={() => setEditing(true)} className={`${primary} self-start`}>
+            <button type="button" onClick={() => setEditing("new")} className={`${primary} self-start`}>
               Make my food plan
             </button>
             <CoachLink levelKey="nutrition" />
@@ -53,19 +85,70 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
       </div>
     );
   const missing = emptyDays(plan);
-  const counted = followed.marked >= MIN_MARKED_DAYS;
+  const on = shown.id === current;
+  const counted = on && followed.marked >= MIN_MARKED_DAYS;
   return (
     <div className="flex flex-col gap-6">
       {title}
+      <div role="group" aria-label="Food plans" className="flex flex-wrap items-center gap-2">
+        {plans.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={p === shown}
+            onClick={() => setPicked(p.id)}
+            className={`min-h-11 max-w-full truncate rounded-lg px-4 text-sm font-medium ${
+              p === shown
+                ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
+                : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+            }`}
+          >
+            {p.name}
+          </button>
+        ))}
+        {plans.length < MAX_PLANS && (
+          <button type="button" onClick={() => setEditing("new")} className={quiet}>
+            + New plan
+          </button>
+        )}
+      </div>
       <section className="flex flex-col gap-2">
         <p className="text-5xl font-semibold tabular-nums">
           <span className="sr-only">Level </span>
-          {result.now}
+          {on ? result.now : result.level}
         </p>
+        {on && plans.length > 1 && (
+          <p className="text-sm">
+            You’ve been on this plan since{" "}
+            <span className="relative font-medium underline underline-offset-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900 dark:has-[:focus-visible]:ring-zinc-50">
+              {dayName(stretches[0].from)}
+              <input
+                type="date"
+                aria-label="The day you started this plan"
+                value={stretches[0].from}
+                min={stretches[1] && addDaysTo(stretches[1].from, 1)}
+                max={todayStr}
+                disabled={pending}
+                onChange={(e) => e.target.value && save(() => moveFoodPlanStart(e.target.value, todayStr))}
+                onClick={(e) => {
+                  // With a mouse only the hidden calendar icon would open it.
+                  if (!window.matchMedia("(pointer: fine)").matches) return;
+                  try {
+                    e.currentTarget.showPicker();
+                  } catch {
+                    // An old browser: typing still works.
+                  }
+                }}
+                className="absolute -inset-y-3 inset-x-0 w-full cursor-pointer opacity-0"
+              />
+            </span>
+            .
+          </p>
+        )}
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {counted
             ? `You followed your plan ${Math.round(followed.followed)} of ${followed.marked} days. Followed every day, it’s level ${result.level}.`
-            : "Your plan’s level, if you follow it. An average US diet is about 50."}
+            : "The level if you follow it. An average US diet is about 50."}
         </p>
         {missing.length > 0 && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
@@ -78,12 +161,21 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
             less is on purpose, do it with a doctor or dietitian.
           </p>
         )}
-        <button type="button" onClick={() => setEditing(true)} className={`${primary} mt-1 self-start`}>
-          Edit my plan
-        </button>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {!on && (
+            <button type="button" disabled={pending} onClick={() => save(() => startFoodPlan(shown.id, todayStr))} className={primary}>
+              {pending ? "One moment…" : "Start this plan today"}
+            </button>
+          )}
+          <button type="button" onClick={() => setEditing("this")} className={on ? primary : secondary}>
+            Edit this plan
+          </button>
+        </div>
+        {alert}
       </section>
 
-      <FoodDays days={data.foodDays} todayStr={todayStr} />
+      {on && <FoodDays days={data.foodDays} todayStr={todayStr} />}
+      {plans.length > 1 && <PlanCompare plans={plans} results={results} stretches={stretches} days={food.days} />}
 
       {result.fixes.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -123,7 +215,7 @@ export function NutritionView({ data, result, todayStr }: { data: HealthData; re
         </details>
       </section>
 
-      <Meals data={data} />
+      <Meals plan={plan} />
       <CalendarList area="nutrition" items={nutritionActivities()} linked={data.linked} todayStr={todayStr} />
       <CoachLink levelKey="nutrition" />
       <p className="text-xs text-zinc-500">
@@ -158,13 +250,13 @@ function Lines({ lines }: { lines: Line[] }) {
   );
 }
 
-function Meals({ data }: { data: HealthData }) {
+function Meals({ plan }: { plan: NutritionPlan }) {
   const format = useTimeFormat();
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-medium">My plan</h2>
+      <h2 className="font-medium">Meals</h2>
       <ul className={`${list} text-sm`}>
-        {data.plan!.meals.map((m) => (
+        {plan.meals.map((m) => (
           <li key={m.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
             <span>
               {m.name}

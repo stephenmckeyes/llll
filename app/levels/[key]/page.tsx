@@ -4,7 +4,7 @@
 
 import { notFound } from "next/navigation";
 
-import { getHealth } from "@/app/actions/health";
+import { getFoodPlans, getHealth } from "@/app/actions/health";
 import { getMyCertificates, getMySteps } from "@/app/actions/kit";
 import { getFavoriteSkills, getMyLevelResults } from "@/app/actions/levels";
 import { getMyLifts } from "@/app/actions/strength";
@@ -68,13 +68,17 @@ export default async function LevelPage({
   const favorites = canFavorite(key) ? getFavoriteSkills() : null;
   let body: React.ReactNode;
   if (health) {
-    const data = await getHealth(todayStr);
-    body =
-      health.key === "sleep" ? (
-        <SleepView data={data} todayStr={todayStr} />
-      ) : (
-        <NutritionView data={data} result={planResult(data.plan, data.followed, todayStr)} todayStr={todayStr} />
-      );
+    const [data, food] = await Promise.all([getHealth(todayStr), health.key === "nutrition" ? getFoodPlans(todayStr) : null]);
+    body = food ? (
+      <NutritionView
+        data={data}
+        food={food}
+        results={Object.fromEntries(food.plans.map((p) => [p.id, planResult(p.plan, data.followed, todayStr)]))}
+        todayStr={todayStr}
+      />
+    ) : (
+      <SleepView data={data} todayStr={todayStr} />
+    );
   } else if (step) {
     body = <StepView skillKey={step.key} initial={(await getMySteps())[step.key] ?? null} />;
   } else if (key === "workout") {

@@ -699,20 +699,12 @@ export function DayList({
         >
           Today
         </button>
-        {/* The Unlabeled chip's default Link points at the user's OWN
-            day view. In read-only friend mode the chip only shows
-            when the friend calendar wires up an `onUnlabeledJump`
-            callback — which replaces the Link with a client-side
-            jump into that friend's Day sub-view. */}
+        {/* On someone else's calendar it only ever goes to the day: the
+            catch-up page is for your own. */}
         {readOnly ? (
-          onUnlabeledJump && (
-            <IncompleteButton
-              info={incompleteInfo}
-              onJump={onUnlabeledJump}
-            />
-          )
+          onUnlabeledJump && <IncompleteButton info={incompleteInfo} onJump={onUnlabeledJump} readOnly />
         ) : (
-          <IncompleteButton info={incompleteInfo} />
+          <IncompleteButton info={incompleteInfo} onJump={jumpTo} />
         )}
         {/* Chips slot — right-aligned via ml-auto so the date
             controls keep their left grouping. */}

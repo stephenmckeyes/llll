@@ -261,6 +261,30 @@ export function byWeek<T extends { date: string; share: number; done: boolean; m
 /** Does the plan get close enough to the goal? */
 export const falls = (days: LongDay[]): boolean => days.length === 0 || Math.max(...days.map((d) => d.share)) < PEAK - 0.05;
 
+/** What distances are said in: miles or km, and yards or meters in the water. */
+export const metersPer = (kind: MissionKind, u: DistUnit): number => (kind === "swim" ? (u === "mi" ? M_PER_YD : 1) : u === "mi" ? M_PER_MI : 1000);
+
+/** Round distances to draw lines at, up to a goal of this many miles (or km, yards, meters).
+ *  A few, and none so close to the goal that the two labels touch. */
+export function distanceMarks(goal: number): number[] {
+  const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((s) => goal / s <= 4.5) ?? 10_000;
+  const marks: number[] = [];
+  for (let m = step; m <= goal * 0.82; m += step) marks.push(m);
+  return marks;
+}
+
+/** Why the long days rise and dip, for under their chart. */
+export function climbNote(kind: CardioType, weeks: LongDay[], goal: Size, u: DistUnit): string {
+  const far = (share: number) => sayDistance(kind, goal.distanceM * share, u);
+  const top = Math.max(...weeks.map((w) => w.share));
+  const dips = weeks.slice(0, -1).filter((w) => w.easy).length;
+  const rise =
+    top - weeks[0].share < 0.03
+      ? "You can already go about this far, so this keeps you ready."
+      : `From ${far(weeks[0].share)} to ${far(top)}, a little farther most weeks${falls(weeks) ? "" : `, so ${far(1)} is within reach`}.`;
+  return `${rise} ${dips > 1 ? "The dips are easier weeks, so you recover." : dips ? "The dip is an easier week, so you recover." : "The last one is short, so you start fresh."}`;
+}
+
 const near = (n: number, step: number) => Math.max(step, Math.round(n / step) * step);
 /** "4.5 mi", "900 yd": what you'd say out loud. */
 export function sayDistance(kind: CardioType, m: number, u: DistUnit): string {
@@ -297,7 +321,7 @@ export const triWorkout = (tri: TriKey, u: DistUnit): WorkoutPlan => workoutOf(T
 
 /** What the day's row says, and the workout that Complete opens with the distance filled in. */
 export function longDayRow(kind: CardioType, d: LongDay, u: DistUnit, tip = ""): { scheduled_for: string; notes: string; workout: WorkoutPlan } {
-  const m = kind === "swim" ? (u === "mi" ? M_PER_YD : 1) : u === "mi" ? M_PER_MI : 1000;
+  const m = metersPer(kind, u);
   const said = Number(sayDistance(kind, d.distanceM, u).replace(/,/g, "").split(" ")[0]);
   const step = u === "mi" ? 100 * M_PER_FT : 25;
   const words = [`About ${saySize(kind, d, u)}.`, d.easy ? "Smaller on purpose, so you recover." : "", tip];

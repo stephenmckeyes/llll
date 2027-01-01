@@ -101,7 +101,7 @@ export function GridQuickActions({
 
   function finished(status: "completed" | "missed") {
     onResolved(instance.id, status);
-    if (isPast) dispatchInstanceResolved({ wasUnlabeled: true });
+    if (isPast) dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
   }
 
   function handleComplete() {

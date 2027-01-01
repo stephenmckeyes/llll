@@ -9,6 +9,25 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Catching up is lighter, and only when it's needed** (user, Jan 1: "if you only didn't fill things out for the previous day or
+  two this can be really annoying"). Unlabeled, and its line in Notifications, open `/catch-up` only when what's unfilled is on more
+  than two different days; on one or two they go to the first of them on the calendar, as they did before the page existed, and the
+  next tap goes on to the next one (`unlabeledInfo` and `unlabeledHref` in `lib/domain/unlabeled.ts`; `instanceId` on the resolved
+  event). The page itself: the past week as circles under one row of weekdays, older weeks folded away and counted as missed, three
+  words for a one-time thing (Did it, Today, Drop; "Another day" is gone), one Save and one Undo for all of it (`saveCatchUp`,
+  `undoCatchUp`). One color, no boxes or lines. A one-time thing nobody said anything about stays unlabeled. A friend's or group's
+  button only ever goes to the day.
+- **The end date of a one-time activity is blank** unless it lasts several days (user, Jan 1). It's still saved as ending the day it
+  starts; the form just doesn't show a date nobody typed (`endToShow`), so moving the day left the old one behind as the end. An event
+  over several days keeps its length when its first day moves (`movedEnd`). Also fixes Once changed to Daily ending the same day.
+- **Several food plans** (0138, user, Jan 1: "so they can see the effects of different diets they switch between throughout time").
+  `food_plans` are the plans, `food_plan_starts` says from which day each was followed; `nutrition_plans` (one plan, a copy per day) was
+  copied into them as "Plan 1" and is unused. With two or more, Nutrition shows the level of each stretch of days, off-plan days
+  counted, and the plans side by side (`plan-compare.tsx`). Changing a plan changes it for its past days too: a different diet is a
+  new plan, which can start as a copy. The day the current one started can be moved. It compares food only, nothing about the body.
+- **The climb chart says what it is** (user, Jan 1: "confusing because it doesn't label the y-axis"): a title ("Your long run, week by
+  week"), round distances at the side with the goal in bold on top (`distanceMarks`), and under the title in the planner why it rises
+  and dips (`climbNote`). Same chart on the mission's page, without the note.
 - **Celebrations** (user, Dec 31: "one where you can get confetti and some small celebration when you complete activities.
   Choose a default one that is fun but that doesn't make noise"). It replaces nothing: completing used to only turn the row green.
   Settings, Appearance has Confetti (what everyone starts with, silent), Fireworks (confetti, a firework and sound) and Plain

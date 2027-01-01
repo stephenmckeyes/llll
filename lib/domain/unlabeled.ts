@@ -14,6 +14,39 @@ export type PastGroup = {
   days: Array<{ id: string; day: string }>;
 };
 
+/** On a day or two, the calendar itself is quicker than a page for it (user, Jan 1). */
+const FEW_DAYS = 2;
+
+export type UnlabeledInfo = {
+  count: number;
+  oldestDate: string | null;
+  /** Each one, oldest first, while they're on a day or two. Null = on more days than that. */
+  few: Array<{ id: string; day: string }> | null;
+};
+
+/** What the Unlabeled button needs to know. */
+export function unlabeledInfo(rows: PendingRow[], rhythms: ReadonlyMap<string, Rhythm>, today: string): UnlabeledInfo {
+  const all = pastDays(rows, rhythms, today)
+    .flatMap((g) => g.days)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const few = new Set(all.map((x) => x.day)).size <= FEW_DAYS;
+  return { count: all.length, oldestDate: all[0]?.day ?? null, few: few ? all : null };
+}
+
+/** The first one on the calendar, or the catch-up page once there are more days than that. */
+export const unlabeledHref = ({ few, oldestDate }: Pick<UnlabeledInfo, "few" | "oldestDate">): string =>
+  few && oldestDate ? `/?view=day&date=${oldestDate}` : "/catch-up";
+
+/** The days before today in rows of seven that end yesterday, so a weekday keeps its column.
+ *  Oldest first, back to `oldest`; the last row is the past week. */
+export function weeksBack(today: string, oldest: string): string[][] {
+  const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const weeks = [Array.from({ length: 7 }, (_, i) => day(i - 7))];
+  while (weeks[0][0] > oldest && weeks.length < 600)
+    weeks.unshift(Array.from({ length: 7 }, (_, i) => day(i - 7 * (weeks.length + 1))));
+  return weeks;
+}
+
 /** One group per activity: one-time things first (latest first), then what repeats (most days first). */
 export function pastDays(rows: PendingRow[], rhythms: ReadonlyMap<string, Rhythm>, today: string): PastGroup[] {
   const groups = new Map<string, PastGroup>();

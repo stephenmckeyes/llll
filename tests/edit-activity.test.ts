@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { readActivityForm, readRhythm, sameValue } from "@/lib/domain/activity-form-data";
+import { endToShow, movedEnd, readActivityForm, readRhythm, sameValue } from "@/lib/domain/activity-form-data";
 import { datesToAdd } from "@/lib/domain/backfill";
 import { canSplitDay, oneDayChange, oneDayInitial, sameBeat, type DayRow, type Series } from "@/lib/domain/edit-one-day";
 
@@ -24,6 +24,30 @@ const day: DayRow = {
   planned_time: null,
   planned_end_time: null,
 };
+
+describe("the end date of a one-time activity", () => {
+  test("is blank when it's just the day it starts", () => {
+    expect(endToShow({ type: "single" }, "2027-01-06", "2027-01-06")).toBe("");
+    expect(endToShow({ type: "single" }, "2027-01-06", null)).toBe("");
+    expect(endToShow({ type: "single" }, "2027-01-06", "2027-01-08")).toBe("2027-01-08");
+    // One day of a daily thing really does end that day.
+    expect(endToShow({ type: "daily" }, "2027-01-06", "2027-01-06")).toBe("2027-01-06");
+  });
+  test("moves along with the first day", () => {
+    expect(movedEnd("2027-01-06", "2027-01-08", "2027-01-30")).toBe("2027-02-01");
+    expect(movedEnd("2027-01-06", "2027-01-08", "2027-01-02")).toBe("2027-01-04");
+    expect(movedEnd("2027-03-10", "2027-03-15", "2027-03-12")).toBe("2027-03-17");
+  });
+  test("never turns one day into several", () => {
+    expect(movedEnd("2027-01-06", "", "2027-01-02")).toBe("");
+    expect(movedEnd("2027-01-06", "2027-01-06", "2027-01-02")).toBe("");
+  });
+  test("stays while the first day is being picked again, unless it's before it", () => {
+    expect(movedEnd("2027-01-06", "2027-01-08", "")).toBe("2027-01-08");
+    expect(movedEnd("", "2027-01-08", "2027-01-07")).toBe("2027-01-08");
+    expect(movedEnd("", "2027-01-08", "2027-01-09")).toBe("");
+  });
+});
 
 /** What the form sends when it opens on that day, with some fields changed. */
 function form(changes: Record<string, string | string[] | null> = {}) {

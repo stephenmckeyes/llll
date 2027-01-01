@@ -1,7 +1,7 @@
 "use server";
 
 // ---------------------------------------------------------------------------
-// Sleep and nutrition behind /levels (migrations 0110, 0115, 0120). Private.
+// Sleep and nutrition behind /levels (migrations 0110, 0115, 0120, 0138). Private.
 // NOTE: "use server" — only async functions may be exported.
 // ---------------------------------------------------------------------------
 
@@ -13,16 +13,23 @@ import { FILLED_AHEAD } from "@/lib/domain/day-window";
 import { WINDOW_DAYS, addDaysTo, isClock, toClock, toMin, type HealthKey, type LinkedActivity } from "@/lib/domain/health";
 import {
   FOLLOW_DAILY,
+  MAX_PLANS,
+  PLAN_NAME,
   SWAP_CHECKS,
+  followedIn,
   hasFood,
   nutritionActivities,
   parsePlan,
+  stretchesOf,
   swapScore,
   type FoodDay,
+  type FoodPlan,
   type NutritionPlan,
+  type Stretch,
 } from "@/lib/domain/nutrition";
 import { generateInstances } from "@/lib/domain/rhythms";
 import { FALL_ASLEEP, sleepActivities, type SleepLog, type SleepTarget } from "@/lib/domain/sleep";
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { error: string };
@@ -42,9 +49,11 @@ export type HealthData = {
   target: SleepTarget | null;
   /** What these pages put on the calendar and is still there. */
   linked: LinkedActivity[];
+  /** The food plan they're on now. */
   plan: NutritionPlan | null;
   /** The last two weeks, for the days that say how eating went. */
   foodDays: FoodDay[];
+  /** Of those, the days since they started this plan. */
   followed: { followed: number; marked: number };
 };
 
@@ -55,7 +64,7 @@ export async function getHealth(today: string): Promise<HealthData> {
     supabase.from("health_logs").select("day, bed, asleep, awake, fall_asleep_min").eq("user_id", user.id).gte("day", from).lte("day", today),
     supabase.from("sleep_targets").select("bed, wake").eq("user_id", user.id).maybeSingle(),
     supabase.from("health_changes").select("id, area, kind, activity_id, activities(archived_at)").eq("user_id", user.id).eq("closed", false),
-    supabase.from("nutrition_plans").select("plan").eq("user_id", user.id).order("day", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("food_plan_starts").select("day, food_plans(plan)").eq("user_id", user.id).lte("day", today).order("day", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("nutrition_days").select("day, score, swap").eq("user_id", user.id).gte("day", from).lte("day", today),
   ]);
   for (const r of [logs, target, changes, plan, food]) if (r.error) console.error("getHealth:", r.error.message);
@@ -66,17 +75,18 @@ export async function getHealth(today: string): Promise<HealthData> {
   const foodDays = await withTaps(
     supabase,
     ((food.data ?? []) as Array<FoodDay>).map((d) => ({ ...d, score: Number(d.score) })),
-    live.find((c) => c.kind === FOLLOW_DAILY)?.activity_id ?? null,
+    live.flatMap((c) => (c.kind === FOLLOW_DAILY && c.activity_id ? [c.activity_id] : [])),
     from,
     today
   );
+  const now = plan.data as unknown as { day: string; food_plans: { plan: unknown } | null } | null;
   return {
     logs: (logs.data ?? []) as SleepLog[],
     target: (target.data as SleepTarget | null) ?? null,
     linked: live.map(({ id, area, kind }) => ({ id, area, kind })),
-    plan: parsePlan((plan.data as { plan: unknown } | null)?.plan),
+    plan: parsePlan(now?.food_plans?.plan),
     foodDays,
-    followed: { followed: foodDays.reduce((n, d) => n + d.score, 0), marked: foodDays.length },
+    followed: followedIn(foodDays, now?.day ?? from, null),
   };
 }
 
@@ -84,18 +94,23 @@ export async function getHealth(today: string): Promise<HealthData> {
 async function withTaps(
   supabase: Awaited<ReturnType<typeof createClient>>,
   said: FoodDay[],
-  daily: string | null,
+  daily: string[],
   from: string,
   to: string
 ): Promise<FoodDay[]> {
-  if (!daily) return said;
-  const { data } = await supabase
-    .from("activity_instances")
-    .select("status, scheduled_for")
-    .eq("activity_id", daily)
-    .in("status", ["completed", "missed"])
-    .gte("scheduled_for", from)
-    .lte("scheduled_for", to);
+  if (daily.length === 0) return said;
+  const { data } = await allRows((a, z) =>
+    supabase
+      .from("activity_instances")
+      .select("status, scheduled_for")
+      .in("activity_id", daily)
+      .in("status", ["completed", "missed"])
+      .gte("scheduled_for", from)
+      .lte("scheduled_for", to)
+      .order("scheduled_for")
+      .order("id")
+      .range(a, z)
+  );
   const known = new Set(said.map((d) => d.day));
   return [
     ...said,
@@ -171,19 +186,120 @@ export async function setSleepTarget(target: SleepTarget): Promise<Result> {
 
 // ---- Nutrition -----------------------------------------------------------------
 
-/** Replaces today's plan; earlier days stay as history. */
-export async function saveNutritionPlan(today: string, input: NutritionPlan): Promise<Result> {
+export type FoodPlans = {
+  /** In the order they were made. */
+  plans: FoodPlan[];
+  /** Which one when, newest first. */
+  stretches: Stretch[];
+  /** Every day that was marked since the first plan. */
+  days: FoodDay[];
+};
+
+/** All of their plans and how each went, for the Nutrition page. */
+export async function getFoodPlans(today: string): Promise<FoodPlans> {
+  const { supabase, user } = await authed();
+  const [plans, starts, taps] = await Promise.all([
+    supabase.from("food_plans").select("id, name, plan").eq("user_id", user.id).order("created_at").order("id"),
+    supabase.from("food_plan_starts").select("day, plan_id").eq("user_id", user.id).lte("day", today).order("day"),
+    // Taken off the calendar or not: the days it was marked still happened.
+    supabase.from("health_changes").select("activity_id").eq("user_id", user.id).eq("kind", FOLLOW_DAILY).not("activity_id", "is", null),
+  ]);
+  for (const r of [plans, starts, taps]) if (r.error) console.error("getFoodPlans:", r.error.message);
+  const stretches = stretchesOf(((starts.data ?? []) as Array<{ day: string; plan_id: string }>).map((s) => ({ day: s.day, planId: s.plan_id })));
+  const first = stretches[stretches.length - 1]?.from;
+  const { data: said } = first
+    ? await allRows((a, z) =>
+        supabase.from("nutrition_days").select("day, score, swap").eq("user_id", user.id).gte("day", first).lte("day", today).order("day").range(a, z)
+      )
+    : { data: [] };
+  return {
+    plans: ((plans.data ?? []) as Array<{ id: string; name: string; plan: unknown }>).flatMap((p) => {
+      const plan = parsePlan(p.plan);
+      return plan ? [{ id: p.id, name: p.name, plan }] : [];
+    }),
+    stretches,
+    days: first
+      ? await withTaps(
+          supabase,
+          ((said ?? []) as FoodDay[]).map((d) => ({ ...d, score: Number(d.score) })),
+          [...new Set((taps.data ?? []).map((t) => t.activity_id as string))],
+          first,
+          today
+        )
+      : [],
+  };
+}
+
+/** A new plan (`id` = null) or changes to one. The very first is followed from today. */
+export async function saveFoodPlan(
+  today: string,
+  input: { id: string | null; name: string; plan: NutritionPlan }
+): Promise<{ ok: true; id: string } | { error: string }> {
   if (!validDay(today)) return FAILED;
-  const plan = parsePlan(input);
+  const plan = parsePlan(input.plan);
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, PLAN_NAME) : "";
   if (!plan) return { error: "Something in the plan isn't valid. Check the amounts." };
   if (!hasFood(plan)) return { error: "Add at least one food first." };
+  if (!name) return { error: "Give the plan a name." };
   const { supabase, user } = await authed();
-  const { error } = await supabase
-    .from("nutrition_plans")
-    .upsert({ user_id: user.id, day: today, plan }, { onConflict: "user_id,day" });
+  let id = input.id;
+  if (id) {
+    const { data, error } = await supabase.from("food_plans").update({ name, plan }).eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+    if (error || !data) return FAILED;
+  } else {
+    const { count } = await supabase.from("food_plans").select("id", { count: "exact", head: true }).eq("user_id", user.id);
+    if ((count ?? 0) >= MAX_PLANS) return { error: `That's ${MAX_PLANS} plans already. Delete one you don't need first.` };
+    const { data, error } = await supabase.from("food_plans").insert({ user_id: user.id, name, plan }).select("id").single();
+    if (error || !data) return FAILED;
+    id = data.id as string;
+    const { data: started } = await supabase.from("food_plan_starts").select("day").eq("user_id", user.id).limit(1);
+    if (started?.length === 0) await supabase.from("food_plan_starts").insert({ user_id: user.id, day: today, plan_id: id });
+  }
+  revalidatePath("/levels", "layout");
+  return { ok: true, id };
+}
+
+/** From today on, this one. */
+export async function startFoodPlan(id: string, today: string): Promise<Result> {
+  if (!validDay(today)) return FAILED;
+  const { supabase, user } = await authed();
+  const { error } = await supabase.from("food_plan_starts").upsert({ user_id: user.id, day: today, plan_id: id }, { onConflict: "user_id,day" });
+  if (error) return FAILED;
+  await mergeStarts(supabase, user.id);
+  revalidatePath("/levels", "layout");
+  return { ok: true };
+}
+
+/** They started the one they're on earlier or later than it says: after the one before it, up to today. */
+export async function moveFoodPlanStart(to: string, today: string): Promise<Result> {
+  if (!validDay(today) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to > today) return { error: "Pick a day up to today." };
+  const { supabase, user } = await authed();
+  const { data } = await supabase.from("food_plan_starts").select("day").eq("user_id", user.id).lte("day", today).order("day", { ascending: false }).limit(2);
+  const [now, before] = (data ?? []).map((x) => x.day as string);
+  if (!now) return FAILED;
+  if (before && to <= before) return { error: "That's before you started the plan before it." };
+  const { error } = await supabase.from("food_plan_starts").update({ day: to }).eq("user_id", user.id).eq("day", now);
   if (error) return FAILED;
   revalidatePath("/levels", "layout");
   return { ok: true };
+}
+
+/** Gone, and its days with it: the plan before it then ran until the next one. */
+export async function deleteFoodPlan(id: string): Promise<Result> {
+  const { supabase, user } = await authed();
+  const { error } = await supabase.from("food_plans").delete().eq("id", id).eq("user_id", user.id);
+  if (error) return FAILED;
+  await mergeStarts(supabase, user.id);
+  revalidatePath("/levels", "layout");
+  return { ok: true };
+}
+
+/** Going from a plan to the same plan isn't a start. */
+async function mergeStarts(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from("food_plan_starts").select("day, plan_id").eq("user_id", userId).order("day");
+  const all = (data ?? []) as Array<{ day: string; plan_id: string }>;
+  const extra = all.filter((s, i) => i > 0 && all[i - 1].plan_id === s.plan_id).map((s) => s.day);
+  if (extra.length > 0) await supabase.from("food_plan_starts").delete().eq("user_id", userId).in("day", extra);
 }
 
 /** How a day went against the plan. `swap` = the answers about what was eaten instead. */

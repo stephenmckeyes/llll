@@ -1,111 +1,84 @@
 "use client";
 
-// ---------------------------------------------------------------------------
-// UnlabeledButton (file kept as `incomplete-button.tsx` for backward
-// import-path stability) — shown next to the "Today" button in every
-// view's navigator. Opens the catch-up page, which lists every past
-// activity_instance whose status is still `pending` — i.e. the
-// user neither marked it completed nor missed. We call these "unlabeled"
-// in the UI because that's what they are from the user's POV: a
-// scheduled occurrence that's gone past without a verdict.
+// The "Unlabeled" button beside Today in every view: past days nobody marked done or
+// missed. On a day or two it goes to the first of them on the calendar; once there are
+// more, to the catch-up page (lib/domain/unlabeled.ts). With nothing to mark it's gone.
 //
-// When count is 0, the button hides entirely — "all caught up" is its
-// own UX state and a disabled button would just be visual noise.
-//
-// OPTIMISTIC UPDATE: marking an unlabeled instance complete/missed
-// dispatches `mission-instance-resolved` (see lib/ui/instance-resolved-
-// event). This component subscribes and decrements its local count
-// IMMEDIATELY so the chip drops without waiting for the next server
-// revalidation. The local count resyncs to props whenever a fresh
-// `info` prop arrives (server is truth on every render).
-// ---------------------------------------------------------------------------
+// Marking one tells it right away (lib/ui/instance-resolved-event.ts), so the number drops
+// and the next tap goes on to the next one. Whatever the server says later wins.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { unlabeledHref, type UnlabeledInfo } from "@/lib/domain/unlabeled";
 import { subscribeInstanceResolved } from "@/lib/ui/instance-resolved-event";
 
 import { LinkLoadingBar } from "./loading-bar";
 
-export type IncompleteInfo = {
-  count: number;
-  oldestDate: string | null;
-};
+export type IncompleteInfo = UnlabeledInfo;
+
+const NONE: ReadonlySet<string> = new Set();
 
 export function IncompleteButton({
   info,
   onJump,
+  readOnly = false,
 }: {
   info: IncompleteInfo;
-  /** Optional override for the click behavior. When set, the chip
-   *  renders as a plain button that calls `onJump(oldestDate)` instead
-   *  of opening the catch-up page. Used by the friend calendar, whose
-   *  sub-view + date are client state on one page rather than URL
-   *  params. */
+  /** Where a day can be shown without loading a page. */
   onJump?: (date: string) => void;
+  /** Someone else's calendar: always the day, never the catch-up page. */
+  readOnly?: boolean;
 }) {
-  // Local count starts at the server-provided value. We mirror the
-  // prop into state during render via the snapshot pattern (React 19
-  // lints the equivalent useEffect form). Every new server prop wins
-  // — optimistic decrements between renders just hide the chip a bit
-  // earlier than the round-trip would.
+  const [seen, setSeen] = useState(info);
   const [count, setCount] = useState(info.count);
-  const [snapshot, setSnapshot] = useState(info.count);
-  if (snapshot !== info.count) {
-    setSnapshot(info.count);
+  /** Marked since the server last said. */
+  const [marked, setMarked] = useState(NONE);
+  if (seen !== info) {
+    setSeen(info);
     setCount(info.count);
+    setMarked(NONE);
   }
 
-  // Subscribe to instance-resolved events. Each event with
-  // wasUnlabeled=true means the user just decided (or un-decided) an
-  // unlabeled row. delta is -1 when resolving (drop the chip) and +1
-  // when un-labeling back to pending (restore it). Floor at 0 so a
-  // stale double-fire can't go negative.
-  useEffect(() => {
-    return subscribeInstanceResolved((detail) => {
-      if (!detail.wasUnlabeled) return;
-      const delta = detail.delta ?? -1;
-      setCount((c) => Math.max(0, c + delta));
-    });
-  }, []);
-
-  if (count === 0 || !info.oldestDate) return null;
-
-  const commonClass =
-    "relative inline-flex shrink-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900";
-  const label = `${count} unlabeled`;
-  const badge = (
-    // Red circle badge — matches the inline UnlabeledBadge that appears
-    // next to activity names in the grid view, so the two surfaces feel
-    // like the same warning.
-    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
-      {count > 99 ? "99+" : count}
-    </span>
+  useEffect(
+    () =>
+      subscribeInstanceResolved(({ wasUnlabeled, delta = -1, instanceId }) => {
+        if (!wasUnlabeled) return;
+        setCount((c) => Math.max(0, c + delta));
+        setMarked((prev) => {
+          const next = new Set(prev);
+          if (delta < 0) next.add(instanceId);
+          else next.delete(instanceId);
+          return next;
+        });
+      }),
+    []
   );
 
-  if (onJump) {
-    const oldest = info.oldestDate;
+  const day = info.few?.find((x) => !marked.has(x.id))?.day ?? info.oldestDate;
+  if (count === 0 || !day) return null;
+
+  const look =
+    "relative inline-flex shrink-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900";
+  const label = `${count} unlabeled`;
+  const inside = (
+    <>
+      Unlabeled
+      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
+        {count > 99 ? "99+" : count}
+      </span>
+    </>
+  );
+
+  if (onJump && (readOnly || info.few))
     return (
-      <button
-        type="button"
-        onClick={() => onJump(oldest)}
-        aria-label={label}
-        className={commonClass}
-      >
-        Unlabeled
-        {badge}
+      <button type="button" onClick={() => onJump(day)} aria-label={label} className={look}>
+        {inside}
       </button>
     );
-  }
-
   return (
-    <Link
-      href="/catch-up"
-      aria-label={label}
-      className={commonClass}
-    >
-      Unlabeled
-      {badge}
+    <Link href={unlabeledHref({ few: info.few, oldestDate: day })} aria-label={label} className={look}>
+      {inside}
       <LinkLoadingBar />
     </Link>
   );

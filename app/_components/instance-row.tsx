@@ -288,7 +288,7 @@ export function InstanceRow({
       // instance gets resolved. Skipped for mid-accumulation +1s and
       // future-scheduled rows (those weren't unlabeled to begin with).
       if (isCurrentlyUnlabeled) {
-        dispatchInstanceResolved({ wasUnlabeled: true });
+        dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
       }
     } else {
       setOptimisticDelta((d) => d + 1);
@@ -315,7 +315,7 @@ export function InstanceRow({
     holdHeight();
     onResolve(instance.id, "missed");
     if (isCurrentlyUnlabeled) {
-      dispatchInstanceResolved({ wasUnlabeled: true });
+      dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
     }
     const pending = missInstance(instance.id);
     missResultRef.current = pending;
@@ -335,7 +335,7 @@ export function InstanceRow({
     setDoneThisWeek(null);
     setOptimisticDelta(-instance.completionCount);
     if (isCurrentlyUnlabeled) {
-      dispatchInstanceResolved({ wasUnlabeled: true, delta: 1 });
+      dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true, delta: 1 });
     }
     const missed = missResultRef.current;
     missResultRef.current = null;
@@ -361,7 +361,7 @@ export function InstanceRow({
     }
     onResolve(instance.id, "completed");
     celebrate();
-    if (isCurrentlyUnlabeled) dispatchInstanceResolved({ wasUnlabeled: true });
+    if (isCurrentlyUnlabeled) dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
     startTransition(async () => {
       await collective.onComplete(instance.id);
     });
@@ -373,7 +373,7 @@ export function InstanceRow({
       if (!ok) return;
     }
     onResolve(instance.id, "missed");
-    if (isCurrentlyUnlabeled) dispatchInstanceResolved({ wasUnlabeled: true });
+    if (isCurrentlyUnlabeled) dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
     startTransition(async () => {
       await collective.onMiss(instance.id);
     });
@@ -382,7 +382,7 @@ export function InstanceRow({
     if (!collective) return;
     onUnresolve(instance.id);
     if (isCurrentlyUnlabeled)
-      dispatchInstanceResolved({ wasUnlabeled: true, delta: 1 });
+      dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true, delta: 1 });
     startTransition(async () => {
       await collective.onReset(instance.id);
     });

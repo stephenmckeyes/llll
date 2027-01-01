@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0138**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0139**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -72,7 +72,7 @@ is done, move its details there and delete it from this page.
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
 - Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
   templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, `adventure_roads`, goals (`goal_target`,
-  `goal_period`, `goal_metric`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
+  `goal_period`, `goal_metric`), `nutrition_plans` (copied to `food_plans`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
   `rollover_change_rhythm`, `add_activity_fields`, `auto_complete_community_past_due`, `completion_mode`, `auto_resolve`.
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.

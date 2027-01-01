@@ -36,9 +36,8 @@ import { isStreaksRange, type StreaksRange } from "@/lib/domain/streaks-range";
 import { ensureInstancesBackfilled } from "@/lib/domain/backfill";
 import {
   frequencyDueDay,
-  isPastDuePending,
-  unlabeledLandingDay,
 } from "@/lib/domain/frequency-period";
+import { unlabeledInfo, type PendingRow } from "@/lib/domain/unlabeled";
 import { rhythmCategoryLabel } from "@/lib/domain/rhythm-summary";
 import {
   computeStreakValue,
@@ -430,8 +429,8 @@ function ymdInTimeZone(iso: string, timezone: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// fetchIncompleteInfo — used by every view's navigator to power the
-// "Incomplete (N)" chip + jump-to-oldest behavior.
+// fetchIncompleteInfo — what the "Unlabeled (N)" button in every view's
+// navigator counts and where it goes (lib/domain/unlabeled.ts).
 // ---------------------------------------------------------------------------
 
 async function fetchIncompleteInfo(
@@ -455,7 +454,7 @@ async function fetchIncompleteInfo(
   //
   // Events from another calendar resolve themselves once past, so they never nag.
   const active = [...activities.values()].filter((a) => a.start_date < todayStr);
-  if (active.length === 0) return { count: 0, oldestDate: null };
+  if (active.length === 0) return unlabeledInfo([], new Map(), todayStr);
 
   const rhythmById = new Map(active.map((a) => [a.id, a.rhythm] as const));
   const ids = active.map((a) => a.id);
@@ -463,7 +462,7 @@ async function fetchIncompleteInfo(
   const { data: pendingRows } = await allRows((a, z) =>
     supabase
       .from("activity_instances")
-      .select("activity_id, scheduled_for")
+      .select("id, activity_id, scheduled_for")
       .in("activity_id", ids)
       .eq("status", "pending")
       .lt("scheduled_for", todayStr)
@@ -472,31 +471,7 @@ async function fetchIncompleteInfo(
       .range(a, z)
   );
 
-  const rows = (pendingRows ?? []) as Array<{
-    activity_id: string;
-    scheduled_for: string;
-  }>;
-
-  // Filter in JS using the rhythm-aware rule. For frequency, the row's
-  // landing day (where the chip should JUMP) is the period's due day,
-  // not scheduled_for. For everything else it's scheduled_for.
-  type Past = { landingDay: string };
-  const past: Past[] = [];
-  for (const r of rows) {
-    const rh = rhythmById.get(r.activity_id);
-    if (!rh) continue;
-    if (!isPastDuePending(r.scheduled_for, rh, todayStr)) continue;
-    past.push({ landingDay: unlabeledLandingDay(r.scheduled_for, rh) });
-  }
-
-  if (past.length === 0) return { count: 0, oldestDate: null };
-
-  // Oldest landing day → where the "jump to oldest" chip routes the
-  // user. `visibleOnDay` is guaranteed to render the row on that day,
-  // so the section will be non-empty when they land.
-  let oldest = past[0].landingDay;
-  for (const p of past) if (p.landingDay < oldest) oldest = p.landingDay;
-  return { count: past.length, oldestDate: oldest };
+  return unlabeledInfo((pendingRows ?? []) as PendingRow[], rhythmById, todayStr);
 }
 
 // ---------------------------------------------------------------------------

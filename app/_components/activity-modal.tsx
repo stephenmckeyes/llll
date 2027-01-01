@@ -117,7 +117,7 @@ export function ActivityModal({
     cheer();
     onClose();
     if (isCurrentlyUnlabeled) {
-      dispatchInstanceResolved({ wasUnlabeled: true });
+      dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
     }
     startTransition(async () => {
       await completeInstance(instance.id);
@@ -137,7 +137,7 @@ export function ActivityModal({
     }
     onClose();
     if (isCurrentlyUnlabeled) {
-      dispatchInstanceResolved({ wasUnlabeled: true });
+      dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
     }
     startTransition(async () => {
       await missInstance(instance.id);
@@ -301,7 +301,7 @@ export function ActivityModal({
             setEntryOpen(false);
             onClose();
             if (isCurrentlyUnlabeled) {
-              dispatchInstanceResolved({ wasUnlabeled: true });
+              dispatchInstanceResolved({ instanceId: instance.id, wasUnlabeled: true });
             }
             router.refresh();
           }}

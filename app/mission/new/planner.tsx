@@ -17,13 +17,14 @@ import { BackButton } from "@/app/_components/back-button";
 import { ShareLinkButton } from "@/app/_components/share-link";
 import { ShareWith, type Friend } from "@/app/_components/share-with";
 import type { AdventureCategory } from "@/lib/domain/adventures";
-import { M_PER_MI, M_PER_YD, type CardioType } from "@/lib/domain/cardio";
+import type { CardioType } from "@/lib/domain/cardio";
 import type { City } from "@/lib/domain/city";
 import { besideName, doesEach, finishLine, inCapitals, isDated, minutesIn, practiceOf, sayFinish } from "@/lib/domain/finish-line";
 import {
   addDays,
   byWeek,
   cautions,
+  climbNote,
   falls,
   firstOf,
   goalDay,
@@ -32,6 +33,7 @@ import {
   isEndurance,
   legSize,
   longDays,
+  metersPer,
   onDays,
   readyOn,
   sayDistance,
@@ -358,10 +360,10 @@ function Steps({
                 inputMode="decimal"
                 min="0"
                 step="any"
-                value={far || (size ? Math.round((size.distanceM / perUnit(goal.kind, unit)) * 10) / 10 : "")}
+                value={far || (size ? Math.round((size.distanceM / metersPer(goal.kind, unit)) * 10) / 10 : "")}
                 onChange={(e) => {
                   setFar(e.target.value);
-                  const m = Number(e.target.value) * perUnit(goal.kind, unit);
+                  const m = Number(e.target.value) * metersPer(goal.kind, unit);
                   changeGoal({ kind: goal.kind, size: m >= 50 && m <= 500_000 ? { distanceM: m, climbM: size?.climbM ?? 0 } : null });
                 }}
                 className={`${field} max-w-32`}
@@ -562,9 +564,10 @@ function Steps({
         <Climb
           days={byWeek(onDays(single.weeks, itemOf(null)!.days, target).map((d) => ({ date: d.date, share: d.share, done: false, missed: false })))}
           target={target}
-          first={sayDistance(single.kind, single.weeks[0].distanceM, unit)}
-          peak={sayDistance(single.kind, Math.max(...single.weeks.map((d) => d.distanceM)), unit)}
-          goal={saySize(single.kind, single.size, unit)}
+          kind={single.kind}
+          size={single.size}
+          unit={unit}
+          note={climbNote(single.kind, single.weeks, single.size, unit)}
         />
       )}
       <ul className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
@@ -601,7 +604,7 @@ function Steps({
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">Once, tomorrow{i.key === "signup" && place?.eventUrl ? `, at ${siteName(place.eventUrl)}` : ""}</p>
                   ))}
                 {much && <p className="text-sm font-medium text-red-700 dark:text-red-400">{much.title}</p>}
-                {i.on && part && part.weeks.length > 1 && (
+                {i.on && part && part !== single && part.weeks.length > 1 && (
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     {sayDistance(part.kind, part.weeks[0].distanceM, unit)} the first time, up to {sayDistance(part.kind, Math.max(...part.weeks.map((d) => d.distanceM)), unit)}.
                   </p>
@@ -667,8 +670,6 @@ function Steps({
     </>
   );
 }
-
-const perUnit = (kind: MissionKind, unit: "km" | "mi") => (kind === "swim" ? (unit === "mi" ? M_PER_YD : 1) : unit === "mi" ? M_PER_MI : 1000);
 
 /** Not recommended, and why. Theirs to keep. */
 function Warning({ caution, onKeep, onUndo }: { caution: Caution; onKeep: () => void; onUndo: () => void }) {

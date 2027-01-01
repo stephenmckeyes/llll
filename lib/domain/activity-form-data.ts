@@ -32,6 +32,21 @@ export function dateField(v: FormDataEntryValue | null): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
 
+/** The end date a form opens with. A one-time activity is saved as ending the day it starts;
+ *  nobody typed that, so it's blank, and moving the day leaves nothing behind. */
+export const endToShow = (rhythm: Rhythm, start: string, end: string | null): string =>
+  rhythm.type === "single" && end === start ? "" : (end ?? "");
+
+/** Where a one-time thing ends once it starts on another day: an event stays as long as it was,
+ *  and a single day stays one. */
+export function movedEnd(start: string, end: string, to: string): string {
+  if (!end || !to) return end;
+  if (end === start) return "";
+  if (!start || end < start) return end >= to ? end : "";
+  const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
+  return new Date(day(to) + day(end) - day(start)).toISOString().slice(0, 10);
+}
+
 export function clampInt(
   value: FormDataEntryValue | null,
   min: number,

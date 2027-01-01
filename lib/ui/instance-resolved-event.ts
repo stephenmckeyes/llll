@@ -33,6 +33,8 @@ export type InstanceResolvedDetail = {
    *  resolving an unlabeled row (drop the chip); +1 for the reverse —
    *  un-labeling a row back to past-due-pending restores the chip. */
   delta?: number;
+  /** Which one, so the button can go on to the next. */
+  instanceId: string;
 };
 
 export function dispatchInstanceResolved(detail: InstanceResolvedDetail) {

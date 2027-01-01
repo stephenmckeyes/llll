@@ -7,12 +7,15 @@ import {
   calorieRange,
   emptyDays,
   emptyPlan,
+  followedIn,
   levelFollowed,
+  nextPlanName,
   parsePlan,
   richestIn,
   swapScore,
   scorePlan,
   searchFoods,
+  stretchesOf,
   type Amounts,
   type Food,
   type NutritionPlan,
@@ -228,5 +231,39 @@ describe("the real food list", () => {
     expect(ordinary).toBeGreaterThan(45);
     expect(ordinary).toBeLessThan(70);
     expect(poor).toBeLessThan(35);
+  });
+});
+
+describe("several plans", () => {
+  const starts = [
+    { day: "2027-01-10", planId: "b" },
+    { day: "2026-12-01", planId: "a" },
+    { day: "2027-02-01", planId: "a" },
+  ];
+  it("turns the days plans were started into stretches, newest first", () => {
+    expect(stretchesOf(starts)).toEqual([
+      { planId: "a", from: "2027-02-01", to: null },
+      { planId: "b", from: "2027-01-10", to: "2027-01-31" },
+      { planId: "a", from: "2026-12-01", to: "2027-01-09" },
+    ]);
+    expect(stretchesOf([])).toEqual([]);
+  });
+  it("doesn't count starting the same plan again", () => {
+    expect(stretchesOf([{ day: "2027-01-01", planId: "a" }, { day: "2027-01-05", planId: "a" }])).toEqual([{ planId: "a", from: "2027-01-01", to: null }]);
+  });
+  it("counts only the days of that stretch", () => {
+    const days = [
+      { day: "2027-01-09", score: 1, swap: null },
+      { day: "2027-01-10", score: 0.5, swap: null },
+      { day: "2027-01-31", score: 1, swap: null },
+      { day: "2027-02-01", score: 0, swap: null },
+    ];
+    expect(followedIn(days, "2027-01-10", "2027-01-31")).toEqual({ followed: 1.5, marked: 2 });
+    expect(followedIn(days, "2027-02-01", null)).toEqual({ followed: 0, marked: 1 });
+  });
+  it("names the next one without repeating a name", () => {
+    expect(nextPlanName([])).toBe("Plan 1");
+    expect(nextPlanName(["Plan 1"])).toBe("Plan 2");
+    expect(nextPlanName(["Plan 1", "plan 3"])).toBe("Plan 4");
   });
 });

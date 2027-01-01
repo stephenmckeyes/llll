@@ -22,6 +22,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { WorkoutPlan } from "@/lib/domain/entries";
+import { endToShow, movedEnd } from "@/lib/domain/activity-form-data";
 import { summarizeRhythm } from "@/lib/domain/rhythm-summary";
 import { TAGS_ON, type TagMap } from "@/lib/domain/tags";
 import { normalizeReminder, type Reminder } from "@/lib/validators/reminder";
@@ -163,12 +164,17 @@ export function ActivityFormFields({
   const repeats = doesRepeat(rhythmKind);
   const [streak, setStreak] = useState(doesRepeat(init.kind) ? (initialValues.track_on_grid ?? true) : true);
   const [startDate, setStartDate] = useState(blankStartDate ? "" : initialValues.start_date);
-  const [endDate, setEndDate] = useState(initialValues.end_date ?? "");
+  const [endDate, setEndDate] = useState(endToShow(initialValues.rhythm, initialValues.start_date, initialValues.end_date));
   // "Pick Dates": the dates after the first.
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState(false);
   const picture = useRef<HTMLDivElement>(null);
 
+  /** An event over several days keeps its length when it moves. A rhythm's last day stays put. */
+  function moveStart(to: string) {
+    setStartDate(to);
+    if (rhythmKind === "single") setEndDate(movedEnd(startDate, endDate, to));
+  }
   function toggleWeekday(day: DayOfWeek) {
     setWeekdays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
   }
@@ -342,7 +348,7 @@ export function ActivityFormFields({
 
         <Line icon="date" top={isSelection}>
           <div className="flex min-h-12 w-full flex-wrap items-center gap-x-2 gap-y-1.5 py-1">
-            <DatePick name="startDate" title="Start date" required value={startDate} empty="Pick a day" onChange={setStartDate} />
+            <DatePick name="startDate" title="Start date" required value={startDate} empty="Pick a day" onChange={moveStart} />
             {isSelection ? (
               <>
                 {/* Each one sends its own startDate, and becomes its own one-time activity. */}

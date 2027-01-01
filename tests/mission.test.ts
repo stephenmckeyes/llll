@@ -14,6 +14,8 @@ import {
   isEndurance,
   knownStart,
   longDayRow,
+  climbNote,
+  distanceMarks,
   longDays,
   MISSION_KINDS,
   nextStep,
@@ -252,5 +254,30 @@ describe("one point a week", () => {
       day("2027-01-02", 0.5, true),
       day("2027-01-09", 0.6),
     ]);
+  });
+});
+
+describe("the chart's words and lines", () => {
+  const goal = { distanceM: 21_097, climbM: 0 };
+  it("draws a few round distances, clear of the goal's own label", () => {
+    expect(distanceMarks(13.1)).toEqual([5, 10]);
+    expect(distanceMarks(26.2)).toEqual([10, 20]);
+    expect(distanceMarks(42.2)).toEqual([10, 20, 30]);
+    expect(distanceMarks(6.2)).toEqual([2, 4]);
+    expect(distanceMarks(100)).toEqual([25, 50, 75]);
+    expect(distanceMarks(4224)).toEqual([1000, 2000, 3000]);
+    for (let g = 0.4; g < 9000; g *= 1.07) expect(distanceMarks(g).length).toBeLessThanOrEqual(4);
+  });
+  it("says what it builds up to and why it dips", () => {
+    const weeks = longDays("run", goal, { distanceM: 3 * M_PER_MI, climbM: 0 }, "2027-01-09", "2027-07-03");
+    expect(climbNote("run", weeks, goal, "mi")).toMatch(/^From 3 mi to 1\d mi, a little farther most weeks, so 13 mi is within reach\. The dips are easier weeks, so you recover\.$/);
+  });
+  it("doesn't promise the goal when there's too little time", () => {
+    const weeks = longDays("run", goal, { distanceM: 3 * M_PER_MI, climbM: 0 }, "2027-01-09", "2027-02-01");
+    expect(climbNote("run", weeks, goal, "mi")).not.toMatch(/within reach/);
+  });
+  it("doesn't say farther when they're already there", () => {
+    const weeks = longDays("run", goal, { distanceM: 20 * M_PER_MI, climbM: 0 }, "2027-01-09", "2027-03-06");
+    expect(climbNote("run", weeks, goal, "mi")).toMatch(/^You can already go about this far/);
   });
 });

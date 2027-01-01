@@ -30,7 +30,7 @@ import { getSharedInstancesWithMe, getSharedWithMe } from "@/app/actions/sharing
 import { getWatches } from "@/app/actions/watches";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
 import { toRenew } from "@/lib/domain/kit";
-import { pastDays, type PendingRow } from "@/lib/domain/unlabeled";
+import { pastDays, unlabeledHref, unlabeledInfo, type PendingRow } from "@/lib/domain/unlabeled";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 import { BackButton } from "@/app/_components/back-button";
@@ -317,7 +317,7 @@ export default async function NotificationsPage() {
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold tracking-tight">Unlabeled</h2>
             <Link
-              href="/catch-up"
+              href={unlabeledHref(unlabeledInfo(pending, idToRhythm, todayStr))}
               className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
             >
               <span className="min-w-0 truncate font-medium">

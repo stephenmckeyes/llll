@@ -6,12 +6,13 @@
 
 import { useMemo, useState } from "react";
 
-import { saveNutritionPlan } from "@/app/actions/health";
+import { deleteFoodPlan, saveFoodPlan } from "@/app/actions/health";
 import { FOODS } from "@/lib/data/foods";
 import {
   ACTIVITY,
   MICROS,
   PLAN_LIMITS,
+  PLAN_NAME,
   amountsOf,
   emptyPlan,
   hasFood,
@@ -21,6 +22,7 @@ import {
   type Body,
   type CustomFood,
   type Food,
+  type FoodPlan,
   type Meal,
   type Nutrient,
   type NutritionPlan,
@@ -42,8 +44,30 @@ const PRESETS = [
 const newMeal = (p: { name: string; time: string | null }): Meal => ({ id: newId(), ...p, days: [0, 1, 2, 3, 4, 5, 6], foods: [] });
 const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
 
-export default function PlanEditor({ plan: saved, todayStr, onClose }: { plan: NutritionPlan | null; todayStr: string; onClose: () => void }) {
-  const [plan, setPlan] = useState<NutritionPlan>(() => saved ?? { ...emptyPlan(), meals: PRESETS.slice(0, 3).map(newMeal) });
+export default function PlanEditor({
+  saved,
+  from,
+  name: suggested,
+  only,
+  todayStr,
+  onClose,
+  onSaved,
+}: {
+  /** The one being changed, or null for a new one. */
+  saved: FoodPlan | null;
+  /** For a new one: what it can start from. Their size and their own foods come along either way. */
+  from: FoodPlan | null;
+  name: string;
+  /** The only one they have: nothing to tell it apart from, and it can't go. */
+  only: boolean;
+  todayStr: string;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const [name, setName] = useState(saved?.name ?? suggested);
+  const [plan, setPlan] = useState<NutritionPlan>(
+    () => saved?.plan ?? { ...emptyPlan(), body: from?.plan.body ?? null, custom: from?.plan.custom ?? [], meals: PRESETS.slice(0, 3).map(newMeal) }
+  );
   const [pasting, setPasting] = useState(false);
   const { save, pending, alert } = useSave();
   const foods = useMemo(() => planFoods({ ...plan, meals: [] }, FOODS), [plan]);
@@ -53,6 +77,25 @@ export default function PlanEditor({ plan: saved, todayStr, onClose }: { plan: N
 
   return (
     <div className="flex flex-col gap-4">
+      {(from || !only) && (
+        <input
+          aria-label="Name of the plan"
+          value={name}
+          maxLength={PLAN_NAME}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => !name.trim() && setName(saved?.name ?? suggested)}
+          className={`${box} text-lg font-medium sm:text-lg`}
+        />
+      )}
+      {from && !hasFood(plan) && (
+        <button
+          type="button"
+          onClick={() => setPlan((p) => ({ ...p, meals: from.plan.meals.map((m) => ({ ...m, id: newId() })) }))}
+          className={`${secondary} max-w-full self-start truncate`}
+        >
+          Start from a copy of {from.name}
+        </button>
+      )}
       {pasting ? (
         <PasteCard
           onClose={() => setPasting(false)}
@@ -87,6 +130,25 @@ export default function PlanEditor({ plan: saved, todayStr, onClose }: { plan: N
         </div>
       )}
       <BodyCard body={plan.body} year={Number(todayStr.slice(0, 4))} onChange={(body) => setPlan((p) => ({ ...p, body }))} />
+      {saved && !only && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            if (window.confirm(`Delete ${saved.name}? It also goes from your level over time.`))
+              save(
+                () => deleteFoodPlan(saved.id),
+                () => {
+                  onClose();
+                  scrollToTop();
+                }
+              );
+          }}
+          className={`${quiet} -ml-2 self-start`}
+        >
+          Delete this plan
+        </button>
+      )}
       <div className="sticky bottom-0 z-20 -mx-6 flex flex-wrap items-center justify-between gap-x-3 border-t border-zinc-200 bg-white px-6 py-3 dark:border-zinc-800 dark:bg-zinc-950">
         <p aria-live="polite" className="text-sm">
           {score ? (
@@ -108,13 +170,14 @@ export default function PlanEditor({ plan: saved, todayStr, onClose }: { plan: N
             type="button"
             disabled={pending || !hasFood(plan)}
             onClick={() =>
-              save(
-                () => saveNutritionPlan(todayStr, { ...plan, meals: plan.meals.filter((m) => m.foods.length > 0) }),
-                () => {
-                  onClose();
+              save(async () => {
+                const r = await saveFoodPlan(todayStr, { id: saved?.id ?? null, name, plan: { ...plan, meals: plan.meals.filter((m) => m.foods.length > 0) } });
+                if ("ok" in r) {
+                  onSaved(r.id);
                   scrollToTop();
                 }
-              )
+                return r;
+              })
             }
             className={primary}
           >

@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 
-import type { HealthActivity } from "./health";
+import { addDaysTo, type HealthActivity } from "./health";
 
 // ---- Nutrients ---------------------------------------------------------------
 
@@ -346,6 +346,41 @@ export function richestIn(key: Nutrient, foods: Iterable<Food>, count = 4): stri
 
 /** One day against the plan: 1 = followed it, 0 = not at all. `swap` = answers to SWAP_CHECKS. */
 export type FoodDay = { day: string; score: number; swap: boolean[] | null };
+
+// ---- Several plans, and which one when ----------------------------------------------
+
+export const MAX_PLANS = 12;
+export const PLAN_NAME = 40;
+export type FoodPlan = { id: string; name: string; plan: NutritionPlan };
+export type PlanStart = { day: string; planId: string };
+/** One plan, from the day it was started until the day before the next. `to` = null: still on it. */
+export type Stretch = { planId: string; from: string; to: string | null };
+
+/** Newest first. Starting the one you're already on changes nothing. */
+export function stretchesOf(starts: PlanStart[]): Stretch[] {
+  const all: Stretch[] = [];
+  for (const s of [...starts].sort((a, b) => a.day.localeCompare(b.day))) {
+    const last = all[all.length - 1];
+    if (last?.planId === s.planId) continue;
+    if (last) last.to = addDaysTo(s.day, -1);
+    all.push({ planId: s.planId, from: s.day, to: null });
+  }
+  return all.reverse();
+}
+
+/** How much of a stretch went to plan: days' worth followed, out of the days that were marked. */
+export function followedIn(days: FoodDay[], from: string, to: string | null): { followed: number; marked: number } {
+  const mine = days.filter((d) => d.day >= from && (to === null || d.day <= to));
+  return { followed: mine.reduce((n, d) => n + d.score, 0), marked: mine.length };
+}
+
+/** "Plan 3", or the next number nobody's using. */
+export function nextPlanName(names: string[]): string {
+  const taken = new Set(names.map((n) => n.trim().toLowerCase()));
+  let n = names.length + 1;
+  while (taken.has(`plan ${n}`)) n++;
+  return `Plan ${n}`;
+}
 
 /** Something else than planned, and whether it was as good. Things anyone can see on a plate,
  *  each about where meals out usually differ from meals at home (docs/LEVELS.md). */

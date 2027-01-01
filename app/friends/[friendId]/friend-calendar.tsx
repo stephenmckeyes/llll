@@ -43,11 +43,8 @@ import { HoursSwitch } from "@/app/_components/hours-switch";
 import { WeekScroll } from "@/app/_components/week-scroll";
 import { timesOn } from "@/lib/domain/day-hours";
 import { YearMiniMonths } from "@/app/_components/year-mini-months";
-import {
-  isPastDuePending,
-  unlabeledLandingDay,
-} from "@/lib/domain/frequency-period";
 import { tagChipClasses, type TagMap } from "@/lib/domain/tags";
+import { unlabeledInfo } from "@/lib/domain/unlabeled";
 import { spanFields, weekStatus, type WeekItem } from "@/lib/domain/week-layout";
 
 import {
@@ -120,27 +117,18 @@ export function FriendCalendar({
     [shares, instances]
   );
 
-  // Unlabeled chip data — mirrors fetchIncompleteInfo on the dashboard,
-  // computed here from the already-shared instances + shares. Non-
-  // frequency: past-due if scheduledFor < today AND status='pending'.
-  // Frequency: past-due only once the whole period has closed
-  // (isPastDuePending handles both). For frequency, the "landing day"
-  // (where we should jump) is the period end, not scheduledFor.
-  const incompleteInfo = useMemo(() => {
-    let count = 0;
-    let oldest: string | null = null;
-    for (const inst of instances) {
-      if (inst.status !== "pending") continue;
-      if (inst.scheduledFor >= todayStr) continue;
-      const rh = byId.get(inst.activityId)?.rhythm;
-      if (!rh) continue;
-      if (!isPastDuePending(inst.scheduledFor, rh, todayStr)) continue;
-      const landing = unlabeledLandingDay(inst.scheduledFor, rh);
-      count += 1;
-      if (oldest === null || landing < oldest) oldest = landing;
-    }
-    return { count, oldestDate: oldest };
-  }, [instances, byId, todayStr]);
+  // What the Unlabeled button counts, from what was already shared.
+  const incompleteInfo = useMemo(
+    () =>
+      unlabeledInfo(
+        instances
+          .filter((i) => i.status === "pending" && i.scheduledFor < todayStr)
+          .map((i) => ({ id: i.instanceId, activity_id: i.activityId, scheduled_for: i.scheduledFor })),
+        new Map([...byId].map(([id, s]) => [id, s.rhythm])),
+        todayStr
+      ),
+    [instances, byId, todayStr]
+  );
 
   const jumpToDay = (date: string, at?: string) => {
     setSub("day");
@@ -279,7 +267,7 @@ export function FriendCalendar({
       {/* What's still unlabeled: Day shows its own, up beside the dates. */}
       {sub !== "day" && incompleteInfo.count > 0 && (
         <div className="flex shrink-0 justify-end">
-          <IncompleteButton info={incompleteInfo} onJump={jumpToDay} />
+          <IncompleteButton info={incompleteInfo} onJump={jumpToDay} readOnly />
         </div>
       )}
     </div>

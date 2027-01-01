@@ -168,7 +168,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
       )}
 
       {kind && size && m.targetDate && long.length > 1 && (
-        <Climb days={long} target={m.targetDate} first={far(long[0].share)} peak={far(Math.max(...long.map((d) => d.share)))} goal={saySize(kind, size, plan!.unit)} />
+        <Climb days={long} target={m.targetDate} kind={kind} size={size} unit={plan!.unit} />
       )}
       {!m.doneOn && long.length > 1 && reach < 0.78 && (
         <p className="-mt-3 text-sm text-zinc-600 dark:text-zinc-400">
