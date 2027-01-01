@@ -51,6 +51,15 @@ When something on the current page is finished, move its details here, newest fi
   private or online invitation, no levels. Whoever sent it hears about it in Notifications (`share_link_joins`) and by push.
 - **Words running together**: the build drops the space at the edge of a text that has `&rsquo;` in it and runs over a line.
   `tests/jsx-spaces.test.ts` catches it. The calendar feed was an hour off on days the clocks change (`ics.ts`), also fixed.
+- **Your week looks like something you can change** (a friend of the user's, Dec 31: went to change "20 minutes", and the page
+  "closed" and saved the default). What happened, from the logs and reproduced: an update went live while they were on the page, so the
+  save came back from a newer version and Next.js reloaded it, losing the steps after (`lib/ui/page-draft.ts` now keeps what's filled in, in
+  that tab, for 30 minutes). Found on the way: Put it on my calendar could sit right where Next was, so a double tap could save a week nobody
+  read (it ignores the first half second now), and the name with its minutes looked like plain text. Names are boxes now and minutes their own − 20 +
+  (`minutes` on a `PlanItem`, written into the name by `withMinutes`).
+- **Goals without an end** (user, Dec 31: "learn Spanish" doesn't have a set end-point): what we took it for is a sentence with Change
+  instead of a question, and goals that never end by themselves ask what to get to first, with a few to pick, your own words or
+  "No finish line", which skips the date (`lib/domain/first-finish.ts`, tested). One that's a run with a distance ("Run a 5K") plans like a run.
 - **The mission planner** (0134, user, Dec 31: "this could be a new centering of the app"): `/mission/new` asks what you're
   getting ready for (your own words, or an adventure near your city), where you are now and when, then lays out a week you can
   change, and offers to share it. It took the place of "Road to ___" (`adventure_roads`, never used by anyone), of the adventure

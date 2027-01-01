@@ -3,12 +3,13 @@
 // ---------------------------------------------------------------------------
 // The mission planner: what it is, where you are now, your week, when and where you start,
 // who's with you. Only the first needs an answer. Everything it suggests can be changed or
-// unticked before it reaches the calendar. Rules: lib/domain/mission.ts and races.ts.
+// unticked before it reaches the calendar. Rules: lib/domain/mission.ts, races.ts and
+// first-finish.ts. What's filled in survives the page reloading (lib/ui/page-draft.ts).
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 import { logLevelResult } from "@/app/actions/levels";
 import { createMission, shareMission, type FirstUp } from "@/app/actions/missions";
@@ -18,6 +19,7 @@ import { ShareWith, type Friend } from "@/app/_components/share-with";
 import type { AdventureCategory } from "@/lib/domain/adventures";
 import { M_PER_MI, M_PER_YD, type CardioType } from "@/lib/domain/cardio";
 import type { City } from "@/lib/domain/city";
+import { firstFinishes, practiceOf, withFinish } from "@/lib/domain/first-finish";
 import {
   addDays,
   byWeek,
@@ -32,21 +34,24 @@ import {
   onDays,
   readyOn,
   sayDistance,
+  sayMinutes,
   saySize,
   START_CHOICES,
   TRI_LEGS,
   weekFor,
   WHOLE_WEEK,
+  withMinutes,
   type Caution,
   type Goal,
   type Leg,
-  type MissionKind,
   type PlanItem,
+  type MissionKind,
   type Size,
 } from "@/lib/domain/mission";
 import { findPlaces, foundAny } from "@/lib/domain/find-places";
 import { eventWhen, raceInWords, raceName, siteName, TRI_KEYS, type RaceKey } from "@/lib/domain/races";
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
+import { pageDraft } from "@/lib/ui/page-draft";
 import { scrollToTop } from "@/lib/ui/scroll-to-top";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import type { DayOfWeek } from "@/lib/validators/rhythm";
@@ -55,7 +60,9 @@ import { Climb } from "../climb";
 import { DayPicker } from "../day-picker";
 import { WhenAndWhere } from "./first-up";
 import { GoalStep } from "./goal-step";
+import { Minutes } from "./minutes";
 import { choice, field, primary, quiet } from "./styles";
+import { FirstFinish, KindOf } from "./their-words";
 
 export type PlaceOption = {
   id: string;
@@ -78,47 +85,64 @@ export type PlaceOption = {
   needs: string[];
 };
 
+/** In their own words: what those say it is, and what they want to get to first (null = no end,
+ *  missing = not answered). */
+type Said = { words: string; goal: Goal; finish?: string | null };
 /** `race` = which distance, at a race that has several. */
-type Mission = { name: string; place: PlaceOption | null; race: RaceKey | null; goal: Goal };
+type Mission = { name: string; place: PlaceOption | null; race: RaceKey | null; goal: Goal; said: Said | null };
 type Item = PlanItem & { on: boolean; keep?: DayOfWeek };
 type Step = "goal" | "start" | "week" | "first" | "friend";
-
-const KINDS: Array<[MissionKind, string]> = [
-  ["hike", "Hiking or walking"],
-  ["run", "Running"],
-  ["bike", "Biking"],
-  ["swim", "Swimming"],
-  ["triathlon", "A triathlon"],
-  ["ski", "Cross-country skiing"],
-  ["climb", "Climbing"],
-  ["paddle", "Paddling"],
-  ["downhill", "Skiing or snowboarding"],
-  ["surf", "Surfing"],
-  ["dive", "Diving"],
-  ["skydive", "Skydiving"],
-  ["strength", "Getting stronger"],
-  ["fitness", "Getting fitter"],
-  ["learn", "Learning something"],
-  ["other", "Something else"],
-];
+/** What comes back after a reload. Raise the number below when this changes. */
+type Draft = {
+  text: string;
+  mission: Mission | null;
+  step: Step;
+  from: Partial<Record<CardioType, Size | null>>;
+  far: string;
+  picked?: string | null;
+  items: Item[];
+  counting: string[];
+  made: { id: string; first: FirstUp[] } | null;
+};
+const draft = pageDraft<Draft>("mission-planner", 1);
+const never = () => () => {};
 const ONE: Record<CardioType, string> = { hike: "hike or walk", run: "run", bike: "ride", swim: "swim", ski: "ski" };
 
 const say = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-const sameSize = (a: Size | null | undefined, b: Size | null) => !!a && !!b && a.distanceM === b.distanceM && a.climbM === b.climbM;
-const fromWords = (said: string): Mission => {
-  const name = said.charAt(0).toUpperCase() + said.slice(1);
-  return { name, place: null, race: null, goal: goalOfText(name) };
-};
+const isSize = (a: Size | null | undefined, b: Size | null) => !!a && !!b && a.distanceM === b.distanceM && a.climbM === b.climbM;
+const sameSize = (a: Size | null, b: Size | null) => a === b || isSize(a, b);
+function fromWords(said: string, is?: Goal, finish?: string | null): Mission {
+  const words = said.charAt(0).toUpperCase() + said.slice(1);
+  const goal = is ?? goalOfText(words);
+  // "Get fit", and a 5K first: that's a run to build up to.
+  const first = finish ? goalOfText(finish) : null;
+  return { name: withFinish(words, finish), place: null, race: null, goal: first?.size ? first : goal, said: { words, goal, finish } };
+}
 function fromPlace(p: PlaceOption, wanted: RaceKey | null): Mission {
   const race = wanted && p.races.includes(wanted) ? wanted : p.races.length === 1 ? p.races[0] : null;
   // The Chicago Marathon's own name says which one it is; the half that same day doesn't.
   const says = !race || p.races.length < 2 || p.name.toLowerCase().includes(raceName(race).toLowerCase());
-  return { name: (says ? p.name : `${p.name} (${raceInWords(race)})`).slice(0, 120), place: p, race, goal: goalOfAdventure(p, race) };
+  return { name: (says ? p.name : `${p.name} (${raceInWords(race)})`).slice(0, 120), place: p, race, goal: goalOfAdventure(p, race), said: null };
 }
 const itemsFor = (m: Mission): Item[] =>
-  weekFor(m.goal, m.place?.needs, m.place?.eventUrl ? { name: m.place.name, url: m.place.eventUrl } : null).map((i) => ({ ...i, on: !i.extra, keep: i.long ? i.days[0] : undefined }));
+  weekFor(m.goal, m.place?.needs, m.place?.eventUrl ? { name: m.place.name, url: m.place.eventUrl } : null).map((i) => ({
+    ...i,
+    name: m.goal.kind === "learn" && i.key === "main" && m.said ? practiceOf(m.said.words) : i.name,
+    on: !i.extra,
+    keep: i.long ? i.days[0] : undefined,
+  }));
 
-export function Planner({
+type Props = Omit<Parameters<typeof Steps>[0], "again">;
+
+export function Planner(props: Props) {
+  // The page reloaded under them: back to where they were. Only the browser knows, so it's
+  // right after the first paint.
+  const again = useSyncExternalStore(never, draft.found, () => null);
+  useEffect(() => draft.forget, []);
+  return <Steps key={again ? "again" : "new"} {...props} again={again} />;
+}
+
+function Steps({
   places,
   initialCity,
   known,
@@ -129,6 +153,7 @@ export function Planner({
   initialGoal,
   initialText,
   initialDate,
+  again,
 }: {
   places: PlaceOption[];
   initialCity: City | null;
@@ -143,36 +168,41 @@ export function Planner({
   initialText: string;
   /** The day a friend is doing it. */
   initialDate: string | null;
+  again: Draft | null;
 }) {
   const router = useRouter();
   const unit = useDistanceUnit();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [city, setCity] = useState(initialCity);
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(again?.text ?? initialText);
   const [mission, setMission] = useState<Mission | null>(() => {
+    if (again) return again.mission;
     const p = places.find((x) => x.id === initialAdventure);
     if (p) return fromPlace(p, null);
     if (initialGoal) return fromWords(initialGoal);
     return initialText && !foundAny(findPlaces(places, initialText, initialCity, today)) ? fromWords(initialText) : null;
   });
-  const [step, show] = useState<Step>(mission ? "start" : "goal");
+  const [step, show] = useState<Step>(again?.step ?? (mission ? "start" : "goal"));
+  /** When Next was pressed. */
+  const nextAt = useRef(0);
   const setStep = (s: Step) => {
     show(s);
     scrollToTop();
   };
   /** The longest of each sport they've done. Missing = not answered yet; null = none so far. */
-  const [from, setFrom] = useState<Partial<Record<CardioType, Size | null>>>(() =>
-    Object.fromEntries(Object.entries(known).filter(([, s]) => s !== null))
+  const [from, setFrom] = useState<Partial<Record<CardioType, Size | null>>>(
+    () => again?.from ?? Object.fromEntries(Object.entries(known).filter(([, s]) => s !== null))
   );
-  const [far, setFar] = useState("");
+  const [far, setFar] = useState(again?.far ?? "");
   /** undefined = the date we suggest. */
-  const [picked, setPicked] = useState<string | null | undefined>(initialDate ?? undefined);
-  const [items, setItems] = useState<Item[]>(() => (mission ? itemsFor(mission) : []));
+  const [picked, setPicked] = useState<string | null | undefined>(again ? again.picked : (initialDate ?? undefined));
+  const [items, setItems] = useState<Item[]>(() => again?.items ?? (mission ? itemsFor(mission) : []));
   /** Just picked, and not recommended: said once, then left to them. */
   const [warn, setWarn] = useState<{ caution: Caution; undo: () => void } | null>(null);
-  const [counting, setCounting] = useState<string[]>([]);
-  const [made, setMade] = useState<{ id: string; first: FirstUp[] } | null>(null);
+  const [counting, setCounting] = useState<string[]>(again?.counting ?? []);
+  const [made, setMade] = useState<{ id: string; first: FirstUp[] } | null>(again?.made ?? null);
+  useEffect(() => draft.keep({ text, mission, step, from, far, picked, items, counting, made }), [text, mission, step, from, far, picked, items, counting, made]);
   // After six there isn't much of today left.
   const [start] = useState(() => (new Date().getHours() < 18 ? today : addDays(today, 1)));
 
@@ -188,7 +218,14 @@ export function Planner({
     setMission(next);
     setItems(itemsFor(next));
   };
-  const changeGoal = (goal: Goal) => mission && change({ ...mission, goal });
+  const changeGoal = (goal: Goal) => mission?.said && change(fromWords(mission.said.words, goal));
+  const changeFinish = (finish: string | null) => {
+    if (!mission?.said) return;
+    const next = fromWords(mission.said.words, mission.said.goal, finish);
+    // The week only starts over when it's for something else now.
+    if (next.goal.kind === mission.goal.kind && sameSize(next.goal.size, mission.goal.size)) setMission(next);
+    else change(next);
+  };
 
   const back = () => (step === "week" ? setStep("start") : setStep("goal"));
 
@@ -208,7 +245,7 @@ export function Planner({
       />
     );
 
-  const { goal, place } = mission;
+  const { goal, place, said } = mission;
   const size = goal.size;
   // What gets longer week by week: one thing, or a triathlon's three.
   const sports: Array<{ leg: Leg | null; kind: CardioType; size: Size }> = goal.tri
@@ -218,13 +255,15 @@ export function Planner({
       : [];
   const growing = sports.length > 0;
   const itemOf = (leg: Leg | null) => items.find((i) => i.long && (i.leg ?? null) === leg);
-  const answered = sports.every((s) => from[s.kind] !== undefined);
+  const finishes = said ? firstFinishes(said.words, said.goal.kind) : null;
+  const keepsGoing = finishes !== null && said?.finish === null;
+  const answered = sports.every((s) => from[s.kind] !== undefined) && (!finishes || keepsGoing || !!said?.finish?.trim());
   const firstOn = (leg: Leg | null) => firstOf(start, itemOf(leg)?.days ?? ["sat"]);
   const ready = growing && answered ? sports.map((s) => readyOn(s.kind, s.size, from[s.kind] ?? null, firstOn(s.leg))).sort().pop()! : null;
   const lastDay = addDays(today, growing ? 371 : 3650);
   // A race's own day, unless that's behind us or too far off to plan.
   const raceDay = place?.eventOn && place.eventOn > start && place.eventOn <= lastDay ? place.eventOn : null;
-  const target = picked === undefined ? (raceDay ?? ready) : picked;
+  const target = keepsGoing ? null : picked === undefined ? (raceDay ?? ready) : picked;
   const past = target !== null && target <= start;
   const parts = sports.map((s) => {
     const weeks = target && !past ? longDays(s.kind, s.size, from[s.kind] ?? null, firstOn(s.leg), target) : [];
@@ -247,7 +286,8 @@ export function Planner({
       <>
         <BackButton label="Back" onClick={back} />
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{mission.name}</h1>
+          {/* Their words alone: with the finish line in it, the buttons would move as they pick one. */}
+          <h1 className="text-3xl font-semibold tracking-tight">{said?.words ?? mission.name}</h1>
           {place && size && isEndurance(goal.kind) && (
             <p className="mt-1 text-zinc-600 dark:text-zinc-400">
               {saySize(goal.kind, size, unit)}
@@ -261,18 +301,8 @@ export function Planner({
           )}
         </div>
 
-        {!place && (
-          <label className="flex flex-col gap-1.5">
-            <span className="font-medium">What kind of thing is it?</span>
-            <select value={goal.kind} onChange={(e) => changeGoal({ kind: e.target.value as MissionKind, size: null })} className={field}>
-              {KINDS.map(([k, name]) => (
-                <option key={k} value={k}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {said && <KindOf key={said.words} kind={said.goal.kind} onChange={(kind) => changeGoal({ kind, size: null })} />}
+        {said && finishes && <FirstFinish key={said.goal.kind} offers={finishes} value={said.finish} onChange={changeFinish} />}
 
         {(pickDistance || (goal.kind === "triathlon" && !place)) && (
           <fieldset className="flex flex-col gap-2">
@@ -296,7 +326,7 @@ export function Planner({
           </fieldset>
         )}
 
-        {isEndurance(goal.kind) && !place?.distanceKm && !pickDistance && !mission.race && (
+        {isEndurance(goal.kind) && !place?.distanceKm && !pickDistance && !mission.race && !said?.finish && (
           <label className="flex flex-col gap-1.5">
             <span className="font-medium">How far do you want to go?</span>
             <span className="flex items-center gap-2">
@@ -326,7 +356,7 @@ export function Planner({
               <legend className="mb-2 font-medium">What&rsquo;s the longest {ONE[kind]} you&rsquo;ve done lately?</legend>
               <div className="flex flex-wrap gap-2">
                 {mine && (
-                  <button type="button" aria-pressed={sameSize(from[kind], mine)} onClick={() => set(mine)} className={choice(sameSize(from[kind], mine))}>
+                  <button type="button" aria-pressed={isSize(from[kind], mine)} onClick={() => set(mine)} className={choice(isSize(from[kind], mine))}>
                     {saySize(kind, mine, unit)}
                   </button>
                 )}
@@ -334,9 +364,9 @@ export function Planner({
                   None yet
                 </button>
                 {START_CHOICES[kind]
-                  .filter((s) => !sameSize(s, mine))
+                  .filter((s) => !isSize(s, mine))
                   .map((s) => (
-                    <button key={s.distanceM} type="button" aria-pressed={sameSize(from[kind], s)} onClick={() => set(s)} className={choice(sameSize(from[kind], s))}>
+                    <button key={s.distanceM} type="button" aria-pressed={isSize(from[kind], s)} onClick={() => set(s)} className={choice(isSize(from[kind], s))}>
                       {saySize(kind, s, unit)}
                     </button>
                   ))}
@@ -345,9 +375,9 @@ export function Planner({
           );
         })}
 
-        {answered && (
+        {answered && !keepsGoing && (
           <section className="flex flex-col gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-            <h2 className="text-xl font-semibold tracking-tight">When do you want to do this?</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{growing || place ? "When do you want to do this?" : said?.finish ? "By when?" : "Is there a date for it?"}</h2>
             {place?.eventUrl && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {raceDay ? `Race day is ${say(raceDay)}. ` : usually ? `It's ${usually}. ` : ""}
@@ -361,12 +391,13 @@ export function Planner({
             {!growing && (
               <div className="flex flex-wrap gap-2">
                 {later.map(([label, d]) => (
-                  <button key={label} type="button" aria-pressed={target === d && picked !== undefined} onClick={() => setPicked(d)} className={choice(target === d && picked !== undefined)}>
+                  <button key={label} type="button" aria-pressed={target === d} onClick={() => setPicked(d)} className={choice(target === d)}>
                     {label}
                   </button>
                 ))}
               </div>
             )}
+            {!growing && <span className="text-sm text-zinc-600 dark:text-zinc-400">Or pick the day:</span>}
             <input
               type="date"
               value={target ?? ""}
@@ -401,7 +432,12 @@ export function Planner({
           </section>
         )}
 
-        <button type="button" disabled={!answered || past || (pickDistance && !mission.race)} onClick={() => setStep("week")} className={primary}>
+        <button type="button" disabled={!answered || past || (pickDistance && !mission.race)} onClick={(e) => {
+            nextAt.current = e.timeStamp;
+            setStep("week");
+          }}
+          className={primary}
+        >
           Next
         </button>
       </>
@@ -466,18 +502,19 @@ export function Planner({
         target,
         unit,
         start,
-        items: usable.map((i) => ({ name: i.name, notes: i.notes ?? "", days: i.days, long: !!i.long, leg: i.leg })),
+        items: usable.map((i) => ({ name: withMinutes(i.name.trim(), i.minutes), notes: i.notes ?? "", days: i.days, long: !!i.long, leg: i.leg })),
         counting,
       }).catch(() => ({ error: "Couldn't save that. Check your connection and try again." }));
       if ("error" in r) return setError(r.error);
+      // Before anything else: this answer can be the one that reloads the page.
+      setMade(r);
+      setStep(r.first.length > 0 ? "first" : "friend");
       // Their answer is also where their levels start. A run needs a time for that; a hike or ride doesn't.
       for (const { kind } of sports) {
         const did = from[kind];
         if (did && !known[kind] && (kind === "hike" || kind === "bike"))
           await logLevelResult({ kind, date: today, distanceM: did.distanceM, climbM: did.climbM, timeSec: null, packKg: null, estimated: true }).catch(() => null);
       }
-      setMade(r);
-      setStep(r.first.length > 0 ? "first" : "friend");
     });
   }
 
@@ -485,7 +522,10 @@ export function Planner({
   return (
     <>
       <BackButton label="Back" onClick={back} />
-      <h1 className="text-3xl font-semibold tracking-tight">Your week</h1>
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">Your week</h1>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">Only a suggestion. Change the names, how long and the days to fit you.</p>
+      </div>
       {single && single.weeks.length > 1 && target && (
         <Climb
           days={byWeek(onDays(single.weeks, itemOf(null)!.days, target).map((d) => ({ date: d.date, share: d.share, done: false, missed: false })))}
@@ -506,7 +546,7 @@ export function Planner({
                 checked={i.on}
                 onChange={(e) => update(i.key, { on: e.target.checked })}
                 aria-label={i.name || "Your own"}
-                className="mt-2.5 h-5 w-5 shrink-0 accent-zinc-900 dark:accent-zinc-50"
+                className="mt-3 h-5 w-5 shrink-0 accent-zinc-900 dark:accent-zinc-50"
               />
               <div className={`flex min-w-0 flex-1 flex-col gap-2 ${i.on ? "" : "opacity-60"}`}>
                 <input
@@ -515,9 +555,13 @@ export function Planner({
                   maxLength={120}
                   placeholder="What will you do?"
                   aria-label="Name"
+                  enterKeyHint="done"
                   onChange={(e) => update(i.key, { name: e.target.value })}
-                  className="min-h-10 w-full rounded-md border border-transparent bg-transparent text-base font-medium hover:border-zinc-300 focus:border-zinc-900 focus:outline-none dark:hover:border-zinc-700 dark:focus:border-zinc-50"
+                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  className={`${field} font-medium`}
                 />
+                {!i.on && !!i.minutes && <p className="text-sm">{sayMinutes(i.minutes)}</p>}
+                {i.on && i.minutes !== undefined && <Minutes of={i.name || "your own"} value={i.minutes} onChange={(minutes) => update(i.key, { minutes })} />}
                 {i.on &&
                   (i.days.length > 0 ? (
                     <DayPicker days={i.days} red={much?.days} onChange={(d) => setDays(i, d)} />
@@ -538,7 +582,7 @@ export function Planner({
       {warnings[WHOLE_WEEK] && <p className="-mt-3 text-sm font-medium text-red-700 dark:text-red-400">{warnings[WHOLE_WEEK].title}</p>}
       <button
         type="button"
-        onClick={() => setItems((l) => [...l, { key: `own${l.length}`, name: "", days: ["mon", "wed", "fri"], on: true }])}
+        onClick={() => setItems((l) => [...l, { key: `own${l.length}`, name: "", minutes: 0, days: ["mon", "wed", "fri"], on: true }])}
         className={`${choice(false)} self-start`}
       >
         + Add your own
@@ -569,7 +613,13 @@ export function Planner({
           {error}
         </p>
       )}
-      <button type="button" disabled={pending || usable.length + counting.length === 0} onClick={save} className={primary}>
+      <button
+        type="button"
+        disabled={pending || usable.length + counting.length === 0}
+        // Not the second half of a double tap on Next, which can be in this same spot.
+        onClick={(e) => e.timeStamp - nextAt.current > 500 && save()}
+        className={primary}
+      >
         {pending ? "Adding…" : "Put it on my calendar"}
       </button>
       {warn && (

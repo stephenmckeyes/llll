@@ -43,7 +43,7 @@ is done, move its details there and delete it from this page.
   trigger), scripts included. Bulk drafts go in with `scripts/import-trails.mjs`.
 - **Levels** (docs/LEVELS.md): one objective 1–99 scale, private, never a merged number, never a lock. The first page is
   about five rows (the mission's, starred, last done) with the four parts always in a bar at the bottom. The popup after a workout only says what went up.
-- **Missions** (`/mission/new`, `lib/domain/mission.ts`) are the start and the tutorial: no tour, no first-week card, one next step at a time.
+- **Missions** (`/mission/new`, `lib/domain/mission.ts`) are the start and the tutorial: no tour, no first-week card, one next step at a time. What's filled in must survive a reload (`lib/ui/page-draft.ts`): an update going live causes one.
   Races that fit the words (`lib/domain/races.ts`) are offered under the box; their own words always go on. Too much is said (`cautions`), never refused.
   A race is an adventure with `event_url` (0136); its date only ever comes from the organizer. Pages scroll with `scrollToTop`, not `window`.
 - **Workout plan:** its activity's days carry their own name, notes, time and workout (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.

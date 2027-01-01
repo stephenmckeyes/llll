@@ -16,6 +16,7 @@ import type { DayOfWeek } from "@/lib/validators/rhythm";
 import { formatClimb, M_PER_FT, M_PER_MI, M_PER_YD, type CardioType, type DistUnit } from "./cardio";
 import { newEntryId, type WorkoutPlan } from "./entries";
 import { haversineKm } from "./adventures";
+import { INSTRUMENTS, LANGUAGES } from "./first-finish";
 import type { LevelResult } from "./levels";
 import { askedRace, isTri, raceM, TRI_KEYS, triLegs, type RaceKey, type TriKey } from "./races";
 
@@ -115,7 +116,8 @@ const WORDS: Array<[MissionKind, RegExp]> = [
   ["run", /\brun|marathon|\b(5|10)k\b|\bjog|\bultra|\brace\b|\bmiler\b/],
   ["hike", /\bhik|trek|summit|backpack|\bpeaks?\b|\bmount(ain)?s?\b|\bmt\.?\b|\bwalk|trail/],
   ["strength", /pull.?up|push.?up|bench|squat|dead ?lift|muscle|stronger|strength|\blift/],
-  ["learn", /learn|exam|study|\btest\b|\bread|writ|language|spanish|french|german|japanese|guitar|piano|book|course|degree|certif/],
+  ["learn", /learn|exam|study|\btest\b|\bread|writ|language|speak|fluent|book|course|degree|certif/],
+  ["learn", new RegExp(`\\b(${LANGUAGES}|${INSTRUMENTS})\\b`)],
   ["fitness", /\bfit|shape|weight|health|energy|sleep/],
 ];
 
@@ -322,6 +324,8 @@ export function pickNearby<T extends Place & { id: string; lat: number; lng: num
 export type PlanItem = {
   key: string;
   name: string;
+  /** How long it takes, theirs to change; 0 = not said. Missing = not a thing of minutes. */
+  minutes?: number;
   /** Empty = once, tomorrow. */
   days: DayOfWeek[];
   notes?: string;
@@ -335,42 +339,55 @@ export type PlanItem = {
   extra?: boolean;
 };
 
+export function sayMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h} hour${h > 1 ? "s" : ""}`, m && `${m} minute${m > 1 ? "s" : ""}`].filter(Boolean).join(" ");
+}
+/** "Practice, 20 minutes", the way it's written on the calendar. */
+export function withMinutes(name: string, minutes: number | undefined): string {
+  // They wrote it in the name themselves.
+  if (!minutes || /\d\s*(min|hour|hr)/i.test(name)) return name;
+  const said = sayMinutes(minutes);
+  return `${name.slice(0, 118 - said.length)}, ${said}`;
+}
+
 const LEGS = "Squats, step-ups, calf raises and planks. Lower yourself slowly: going down is what tires legs most.";
 const PULL = "Pull-ups or rows, dead hangs and planks.";
-const legs = (days: DayOfWeek[], extra = true): PlanItem => ({ key: "legs", name: "Leg and core strength, 20 minutes", days, notes: LEGS, extra, strength: true });
-const pull = (days: DayOfWeek[], extra = false): PlanItem => ({ key: "pull", name: "Pull and core strength, 20 minutes", days, notes: PULL, extra, strength: true });
+const legs = (days: DayOfWeek[], extra = true): PlanItem => ({ key: "legs", name: "Leg and core strength", minutes: 20, days, notes: LEGS, extra, strength: true });
+const pull = (days: DayOfWeek[], extra = false): PlanItem => ({ key: "pull", name: "Pull and core strength", minutes: 20, days, notes: PULL, extra, strength: true });
 
 const WEEKS: Record<MissionKind, PlanItem[]> = {
   hike: [
     { key: "long", name: "Long hike", days: ["sat"], long: true },
-    { key: "mid", name: "Walk uphill or take stairs, 30 minutes", days: ["tue", "thu"] },
+    { key: "mid", name: "Walk uphill or take stairs", minutes: 30, days: ["tue", "thu"] },
     legs(["mon"]),
   ],
   run: [
     { key: "long", name: "Long run", days: ["sat"], long: true, notes: "Slow enough to talk." },
-    { key: "mid", name: "Easy run, 30 minutes", days: ["tue", "thu"], notes: "Slow enough to talk. Walk breaks count." },
+    { key: "mid", name: "Easy run", minutes: 30, days: ["tue", "thu"], notes: "Slow enough to talk. Walk breaks count." },
     legs(["mon"]),
   ],
   bike: [
     { key: "long", name: "Long ride", days: ["sat"], long: true },
-    { key: "mid", name: "Ride, 45 minutes", days: ["tue", "thu"] },
+    { key: "mid", name: "Ride", minutes: 45, days: ["tue", "thu"] },
     legs(["mon"]),
   ],
   swim: [
     { key: "long", name: "Long swim", days: ["sat"], long: true, notes: "Rest at the wall as often as you like. Never swim alone in open water." },
-    { key: "mid", name: "Swim short repeats, 30 minutes", days: ["tue", "thu"] },
+    { key: "mid", name: "Swim short repeats", minutes: 30, days: ["tue", "thu"] },
     pull(["mon"], true),
   ],
   ski: [
     { key: "long", name: "Long ski", days: ["sat"], long: true, notes: "No snow yet? Roller ski, hike or run instead." },
-    { key: "mid", name: "Ski, run or brisk walk, 40 minutes", days: ["tue", "thu"] },
+    { key: "mid", name: "Ski, run or brisk walk", minutes: 40, days: ["tue", "thu"] },
     legs(["mon"]),
   ],
   triathlon: [
     { key: "swim", name: "Long swim", days: ["tue"], long: true, leg: "swim", notes: "Rest at the wall as often as you like. Never swim alone in open water." },
     { key: "run", name: "Long run", days: ["thu"], long: true, leg: "run", notes: "Slow enough to talk." },
     { key: "bike", name: "Long ride", days: ["sat"], long: true, leg: "bike", notes: "Some weeks, run for 10 minutes right after." },
-    { key: "mid", name: "Swim short repeats, 30 minutes", days: ["fri"], extra: true },
+    { key: "mid", name: "Swim short repeats", minutes: 30, days: ["fri"], extra: true },
     legs(["mon"]),
   ],
   climb: [
@@ -387,11 +404,11 @@ const WEEKS: Record<MissionKind, PlanItem[]> = {
   ],
   surf: [
     { key: "main", name: "Surf, or a lesson", days: ["sat"] },
-    { key: "swim", name: "Swim, 30 minutes", days: ["tue"] },
-    { key: "pop", name: "Pop-ups and balance, 10 minutes", days: ["mon", "wed", "fri"], extra: true },
+    { key: "swim", name: "Swim", minutes: 30, days: ["tue"] },
+    { key: "pop", name: "Pop-ups and balance", minutes: 10, days: ["mon", "wed", "fri"], extra: true },
   ],
   dive: [
-    { key: "swim", name: "Swim, 30 minutes", days: ["tue", "sat"] },
+    { key: "swim", name: "Swim", minutes: 30, days: ["tue", "sat"] },
     { key: "ask", name: "Call a dive shop about lessons", days: [] },
   ],
   skydive: [
@@ -399,20 +416,20 @@ const WEEKS: Record<MissionKind, PlanItem[]> = {
     legs(["mon", "thu"]),
   ],
   strength: [
-    { key: "main", name: "Strength, 40 minutes", days: ["mon", "wed", "fri"], notes: "The lift you're after goes first, while you're fresh.", strength: true },
-    { key: "walk", name: "Walk 30 minutes", days: ["tue", "sat"], extra: true },
+    { key: "main", name: "Strength", minutes: 40, days: ["mon", "wed", "fri"], notes: "The lift you're after goes first, while you're fresh.", strength: true },
+    { key: "walk", name: "Walk", minutes: 30, days: ["tue", "sat"], extra: true },
   ],
   fitness: [
-    { key: "walk", name: "Walk 30 minutes", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+    { key: "walk", name: "Walk", minutes: 30, days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
     legs(["mon", "thu"], false),
   ],
   learn: [
-    { key: "main", name: "Practice, 20 minutes", days: ["mon", "tue", "wed", "thu", "fri"] },
-    { key: "longer", name: "Longer session, 1 hour", days: ["sat"], extra: true },
+    { key: "main", name: "Practice", minutes: 20, days: ["mon", "tue", "wed", "thu", "fri"] },
+    { key: "longer", name: "Longer session", minutes: 60, days: ["sat"], extra: true },
   ],
   other: [
-    { key: "main", name: "Work on it, 30 minutes", days: ["tue", "thu"] },
-    { key: "longer", name: "Longer session, 1 hour", days: ["sat"], extra: true },
+    { key: "main", name: "Work on it", minutes: 30, days: ["tue", "thu"] },
+    { key: "longer", name: "Longer session", minutes: 60, days: ["sat"], extra: true },
   ],
 };
 
