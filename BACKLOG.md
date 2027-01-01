@@ -83,7 +83,7 @@ is done, move its details there and delete it from this page.
 - Pasting between Mission and any AI, then a connector that can only suggest (docs/PLANS-2026-12-28.md).
 - Trails: 55 specs still unmeasured (`"osm": true` in `scripts/data/specs`), and five held back for a wrong route
   or elevation: Byron Glacier, Crow Pass, Bird to Gird, Near Point and Albert Loop.
-- Load adventures by map area before there are about 1,000.
+- Load adventures by map area before there are about 1,000 (713 with the races, Dec 31).
 
 ## Open ideas, by area
 

@@ -14,7 +14,11 @@ When something on the current page is finished, move its details here, newest fi
   triathlon is a type. The planner's box reads the words (`askedRace` in `lib/domain/races.ts`, tested: half and full marathon,
   5K to 100 miles, sprint to full triathlon; "save $5k" isn't a race) and lists the races that fit below, nearest first, then
   routes of about that length. The button under the box always goes on with their own words, so nobody has to pick. A race adds
-  "Sign up for …" to the week, and a triathlon gets a long swim, ride and run that each grow. Races live in `scripts/data`.
+  "Sign up for …" to the week, and a triathlon gets a long swim, ride and run that each grow.
+  89 of them are in `scripts/data/races.json` (61 runs, 28 triathlons), put in as drafts with `node scripts/import-trails.mjs
+  scripts/data/races.json`. Every website, date and distance was read on the organizer's own page on Dec 31, 2026; no date there
+  means none here. A past date shows as "usually in October", so they can be refreshed once a year. The 29 races from
+  `more-types.json` came before this and have no website yet. lostlakerun.org and louisvillemarathon.org belong to strangers now.
 - **Mission changes** (user, Dec 31, ten points): "When do you want to do this?" on its own, past days refused; any number of days
   for the long one, with a popup and red when it isn't recommended (`cautions`); an optional time and place for the first day
   (`first-up.tsx`, saved like Plan does); "Choose an accountability buddy"; today's activities with Complete and Missed on top of the

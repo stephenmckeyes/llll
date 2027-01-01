@@ -133,9 +133,36 @@ const listed = (t) => {
   };
 };
 
+// Organized races and triathlons (scripts/data/races.json): the organizer's own page (`site`) is
+// where the distances and the next date (`on`) come from, and what the app links to.
+const race = (t) => {
+  const tri = t.cat === "triathlon";
+  const long = tri ? t.races.some((r) => r === "tri_half" || r === "tri_full") : t.km > 30;
+  return {
+    name: t.name,
+    category: t.cat,
+    location_label: t.place,
+    lat: t.lat,
+    lng: t.lng,
+    skill_level: t.easy ? "beginner" : t.hard || long ? "advanced" : "intermediate",
+    distance_km: t.km ?? null,
+    elevation_gain_m: t.gainM ?? null,
+    // Nobody runs 50 miles or more at an everyday pace, and a triathlon is three sports.
+    est_duration_minutes: tri || t.hard ? null : halfHours(t.km / 8.5),
+    description: t.about,
+    other_info: `The distances${t.on ? " and the date" : ""} come from the race's own website.${
+      t.weekend ? ` The organizers give ${t.weekend}, so check which day yours is.` : ""
+    } Check the date, entry and course there before you plan around it.`,
+    event_url: t.site,
+    event_on: t.on ?? null,
+    races: t.races,
+  };
+};
+
 /** One entry as a row of `adventures`. @returns {Record<string, any>} */
 export function draft(t) {
   if (t.cat === "skydive") return dropZone(t);
+  if (t.site) return race(t);
   if (t.min) return rated(t);
   if (t.sources) return listed(t);
   const minutes = t.days ? t.days * 1440 : halfHours(PACE[t.cat]?.(t) ?? (t.km + t.gainM / 100) / 4.2);
@@ -172,6 +199,7 @@ async function main() {
       if (r.skill_min) console.log(r.category, r.skill_min, r.skill_max, "|", r.name, "|", r.location_label, "|", r.description, "|", r.other_info);
       else if (r.climb_grade) console.log(r.name, "|", r.location_label, "|", r.climb_grade, "|", r.skill_level, "|", r.description);
       else if (r.category === "skydive") console.log(r.name, "|", r.location_label, "|", r.lat, r.lng);
+      else if (r.event_url) console.log(r.name, "|", r.location_label, "|", r.races.join(" "), "|", r.event_on ?? "no date", "|", r.skill_level, "|", r.event_url);
       else console.log(r.name, "|", (r.distance_km / MI).toFixed(1), "mi |", r.elevation_gain_m === null ? "?" : ft(r.elevation_gain_m), "ft |", r.skill_level, "|", r.est_duration_minutes / 60, "h");
   } else {
     const env = Object.fromEntries(
