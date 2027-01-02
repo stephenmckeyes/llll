@@ -21,7 +21,10 @@ describe("which workouts a week gets", () => {
         for (const perDay of [1, 2] as const)
           for (const gear of ["gym", "dumbbells", "body"] as const) {
             const s = week({ aims: [aim.key], days, perDay, gear, lifted: days % 2 ? "new" : "regular", minutes: 30 });
-            expect(s.length).toBe(days * perDay);
+            // Two a day has fewer when there's nothing useful left to add.
+            expect(s.length).toBeGreaterThanOrEqual(perDay === 1 ? days : Math.min(days + 1, 7));
+            expect(s.length).toBeLessThanOrEqual(days * perDay);
+            expect(new Set(s.map((x) => `${x.days[0]} ${x.name}`)).size, `${aim.key} ${days}x${perDay} ${gear}`).toBe(s.length);
             expect(new Set(s.flatMap((x) => x.days)).size).toBe(days);
             expect(parseWorkoutPlan(plan(s))?.sessions.length).toBe(s.length);
           }

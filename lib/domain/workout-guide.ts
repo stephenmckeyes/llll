@@ -133,6 +133,8 @@ export function slotsFor(a: Pick<Answers, "aims" | "cardio" | "days" | "perDay">
         if (count(sameAs(w)) >= w.nth) continue;
         if (HARD_SLOTS.includes(w.slot) && count((x) => HARD_SLOTS.includes(x.slot)) >= maxHard) continue;
         if (w.slot === "long" && count((x) => x.slot === "long") >= 2) continue;
+        // Once a day is plenty of the same thing.
+        if (count(sameAs(w)) >= a.days) continue;
         out.push({ slot: w.slot, sport: w.sport });
         more = true;
         break;
@@ -140,7 +142,11 @@ export function slotsFor(a: Pick<Answers, "aims" | "cardio" | "days" | "perDay">
     }
   }
   // Room left: easy days, and one for mobility. Neither costs any recovery.
-  while (out.length < n) out.push(count((x) => x.slot === "mobility") < 1 ? { slot: "mobility", sport: null } : { slot: "easy", sport: main });
+  while (out.length < n) {
+    const w: Wanted = count((x) => x.slot === "mobility") < 1 ? { slot: "mobility", sport: null } : { slot: "easy", sport: main };
+    if (count(sameAs(w)) >= a.days) break;
+    out.push(w);
+  }
   // A split they picked needs its days: lifting takes an easy one's place, as long as there is one.
   const need = a.split === "ppl" ? 3 : a.split === "halves" ? 2 : 0;
   while (out.length >= need && count((x) => x.slot === "lift") > 0 && count((x) => x.slot === "lift") < need) {
@@ -414,15 +420,15 @@ export function restNotes(sessions: Session[], power = false): RestNote[] {
   return out.sort((x, y) => y.cost - x.cost);
 }
 
-/** The same thing twice in one day. */
+/** The same kind of thing twice in one day, and worse, the very same. */
 const twice = (sessions: Session[]) => {
-  const said = sessions.map((s) => `${s.days[0]} ${s.slot}`);
-  return said.length - new Set(said).size;
+  const again = (said: string[]) => said.length - new Set(said).size;
+  return again(sessions.map((s) => `${s.days[0]} ${s.slot}`)) * 3 + again(sessions.map((s) => `${s.days[0]} ${s.slot} ${s.body} ${s.name}`)) * 6;
 };
 /** How good an order is: the notes, and long days on the weekend when people have time. */
 const badness = (sessions: Session[]) =>
   restNotes(sessions).reduce((a, n) => a + n.cost, 0) +
-  twice(sessions) * 3 +
+  twice(sessions) +
   sessions.filter((s) => isLong(s)).reduce((a, s) => a + (s.days[0] === 5 ? 0 : s.days[0] === 6 ? 0.4 : 1.6), 0);
 
 const SPREAD: Record<number, number[]> = { 1: [5], 2: [1, 5], 3: [1, 3, 5], 4: [0, 2, 3, 5], 5: [0, 1, 2, 3, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -458,6 +464,17 @@ function placed(sessions: Session[], days: number): Session[] {
         return { week, b: badness(week) };
       });
     best = options.sort((x, y) => x.b - y.b)[0]?.week ?? best;
+  }
+  // With two a day, trade days for as long as a trade makes it better.
+  for (let better = sessions.length > on.length; better; ) {
+    better = false;
+    least = badness(best);
+    for (let i = 0; i < best.length; i++)
+      for (let j = i + 1; j < best.length; j++) {
+        const week = best.map((s, k) => (k === i ? { ...s, days: best[j].days } : k === j ? { ...s, days: best[i].days } : s));
+        const b = badness(week);
+        if (b < least) [best, least, better] = [week, b, true];
+      }
   }
   return best.sort((a, b) => a.days[0] - b.days[0]);
 }
