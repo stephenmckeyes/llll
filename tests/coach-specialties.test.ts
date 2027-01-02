@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ABILITIES } from "@/lib/domain/abilities";
-import { canFavorite, levelName, specialtyOf } from "@/lib/domain/coach-specialties";
+import { canFavorite, levelName, levelPageName, specialtyOf } from "@/lib/domain/coach-specialties";
 import { HEALTH } from "@/lib/domain/health";
 import { SKILLS } from "@/lib/domain/levels";
 import { AREAS, LIFTS } from "@/lib/domain/strength";
@@ -29,5 +29,15 @@ describe("level pages", () => {
     expect(canFavorite("sleep")).toBe(false);
     expect(canFavorite("fitness")).toBe(false);
     expect(canFavorite("nope")).toBe(false);
+  });
+});
+
+describe("every page under Levels", () => {
+  it("has a name to come back to from its coaches", () => {
+    for (const key of ["fitness", "workout", "skills", "certificates", "sleep", "nutrition", "downhill", "chest", "ultra"])
+      expect(levelPageName(key), key).toBeTruthy();
+    expect(levelPageName("nope")).toBeNull();
+    expect(specialtyOf("workout")).toBe("strength");
+    expect(specialtyOf("downhill")).toBe("skiing");
   });
 });

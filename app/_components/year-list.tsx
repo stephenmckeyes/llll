@@ -31,6 +31,7 @@ import {
   type YearCountsByDate,
 } from "@/app/actions/calendar-fetch";
 
+import { DateBar } from "./date-bar";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { YearMiniMonths } from "./year-mini-months";
 
@@ -336,58 +337,37 @@ export function YearList({
     // Fill the outer scroll region: header stays put (shrink-0) and only
     // the year body below scrolls (see MonthList for the rationale).
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Header — no drill-up for Year (no parent view). */}
-      <div className="relative flex shrink-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => jumpYears(-1)}
-            aria-label="Previous year"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            ←
-          </button>
-          <input
-            type="number"
-            value={currentYear.slice(0, 4)}
-            min="1970"
-            max="2100"
-            step="1"
-            onChange={(e) => {
-              const v = e.target.value;
-              if (/^\d{4}$/.test(v)) {
-                const target = `${v}-01-01`;
-                const inWindow = years.some((y) => y.key === target);
-                if (inWindow) {
-                  scrollContainerTo(containerRef.current, target);
-                } else if (onOutOfWindow) {
-                  onOutOfWindow(target);
-                } else {
-                  router.push(`/?view=year&date=${target}`);
-                }
+      <DateBar
+        back={{ label: "Previous year", onClick: () => jumpYears(-1) }}
+        next={{ label: "Next year", onClick: () => jumpYears(1) }}
+        today={currentYear.slice(0, 4) === todayStr.slice(0, 4) ? null : { label: "Today", onClick: jumpToday }}
+        unlabeled={incompleteInfo && <IncompleteButton info={incompleteInfo} />}
+        chips={chipsSlot}
+      >
+        <input
+          type="number"
+          value={currentYear.slice(0, 4)}
+          min="1970"
+          max="2100"
+          step="1"
+          onChange={(e) => {
+            const v = e.target.value;
+            if (/^\d{4}$/.test(v)) {
+              const target = `${v}-01-01`;
+              const inWindow = years.some((y) => y.key === target);
+              if (inWindow) {
+                scrollContainerTo(containerRef.current, target);
+              } else if (onOutOfWindow) {
+                onOutOfWindow(target);
+              } else {
+                router.push(`/?view=year&date=${target}`);
               }
-            }}
-            className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-          />
-          <button
-            type="button"
-            onClick={() => jumpYears(1)}
-            aria-label="Next year"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            →
-          </button>
-          <button
-            type="button"
-            onClick={jumpToday}
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-          >
-            Today
-          </button>
-          {incompleteInfo && <IncompleteButton info={incompleteInfo} />}
-          {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
-        </div>
-      </div>
+            }
+          }}
+          aria-label="Year"
+          className="font-display w-20 bg-transparent px-2 text-center font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-50"
+        />
+      </DateBar>
 
       <div
         ref={containerRef}

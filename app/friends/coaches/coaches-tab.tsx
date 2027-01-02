@@ -28,8 +28,6 @@ import { ShareRhythmsButton } from "../share-modal";
 import { CoachDirectory, CoachStatusBadge, PRIMARY, QUIET, Specialties, nameOf, priceLabel } from "./coach-ui";
 import { CoachOffersSection } from "./coach-plans";
 
-const STEPS = ["Tell a coach what you're after.", "They send you a plan.", "Say yes, and it's on your calendar."];
-
 export function CoachesTab({
   directory,
   myProfile,
@@ -38,7 +36,6 @@ export function CoachesTab({
   myCoaches,
   myClients,
   offers,
-  acks,
 }: {
   directory: CoachDirectoryEntry[];
   myProfile: MyCoachProfile | null;
@@ -47,7 +44,6 @@ export function CoachesTab({
   myCoaches: CoachingParty[];
   myClients: CoachingParty[];
   offers: CoachPlanOffer[];
-  acks: Record<string, number>;
 }) {
   const active = myCoaches.filter((c) => c.status === "active").map((c) => c.otherUserId);
   // The ones you already have are above, not in both lists.
@@ -68,7 +64,7 @@ export function CoachesTab({
         </section>
       )}
 
-      {myCoaches.length > 0 ? (
+      {myCoaches.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold tracking-tight">Your {myCoaches.length === 1 ? "coach" : "coaches"}</h2>
           <ul className="flex flex-col gap-3">
@@ -77,21 +73,12 @@ export function CoachesTab({
             ))}
           </ul>
         </section>
-      ) : (
-        <ol className="grid grid-cols-3 gap-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-900">
-          {STEPS.map((step, i) => (
-            <li key={step} className="flex flex-col gap-1 text-sm leading-snug">
-              <span aria-hidden className="font-display text-3xl font-semibold leading-none">{i + 1}</span>
-              {step}
-            </li>
-          ))}
-        </ol>
       )}
 
       {(others.length > 0 || myCoaches.length === 0) && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold tracking-tight">{myCoaches.length > 0 ? "More coaches" : "Find your coach"}</h2>
-          <CoachDirectory directory={others} engagedIds={active} acks={acks} />
+          <CoachDirectory directory={others} />
         </section>
       )}
 

@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import type { StreaksRange } from "@/lib/domain/streaks-range";
 
+import { DateBar } from "./date-bar";
 import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { LoadingBar, useGo } from "./loading-bar";
@@ -103,36 +104,28 @@ export function GridNavigator({
         <p className="text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</p>
       )}
 
+      {!isTotal && !isCustom && (
+        <DateBar
+          back={{ label: "Previous", href: hrefFor(range, prevDate) }}
+          next={{ label: "Next", href: hrefFor(range, nextDate) }}
+          today={{ label: "Today", href: `/?view=grid&range=${range}` }}
+          unlabeled={<IncompleteButton info={incompleteInfo} />}
+          chips={children}
+        >
+          <DateField
+            value={val}
+            label={label}
+            title="Go to a date"
+            width="w-[11rem]"
+            onChange={(v) => {
+              setVal(v);
+              if (/^\d{4}-\d{2}-\d{2}$/.test(v)) go(hrefFor(range, v));
+            }}
+          />
+        </DateBar>
+      )}
+      {(isTotal || isCustom) && (
       <div className="flex flex-wrap items-center justify-center gap-2">
-        {!isTotal && !isCustom && (
-          <>
-            <Link
-              href={hrefFor(range, prevDate)}
-              aria-label="Previous"
-              className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            >
-              ←
-            </Link>
-            <DateField
-              value={val}
-              label={label}
-              title="Go to a date"
-              width="w-[11rem]"
-              onChange={(v) => {
-                setVal(v);
-                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) go(hrefFor(range, v));
-              }}
-            />
-            <Link
-              href={hrefFor(range, nextDate)}
-              aria-label="Next"
-              className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            >
-              →
-            </Link>
-          </>
-        )}
-
         {isCustom && (
           <>
             {customPrevFrom && customPrevTo && (
@@ -184,17 +177,10 @@ export function GridNavigator({
             {isTotal ? "Pick dates" : "All time"}
           </Link>
         )}
-        {!isTotal && !isCustom && (
-          <Link
-            href={`/?view=grid&range=${range}`}
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-          >
-            Today
-          </Link>
-        )}
         <IncompleteButton info={incompleteInfo} />
         {children}
       </div>
+      )}
     </div>
   );
 }

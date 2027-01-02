@@ -49,6 +49,7 @@ import {
 import type { TagMap } from "@/lib/domain/tags";
 
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
+import { DateBar } from "./date-bar";
 import { DateField } from "./date-field";
 import { MonthCell } from "./month-cell";
 
@@ -83,7 +84,6 @@ export function MonthList({
   loadMonth,
   onDaySelect,
   syncUrl = true,
-  onDrillUp,
   onOutOfWindow,
 }: {
   /** First-of-month string ("YYYY-MM-01") the view should land on. */
@@ -404,73 +404,33 @@ export function MonthList({
     // the month body below scrolls. min-h-0 lets the flex child shrink
     // below its content height so the inner overflow-y-auto engages.
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Header row — drill-up "< YYYY" on the left, then ← month →.
-          Mirrors DayList's layout so the two feel identical. */}
-      <div className="flex shrink-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-          {onDrillUp ? (
-            <button
-              type="button"
-              onClick={() => onDrillUp(currentMonth.slice(0, 4))}
-              className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:mr-2 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-              aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
-            >
-              ‹ {currentMonth.slice(0, 4)}
-            </button>
-          ) : (
-            <Link
-              href={`/?view=year&date=${currentMonth}`}
-              className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:mr-2 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-              aria-label={`Go to year view of ${currentMonth.slice(0, 4)}`}
-            >
-              ‹ {currentMonth.slice(0, 4)}
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => jumpMonths(-1)}
-            aria-label="Previous month"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            ←
-          </button>
-          <DateField
-            type="month"
-            value={currentMonth.slice(0, 7)}
-            label={format(parseLocalDate(currentMonth), "MMMM yyyy")}
-            title="Go to a month"
-            width="w-[8.5rem]"
-            onChange={(v) => {
-              if (!/^\d{4}-\d{2}$/.test(v)) return;
-              const target = `${v}-01`;
-              if (months.some((m) => m.key === target)) {
-                scrollContainerTo(containerRef.current, target);
-              } else if (onOutOfWindow) {
-                onOutOfWindow(target);
-              } else {
-                router.push(`/?view=month&date=${target}`);
-              }
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => jumpMonths(1)}
-            aria-label="Next month"
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            →
-          </button>
-          <button
-            type="button"
-            onClick={jumpToday}
-            className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-          >
-            Today
-          </button>
-          {incompleteInfo && <IncompleteButton info={incompleteInfo} />}
-          {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
-        </div>
-      </div>
+      <DateBar
+        back={{ label: "Previous month", onClick: () => jumpMonths(-1) }}
+        next={{ label: "Next month", onClick: () => jumpMonths(1) }}
+        today={currentMonth.slice(0, 7) === todayStr.slice(0, 7) ? null : { label: "Today", onClick: jumpToday }}
+        unlabeled={incompleteInfo && <IncompleteButton info={incompleteInfo} />}
+        chips={chipsSlot}
+      >
+        <DateField
+          type="month"
+          value={currentMonth.slice(0, 7)}
+          // Short, so Today and Unlabeled fit beside it. Each month says its full name below.
+          label={format(parseLocalDate(currentMonth), "MMM yyyy")}
+          title="Go to a month"
+          width="w-[6.25rem]"
+          onChange={(v) => {
+            if (!/^\d{4}-\d{2}$/.test(v)) return;
+            const target = `${v}-01`;
+            if (months.some((m) => m.key === target)) {
+              scrollContainerTo(containerRef.current, target);
+            } else if (onOutOfWindow) {
+              onOutOfWindow(target);
+            } else {
+              router.push(`/?view=month&date=${target}`);
+            }
+          }}
+        />
+      </DateBar>
 
       {/* Scrollable list of months. Same height + touch config as
           DayList so both surfaces feel identical.

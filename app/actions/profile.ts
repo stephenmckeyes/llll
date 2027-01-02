@@ -101,7 +101,7 @@ export async function updateProfile(
   revalidatePath("/");
   revalidatePath("/settings");
   revalidatePath("/settings/account");
-  revalidatePath("/settings/timezone");
+  revalidatePath("/settings/city");
   return { ok: true, message: "Saved." };
 }
 

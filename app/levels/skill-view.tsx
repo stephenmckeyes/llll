@@ -37,7 +37,7 @@ import {
 import { useBodyScrollLock } from "@/lib/ui/body-scroll-lock";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { ToNextLevel, skillState } from "./level-row";
 
 const primaryBtn =
@@ -95,12 +95,9 @@ export function SkillView({
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span aria-hidden>{SPORTS[skill.sport].emoji}</span> {skill.name}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">{skill.covers}</p>
-      </div>
+      <LevelTitle levelKey={skillKey} emoji={SPORTS[skill.sport].emoji} name={skill.name}>
+        {skill.covers}
+      </LevelTitle>
 
       {s && (
         <ToNextLevel
@@ -155,7 +152,6 @@ export function SkillView({
         <button type="button" onClick={() => setLogging(true)} className={primaryBtn}>
           + {LOG[kind]}
         </button>
-        <CoachLink levelKey={skillKey} />
         {kind !== "climb" && (
           <button
             type="button"

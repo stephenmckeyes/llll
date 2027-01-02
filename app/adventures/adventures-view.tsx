@@ -47,7 +47,7 @@ import { atMyStep, rangeText, stepSkillsOf } from "@/lib/domain/steps";
 import { roadCandidate, roadTo } from "@/lib/domain/road";
 import { type TerrainBundle } from "@/app/actions/terrain";
 import type { MissionLine } from "@/lib/supabase/missions";
-import { MissionBox } from "./road";
+import { GoalPanel } from "./road";
 import { hasTerrain, TerrainLine } from "./terrain-section";
 import type { TagMap } from "@/lib/domain/tags";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
@@ -373,7 +373,7 @@ export function AdventuresView({
         </section>
       )}
 
-      <MissionBox />
+      <GoalPanel mission={missions[0] ?? null} todayStr={todayStr} />
 
       <FeedbackQueue feedback={catalog.feedback} adventures={adventures} onOpen={setOpenId} />
 
@@ -396,6 +396,7 @@ export function AdventuresView({
       )}
 
       <div className="flex flex-col gap-2">
+        <h2 className="mt-2 text-xl font-semibold tracking-tight">Find an adventure</h2>
         <div className="flex gap-2">
           <input
             type="search"

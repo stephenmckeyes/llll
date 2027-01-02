@@ -14,14 +14,13 @@ import { WEEK_VIEW_AHEAD, WEEK_VIEW_BACK } from "@/lib/domain/day-window";
 import { useHours } from "@/lib/ui/hours-mode";
 import { useLandOn } from "@/lib/ui/use-land-on";
 
+import { DateBar } from "./date-bar";
 import { DateField } from "./date-field";
 import { IncompleteButton, type IncompleteInfo } from "./incomplete-button";
 import { LoadingBar, useGo } from "./loading-bar";
 import { WeekBoard, type WeekViewProps } from "./week-board";
 
 const NONE: WeekItem[] = [];
-const BUTTON =
-  "tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
 export function WeekScroll({
   week,
@@ -132,28 +131,24 @@ export function WeekScroll({
   return (
     <div className={`flex flex-col gap-3 ${fillHeight ? "min-h-0 flex-1" : ""}`}>
       {going && <LoadingBar />}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-        <button type="button" onClick={() => step(-1)} aria-label="Previous week" className={BUTTON}>
-          ←
-        </button>
+      <DateBar
+        back={{ label: "Previous week", onClick: () => step(-1) }}
+        next={{ label: "Next week", onClick: () => step(1) }}
+        today={current === monday(todayStr) ? null : { label: "Today", onClick: () => go(todayStr) }}
+        unlabeled={incompleteInfo && <IncompleteButton info={incompleteInfo} />}
+        chips={chipsSlot}
+      >
+        {/* The year is said above each week. */}
         <DateField
           value={current}
-          label={weekLabel(current)}
+          label={weekLabel(current).replace(/, \d{4}$/, "")}
           title="Go to a date"
-          width="w-[10.5rem]"
+          width="w-[8.25rem]"
           onChange={(v) => {
             if (/^\d{4}-\d{2}-\d{2}$/.test(v)) go(v);
           }}
         />
-        <button type="button" onClick={() => step(1)} aria-label="Next week" className={BUTTON}>
-          →
-        </button>
-        <button type="button" onClick={() => go(todayStr)} className={`${BUTTON} !text-xs text-zinc-600 dark:text-zinc-400`}>
-          Today
-        </button>
-        {incompleteInfo && <IncompleteButton info={incompleteInfo} />}
-        {chipsSlot && <div className="ml-auto shrink-0">{chipsSlot}</div>}
-      </div>
+      </DateBar>
 
       <div
         ref={list}

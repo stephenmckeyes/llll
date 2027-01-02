@@ -487,7 +487,7 @@ export function AdventureDetail({
         <div className="flex flex-wrap gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
           {a.status === "approved" && (
             <Link href={mission ? `/mission?id=${mission.id}` : `/mission/new?from=adventures&adventure=${a.id}${a.trailRun ? "&as=run" : ""}`} className={primaryBtn}>
-              {mission ? "My mission" : "Make this my mission"}
+              {mission ? "My goal" : "Make this my goal"}
             </Link>
           )}
           {a.status === "approved" && (

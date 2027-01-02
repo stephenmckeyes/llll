@@ -16,6 +16,7 @@ import {
   type Certificate,
 } from "@/lib/domain/kit";
 
+import { LevelTitle } from "./coach-link";
 import { box, card, list, primary, quiet, secondary, useSave } from "./health-shared";
 
 const longDate = (d: string) =>
@@ -25,14 +26,9 @@ export function CertificatesView({ certificates, todayStr }: { certificates: Cer
   const [editing, setEditing] = useState<Certificate | "new" | null>(null);
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span aria-hidden>📜</span> Certificates
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Adventures show which ones they take. You&rsquo;ll get a notice 60 days before one runs out.
-        </p>
-      </div>
+      <LevelTitle levelKey="certificates" emoji="📜" name="Certificates">
+        Adventures show which ones they take. You&rsquo;ll get a notice 60 days before one runs out.
+      </LevelTitle>
       {certificates.length > 0 && (
         <ul className={list}>
           {certificates.map((c) => {

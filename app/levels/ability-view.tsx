@@ -7,7 +7,7 @@ import { abilityFor, abilityMeaning, abilityStanding, type AbilityKey } from "@/
 import type { LevelResult } from "@/lib/domain/levels";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { SkillRow, ToNextLevel, abilityState, rowList } from "./level-row";
 
 export function AbilityView({
@@ -24,12 +24,9 @@ export function AbilityView({
   const s = abilityStanding(results, abilityKey, todayStr);
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span aria-hidden>{ability.emoji}</span> {ability.name}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">{ability.covers}</p>
-      </div>
+      <LevelTitle levelKey={abilityKey} emoji={ability.emoji} name={ability.name}>
+        {ability.covers}
+      </LevelTitle>
       {s && (
         <ToNextLevel
           level={s.level}
@@ -39,7 +36,6 @@ export function AbilityView({
           train={ability.train}
         />
       )}
-      <CoachLink levelKey={abilityKey} />
       {ability.train === null && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing measures this yet, but these build it.</p>
       )}

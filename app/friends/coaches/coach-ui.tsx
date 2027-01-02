@@ -150,19 +150,16 @@ const SEARCH_FROM = 8;
 /** Every listed coach. Filters only show what someone here coaches, so none leads nowhere. */
 export function CoachDirectory({
   directory,
-  engagedIds,
-  acks,
   start = null,
+  level = null,
 }: {
   directory: CoachDirectoryEntry[];
-  engagedIds: string[];
-  acks: Record<string, number>;
   start?: Specialty | null;
+  /** The level someone came from, so a profile leads back to these. */
+  level?: string | null;
 }) {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<Specialty | null>(start);
-  const { engage, going, asking } = useEngage(acks);
-  const engaged = new Set(engagedIds);
   const offered = SPECIALTIES.filter((s) => s.key === start || directory.some((c) => c.specialties.includes(s.key)));
   const q = query.trim().toLowerCase();
   const found = directory.filter(
@@ -173,7 +170,6 @@ export function CoachDirectory({
 
   return (
     <div className="flex flex-col gap-3">
-      {asking}
       {directory.length >= SEARCH_FROM && (
         <input
           type="search"
@@ -221,7 +217,7 @@ export function CoachDirectory({
       ) : (
         <ul className="flex flex-col gap-3">
           {found.map((c) => (
-            <CoachCard key={c.userId} coach={c} engaged={engaged.has(c.userId)} busy={going} onMessage={() => engage(c.userId)} />
+            <CoachCard key={c.userId} coach={c} href={`/friends/coaches/${c.userId}${level ? `?level=${level}` : ""}`} />
           ))}
         </ul>
       )}
@@ -229,17 +225,14 @@ export function CoachDirectory({
   );
 }
 
+/** A coach at a glance. The whole card opens their profile, where you can write to them. */
 export function CoachCard({
   coach,
-  engaged = false,
-  busy = false,
-  onMessage,
+  href,
 }: {
   coach: CoachDirectoryEntry;
-  engaged?: boolean;
-  busy?: boolean;
   /** Left out = shown as it will look, with nothing to press. */
-  onMessage?: () => void;
+  href?: string;
 }) {
   const body = (
     <>
@@ -259,18 +252,28 @@ export function CoachCard({
   );
   return (
     <li className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-      {onMessage ? (
-        <>
-          <PendingLink href={`/friends/coaches/${coach.userId}`} className="block p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+      {href ? (
+        <PendingLink href={href} className="group block hover:bg-zinc-50 dark:hover:bg-zinc-900">
+          <span className="block px-4 pb-3 pt-4">
             <span className="flex items-start gap-4">{body}</span>
             {bio}
-          </PendingLink>
-          <div className="px-4 pb-4">
-            <button type="button" disabled={busy} onClick={onMessage} className={`${PRIMARY} w-full`}>
-              {engaged ? "Open chat" : "Message"}
-            </button>
-          </div>
-        </>
+          </span>
+          <span className="flex min-h-11 items-center justify-between border-t border-zinc-200 px-4 text-sm font-semibold dark:border-zinc-800">
+            See full profile
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.25}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              className="h-5 w-5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </span>
+        </PendingLink>
       ) : (
         <div className="p-4">
           <span className="flex items-start gap-4">{body}</span>

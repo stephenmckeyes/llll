@@ -22,7 +22,7 @@ import {
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { card, list, primary, quiet, secondary, useSave } from "./health-shared";
 import { Bar } from "./level-row";
 import { WorkoutEditor } from "./workout-editor";
@@ -33,9 +33,7 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
   const [editing, setEditing] = useState(false);
   const { plan, done } = data;
   const title = (
-    <h1 className="text-3xl font-semibold tracking-tight">
-      <span aria-hidden>🗓️</span> Workout plan
-    </h1>
+    <LevelTitle levelKey="workout" emoji="🗓️" name="Workout plan" />
   );
   if (editing || !plan)
     return (
@@ -53,7 +51,6 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
               <button type="button" onClick={() => setEditing(true)} className={primary}>
                 Make my plan
               </button>
-              <CoachLink levelKey="strength" />
             </div>
           </>
         )}
@@ -68,7 +65,6 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
         <button type="button" onClick={() => setEditing(true)} className={primary}>
           Edit my plan
         </button>
-        <CoachLink levelKey="strength" />
       </div>
       <Days plan={plan} todayStr={todayStr} />
       <OnCalendar on={data.onCalendar} todayStr={todayStr} />

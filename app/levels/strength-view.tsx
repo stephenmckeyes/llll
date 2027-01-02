@@ -32,7 +32,7 @@ import {
 } from "@/lib/domain/strength";
 import { useDistanceUnit, writeDistanceUnit } from "@/lib/ui/distance-unit-client";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { primary, quiet, useSave } from "./health-shared";
 import { LevelRow, SkillRow, ToNextLevel, abilityState, rowList } from "./level-row";
 import { LogLiftModal } from "./log-lift-modal";
@@ -43,8 +43,8 @@ function useLiftUnit(): LiftUnit {
   return useDistanceUnit() === "mi" ? "lb" : "kg";
 }
 
-/** Add a lift, find a coach, and lb / kg. */
-function LogBar({ lifts, todayStr, area, lift, levelKey }: Props & { area?: Area; lift?: Lift; levelKey: string }) {
+/** Add a lift, and lb / kg. */
+function LogBar({ lifts, todayStr, area, lift }: Props & { area?: Area; lift?: Lift }) {
   const unit = useLiftUnit();
   const [open, setOpen] = useState(false);
   return (
@@ -52,7 +52,6 @@ function LogBar({ lifts, todayStr, area, lift, levelKey }: Props & { area?: Area
       <button type="button" onClick={() => setOpen(true)} className={primary}>
         + Log a lift
       </button>
-      <CoachLink levelKey={levelKey} />
       <button
         type="button"
         onClick={() => writeDistanceUnit(unit === "lb" ? "km" : "mi")}
@@ -70,18 +69,6 @@ function LogBar({ lifts, todayStr, area, lift, levelKey }: Props & { area?: Area
           onClose={() => setOpen(false)}
         />
       )}
-    </div>
-  );
-}
-
-function Title({ emoji, name, covers }: { emoji?: string; name: string; covers?: string }) {
-  return (
-    <div>
-      <h1 className="text-3xl font-semibold tracking-tight">
-        {emoji && <span aria-hidden>{emoji} </span>}
-        {name}
-      </h1>
-      {covers && <p className="mt-1 text-sm text-zinc-500">{covers}</p>}
     </div>
   );
 }
@@ -142,7 +129,9 @@ export function StrengthView({ lifts, todayStr, results }: Props & { results: Le
   const { standing, missing } = strength(scored, todayStr);
   return (
     <div className="flex flex-col gap-5">
-      <Title emoji={ability.emoji} name={ability.name} covers={ability.covers} />
+      <LevelTitle levelKey={ability.key} emoji={ability.emoji} name={ability.name}>
+        {ability.covers}
+      </LevelTitle>
       {standing ? (
         <>
           <ToNextLevel
@@ -162,7 +151,7 @@ export function StrengthView({ lifts, todayStr, results }: Props & { results: Le
           {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0]}.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} levelKey={ability.key} />
+      <LogBar lifts={lifts} todayStr={todayStr} />
       <ul className={rowList}>
         {AREAS.map((a) => {
           const s = areaStanding(scored, a.key, todayStr);
@@ -208,7 +197,7 @@ export function AreaView({ area, lifts, todayStr }: Props & { area: Area }) {
   );
   return (
     <div className="flex flex-col gap-5">
-      <Title name={AREAS.find((a) => a.key === area)!.name} />
+      <LevelTitle levelKey={area} name={AREAS.find((a) => a.key === area)!.name} />
       {s && (
         <ToNextLevel
           level={s.level}
@@ -224,7 +213,7 @@ export function AreaView({ area, lifts, todayStr }: Props & { area: Area }) {
           of the lifts below measures it.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} area={area} levelKey={area} />
+      <LogBar lifts={lifts} todayStr={todayStr} area={area} />
       {logged.length > 0 && <ul className={rowList}>{logged.map(row)}</ul>}
       {(more || logged.length === 0) && rest.length > 0 && <ul className={rowList}>{rest.map(row)}</ul>}
       {logged.length > 0 && rest.length > 0 && (
@@ -248,7 +237,9 @@ export function LiftView({ lift, lifts, todayStr }: Props & { lift: Lift }) {
   const body = bodyWeightOn(lifts.weights, todayStr);
   return (
     <div className="flex flex-col gap-5">
-      <Title name={lift.name} covers={lift.main.map((a) => AREAS.find((x) => x.key === a)!.name).join(", ")} />
+      <LevelTitle levelKey={lift.key} name={lift.name}>
+        {lift.main.map((a) => AREAS.find((x) => x.key === a)!.name).join(", ")}
+      </LevelTitle>
       {s && (
         <ToNextLevel
           level={s.level}
@@ -265,7 +256,7 @@ export function LiftView({ lift, lifts, todayStr }: Props & { lift: Lift }) {
             : "Sets over 10 reps only show a minimum. A heavier set of 10 or fewer measures it."}
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} lift={lift} levelKey={lift.key} />
+      <LogBar lifts={lifts} todayStr={todayStr} lift={lift} />
       {sets.length > 0 && <SetList sets={sets} unit={unit} />}
     </div>
   );
@@ -279,7 +270,9 @@ export function EnduranceView({ lifts, todayStr, results }: Props & { results: L
   const s = enduranceStanding(scored, todayStr);
   return (
     <div className="flex flex-col gap-5">
-      <Title emoji={ability.emoji} name={ability.name} covers={ability.covers} />
+      <LevelTitle levelKey={ability.key} emoji={ability.emoji} name={ability.name}>
+        {ability.covers}
+      </LevelTitle>
       {s ? (
         <ToNextLevel
           level={s.level}
@@ -294,7 +287,7 @@ export function EnduranceView({ lifts, todayStr, results }: Props & { results: L
           of more than 10 reps, such as push-ups.
         </p>
       )}
-      <LogBar lifts={lifts} todayStr={todayStr} levelKey={ability.key} />
+      <LogBar lifts={lifts} todayStr={todayStr} />
       <ul className={rowList}>
         {ability.skills.map((k) => (
           <SkillRow key={k} skillKey={k} results={results} todayStr={todayStr} unit={distUnit} from={ability.key} />

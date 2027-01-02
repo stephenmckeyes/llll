@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 
 import {
   applyAsCoach,
+  stopCoaching,
   type CoachPlanSummary,
   type MyCoachProfile,
 } from "@/app/actions/coaches";
@@ -18,7 +19,7 @@ import { COACH_CONDUCT_TERMS, needsAck } from "@/lib/domain/agreements";
 import { SPECIALTIES, type Specialty } from "@/lib/domain/coach-specialties";
 
 import { BackButton } from "@/app/_components/back-button";
-import { CoachCard, CoachStatusBadge, PRIMARY, chip } from "../coach-ui";
+import { CoachCard, CoachStatusBadge, PRIMARY, QUIET, chip } from "../coach-ui";
 import { CoachPlansSection } from "../coach-plans";
 
 export function ApplyCoachView({
@@ -192,6 +193,24 @@ export function ApplyCoachView({
       </div>
 
       {myProfile && <CoachPlansSection plans={plans} />}
+      {myProfile && (
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={() => {
+            if (!window.confirm("Take your card down? Your clients, chats and plans stay. To be listed again you'd send it for review again.")) return;
+            setError(null);
+            startTransition(async () => {
+              const r = await stopCoaching();
+              if ("error" in r) setError(r.error);
+              else router.replace("/friends/coaches");
+            });
+          }}
+          className={`${QUIET} self-start text-red-700 dark:text-red-400`}
+        >
+          Stop being listed as a coach
+        </button>
+      )}
     </main>
   );
 }

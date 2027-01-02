@@ -25,9 +25,20 @@ export const isSpecialty = (v: unknown): v is Specialty => SPECIALTIES.some((s) 
 export const specialtyName = (key: Specialty): string => SPECIALTIES.find((s) => s.key === key)!.name;
 export const specialtyEmoji = (key: Specialty): string => SPECIALTIES.find((s) => s.key === key)!.emoji;
 
-/** The name of a page under /levels, or null when there is none. */
+/** The name of something with its own level, or null when there is none. */
 export const levelName = (key: string): string | null =>
   (isSkillKey(key) ? skillFor(key) : (abilityFor(key) ?? healthFor(key) ?? areaFor(key) ?? liftFor(key) ?? stepSkillFor(key)))?.name ?? null;
+
+/** Pages under /levels that hold others. */
+const GROUPS: Record<string, string> = {
+  fitness: "Fitness",
+  workout: "Workout plan",
+  skills: "Skills",
+  certificates: "Certificates",
+};
+
+/** The name of any page under /levels: each leads to a coach, and back. */
+export const levelPageName = (key: string): string | null => levelName(key) ?? GROUPS[key] ?? null;
 
 /** Anything with its own level can be starred; sleep and nutrition are always on the first page. */
 export const canFavorite = (key: string): boolean => levelName(key) !== null && !healthFor(key);
@@ -36,7 +47,9 @@ export const canFavorite = (key: string): boolean => levelName(key) !== null && 
 export function specialtyOf(levelKey: string): Specialty | null {
   if (isSpecialty(levelKey)) return levelKey;
   if (isSkillKey(levelKey)) return "running"; // the other sports matched above
-  if (areaFor(levelKey) || liftFor(levelKey) || levelKey === "muscular") return "strength";
+  if (areaFor(levelKey) || liftFor(levelKey) || levelKey === "muscular" || levelKey === "workout") return "strength";
   if (levelKey === "balance") return "mobility";
+  if (levelKey === "downhill" || levelKey === "snowboarding") return "skiing";
+  if (levelKey === "mtb") return "cycling";
   return abilityFor(levelKey) ? "running" : null;
 }

@@ -39,6 +39,7 @@ import {
   summarizeOverflow,
   type MonthBanner,
 } from "@/app/_components/month-cell";
+import { DateBar } from "@/app/_components/date-bar";
 import { HoursSwitch } from "@/app/_components/hours-switch";
 import { WeekScroll } from "@/app/_components/week-scroll";
 import { timesOn } from "@/lib/domain/day-hours";
@@ -202,10 +203,6 @@ export function FriendCalendar({
             loadMonth={monthLoader}
             onDaySelect={jumpToDay}
             syncUrl={false}
-            onDrillUp={(yr) => {
-              setRefDate(`${yr}-01-01`);
-              setSub("year");
-            }}
             onOutOfWindow={(mk) => setRefDate(mk)}
           />
         ) : (
@@ -685,34 +682,13 @@ function Nav({
   onToday: () => void;
 }) {
   return (
-    <div className="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        onClick={onPrev}
-        aria-label="Previous"
-        className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-      >
-        ←
-      </button>
-      <span className="min-w-[10rem] text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">
-        {label}
-      </span>
-      <button
-        type="button"
-        onClick={onNext}
-        aria-label="Next"
-        className="rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-      >
-        →
-      </button>
-      <button
-        type="button"
-        onClick={onToday}
-        className="rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-      >
-        Today
-      </button>
-    </div>
+    <DateBar
+      back={{ label: "Previous", onClick: onPrev }}
+      next={{ label: "Next", onClick: onNext }}
+      today={{ label: "Today", onClick: onToday }}
+    >
+      <span className="font-display flex w-[9rem] items-center justify-center font-semibold">{label}</span>
+    </DateBar>
   );
 }
 

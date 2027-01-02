@@ -198,6 +198,19 @@ export async function applyAsCoach(input: {
   return { ok: true, status: String(data ?? "pending") };
 }
 
+/** Take your own card off the list (0139). Chats, clients and plans stay. */
+export async function stopCoaching(): Promise<{ error: string } | { ok: true }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data, error } = await supabase.from("coach_profiles").delete().eq("user_id", user.id).select("user_id");
+  if (error || !data?.length) return { error: "Couldn't take it down. Try again." };
+  revalidatePath("/friends/coaches");
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------
 // Coaching relationships + chat (migration 0073).
 // ---------------------------------------------------------------------------

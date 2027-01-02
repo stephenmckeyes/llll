@@ -16,15 +16,18 @@ import {
 } from "@/app/actions/coaches";
 import { getAcknowledgments } from "@/app/actions/agreements";
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
+import { levelPageName } from "@/lib/domain/coach-specialties";
 
 import { CoachProfileView } from "./coach-profile-view";
 
 export default async function CoachProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ coachId: string }>;
+  searchParams: Promise<{ level?: string | string[] }>;
 }) {
-  const { coachId } = await params;
+  const [{ coachId }, { level }] = await Promise.all([params, searchParams]);
   await requireOnboardedUser();
 
   const coach = await getCoachPublicProfile(coachId);
@@ -49,6 +52,7 @@ export default async function CoachProfilePage({
       plans={plans}
       engaged={engaged}
       acks={acks}
+      back={typeof level === "string" && levelPageName(level) ? `/friends/coaches/find?level=${level}` : "/friends/coaches"}
     />
   );
 }

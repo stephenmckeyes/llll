@@ -98,7 +98,7 @@ export function shareLead(s: Share): string {
       return `${who} wants you along`;
     case "mission":
       // Their own words are often something to do ("Run a half marathon"), not a place.
-      return s.adventure ? `${who} is getting ready for` : `${who}’s mission`;
+      return s.adventure ? `${who} is getting ready for` : `${who}’s goal`;
     case "activity":
       return s.it.rhythm?.type === "single" ? `${who} is planning` : `${who} is doing`;
     case "invitation":

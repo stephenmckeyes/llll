@@ -27,6 +27,7 @@ import { computeStreakValue, type StreakMode } from "@/lib/domain/streak";
 import type { TagMap } from "@/lib/domain/tags";
 
 import type { DayInstance } from "@/app/_components/day-list";
+import { DateBar } from "@/app/_components/date-bar";
 import { DateField } from "@/app/_components/date-field";
 import {
   GridTable,
@@ -152,47 +153,28 @@ export function FriendGrid({
     <div className="flex flex-col gap-3">
       {/* The same row as your own Streaks (GridNavigator): ← date → Today, or
           From / To with All time. Plus the tag filter. */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      {range !== "custom" && range !== "total" && (
+        <DateBar
+          back={{ label: "Previous", onClick: () => shift(-1) }}
+          next={{ label: "Next", onClick: () => shift(1) }}
+          today={{ label: "Today", onClick: () => setRefDate(todayStr) }}
+        >
+          <DateField
+            value={refDate}
+            label={built.label}
+            title="Go to a date"
+            width="w-[11rem]"
+            onChange={(v) => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setRefDate(v);
+            }}
+          />
+        </DateBar>
+      )}
+      <div className="flex flex-wrap items-center justify-center gap-2 empty:hidden">
         {range === "total" && (
           <p className="w-full text-center text-sm font-medium text-zinc-700 dark:text-zinc-300">{built.label}</p>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {range !== "custom" && range !== "total" && (
-            <>
-              <button
-                type="button"
-                onClick={() => shift(-1)}
-                aria-label="Previous"
-                className="tap rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-              >
-                ←
-              </button>
-              <DateField
-                value={refDate}
-                label={built.label}
-                title="Go to a date"
-                width="w-[11rem]"
-                onChange={(v) => {
-                  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setRefDate(v);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => shift(1)}
-                aria-label="Next"
-                className="tap rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-              >
-                →
-              </button>
-              <button
-                type="button"
-                onClick={() => setRefDate(todayStr)}
-                className="tap rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-              >
-                Today
-              </button>
-            </>
-          )}
           {range === "custom" && (
             <>
               <input

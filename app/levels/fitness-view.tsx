@@ -4,6 +4,7 @@
 import { fitness, type Lifts } from "@/lib/domain/abilities";
 import type { LevelResult } from "@/lib/domain/levels";
 
+import { LevelTitle } from "./coach-link";
 import { LevelRow, abilityState, rowList } from "./level-row";
 
 export function FitnessView({
@@ -21,9 +22,7 @@ export function FitnessView({
   const { all, weakest } = fitness(results, lifts, todayStr);
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-3xl font-semibold tracking-tight">
-        <span aria-hidden>💪</span> Fitness
-      </h1>
+      <LevelTitle levelKey="fitness" emoji="💪" name="Fitness" />
       <ul className={rowList}>
         <LevelRow
           href="/levels/workout"

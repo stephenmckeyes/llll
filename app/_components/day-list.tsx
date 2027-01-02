@@ -46,6 +46,7 @@ import { type Rhythm } from "@/lib/validators/rhythm";
 import { DAY_VIEW_AHEAD, DAY_VIEW_BACK } from "@/lib/domain/day-window";
 import { dayToPlan } from "@/lib/domain/day-review";
 
+import { BAR_BUTTON, DateBar } from "./date-bar";
 import { DateField } from "./date-field";
 import { LinkLoadingBar, LoadingBar, useGo } from "./loading-bar";
 import { ActivityModal } from "./activity-modal";
@@ -646,71 +647,23 @@ export function DayList({
   return (
     <div className={`flex flex-col gap-3 ${fillHeight ? "min-h-0 flex-1" : ""}`}>
       {going && <LoadingBar />}
-      {/* Date navigator — pinned above the scroll container, never
-          scrolls.
-          The arrows hug a FIXED-WIDTH date field, so they stay in
-          EXACTLY the same place when stepping day by day.
-          The "< MMM YYYY" back link on the left drills
-          up to Month view for the currently-viewed day — same target as
-          tapping the Month section tab, but without losing your place.
-          Mirrors iPhone Calendar's drill-up affordance. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-        {!readOnly && (
-          <Link
-            href={`/?view=month&date=${currentDate}`}
-            className="tap mr-auto shrink-0 rounded-md px-1 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 sm:mr-2 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-            aria-label={`Go to month view of ${format(parseLocalDate(currentDate), "MMMM yyyy")}`}
-          >
-            ‹ {format(parseLocalDate(currentDate), "MMM yyyy")}
-            <LinkLoadingBar />
-          </Link>
-        )}
-        {/* Wraps on narrow screens so nothing is pushed off the right edge. */}
-        <button
-          type="button"
-          onClick={() => shiftDays(-1)}
-          aria-label="Previous day"
-          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          ←
-        </button>
-        <DateField
-          value={dateInputValue}
-          label={labelShort(currentDate)}
-          title="Go to a date"
-          width="w-[6.5rem]"
-          onChange={(v) => {
-            setDateInputValue(v);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) jumpTo(v);
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => shiftDays(1)}
-          aria-label="Next day"
-          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          →
-        </button>
-        <button
-          type="button"
-          onClick={() => jumpTo(todayStr)}
-          className="tap shrink-0 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-900"
-        >
-          Today
-        </button>
-        {/* On someone else's calendar it only ever goes to the day: the
-            catch-up page is for your own. */}
-        {readOnly ? (
-          onUnlabeledJump && <IncompleteButton info={incompleteInfo} onJump={onUnlabeledJump} readOnly />
-        ) : (
-          <IncompleteButton info={incompleteInfo} onJump={jumpTo} />
-        )}
-        {/* Chips slot — right-aligned via ml-auto so the date
-            controls keep their left grouping. */}
-        {(chipsSlot || !readOnly) && (
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {!readOnly && (
+      {/* Pinned above the days, never scrolls. */}
+      <DateBar
+        back={{ label: "Previous day", onClick: () => shiftDays(-1) }}
+        next={{ label: "Next day", onClick: () => shiftDays(1) }}
+        today={currentDate === todayStr ? null : { label: "Today", onClick: () => jumpTo(todayStr) }}
+        // On someone else's calendar Unlabeled only ever goes to the day: the
+        // catch-up page is for your own.
+        unlabeled={
+          readOnly ? (
+            onUnlabeledJump && <IncompleteButton info={incompleteInfo} onJump={onUnlabeledJump} readOnly />
+          ) : (
+            <IncompleteButton info={incompleteInfo} onJump={jumpTo} />
+          )
+        }
+        actions={
+          !readOnly && (
+            <>
               <button
                 type="button"
                 onClick={() => {
@@ -718,25 +671,34 @@ export function DayList({
                   const next = new Date().getHours() >= 20 ? addDaysToYmd(todayStr, 1) : todayStr;
                   setPlanFor(currentDate > next ? currentDate : next);
                 }}
-                className="min-h-10 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                className={BAR_BUTTON}
               >
                 Plan
               </button>
-            )}
-            {!readOnly && (
               <button
                 type="button"
                 // In the morning the day worth looking back at is yesterday.
                 onClick={() => setReviewFor(dayToPlan(new Date().getHours()) === "today" ? addDaysToYmd(todayStr, -1) : todayStr)}
-                className="min-h-10 touch-manipulation rounded-md border border-zinc-300 px-3 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                className={BAR_BUTTON}
               >
                 Review
               </button>
-            )}
-            {chipsSlot}
-          </div>
-        )}
-      </div>
+            </>
+          )
+        }
+        chips={chipsSlot}
+      >
+        <DateField
+          value={dateInputValue}
+          label={labelShort(currentDate)}
+          title="Go to a date"
+          width="w-[6.75rem]"
+          onChange={(v) => {
+            setDateInputValue(v);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) jumpTo(v);
+          }}
+        />
+      </DateBar>
 
       {topSlot}
 

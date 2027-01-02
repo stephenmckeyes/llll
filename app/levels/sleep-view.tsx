@@ -21,7 +21,7 @@ import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { DayDots } from "./day-dots";
 import { CalendarList, DayList, box, card, dayName, primary, quiet, useSave } from "./health-shared";
 
@@ -36,9 +36,7 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
   const clock = (t: string) => formatTime(t, format);
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold tracking-tight">
-        <span aria-hidden>😴</span> Sleep
-      </h1>
+      <LevelTitle levelKey="sleep" emoji="😴" name="Sleep" />
       {s && s.onTarget !== null && (
         <section className="flex flex-col gap-2.5">
           <p className="text-lg">
@@ -94,7 +92,6 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
           }}
         />
       )}
-      <CoachLink levelKey="sleep" />
       <p className="text-xs text-zinc-500">
         Trouble sleeping three or more nights a week for months, or loud snoring with gasping, is worth seeing a doctor
         about.

@@ -1,50 +1,48 @@
 "use client";
 
-// "What are you getting ready for?" at the top of Adventures, and the easier adventures that
-// build up to a bigger one ("Road to ___") inside it.
+// Setting a goal, at the top of Adventures, and the easier adventures that build up to a
+// bigger one ("Road to ___") inside it.
 
-import { useState } from "react";
-
-import { useGo } from "@/app/_components/loading-bar";
+import { PendingLink } from "@/app/_components/pending-link";
 import type { Adventure } from "@/lib/domain/adventures";
+import { countdown } from "@/lib/domain/mission";
 import type { Road } from "@/lib/domain/road";
 import { TERRAIN } from "@/lib/domain/terrain";
+import type { MissionLine } from "@/lib/supabase/missions";
 
-/** Always open, whatever they already have: type it here and the planner takes it from there. */
-export function MissionBox() {
-  const [going, go] = useGo();
-  const [text, setText] = useState("");
+/** Setting a goal, at the top of Adventures. A door, not a box to type in: with a second box
+ *  right above the search, the two read as one. */
+export function GoalPanel({ mission, todayStr }: { mission: MissionLine | null; todayStr: string }) {
+  const when = mission && countdown(mission.targetDate, todayStr);
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        go(`/mission/new?from=adventures${text.trim() ? `&q=${encodeURIComponent(text.trim())}` : ""}`);
-      }}
-      className="flex flex-col gap-2"
-    >
-      <label htmlFor="mission-box" className="font-display text-xl font-semibold tracking-tight">
-        What are you getting ready for?
-      </label>
-      <div className="flex gap-2">
-        <input
-          id="mission-box"
-          type="text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={120}
-          enterKeyHint="go"
-          placeholder="A marathon, a mountain…"
-          className="min-h-12 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-base dark:border-zinc-700 dark:bg-zinc-900"
-        />
-        <button
-          type="submit"
-          disabled={going}
-          className="min-h-12 shrink-0 rounded-lg bg-zinc-900 px-5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+    <section className="flex flex-col overflow-hidden rounded-2xl bg-emerald-800 text-white dark:bg-emerald-900">
+      <PendingLink
+        href={mission ? `/mission?id=${mission.id}` : "/mission/new?from=adventures"}
+        className="flex min-h-20 items-center gap-4 px-5 py-4 hover:bg-emerald-900 dark:hover:bg-emerald-800"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden className="h-8 w-8 shrink-0">
+          <path d="M6 21V4" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
+          <path d="M6 4.5h12l-3 4 3 4H6z" fill="currentColor" />
+        </svg>
+        <span className="min-w-0 flex-1">
+          <span className="font-display line-clamp-2 text-2xl font-semibold leading-tight tracking-tight">
+            {mission ? mission.name : "Set a goal"}
+          </span>
+          <span className="block text-sm text-emerald-50">
+            {mission ? (when ? `Your goal, ${when}` : "Your goal") : "Anything you want to do. Get the weeks that lead there."}
+          </span>
+        </span>
+        <span aria-hidden className="text-2xl leading-none">›</span>
+      </PendingLink>
+      {mission && (
+        <PendingLink
+          href="/mission/new?from=adventures"
+          className="flex min-h-11 items-center border-t border-white/20 px-5 text-sm font-medium hover:bg-emerald-900 dark:hover:bg-emerald-800"
         >
-          {going ? "…" : "Plan it"}
-        </button>
-      </div>
-    </form>
+          + Set another goal
+        </PendingLink>
+      )}
+    </section>
   );
 }
 

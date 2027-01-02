@@ -17,19 +17,22 @@ export function CoachProfileView({
   plans,
   engaged,
   acks,
+  back,
 }: {
   coach: CoachDirectoryEntry;
   reviews: CoachReview[];
   plans: CoachPlanDetail[];
   engaged: boolean;
   acks: Record<string, number>;
+  /** The list they came from. */
+  back: string;
 }) {
   const { engage, going, asking } = useEngage(acks);
   return (
     <main className="trail-top mx-auto flex h-full w-full max-w-2xl flex-col bg-white dark:bg-zinc-950">
       <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto p-6">
         <div className="flex flex-col gap-4">
-          <BackButton href="/friends/coaches" label="Coaches" />
+          <BackButton href={back} label="Coaches" />
           <div className="flex items-center gap-5">
             <CoachPhoto coach={coach} big />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -12,12 +12,12 @@ const wide =
 export function StarterCard() {
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <h2 className="text-xl font-semibold tracking-tight">What are you getting ready for?</h2>
+      <h2 className="text-xl font-semibold tracking-tight">What do you want to do?</h2>
       <PendingLink
         href="/mission/new"
         className={`${wide} bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300`}
       >
-        Pick my mission
+        Set a goal
       </PendingLink>
       <h2 className="mt-2 text-lg font-semibold tracking-tight">Or add one small thing</h2>
       <ul className="grid grid-cols-2 gap-2">

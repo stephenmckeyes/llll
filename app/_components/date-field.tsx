@@ -24,9 +24,9 @@ export function DateField({
 }) {
   return (
     <span
-      className={`relative inline-flex min-h-[1.875rem] shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white px-1 text-sm font-medium hover:bg-zinc-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900 dark:has-[:focus-visible]:ring-zinc-50 ${width}`}
+      className={`relative inline-flex shrink-0 items-center justify-center font-semibold hover:bg-zinc-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-zinc-900 dark:hover:bg-zinc-900 dark:has-[:focus-visible]:ring-zinc-50 ${width}`}
     >
-      <span aria-hidden className="truncate tabular-nums">
+      <span aria-hidden className="font-display truncate tabular-nums">
         {label}
       </span>
       <input

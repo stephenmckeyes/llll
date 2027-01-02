@@ -4,7 +4,6 @@
 // ---------------------------------------------------------------------------
 
 import { requireOnboardedUser } from "@/lib/auth/require-onboarded-user";
-import { getAcknowledgments } from "@/app/actions/agreements";
 import {
   getCoachDirectory,
   getMyClients,
@@ -22,7 +21,7 @@ export default async function CoachesTabPage() {
   await requireOnboardedUser();
 
   const isAdmin = await isCurrentUserAdmin();
-  const [directory, myProfile, pending, myCoaches, myClients, offers, acks] =
+  const [directory, myProfile, pending, myCoaches, myClients, offers] =
     await Promise.all([
       getCoachDirectory(),
       getMyCoachProfile(),
@@ -30,7 +29,6 @@ export default async function CoachesTabPage() {
       getMyCoaches(),
       getMyClients(),
       getMyCoachPlanOffers("pending"),
-      getAcknowledgments(),
     ]);
 
   return (
@@ -43,7 +41,6 @@ export default async function CoachesTabPage() {
         myCoaches={myCoaches}
         myClients={myClients}
         offers={offers}
-        acks={acks}
       />
     </CommunityShell>
   );

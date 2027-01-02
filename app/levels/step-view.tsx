@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { setStep } from "@/app/actions/kit";
 import { stepRange, stepSkillFor, type StepSkillKey } from "@/lib/domain/steps";
 
+import { LevelTitle } from "./coach-link";
 import { primary, quiet } from "./health-shared";
 
 export function StepView({ skillKey, initial }: { skillKey: StepSkillKey; initial: number | null }) {
@@ -29,12 +30,9 @@ export function StepView({ skillKey, initial }: { skillKey: StepSkillKey; initia
   }
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span aria-hidden>{skill.emoji}</span> {skill.name}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">Pick the hardest one you can do on an ordinary day.</p>
-      </div>
+      <LevelTitle levelKey={skillKey} emoji={skill.emoji} name={skill.name}>
+        Pick the hardest one you can do on an ordinary day.
+      </LevelTitle>
       <ol className="flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {skill.steps.map((s, i) => {
           const step = i + 1;

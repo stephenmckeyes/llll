@@ -60,7 +60,7 @@ export function GoalStep({
       <div className="flex items-center justify-between gap-3">
         <BackButton {...(back ?? { href: "/", label: "Calendar" })} />
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">What are you getting ready for?</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">What&rsquo;s your goal?</h1>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -74,7 +74,7 @@ export function GoalStep({
           onChange={(e) => onText(e.target.value)}
           maxLength={120}
           placeholder="Run a half marathon, learn Spanish…"
-          aria-label="What you're getting ready for"
+          aria-label="Your goal"
           className={field}
         />
         <button type="submit" disabled={!said} className={primary}>

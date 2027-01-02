@@ -15,7 +15,7 @@ import { DAY_NAMES, daysLabel } from "@/lib/domain/plan-text";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
-import { CoachLink } from "./coach-link";
+import { LevelTitle } from "./coach-link";
 import { FoodDays } from "./food-days";
 import { CalendarList, dayName, list, primary, quiet, secondary, useSave } from "./health-shared";
 import { PlanCompare } from "./plan-compare";
@@ -49,9 +49,9 @@ export function NutritionView({
   const plan = shown?.plan;
   const result = shown && results[shown.id];
   const title = (
-    <h1 className="text-3xl font-semibold tracking-tight">
-      <span aria-hidden>🥦</span> Nutrition
-    </h1>
+    <LevelTitle levelKey="nutrition" emoji="🥦" name="Nutrition">
+      A rough guide to how your usual food adds up, not a diary or a dietitian. For a plan made for you, find a coach.
+    </LevelTitle>
   );
   if (editing || !plan || !result)
     return (
@@ -79,7 +79,6 @@ export function NutritionView({
             <button type="button" onClick={() => setEditing("new")} className={`${primary} self-start`}>
               Make my food plan
             </button>
-            <CoachLink levelKey="nutrition" />
           </>
         )}
       </div>
@@ -217,7 +216,6 @@ export function NutritionView({
 
       <Meals plan={plan} />
       <CalendarList area="nutrition" items={nutritionActivities()} linked={data.linked} todayStr={todayStr} />
-      <CoachLink levelKey="nutrition" />
       <p className="text-xs text-zinc-500">
         Estimates from USDA and Health Canada food data (Open Government Licence – Canada); brands and cooking change them. If you’re pregnant, have a health condition or
         have had an eating disorder, work this out with a dietitian or doctor instead.

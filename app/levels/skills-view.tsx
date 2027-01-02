@@ -4,6 +4,7 @@
 import { byExpiry, certificateName, certificateState, type Certificate } from "@/lib/domain/kit";
 import { STEP_COUNT, STEP_SKILLS, stepRange, type MySteps } from "@/lib/domain/steps";
 
+import { LevelTitle } from "./coach-link";
 import { Bar, PLAIN_BAR, Row, rowList } from "./level-row";
 
 /** "2 certificates", or the one that needs attention. */
@@ -27,12 +28,9 @@ export function SkillsView({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span aria-hidden>🎯</span> Skills
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">Things that take knowledge and practice, not only fitness.</p>
-      </div>
+      <LevelTitle levelKey="skills" emoji="🎯" name="Skills">
+        Things that take knowledge and practice, not only fitness.
+      </LevelTitle>
       <ul className={rowList}>
         {STEP_SKILLS.map((s) => {
           const mine = steps[s.key];

@@ -289,7 +289,7 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
           )}
           {!m.doneOn && (
             <button type="button" aria-expanded={open === "stop"} onClick={() => toggle("stop")} className={secondary}>
-              Stop this mission
+              Stop this goal
             </button>
           )}
           {m.doneOn && (

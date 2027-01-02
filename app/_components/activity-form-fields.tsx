@@ -168,12 +168,17 @@ export function ActivityFormFields({
   // "Pick Dates": the dates after the first.
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState(false);
+  // Goes up each time the last day moved by itself, so it lights up again.
+  const [endMoved, setEndMoved] = useState(0);
   const picture = useRef<HTMLDivElement>(null);
 
   /** An event over several days keeps its length when it moves. A rhythm's last day stays put. */
   function moveStart(to: string) {
     setStartDate(to);
-    if (rhythmKind === "single") setEndDate(movedEnd(startDate, endDate, to));
+    if (rhythmKind !== "single") return;
+    const end = movedEnd(startDate, endDate, to);
+    if (end && end !== endDate) setEndMoved((n) => n + 1);
+    setEndDate(end);
   }
   function toggleWeekday(day: DayOfWeek) {
     setWeekdays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
@@ -376,6 +381,8 @@ export function ActivityFormFields({
                 <>
                   <span className="text-zinc-500">to</span>
                   <DatePick
+                    key={endMoved}
+                    glow={endMoved > 0}
                     name="endDate"
                     title="End date"
                     value={endDate}
@@ -572,12 +579,15 @@ function DatePick({
   empty,
   min,
   required,
+  glow = false,
   onChange,
   onClear,
 }: {
   name: string;
   title: string;
   value: string;
+  /** Lights up once: it changed by itself. */
+  glow?: boolean;
   /** What to say while there's no date. */
   empty: string;
   min?: string;
@@ -588,7 +598,7 @@ function DatePick({
   return (
     <span className="inline-flex items-center">
       <span
-        className={`relative inline-flex items-center has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900 dark:has-[:focus-visible]:ring-zinc-50 ${chip} ${value ? "" : "border-dashed text-zinc-600 dark:text-zinc-400"}`}
+        className={`relative inline-flex items-center has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900 dark:has-[:focus-visible]:ring-zinc-50 ${chip} ${glow ? "just-added" : ""} ${value ? "" : "border-dashed text-zinc-600 dark:text-zinc-400"}`}
       >
         <span aria-hidden suppressHydrationWarning className="whitespace-nowrap">
           {value ? dayName(value) : empty}

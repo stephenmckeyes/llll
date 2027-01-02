@@ -33,9 +33,9 @@ const TILES: TileItem[] = [
     hint: "Email, password, display name.",
   },
   {
-    href: "/settings/timezone",
-    label: "Time zone",
-    hint: "When your day starts and ends.",
+    href: "/settings/city",
+    label: "City and time zone",
+    hint: "What's near you, and when your day starts.",
   },
   {
     href: "/settings/appearance",
@@ -44,13 +44,8 @@ const TILES: TileItem[] = [
   },
   {
     href: "/settings/calendar",
-    label: "Calendar",
-    hint: "Bring in another calendar, or show this one there.",
-  },
-  {
-    href: "/settings/city",
-    label: "City",
-    hint: "Where distances are measured from.",
+    label: "Calendar and data",
+    hint: "Bring in another calendar, show this one there, or download it all.",
   },
   {
     href: "/settings/notifications",
@@ -71,11 +66,6 @@ const TILES: TileItem[] = [
     href: "/settings/streaks",
     label: "Streaks",
     hint: "How streaks and statistics are shown.",
-  },
-  {
-    href: "/settings/data",
-    label: "Data",
-    hint: "Download a copy of your activities.",
   },
   {
     href: "/settings/feedback",

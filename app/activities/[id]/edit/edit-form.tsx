@@ -45,7 +45,7 @@ export function EditForm({
         <div
           role="group"
           aria-label="Change"
-          className="flex overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700"
+          className="grid grid-cols-2 gap-2"
         >
           {[true, false].map((just) => (
             <button
@@ -53,13 +53,18 @@ export function EditForm({
               type="button"
               aria-pressed={justDay === just}
               onClick={() => pick(just)}
-              className={`min-h-11 flex-1 touch-manipulation px-3 text-sm font-semibold transition-colors ${
+              className={`flex min-h-16 touch-manipulation flex-col items-start justify-center rounded-xl border-2 px-3.5 py-2 text-left transition-colors ${
                 justDay === just
-                  ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-                  : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  ? "border-emerald-700 bg-emerald-700 text-white dark:border-emerald-600 dark:bg-emerald-800"
+                  : "border-zinc-300 hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
               }`}
             >
-              {just ? `Just ${day.label}` : whole.rhythm.type === "single" ? "Every day" : "Every time"}
+              <span className="font-display text-lg font-semibold leading-tight">
+                {just ? `Just ${day.label}` : whole.rhythm.type === "single" ? "Every day" : "Every time"}
+              </span>
+              <span className={`text-sm leading-tight ${justDay === just ? "text-emerald-50" : "text-zinc-600 dark:text-zinc-400"}`}>
+                {just ? "The rest stay as they are" : whole.rhythm.type === "single" ? "The whole event" : "This and all the others"}
+              </span>
             </button>
           ))}
         </div>
