@@ -24,15 +24,20 @@ When something on the current page is finished, move its details here, newest fi
 - **Sized to the person:** an easy day stays under about 80% of what their longest outing takes, someone new to running gets 30 minutes
   with walking in it, and a long run never goes more than about 10% past the longest of the last month (a test holds it; short runs go
   by tenths of a mile for that reason, docs/REPORT-2027-01-02.md). A missed plan day now takes its workout along to the next day.
+- **Back after a break** (`easeBack`; user's "recovery" and "individuality"): two weeks with nothing of the plan marked done, and the plan page
+  and the goal offer to ease back in. It goes back as many weeks as were missed, to the start of a block, and says when they'd be ready if
+  the date is now too soon. Never by itself: someone may just not have marked anything. The day of the goal has no workout.
 - **Goals and the plan know each other:** a goal's page and the goal planner link to the guide with it filled in, the goal's chart draws
   the plan's long days, and moving the goal's date moves the plan's (`movePlanGoal`). Add Activity offers "Make it a full workout plan"
   under a workout (`lib/ui/plan-seed.ts`, this tab only, 30 minutes).
 - **Pasting a workout plan** (`lib/domain/workout-text.ts`): days start a workout, lines with sets or a distance are exercises, and any
-  other line goes into that workout's notes, so nothing is lost.
+  other line goes into that workout's notes, so nothing is lost. Tried on plans in five styles (coach's notes, an AI's, a table, one line a day).
 - **Food before cooking** (user, Jan 2: "dry rolled oats is not an option"). Cooked meat, fish, grains and beans can be entered as g raw,
   ounce raw, g dry or cup dry (`beforeCooking`): worked out, not stored, so the list didn't grow. Steamed, grilled and so on are the
   cooked food: USDA's retention table gives boiled greens 55% of their vitamin C and stir-fried 85%, but it moved none of three test plans
   by a level. Lines of a pasted plan that match nothing sit in their own meal with the closest foods to pick (`closest`).
+  A food is only matched when everything before its comma was said, so "salad" asks instead of becoming potato salad: of 90 everyday lines,
+  79 match and 11 ask. Ounces and pounds work for any food.
 - **The workout editor has one layout for everything** (user, Jan 2; replaces a different row of boxes per kind). Sets, how much (reps,
   seconds, minutes or a distance), how hard (weight, climb or a pack) and rest, always in the same places, with what each is measured in
   picked right above its box (`exercise-editor.tsx`). One exercise can have its own unit (`distIn`: 200 m sprints among miles) or be

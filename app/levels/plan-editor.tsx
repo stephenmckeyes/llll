@@ -598,7 +598,7 @@ function PasteCard({ left, onAdd, onClose }: { left: number; onAdd: (m: Meal[], 
         </p>
         {left > 0 && (
           <p className="text-zinc-600 dark:text-zinc-400">
-            {left === 1 ? "One food isn’t" : `${left} foods aren’t`} on the list. Each is in its meal, with the closest ones to pick.
+            {left === 1 ? "One food isn’t on the list. It’s" : `${left} foods aren’t on the list. Each is`} in its meal, with the closest ones to pick.
           </p>
         )}
         <button type="button" onClick={() => setResult(null)} className={`${quiet} -ml-2`}>

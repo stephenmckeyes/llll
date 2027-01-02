@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { CARDIO_TYPES, M_PER_FT, M_PER_MI, type CardioType } from "./cardio";
 import type { WorkoutExercise, WorkoutPlan as Exercises } from "./entries";
-import { addDays, daysBetween, longDays } from "./mission";
+import { addDays, daysBetween, falls, longDays, readyOn, type LongDay } from "./mission";
 
 const size = z.object({ distanceM: z.number().min(0).max(1_000_000), climbM: z.number().min(0).max(20_000) });
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -24,6 +24,8 @@ export const growSchema = z.object({
   test: z.boolean(),
   /** When the weights were last set to what they can lift, so they grow from there. */
   lifted: ymd.nullable().default(null),
+  /** The Monday it started building again after a break (`easeBack`). */
+  back: ymd.nullish(),
   goal: z
     .object({
       name: z.string().max(120),
@@ -66,11 +68,54 @@ export function firstMonday(today: string): string {
   return addDays(today, day <= 1 ? -day : 7 - day);
 }
 
+/** The first week of the climb toward a distance: the test week only measures. */
+const climbStart = (g: Grow) => g.back ?? addDays(g.since, g.test ? 7 : 0);
+const climb = (g: Grow, s: { days: number[] }) =>
+  g.goal?.size && g.goal.sport ? longDays(g.goal.sport, g.goal.size, g.goal.from, addDays(climbStart(g), s.days[0] ?? 0), g.goal.date) : [];
+
+/** This long with nothing done, and the plan has gone on without them. */
+export const AWAY_DAYS = 14;
+/**
+ * Back after a break: as many weeks back as were missed, to the start of a block of four,
+ * and building again from there. Null when there's been no break, or too little time left
+ * before the day for it to matter.
+ */
+export function easeBack(g: Grow, sessions: { slot: Slot | null; days: number[] }[], lastDone: string | null, today: string): Grow | null {
+  const last = lastDone !== null && lastDone >= g.since ? lastDone : null;
+  const at = [last ?? g.since, g.back ?? g.since].sort()[1];
+  if (daysBetween(at, today) < AWAY_DAYS) return null;
+  if (g.goal && daysBetween(today, g.goal.date) <= 14) return null;
+  const monday = firstMonday(today);
+  // Never got going: the same plan, from its first day.
+  if (last === null) return { ...g, since: monday, lifted: null, back: undefined };
+  const missed = Math.floor(daysBetween(last, today) / 7);
+  const block = Math.floor(Math.max(0, Math.floor(daysBetween(g.since, at) / 7) - (g.test ? 1 : 0) - missed) / 4) * 4;
+  const since = addDays(monday, -7 * block);
+  const long = sessions.find((s) => s.slot === "long");
+  const before = long ? climb(g, long).filter((d) => d.date <= addDays(at, -7 * missed)) : [];
+  const from = before.reduce<LongDay | null>((a, b) => (a && a.distanceM >= b.distanceM ? a : b), null);
+  return {
+    ...g,
+    since,
+    test: false,
+    back: monday,
+    lifted: g.lifted && addDays(g.lifted, daysBetween(g.since, since)),
+    goal: g.goal && { ...g.goal, from: from ? { distanceM: from.distanceM, climbM: from.climbM } : g.goal.from },
+  };
+}
+/** Is there still time to get there, and if not, when would they be ready? */
+export function readyAgain(g: Grow, sessions: { slot: Slot | null; days: number[] }[]): string | null {
+  const long = sessions.find((s) => s.slot === "long");
+  if (!long || !g.goal?.size || !g.goal.sport || !falls(climb(g, long))) return null;
+  return readyOn(g.goal.sport, g.goal.size, g.goal.from, addDays(climbStart(g), long.days[0] ?? 0));
+}
+
 /** "Week 3: a little more than last week". Null once its day is past. */
 export function sayWeek(g: Grow, today: string): string | null {
   const { week, phase, built } = phaseOf(g, today);
   const n = `Week ${week + 1}`;
   if (today < g.since) return "Your first full week starts Monday.";
+  if (g.back && phase !== "after" && today < addDays(g.back, 7)) return today < g.back ? "Easy until Monday, then it builds again." : "Back at it, a step below where you were.";
   if (phase === "after") return null;
   if (phase === "test") return `${n}: find out where you are.`;
   if (phase === "easy") return `${n}: an easier one, so you recover.`;
@@ -160,9 +205,9 @@ export function onDate<S extends Session>(s: S, g: Grow, date: string, tests: { 
   // Climbing toward a distance has its own shape: lib/domain/mission.ts.
   let longM: number | null = null;
   let climbM: number | null = null;
-  if (s.slot === "long" && goal?.size && goal.sport && first?.type === goal.sport) {
-    const all = longDays(goal.sport, goal.size, goal.from, addDays(g.since, s.days[0] ?? 0), goal.date);
-    const at = all.filter((d) => d.date <= date).at(-1);
+  let at: LongDay | undefined;
+  if (s.slot === "long" && goal?.sport && first?.type === goal.sport) {
+    at = climb(g, s).filter((d) => d.date <= date).at(-1);
     if (at) {
       longM = tidy(at.distanceM, goal.sport, workout.distUnit);
       climbM = tidyClimb(at.climbM, workout.distUnit);
@@ -177,7 +222,9 @@ export function onDate<S extends Session>(s: S, g: Grow, date: string, tests: { 
   const before = first && (first.distanceM ?? first.timeSec) ? ((first.distanceM ?? first.timeSec) as number) * first.sets : null;
   const now = exercises.find((e) => e.type);
   const after = now && (now.distanceM ?? now.timeSec) ? ((now.distanceM ?? now.timeSec) as number) * now.sets : null;
-  const why = p.phase === "easy" ? "An easier week on purpose, so you recover." : p.phase === "taper" ? "Lighter on purpose, so you arrive fresh." : "";
+  // Its longest one comes two weeks before, when the rest already gets lighter.
+  const phase = at && !at.easy ? "build" : p.phase;
+  const why = phase === "easy" ? "An easier week on purpose, so you recover." : phase === "taper" ? "Lighter on purpose, so you arrive fresh." : "";
   return {
     ...s,
     minutes: five(before && after ? s.minutes * Math.min(4, after / before) : s.minutes * (p.phase === "build" ? 1 : Math.max(0.6, p.share))),

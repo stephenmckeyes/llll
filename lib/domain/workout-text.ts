@@ -9,7 +9,7 @@
 //   Run 3 mi
 // ---------------------------------------------------------------------------
 
-import { M_PER_MI, M_PER_YD, type CardioType, type DistIn, type DistUnit } from "./cardio";
+import { EASY_PACE, M_PER_MI, M_PER_YD, type CardioType, type DistIn, type DistUnit } from "./cardio";
 import { LIMITS, newEntryId, type WeightUnit, type WorkoutExercise } from "./entries";
 import { MAX_SESSIONS, type Body, type Kind, type Session } from "./workout-plan";
 
@@ -36,6 +36,9 @@ const ONE = new RegExp(`${N}\\s*${UNIT}(?![a-z])`, "i");
 const WEIGHT = new RegExp(`(?:@|at|with|,)?\\s*${N}\\s*(lbs?|pounds?|kgs?|kilos?)(?![a-z])`, "i");
 // "4x8 @ 135", in whatever the plan is in. Under 20 it's how hard it should feel, not a weight.
 const BARE = /@\s*(\d{2,4}(?:[.,]\d+)?)(?![\d.,]*\s*[a-z%])/i;
+/** As many as they can: sets with no number. */
+const MOST = /(\d{1,2})\s*(?:x|×|\*|sets?\s*(?:of|x|×)?)\s*(?:amrap|max(?:imum)?(?: reps)?|to failure|failure)\b/i;
+const EFFORT = /\b(easy|steady|recovery|intervals?|repeats?|tempo|threshold|fast|hard|warm[- ]?up|cool[- ]?down)\b/i;
 const REST = new RegExp(`[,(;]?\\s*(?:with\\s+)?(?:rest(?:\\s*(?:for|of|:))?\\s*${N}\\s*(seconds?|secs?|s|minutes?|mins?|min|m)?|${N}\\s*(seconds?|secs?|s|minutes?|mins?|min)\\s*(?:of\\s*)?rest)(?:\\s*between(?: sets)?)?\\)?`, "i");
 const num = (s: string) => Number(s.replace(",", "."));
 
@@ -53,10 +56,13 @@ function measure(n: number, unit: string | undefined, sport: CardioType | null):
   return null;
 }
 
+const NAMED: Record<CardioType, string> = { run: "Run", hike: "Walk", bike: "Ride", swim: "Swim", ski: "Ski" };
 const tidy = (s: string) => s.replace(/^[\s\-–•*.:,;)\d]*(?=[a-z])/i, "").replace(/[\s\-–:,;@(]+$/, "").trim();
 
-/** One line as an exercise. Null when it isn't one. */
-function readExercise(line: string, unit: WeightUnit): WorkoutExercise | null {
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One line as an exercise. Null when it isn't one. `day` = the sport the workout is called by. */
+function readExercise(line: string, unit: WeightUnit, day: CardioType | null = null): WorkoutExercise | null {
   let rest = line;
   let restSec: number | null = null;
   const r = rest.match(REST);
@@ -80,21 +86,29 @@ function readExercise(line: string, unit: WeightUnit): WorkoutExercise | null {
       rest = rest.replace(bare[0], " ");
     }
   }
+  const most = rest.match(MOST);
+  if (most) {
+    const name = tidy(rest.replace(most[0], " ").replace(/\s+/g, " "));
+    if (name) return { id: newEntryId("x"), name: capital(name).slice(0, LIMITS.exerciseName), sets: Math.min(LIMITS.sets, Number(most[1]) || 1), target: null, measure: "reps", weight, restSec: restSec ?? 90 };
+  }
   const s = rest.match(SETS);
   const one = s ? null : rest.match(ONE);
   const hit = s ?? one;
   if (!hit) return null;
   const words = tidy(rest.replace(hit[0], " ").replace(/\s+/g, " ").replace(/\b(of|for)\s*$/i, "").replace(/^\s*(of|for)\b/i, ""));
   const name = words.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
-  const sport = sportOf(line);
-  if (!name && !sport) return null;
   const n = num(s ? s[2] : one![1]);
+  // "8 x 400 m" under Tuesday's run, or "Intervals: 8 x 400 m" anywhere. A carry of 40 m is still a lift.
+  const guess = EFFORT.test(line) || (day && !name) ? (day ?? "run") : null;
+  const sized = guess && measure(n, s ? s[3] : one![2], guess);
+  const sport = sportOf(line) ?? (sized && (sized.m || (day && (sized.sec ?? 0) >= 60)) ? guess : null);
+  if (!name && !sport) return null;
   const size = measure(n, s ? s[3] : one![2], sport);
   // "45 minutes" on its own is how long the workout is, not something to do.
   if (!s && !sport && (!size?.sec || n === 0)) return null;
   const base = {
     id: newEntryId("x"),
-    name: (name || "Run").slice(0, LIMITS.exerciseName),
+    name: capital(name || NAMED[sport ?? "run"]).slice(0, LIMITS.exerciseName),
     sets: Math.max(1, Math.min(LIMITS.sets, s ? Number(s[1]) : 1)),
   };
   if (sport && size)
@@ -146,24 +160,24 @@ export function readWorkouts(text: string, units: { unit: WeightUnit; distUnit: 
       // "Tue: run 3 mi" is the whole workout in one line.
       const list = own && (own.type || SETS.test(said)) ? [own] : [];
       const name = tidy((list.length ? own!.name : said.replace(time?.[0] ?? "", " ")).replace(/\(\s*\)/g, "").replace(/\s+/g, " "));
-      out.push({ days, name: name.slice(0, 60), minutes: time ? Number(time[1]) * (/^h/i.test(time[2]) ? 60 : 1) : null, list, notes: [] });
+      out.push({ days, name: capital(name).slice(0, 60), minutes: time ? Number(time[1]) * (/^h/i.test(time[2]) ? 60 : 1) : null, list, notes: [] });
       continue;
     }
     const at = out[out.length - 1];
     // A title above the first day isn't part of any workout.
     if (!at) continue;
-    const e = readExercise(line, unit);
+    const e = readExercise(line, unit, sportOf(at.name));
     if (e && at.list.length < LIMITS.exercises) at.list.push(e);
     else {
-      at.notes.push(line);
+      at.notes.push(line.replace(/^[-–•]\s*/, ""));
       unread++;
     }
   }
   const sessions = out.slice(0, MAX_SESSIONS).map((d): Session => {
     const lifts = d.list.some((e) => !e.type);
     const words = `${d.name} ${d.list.map((e) => e.name).join(" ")}`;
-    const kind: Kind = CALM.test(d.name) ? "balance" : lifts ? "strength" : d.list.some((e) => e.sets > 1) || HARD.test(words) ? "hard" : d.list.length || sportOf(d.name) ? "easy" : "strength";
-    const timed = d.list.reduce((a, e) => a + ((e.timeSec ?? 0) + e.restSec) * e.sets, 0) / 60;
+    const kind: Kind = CALM.test(d.name) ? "balance" : lifts ? "strength" : d.list.some((e) => e.sets > 1) || HARD.test(words) ? "hard" : d.list.length || sportOf(d.name) || /cross[- ]?train|cardio|ellip|\brow(ing)?\b|class\b/i.test(d.name) ? "easy" : "strength";
+    const timed = d.list.reduce((a, e) => a + ((e.timeSec ?? (e.type && e.distanceM ? (e.distanceM / 1000) * EASY_PACE[e.type] * 60 : 0)) + e.restSec) * e.sets, 0) / 60;
     const minutes = d.minutes ?? (kind === "strength" ? 45 : kind === "balance" ? 15 : timed >= 10 ? Math.round(timed / 5) * 5 : 30);
     return {
       id: newEntryId("x").replace(/[^a-z0-9]/g, "").slice(0, 20),

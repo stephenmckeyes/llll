@@ -7,7 +7,7 @@
 // days that use the same muscles. Sources: docs/REPORT-2027-01-02.md.
 // ---------------------------------------------------------------------------
 
-import { KG_PER_LB, type CardioType, type DistUnit } from "./cardio";
+import { EASY_PACE, KG_PER_LB, type CardioType, type DistUnit } from "./cardio";
 import { newEntryId, type WeightUnit, type WorkoutExercise, type WorkoutPlan as Exercises } from "./entries";
 import type { SkillKey } from "./levels";
 import { longDays, type Goal, type Size } from "./mission";
@@ -278,7 +278,6 @@ const NAMES: Record<CardioType, { long: string; easy: string; hard: string }> = 
   ski: { long: "Long ski", easy: "Easy ski", hard: "Hard ski intervals" },
 };
 /** Minutes a km takes someone ordinary, to guess how long a distance is. */
-const PACE: Record<CardioType, number> = { run: 6.5, hike: 14, bike: 3, swim: 25, ski: 7 };
 const five = (n: number) => Math.round(n / 5) * 5;
 const between = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -289,7 +288,7 @@ function cardioFor(w: Wanted, a: Answers, u: Units, today: string): { name: stri
   const fresh = !longest && (a.lifted === "new" || a.aims.some((k) => aimFor(k).sport === sport));
   const startShort = fresh && (sport === "run" || sport === "swim");
   // About how long they can keep going. Every other day stays under it.
-  const longMin = longest ? (longest.distanceM / 1000) * PACE[sport] + longest.climbM / 10 : startShort ? 30 : null;
+  const longMin = longest ? (longest.distanceM / 1000) * EASY_PACE[sport] + longest.climbM / 10 : startShort ? 30 : null;
   const beginner = fresh || (sport === "run" && longMin !== null && longMin < 40);
   const easyMin = Math.min(between(a.minutes, 20, 60), longMin ? Math.max(15, five(longMin * 0.8)) : 60);
   const walkToo = startShort && sport === "run" ? "Walk whenever you need to. " : "";
@@ -339,7 +338,7 @@ function cardioFor(w: Wanted, a: Answers, u: Units, today: string): { name: stri
   const distanceM = tidy(first.distanceM, sport, u.distUnit);
   return {
     name: NAMES[sport].long,
-    minutes: between(five((distanceM / 1000) * PACE[sport] + first.climbM / 10), 20, 600),
+    minutes: between(five((distanceM / 1000) * EASY_PACE[sport] + first.climbM / 10), 20, 600),
     notes,
     workout: wrap(u, [one({ distanceM, climbM: sport !== "swim" && sport !== "ski" ? tidyClimb(first.climbM, u.distUnit) : null })]),
   };

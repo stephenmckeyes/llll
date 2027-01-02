@@ -164,7 +164,12 @@ export async function ensureInstancesBackfilled(
       .not("activity_id", "is", null)
       .maybeSingle();
     const plan = parseWorkoutPlan((data as { plan: unknown } | null)?.plan);
-    if (plan) for (const r of rows) if (r.activity_id === data!.activity_id) Object.assign(r, planOn(plan, r.scheduled_for));
+    if (plan)
+      for (const r of rows.filter((x) => x.activity_id === data!.activity_id)) {
+        const day = planOn(plan, r.scheduled_for);
+        if (day) Object.assign(r, day);
+        else rows.splice(rows.indexOf(r), 1);
+      }
   }
 
   // Everything together, not one trip per activity.

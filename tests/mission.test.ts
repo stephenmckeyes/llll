@@ -221,6 +221,7 @@ describe("where it stands", () => {
     expect(nextStep({ ...m, weekly: 0 }).kind).toBe("plan-week");
     expect(nextStep(m).kind).toBe("keep-going");
     expect(nextStep({ ...m, everDone: 1 }).kind).toBe("friend");
+    expect(nextStep({ ...m, everDone: 1, away: true }).kind).toBe("back");
     expect(nextStep({ ...m, everDone: 1, withFriends: 1 }).kind).toBe("keep-going");
     expect(nextStep({ ...m, everDone: 3, withFriends: 1 })).toEqual({ kind: "road", adventureId: "a" });
     expect(nextStep({ ...m, everDone: 3, withFriends: 1, targetDate: "2027-01-15" }).kind).toBe("invite");

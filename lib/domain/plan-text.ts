@@ -49,12 +49,32 @@ function parseQty(s: string): number {
 }
 
 // Words that don't change which food it is, and the ones that say it was cooked.
-const COOKED = /\b(grilled|baked|roasted|steamed|boiled|stir[- ]?fried|saut[eé]ed|pan[- ]?seared|broiled|microwaved)\b/gi;
+const COOKED = /\b(hard[- ]?boiled|soft[- ]?boiled|grilled|baked|roasted|steamed|boiled|stir[- ]?fried|saut[eé]ed|pan[- ]?seared|broiled|microwaved)\b/gi;
 const PLAIN = /\b(boneless|skinless|rolled|old[- ]fashioned|steel[- ]cut|extra[- ]virgin|fresh|organic|large|medium|small|chopped|sliced|diced|shredded)\b/gi;
 const BEFORE = /[,(]?\s*\b(raw|uncooked|dry|dried)\b\)?/i;
 /** What people write for it. */
-const CALLED: Record<string, string> = { rice: "white rice, cooked", chicken: "chicken breast, cooked", oats: "oats, dry", beef: "ground beef, 80% lean, cooked" };
-const SHORT: Array<[RegExp, string]> = [[/^(oz|ozs|ounces)\b\.?/i, "ounce"], [/^(tbsp|tbs|tablespoons)\b\.?/i, "tablespoon"], [/^(tsp|teaspoons)\b\.?/i, "teaspoon"]];
+const CALLED: Record<string, string> = {
+  rice: "white rice, cooked",
+  chicken: "chicken breast, cooked",
+  turkey: "turkey breast, cooked",
+  beef: "ground beef, 80% lean, cooked",
+  oats: "oats, dry",
+  "cooked oats": "oatmeal, cooked",
+  "oats, cooked": "oatmeal, cooked",
+  tuna: "tuna, canned in water",
+  lettuce: "romaine lettuce",
+  cheddar: "cheddar cheese",
+  vegetables: "mixed vegetables, cooked",
+  veggies: "mixed vegetables, cooked",
+  "whey protein": "whey protein powder",
+  "protein powder": "whey protein powder",
+};
+const SHORT: Array<[RegExp, string]> = [[/^(oz|ozs|ounces)\b\.?/i, "ounce"], [/^(tbsp|tbs|tablespoons)\b\.?/i, "tablespoon"], [/^(tsp|teaspoons)\b\.?/i, "teaspoon"], [/^glass(es)?\b/i, "cup"]];
+const stem = (w: string) => w.replace(/(?<=o|ch|sh|ss)es$|(?<!s)s$/, "");
+const wordsIn = (s: string) => s.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean).map(stem);
+/** Weighed in something else: grams in one. */
+const WEIGHTS: Array<[RegExp, number]> = [[/^ounces?\s+(?:of\s+)?/i, 28.35], [/^(?:lbs?|pounds?)\b\.?\s*(?:of\s+)?/i, 453.6]];
+const PARTS: Record<string, number> = { "half cup": 2, "quarter cup": 4 };
 
 function parseLine(text: string, foods: Food[]): PlanFood | null {
   const m = text.match(/^(\d+\s*\/\s*\d+|\d*\.?\d+)\s*(.+)$/);
@@ -64,20 +84,27 @@ function parseLine(text: string, foods: Food[]): PlanFood | null {
   const rest = SHORT.reduce((s, [re, to]) => s.replace(re, to), m[2].trim());
   const grams = rest.match(/^(?:g|grams?)\s+(?:of\s+)?(.+)$/i);
   const exact = (s: string) => foods.find((f) => f.name.toLowerCase() === s);
-  // Every word has to be in the name: close isn't good enough to choose for them.
-  const whole = (s: string) => searchFoods(foods, s, 1).find((f) => s.split(/[^a-z0-9%]+/).filter(Boolean).every((w) => f.name.toLowerCase().includes(w.replace(/s$/, ""))));
-  const find = (s: string) => {
+  // Every word has to be in the name, and everything before its comma has to be said: "salad" isn't
+  // potato salad. Close isn't good enough to choose for them.
+  const whole = (s: string, fits: (f: Food) => boolean) => {
+    const said = wordsIn(s);
+    return searchFoods(foods, said.join(" "), foods.length).find(
+      (f) => fits(f) && said.every((w) => f.name.toLowerCase().includes(w)) && wordsIn(f.name.split(",")[0]).every((w) => said.includes(w))
+    );
+  };
+  const find = (s: string, fits: (f: Food) => boolean = () => true) => {
     const said = s.trim().toLowerCase();
     const name = said.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
     const plain = name.replace(COOKED, " ").replace(PLAIN, " ").replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "");
+    const called = CALLED[plain] ?? CALLED[plain.replace(/,?\s*\bcooked\b,?\s*/, " ").trim()];
     return (
-      exact(said) ?? exact(CALLED[plain] ?? "") ?? whole(name) ?? (name.search(COOKED) >= 0 ? whole(`${plain} cooked`) : undefined) ?? (plain && plain !== name ? whole(plain) : undefined)
+      exact(said) ?? exact(called ?? "") ?? whole(name, fits) ?? (name.search(COOKED) >= 0 ? whole(`${plain} cooked`, fits) : undefined) ?? (plain && plain !== name ? whole(plain, fits) : undefined)
     );
   };
   // They said raw or dry, and this one is the cooked food: that's further down.
   const weighedFirst = (f: Food) => BEFORE.test(rest) && !BEFORE.test(f.name) && f.portions.some((p) => / (raw|dry)$/.test(p.label));
   if (grams) {
-    const food = find(grams[1]);
+    const food = find(grams[1], (f) => f.grams === 100);
     if (food && food.grams === 100 && !weighedFirst(food)) return { food: food.key, qty, unit: "g" };
     if (!BEFORE.test(rest)) return null;
   }
@@ -85,7 +112,7 @@ function parseLine(text: string, foods: Food[]): PlanFood | null {
   const units = [...new Set(foods.flatMap((f) => f.portions.map((p) => p.label)))].sort((a, b) => b.length - a.length);
   for (const unit of units) {
     const u = rest.match(new RegExp(`^${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:e?s)?\\s+(?:of\\s+)?(.+)$`, "i"));
-    const food = u && find(u[1]);
+    const food = u && find(u[1], (f) => f.portions.some((p) => p.label === unit));
     if (food && food.portions.some((p) => p.label === unit) && (/ (raw|dry)$/.test(unit) || !weighedFirst(food))) return { food: food.key, qty, unit };
   }
   // "150 g chicken breast, raw": said at the end, or in brackets.
@@ -97,8 +124,22 @@ function parseLine(text: string, foods: Food[]): PlanFood | null {
     const portion = food?.portions.find((p) => p.label === label || (p.label.split(" ")[0] === label.split(" ")[0] && / (raw|dry)$/.test(p.label)));
     if (food && portion) return { food: food.key, qty, unit: portion.label };
   }
-  const food = find(rest);
-  return food ? { food: food.key, qty, unit: food.portions[0].label } : null;
+  for (const [re, each] of WEIGHTS) {
+    if (!re.test(rest)) continue;
+    const name = rest.replace(re, "");
+    const weighed = (f: Food) => f.grams === 100;
+    const food = find(name, weighed) ?? (before ? find(name.replace(BEFORE, " "), weighed) : undefined);
+    const unit = food && (weighedFirst(food) ? food.portions.find((p) => /^g (raw|dry)$/.test(p.label))?.label : food.grams === 100 ? "g" : undefined);
+    if (food && unit) return { food: food.key, qty: Math.round(qty * each), unit };
+  }
+  for (const [label, times] of Object.entries(PARTS)) {
+    const food = /^cups?\s/i.test(rest) ? find(rest.replace(/^cups?\s+(?:of\s+)?/i, ""), (f) => f.portions.some((p) => p.label === label)) : undefined;
+    if (food?.portions.some((p) => p.label === label)) return { food: food.key, qty: qty * times, unit: label };
+  }
+  // "2 eggs", "1 avocado": counted in what it's called.
+  const counted = (f: Food) => f.portions.find((p) => f.name.toLowerCase().startsWith(p.label));
+  const food = find(rest, (f) => counted(f) !== undefined) ?? find(rest);
+  return food ? { food: food.key, qty, unit: (counted(food) ?? food.portions[0]).label } : null;
 }
 
 /** A line that wasn't matched, as a food they picked for it: with its own amount where that fits. */
@@ -112,12 +153,16 @@ export function asFood(line: string, food: Food): PlanFood {
   return { food: food.key, qty: ok && (own || qty <= 12) ? qty : 1, unit: (own ?? food.portions[0]).label };
 }
 /** The closest foods to a line that wasn't matched. */
-export const closest = (line: string, foods: Food[], max = 3): Food[] => {
+export const closest = (line: string, foods: Food[], max = 4): Food[] => {
   const words = line.toLowerCase().replace(/^[\d\s./]+/, "").replace(/\([^)]*\)/g, " ").split(/[^a-z%]+/).filter((w) => w.length > 2 && !/^(ounces?|grams?|cups?|tbsp|tsp|tablespoons?|teaspoons?|slices?|with|and|the)$/.test(w));
   // The food itself is usually the last word: "almond flour tortilla".
   for (const q of [words.join(" "), ...[...words].reverse()]) {
-    const hits = q ? searchFoods(foods, q, max) : [];
-    if (hits.length) return hits;
+    const hits = q ? searchFoods(foods, q, foods.length) : [];
+    if (!hits.length) continue;
+    // "Beans" is more likely black beans than bean sprouts. The list has the usual ones first.
+    const last = wordsIn(q).at(-1);
+    const same = foods.filter((f) => hits.includes(f) && wordsIn(f.name.split(",")[0]).at(-1) === last);
+    return [...new Set([...same, ...hits])].slice(0, max);
   }
   return [];
 };

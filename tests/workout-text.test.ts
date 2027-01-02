@@ -24,7 +24,7 @@ describe("a plan as text", () => {
     const { sessions } = read(
       "My plan\n\n**Monday & Thursday - Legs**\n1. Back squat: 5 sets of 5 at 225lbs\n- 3 x 8-10 Romanian deadlift\nTuesday: 45 min easy ride\nWednesday: Rest\nSaturday: Long run 10 miles"
     );
-    expect(sessions.map((s) => [s.name, s.days])).toEqual([["Legs", [0, 3]], ["easy ride", [1]], ["Long run", [5]]]);
+    expect(sessions.map((s) => [s.name, s.days])).toEqual([["Legs", [0, 3]], ["Easy ride", [1]], ["Long run", [5]]]);
     expect(exerciseLines(sessions[0].workout)).toEqual(["Back squat 5 × 5 @ 225 lb", "Romanian deadlift 3 × 8"]);
     expect(sessions[1]).toMatchObject({ kind: "easy", minutes: 45, workout: { exercises: [{ type: "bike", timeSec: 2700 }] } });
     expect(sessions[2].workout!.exercises[0].distanceM).toBeCloseTo(16093.44);
@@ -38,6 +38,15 @@ describe("a plan as text", () => {
     const { sessions, unit, distUnit } = read("Mon: Lift\nSquat 3x5 @ 100 kg\nBench press 3x5 @ 80 kg\nRow 3x8 @ 100 lb\nTue: Run 5 km");
     expect([unit, distUnit]).toEqual(["kg", "km"]);
     expect(sessions[0].workout!.exercises.map((e) => e.weight)).toEqual([100, 80, 45.5]);
+  });
+  it("knows a run's intervals from reps, and sets with no number", () => {
+    const { sessions, unread } = read("Mon: Upper\nPull-ups 3 x AMRAP\nFarmer's carry 3 x 40 m\nTue: Run\n5k easy\nIntervals: 8 x 400m with 90s rest\nPlank 3 x 45 s\nWed: 8 mi run\nThu: Cross train 30 min");
+    expect(unread).toBe(0);
+    expect(exerciseLines(sessions[0].workout)).toEqual(["Pull-ups 3 sets", "Farmer's carry 3 × 40"]);
+    expect(exerciseLines(sessions[1].workout)).toEqual(["Easy 5 km", "Intervals 8 × 400 m", "Plank 3 × 45 s"]);
+    expect(sessions[1].workout!.exercises[1]).toMatchObject({ type: "run", restSec: 90 });
+    // How long it takes comes from how far it is.
+    expect(sessions.slice(2).map((s) => [s.name, s.kind, s.minutes])).toEqual([["Run", "easy", 85], ["Cross train", "easy", 30]]);
   });
   it("finds nothing in a text without days", () => {
     expect(read("hello there\n3x5 bench").sessions).toEqual([]);

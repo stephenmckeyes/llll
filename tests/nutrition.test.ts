@@ -211,6 +211,19 @@ describe("the real food list", () => {
     expect(read("1 tbsp olive oil")).toBe("1 tablespoon Olive oil");
   });
   it("takes weights from before cooking", () => {
+    // Never one whose name has something they didn't say: "salad" isn't potato salad.
+    for (const unsure of ["1 cup salad", "1 cup beans", "1 cup cooked beans", "1 tortilla", "1 cup soup", "1 slice bread", "1 cup cereal"]) expect(read(unsure), unsure).toBeNull();
+    expect(read("1 cup cooked rice")).toBe("1 cup White rice, cooked");
+    expect(read("1 cup rice, cooked")).toBe("1 cup White rice, cooked");
+    expect(read("1 cup cooked oats")).toBe("1 cup Oatmeal, cooked");
+    expect(read("200 g potatoes")).toBe("200 g Potato, boiled");
+    expect(read("1 cup corn")).toBe("1 cup Corn, cooked");
+    expect(read("2 hard boiled eggs")).toBe("2 egg Egg, whole");
+    // Ounces and pounds of anything, cups of what comes by the half, and one of something.
+    expect(read("5 oz tofu")).toBe("142 g Tofu, firm");
+    expect(read("1 lb raw chicken breast")).toBe("454 g raw Chicken breast, cooked");
+    expect(read("1 cup granola")).toBe("2 half cup Granola");
+    expect(read("1 avocado")).toBe("1 avocado Avocado");
     expect(read("200 g raw chicken breast")).toBe("200 g raw Chicken breast, cooked");
     expect(read("200 g chicken breast (raw)")).toBe("200 g raw Chicken breast, cooked");
     expect(read("8 oz salmon, raw")).toBe("8 ounce raw Salmon, cooked");

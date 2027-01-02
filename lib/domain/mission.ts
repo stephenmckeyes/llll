@@ -534,6 +534,7 @@ export function countdown(target: string | null, today: string): string | null {
 export type NextStep =
   | { kind: "did-it" }
   | { kind: "plan-week" }
+  | { kind: "back" }
   | { kind: "friend" }
   | { kind: "road"; adventureId: string }
   | { kind: "invite" }
@@ -550,10 +551,13 @@ export function nextStep(m: {
   road: string | null;
   adventure: boolean;
   invited: boolean;
+  /** Its workout plan went on without them for two weeks. */
+  away?: boolean;
 }): NextStep {
   const left = m.targetDate ? daysBetween(m.today, m.targetDate) : null;
   if (left !== null && left < 0) return { kind: "did-it" };
   if (m.weekly === 0) return { kind: "plan-week" };
+  if (m.away) return { kind: "back" };
   // Today's list is on top of the page: that's the next step until something's done.
   if (m.everDone === 0) return { kind: "keep-going" };
   if (m.withFriends === 0) return { kind: "friend" };

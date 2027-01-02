@@ -310,6 +310,7 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
           goals={goals}
           aims={s.aims}
           from={s.from}
+          test={s.test}
           text={s.text}
           chosen={s.chosen}
           unit={unit}
@@ -489,6 +490,7 @@ function GoalPage({
   goals,
   aims,
   from,
+  test,
   text,
   chosen,
   unit,
@@ -503,6 +505,8 @@ function GoalPage({
   goals: MyGoal[];
   aims: AimKey[];
   from: Partial<Record<CardioType, Size | null>>;
+  /** A test week comes first. */
+  test: boolean;
   text: string;
   chosen: Chosen | null;
   unit: "km" | "mi";
@@ -519,9 +523,10 @@ function GoalPage({
     const kinds = new Set(aims.flatMap((k) => (k === "climbing" ? ["climb"] : (aimFor(k).sport ?? (aimFor(k).group === "broad" ? "hike" : [])))));
     return pickNearby(places.filter((p) => kinds.has(p.category)), city).slice(0, 3);
   }, [places, city, aims]);
+  const firstLong = addDays(firstMonday(today), test ? 12 : 5);
   const ready = (goal: Goal): string => {
     const k = goal.kind;
-    return isEndurance(k) && goal.size ? readyOn(k, goal.size, from[k] ?? null, addDays(firstMonday(today), 5)) : addDays(firstMonday(today), 84);
+    return isEndurance(k) && goal.size ? readyOn(k, goal.size, from[k] ?? null, firstLong) : addDays(firstMonday(today), 84);
   };
   const choose = (name: string, goal: Goal, p: PlaceOption | null) => {
     const soonest = ready(goal);
@@ -536,7 +541,7 @@ function GoalPage({
     const size = chosen.goal.size;
     const soonest = ready(chosen.goal);
     const past = chosen.date <= addDays(today, 6);
-    const short = isEndurance(k) && size !== null && !past && falls(longDays(k, size, from[k] ?? null, addDays(firstMonday(today), 5), chosen.date));
+    const short = isEndurance(k) && size !== null && !past && falls(longDays(k, size, from[k] ?? null, firstLong, chosen.date));
     return (
       <>
         <div>

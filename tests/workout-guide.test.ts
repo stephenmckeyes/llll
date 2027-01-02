@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { AIMS, bodiesFor, coverage, moveTo, planWeek, putTheirs, restNotes, sayCoverage, slotsFor, weightFor, withWeights, type Answers } from "@/lib/domain/workout-guide";
-import { firstMonday, phaseOf, type Grow } from "@/lib/domain/workout-growth";
+import { easeBack, firstMonday, phaseOf, readyAgain, type Grow } from "@/lib/domain/workout-growth";
 import { exerciseLines, parseWorkoutPlan, scoreWorkouts, sessionsOnDate, type Session, type WorkoutPlan } from "@/lib/domain/workout-plan";
-import { addDays } from "@/lib/domain/mission";
+import { addDays, daysBetween } from "@/lib/domain/mission";
 import { scoreSets } from "@/lib/domain/strength";
 
 const US = { unit: "lb" as const, distUnit: "mi" as const };
@@ -154,6 +154,62 @@ describe("as the weeks go by", () => {
   const on = (p: WorkoutPlan, date: string) => sessionsOnDate(p, date)[0]?.workout?.exercises[0];
   it("builds for three weeks and eases off in the fourth", () => {
     expect(["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01"].map((d) => phaseOf(grow(), d).phase)).toEqual(["build", "build", "build", "easy", "build"]);
+  });
+  const half = (test: boolean): WorkoutPlan => {
+    const goal = { kind: "run" as const, size: { distanceM: 13.1 * MI, climbM: 0 }, date: "2027-05-29" };
+    const from = { distanceM: 3 * MI, climbM: 0 };
+    const s = week({ aims: ["distance", "strength"], days: 4, from: { run: from }, goal });
+    return plan(s, grow({ test, goal: { name: "Half", date: goal.date, heavy: false, sport: "run", size: goal.size, from } }));
+  };
+  const longOn = (p: WorkoutPlan, w: number) => {
+    const s = p.sessions.find((x) => x.slot === "long")!;
+    const d = sessionsOnDate(p, addDays(TODAY, 7 * w + s.days[0])).find((x) => x.id === s.id)!;
+    return { m: d.workout!.exercises[0].distanceM!, notes: d.notes };
+  };
+  it("makes the long day easier in the same week as everything else", () => {
+    for (const test of [true, false])
+      for (let w = 1; w < 18; w++) {
+        const now = longOn(half(test), w);
+        const easy = phaseOf(half(test).grow!, addDays(TODAY, 7 * w + 5)).phase === "easy";
+        expect(now.m < longOn(half(test), w - 1).m, `week ${w + 1}, test ${test}`).toBe(easy);
+        expect(now.notes.includes("An easier week"), `week ${w + 1}, test ${test}`).toBe(easy);
+      }
+  });
+  it("leaves the day it's for alone", () => {
+    const p = half(true);
+    const daily = { ...p, sessions: p.sessions.map((s) => ({ ...s, days: [0, 1, 2, 3, 4, 5, 6] })) };
+    expect(sessionsOnDate(daily, "2027-05-29")).toEqual([]);
+    expect(sessionsOnDate(daily, "2027-05-28").length).toBeGreaterThan(0);
+  });
+  it("steps back after a break, once, and only when it's been two weeks", () => {
+    const p = half(true);
+    const g = p.grow!;
+    const last = addDays(TODAY, 7 * 9 + 5);
+    expect(easeBack(g, p.sessions, last, addDays(last, 13))).toBeNull();
+    const today = addDays(last, 16);
+    const eased = easeBack(g, p.sessions, last, today)!;
+    const q = { ...p, grow: eased };
+    expect(eased).toMatchObject({ test: false, back: "2027-03-29" });
+    expect(easeBack(eased, p.sessions, last, today)).toBeNull();
+    expect(phaseOf(eased, eased.back!)).toMatchObject({ phase: "build", built: 3 });
+    // Less than they'd done, more than where they began, and then up again with the easier week where it belongs.
+    const from = Math.round(daysBetween(TODAY, eased.back!) / 7);
+    const then = [0, 1, 2, 3, 4].map((w) => longOn(q, from + w).m);
+    expect(then[0]).toBeLessThan(longOn(p, 9).m);
+    expect(then[0]).toBeGreaterThan(longOn(p, 0).m);
+    expect([then[1] > then[0], then[2] > then[1], then[3] < then[2], then[4] > then[2]]).toEqual([true, true, true, true]);
+    // There was no slack before the day, so it's later now. With time to spare nothing is said.
+    expect(readyAgain(eased, p.sessions)).toBe("2027-07-10");
+    expect(readyAgain({ ...eased, goal: { ...eased.goal!, date: "2027-08-14" } }, p.sessions)).toBeNull();
+    // Gone again right after: back further still.
+    expect(phaseOf(easeBack(eased, p.sessions, last, addDays(eased.back!, 20))!, "2027-04-19").built).toBe(0);
+  });
+  it("starts over when it never got going, and says when there's no time left", () => {
+    const p = half(true);
+    expect(easeBack(p.grow!, p.sessions, null, addDays(TODAY, 21))).toMatchObject({ since: addDays(TODAY, 21), test: true });
+    const late = easeBack(p.grow!, p.sessions, addDays(TODAY, 40), addDays(TODAY, 98))!;
+    expect(readyAgain(late, p.sessions)! > "2027-05-29").toBe(true);
+    expect(easeBack(p.grow!, p.sessions, addDays(TODAY, 40), "2027-05-20")).toBeNull();
   });
   it("adds a rep, then a rep, then weight", () => {
     const known = scoreSets([{ id: "1", date: "2026-12-20", lift: "Squat", reps: 5, kg: 100, source: "workout", label: null }], []);

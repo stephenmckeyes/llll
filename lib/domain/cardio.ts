@@ -8,6 +8,8 @@
 export type DistUnit = "km" | "mi";
 export const CARDIO_TYPES = ["run", "hike", "bike", "swim", "ski"] as const;
 export type CardioType = (typeof CARDIO_TYPES)[number];
+/** Minutes for a kilometer at an easy pace, for guessing how long something takes. */
+export const EASY_PACE: Record<CardioType, number> = { run: 6.5, hike: 14, bike: 3, swim: 25, ski: 7 };
 export const isCardioType = (v: unknown): v is CardioType => (CARDIO_TYPES as readonly unknown[]).includes(v);
 /** Climb matters to the level, so it's worth asking for. */
 export const hasClimb = (t: CardioType) => t === "run" || t === "hike" || t === "bike";

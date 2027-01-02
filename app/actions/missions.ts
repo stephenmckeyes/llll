@@ -20,6 +20,8 @@ import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getTerrainBundle } from "@/app/actions/terrain";
 import { movePlanGoal } from "@/app/actions/workout-plan";
+import { easeBack } from "@/lib/domain/workout-growth";
+import { parseWorkoutPlan } from "@/lib/domain/workout-plan";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
 import { asRun } from "@/lib/domain/good-run";
 import { adventureCalendarNotes, adventureEndDate } from "@/lib/domain/adventures";
@@ -334,7 +336,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
   const activities = (actRows ?? []) as unknown as Array<DayInstance["activity"] & { mission_id: string }>;
   const actIds = activities.map((a) => a.id);
   // A workout plan for a goal has its long days in it, next to everything else.
-  const { data: trains } = await supabase.from("workout_plans").select("activity_id").eq("user_id", user.id).maybeSingle();
+  const { data: trains } = await supabase.from("workout_plans").select("activity_id, plan").eq("user_id", user.id).maybeSingle();
   const training = activities.find((a) => a.id === trains?.activity_id);
   const longIdOf = (m: { id: string; plan: MissionPlan | null }) => (training?.mission_id === m.id ? training.id : m.plan?.longId);
   const longIds = missions.flatMap((m) => longIdOf(m) ?? []);
@@ -372,6 +374,9 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
 
   const week = (weekRes.data ?? []) as Array<{ activity_id: string; status: string }>;
   const long = (longRes.data ?? []) as Array<{ activity_id: string; scheduled_for: string; status: string; workout: unknown }>;
+  const trained = parseWorkoutPlan(trains?.plan);
+  const lastDone = long.filter((l) => l.activity_id === training?.id && l.status === "completed").at(-1)?.scheduled_for ?? null;
+  const wasAway = Boolean(trained?.grow && easeBack(trained.grow, trained.sessions, lastDone, today));
   const names = new Map(((roadRes.data ?? []) as Array<{ id: string; name: string }>).map((a) => [a.id, a.name]));
   const stepsDone = new Set((roadDoneRes.data ?? []).map((r) => r.adventure_id as string));
   const invited = new Set((inviteRes.data ?? []).map((r) => r.adventure_id as string));
@@ -419,6 +424,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
         road: road.find((s) => !s.done)?.id ?? null,
         adventure: m.adventure_id !== null,
         invited: m.adventure_id !== null && invited.has(m.adventure_id),
+        away: training?.mission_id === m.id && wasAway,
       }),
     };
   });

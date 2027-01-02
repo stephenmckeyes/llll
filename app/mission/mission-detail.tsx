@@ -108,6 +108,14 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
             Add one
           </button>
         </>
+      ) : m.next.kind === "back" ? (
+        <>
+          <h2 className="text-xl font-semibold tracking-tight">Next: ease back in</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Your workout plan kept building while you were away. It can step back to where you were.</p>
+          <Link href="/levels/workout" className={primary}>
+            See my plan
+          </Link>
+        </>
       ) : m.next.kind === "friend" ? (
         <>
           <h2 className="text-xl font-semibold tracking-tight">Next: choose an accountability buddy</h2>

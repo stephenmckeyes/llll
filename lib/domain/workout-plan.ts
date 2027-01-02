@@ -105,6 +105,8 @@ export function sessionsOnDate(plan: WorkoutPlan, date: string): Session[] {
   const list = sessionsOn(plan, day);
   const g = plan.grow;
   if (!g) return list;
+  // The day it was all for.
+  if (g.goal?.date === date) return [];
   if (phaseOf(g, date).phase !== "test") return list.map((s) => onDate(s, g, date, { lift: false, cardio: false }));
   // The first lifting day and the first cardio day that isn't the long one are the tests.
   const from = Math.max(0, Math.round((at(date) - at(g.since)) / DAY_MS) - day);

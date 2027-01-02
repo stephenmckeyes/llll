@@ -25,7 +25,7 @@ import {
   type WorkoutPlan,
 } from "@/lib/domain/workout-plan";
 import type { ScoredSet } from "@/lib/domain/strength";
-import { addedOn, sayWeek } from "@/lib/domain/workout-growth";
+import { addedOn, easeBack, readyAgain, sayWeek } from "@/lib/domain/workout-growth";
 import { withWeights } from "@/lib/domain/workout-guide";
 import { newEntryId } from "@/lib/domain/entries";
 import { dropPlanSeed, planSeed } from "@/lib/ui/plan-seed";
@@ -99,6 +99,7 @@ export function WorkoutView({ plan, data, lifts, todayStr }: { plan: WorkoutPlan
           Make a new one
         </PendingLink>
       </div>
+      <Away plan={plan} lastDone={data.onCalendar ? data.lastDone : todayStr} todayStr={todayStr} />
       <Weights plan={plan} lifts={lifts} todayStr={todayStr} />
       {weekly && <p className="-mb-3 font-medium">{weekly}</p>}
       <Days plan={plan} todayStr={todayStr} />
@@ -139,6 +140,33 @@ export function WorkoutView({ plan, data, lifts, todayStr }: { plan: WorkoutPlan
         are coming back after a long time off, check with a doctor first.
       </p>
     </div>
+  );
+}
+
+const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** Two weeks with nothing done, and it kept building. One tap takes it back to where they were. */
+function Away({ plan, lastDone, todayStr }: { plan: WorkoutPlan; lastDone: string | null; todayStr: string }) {
+  const { save, pending, alert } = useSave();
+  const eased = plan.grow && easeBack(plan.grow, plan.sessions, lastDone, todayStr);
+  if (!eased) return null;
+  const ready = readyAgain(eased, plan.sessions);
+  return (
+    <section className={card}>
+      <p className="text-sm">
+        <span className="font-medium">Been away?</span>
+        <span className="block text-zinc-600 dark:text-zinc-400">
+          {lastDone
+            ? `Nothing here is marked done since ${shortDate(lastDone)}, and the plan kept building. It can step back and build up again from there.`
+            : "Nothing here is marked done yet, and the plan kept building. It can start over from its first week."}
+          {ready && ` You’d be ready for ${eased.goal!.name} around ${shortDate(ready)}, so think about moving its date.`}
+        </span>
+      </p>
+      <button type="button" disabled={pending} onClick={() => save(() => saveWorkoutPlan(todayStr, { ...plan, grow: eased }))} className={`${secondary} self-start`}>
+        {pending ? "…" : lastDone ? "Ease back in" : "Start over"}
+      </button>
+      {alert}
+    </section>
   );
 }
 
@@ -205,14 +233,18 @@ function Days({ plan, todayStr }: { plan: WorkoutPlan; todayStr: string }) {
     <ul className={`${list} text-sm`}>
       {Array.from({ length: plan.length }, (_, day) => {
         // A week shows this week's own numbers, the way the calendar has them.
-        const sessions = plan.length === 7 ? sessionsOnDate(plan, addDays(mondayOf(todayStr), day)) : sessionsOn(plan, day);
+        const date = plan.length === 7 ? addDays(mondayOf(todayStr), day) : null;
+        const sessions = date ? sessionsOnDate(plan, date) : sessionsOn(plan, day);
+        const goal = plan.grow?.goal;
         return (
           <li key={day} className={`flex gap-3 px-4 py-2.5 ${day === today ? "bg-zinc-100 dark:bg-zinc-900" : ""}`}>
             <span className="w-14 shrink-0 font-medium">
               {plan.length === 7 ? DAY_NAMES[day] : `Day ${day + 1}`}
               {day === today && <span className="block text-xs font-normal text-zinc-500">Today</span>}
             </span>
-            {sessions.length === 0 ? (
+            {goal && date === goal.date ? (
+              <span className="font-medium">{goal.name}</span>
+            ) : sessions.length === 0 ? (
               <span className="text-zinc-500">Rest</span>
             ) : (
               <span className="flex min-w-0 flex-1 flex-col gap-2">

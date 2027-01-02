@@ -379,7 +379,7 @@ export function formatTarget(
   }
   const each =
     e.target === null
-      ? ""
+      ? e.sets === 1 ? " set" : " sets"
       : e.measure === "seconds"
         ? e.target >= 60 && e.target % 60 === 0
           ? ` × ${e.target / 60} min`

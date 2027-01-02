@@ -23,6 +23,8 @@ export type MyWorkoutPlan = {
   onCalendar: boolean;
   /** Its days in the last two weeks that were marked done or missed. */
   done: { done: number; marked: number };
+  /** The last day of it that was done. */
+  lastDone: string | null;
 };
 
 async function authed() {
@@ -53,15 +55,29 @@ async function read(supabase: Client, userId: string) {
 export async function getMyWorkoutPlan(today: string): Promise<MyWorkoutPlan> {
   const { supabase, user } = await authed();
   const { plan, activityId } = await read(supabase, user.id);
-  if (!activityId) return { plan, onCalendar: false, done: { done: 0, marked: 0 } };
-  const { data } = await supabase
-    .from("activity_instances")
-    .select("status")
-    .eq("activity_id", activityId)
-    .in("status", ["completed", "missed"])
-    .gte("scheduled_for", addDaysTo(today, 1 - WINDOW_DAYS))
-    .lte("scheduled_for", today);
-  return { plan, onCalendar: true, done: { done: (data ?? []).filter((x) => x.status === "completed").length, marked: data?.length ?? 0 } };
+  if (!activityId) return { plan, onCalendar: false, done: { done: 0, marked: 0 }, lastDone: null };
+  const [{ data }, { data: last }] = await Promise.all([
+    supabase
+      .from("activity_instances")
+      .select("status")
+      .eq("activity_id", activityId)
+      .in("status", ["completed", "missed"])
+      .gte("scheduled_for", addDaysTo(today, 1 - WINDOW_DAYS))
+      .lte("scheduled_for", today),
+    supabase
+      .from("activity_instances")
+      .select("scheduled_for")
+      .eq("activity_id", activityId)
+      .eq("status", "completed")
+      .order("scheduled_for", { ascending: false })
+      .limit(1),
+  ]);
+  return {
+    plan,
+    onCalendar: true,
+    done: { done: (data ?? []).filter((x) => x.status === "completed").length, marked: data?.length ?? 0 },
+    lastDone: (last?.[0]?.scheduled_for as string | undefined) ?? null,
+  };
 }
 
 const validDay = (day: unknown): day is string =>
@@ -78,7 +94,10 @@ async function fill(supabase: Client, activityId: string, plan: WorkoutPlan, tod
   const goal = plan.grow?.goal?.date ?? "";
   const rows = firstDays(activity, today, goal > year ? year : goal)
     .filter((d) => d >= today)
-    .map((d) => ({ activity_id: activityId, scheduled_for: d, status: "pending" as const, tags: [], ...planOn(plan, d) }));
+    .flatMap((d) => {
+      const day = planOn(plan, d);
+      return day ? [{ activity_id: activityId, scheduled_for: d, status: "pending" as const, tags: [], ...day }] : [];
+    });
   return supabase.from("activity_instances").upsert(rows, { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true });
 }
 
