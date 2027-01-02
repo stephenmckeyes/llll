@@ -157,7 +157,7 @@ export function FriendGrid({
         <DateBar
           back={{ label: "Previous", onClick: () => shift(-1) }}
           next={{ label: "Next", onClick: () => shift(1) }}
-          today={{ label: "Today", onClick: () => setRefDate(todayStr) }}
+          today={refDate === todayStr ? undefined : { label: "Today", onClick: () => setRefDate(todayStr) }}
         >
           <DateField
             value={refDate}
