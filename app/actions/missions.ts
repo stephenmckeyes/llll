@@ -19,8 +19,8 @@ import { getAdventureCatalog } from "@/app/actions/adventures";
 import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getTerrainBundle } from "@/app/actions/terrain";
-import { movePlanGoal } from "@/app/actions/workout-plan";
-import { easeBack } from "@/lib/domain/workout-growth";
+import { letGoOfPlanGoal, movePlanGoal } from "@/app/actions/workout-plan";
+import { easeBack, goalsOf } from "@/lib/domain/workout-growth";
 import { parseWorkoutPlan } from "@/lib/domain/workout-plan";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
 import { asRun } from "@/lib/domain/good-run";
@@ -325,20 +325,24 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
   if (missions.length === 0) return [];
   const ids = missions.map((m) => m.id);
   const [from, to] = weekOf(today);
+  const { data: trains } = await supabase.from("workout_plans").select("activity_id, plan").eq("user_id", user.id).maybeSingle();
+  const trained = parseWorkoutPlan(trains?.plan);
   const { data: actRows } = await supabase
     .from("activities")
     .select(`${ROW_COLUMNS}, mission_id`)
     .eq("user_id", user.id)
-    .in("mission_id", ids)
+    .or([`mission_id.in.(${ids.join(",")})`, ...(trains?.activity_id ? [`id.eq.${trains.activity_id}`] : [])].join(","))
     .is("archived_at", null)
     .order("created_at")
     .order("id");
-  const activities = (actRows ?? []) as unknown as Array<DayInstance["activity"] & { mission_id: string }>;
+  const activities = (actRows ?? []) as unknown as Array<DayInstance["activity"] & { mission_id: string | null }>;
   const actIds = activities.map((a) => a.id);
   // A workout plan for a goal has its long days in it, next to everything else.
-  const { data: trains } = await supabase.from("workout_plans").select("activity_id, plan").eq("user_id", user.id).maybeSingle();
   const training = activities.find((a) => a.id === trains?.activity_id);
-  const longIdOf = (m: { id: string; plan: MissionPlan | null }) => (training?.mission_id === m.id ? training.id : m.plan?.longId);
+  // One plan can be for several goals at once.
+  const trainsFor = (id: string) => training !== undefined && (training.mission_id === id || Boolean(trained?.grow && goalsOf(trained.grow).some((g) => g.id === id)));
+  const isFor = (a: { id: string; mission_id: string | null } | undefined, id: string) => a !== undefined && (a.mission_id === id || (a.id === training?.id && trainsFor(id)));
+  const longIdOf = (m: { id: string; plan: MissionPlan | null }) => (trainsFor(m.id) ? training!.id : m.plan?.longId);
   const longIds = missions.flatMap((m) => longIdOf(m) ?? []);
   const goalIds = missions.flatMap((m) => m.adventure_id ?? []);
   const stepIds = [...new Set(missions.flatMap((m) => m.steps ?? []))];
@@ -360,7 +364,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
         supabase
           .from("activity_instances")
           .select("id", { count: "exact", head: true })
-          .in("activity_id", activities.filter((a) => a.mission_id === m.id).map((a) => a.id))
+          .in("activity_id", activities.filter((a) => isFor(a, m.id)).map((a) => a.id))
           .eq("status", "completed")
       )
     ),
@@ -374,7 +378,6 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
 
   const week = (weekRes.data ?? []) as Array<{ activity_id: string; status: string }>;
   const long = (longRes.data ?? []) as Array<{ activity_id: string; scheduled_for: string; status: string; workout: unknown }>;
-  const trained = parseWorkoutPlan(trains?.plan);
   const lastDone = long.filter((l) => l.activity_id === training?.id && l.status === "completed").at(-1)?.scheduled_for ?? null;
   const wasAway = Boolean(trained?.grow && easeBack(trained.grow, trained.sessions, lastDone, today));
   const names = new Map(((roadRes.data ?? []) as Array<{ id: string; name: string }>).map((a) => [a.id, a.name]));
@@ -384,7 +387,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
   const dayDone = new Map((dayRes.data ?? []).map((r) => [r.activity_id as string, r.scheduled_for as string]));
 
   return missions.map((m, i) => {
-    const mine = activities.filter((a) => a.mission_id === m.id && a.id !== m.plan?.dayId);
+    const mine = activities.filter((a) => isFor(a, m.id) && a.id !== m.plan?.dayId);
     const shared = new Set(
       (shareRes.data ?? []).filter((s) => mine.some((a) => a.id === s.activity_id)).map((s) => s.shared_with_id as string)
     );
@@ -400,7 +403,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
       plan: m.plan,
       finish: besideName(m.name, m.plan?.finish),
       ownFinish: ownFinish(m),
-      now: nowFor(soon.filter((r) => activities.find((a) => a.id === r.activity.id)?.mission_id === m.id), today),
+      now: nowFor(soon.filter((r) => isFor(activities.find((a) => a.id === r.activity.id), m.id)), today),
       long: byWeek(longest(long
         .filter((l) => l.activity_id === longIdOf(m))
         .flatMap((l) => {
@@ -424,7 +427,7 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
         road: road.find((s) => !s.done)?.id ?? null,
         adventure: m.adventure_id !== null,
         invited: m.adventure_id !== null && invited.has(m.adventure_id),
-        away: training?.mission_id === m.id && wasAway,
+        away: trainsFor(m.id) && wasAway,
       }),
     };
   });
@@ -680,6 +683,8 @@ export async function closeMission(id: string, stop: boolean): Promise<Result> {
   if (!m) return FAILED;
   const { error } = await supabase.from("missions").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
   if (error) return FAILED;
+  // A workout plan that's for other goals too isn't this one's to stop.
+  await letGoOfPlanGoal(id, stop);
   const { data: made } = await supabase
     .from("activities")
     .select("id, created_at, missions!inner ( created_at )")

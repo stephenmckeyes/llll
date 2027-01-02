@@ -14,6 +14,10 @@ export type SleepLog = {
   asleep: string | null;
   awake: string | null;
   fall_asleep_min: number | null;
+  /** Only known from the calendar: on time or not, without the times. Null = not marked. */
+  tapped?: { bed: boolean | null; up: boolean | null };
+  /** Filled in on the calendar, so that's where it's taken out. */
+  calendar?: true;
 };
 export type SleepTarget = { bed: string; wake: string };
 
@@ -49,7 +53,8 @@ export type SleepStatus = {
   nights: number;
   /** Null without a target. */
   onTarget: number | null;
-  days: Array<{ day: string; met: boolean | null }>;
+  /** `half` = one of the two was on time. */
+  days: Array<{ day: string; met: boolean | null; half?: true }>;
   /** Where you stand and why, plainly. */
   facts: SleepFact[];
 };
@@ -60,38 +65,41 @@ export function sleepStatus(logs: SleepLog[], target: SleepTarget | null, today:
   const nights = days.flatMap((d) => {
     const l = byDay.get(d);
     const min = l ? minutesAsleep(l) : null;
-    if (!l || min === null) return [];
-    const bed = l.bed ?? l.asleep!;
+    if (!l || (min === null && !l.tapped)) return [];
+    const bed = l.bed ?? l.asleep;
     return [
       {
         day: d,
         min,
         bed,
         fall: l.fall_asleep_min,
-        bedOk: target ? clockGap(bed, target.bed) <= ON_TIME_MIN : null,
-        upOk: target ? clockGap(l.awake!, target.wake) <= ON_TIME_MIN : null,
+        bedOk: !target ? null : bed ? clockGap(bed, target.bed) <= ON_TIME_MIN : (l.tapped?.bed ?? null),
+        upOk: !target ? null : l.awake ? clockGap(l.awake, target.wake) <= ON_TIME_MIN : (l.tapped?.up ?? null),
       },
     ];
   });
   if (nights.length === 0) return null;
-  const n = nights.length;
   const facts: SleepFact[] = [];
-  if (target) {
-    const bed = nights.filter((x) => x.bedOk).length;
-    const up = nights.filter((x) => x.upOk).length;
-    facts.push({ key: "bed", text: `In bed on time ${bed} of ${n} night${n === 1 ? "" : "s"}`, ok: bed >= n * 0.8 });
-    facts.push({ key: "up", text: `Up on time ${up} of ${n} morning${n === 1 ? "" : "s"}`, ok: up >= n * 0.8 });
+  const count = (key: string, said: string, one: string, list: Array<boolean | null>) => {
+    const known = list.filter((x) => x !== null);
+    const ok = known.filter(Boolean).length;
+    if (known.length) facts.push({ key, text: `${said} ${ok} of ${known.length} ${one}${known.length === 1 ? "" : "s"}`, ok: ok >= known.length * 0.8 });
+  };
+  count("bed", "In bed on time", "night", nights.map((x) => x.bedOk));
+  count("up", "Up on time", "morning", nights.map((x) => x.upOk));
+  const timed = nights.flatMap((x) => (x.min === null || x.bed === null ? [] : [{ day: x.day, min: x.min, bed: x.bed }]));
+  if (timed.length) {
+    const average = Math.round(mean(timed.map((x) => x.min)) / 5) * 5;
+    facts.push({
+      key: "enough",
+      text: `${formatSleep(average)} asleep a night${average < SLEEP_GOAL_MIN ? "; adults need 7 or more" : ""}`,
+      ok: average >= SLEEP_GOAL_MIN,
+    });
   }
-  const average = Math.round(mean(nights.map((x) => x.min)) / 5) * 5;
-  facts.push({
-    key: "enough",
-    text: `${formatSleep(average)} asleep a night${average < SLEEP_GOAL_MIN ? "; adults need 7 or more" : ""}`,
-    ok: average >= SLEEP_GOAL_MIN,
-  });
   // Friday and Saturday nights, i.e. waking up on Saturday or Sunday.
   const weekend = (d: string) => [0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay());
-  const off = nights.filter((x) => weekend(x.day)).map((x) => x.bed);
-  const on = nights.filter((x) => !weekend(x.day)).map((x) => x.bed);
+  const off = timed.filter((x) => weekend(x.day)).map((x) => x.bed);
+  const on = timed.filter((x) => !weekend(x.day)).map((x) => x.bed);
   if (off.length >= 2 && on.length >= 3) {
     const later = Math.round((meanBed(off) - meanBed(on)) / 5) * 5;
     if (later >= 45) facts.push({ key: "weekend", text: `Bed ${formatSleep(later)} later on weekends`, ok: false });
@@ -108,24 +116,57 @@ export function sleepStatus(logs: SleepLog[], target: SleepTarget | null, today:
       ok: usual.min === 15,
     });
   }
+  // In bed on time and not up yet isn't a yes or a no.
+  const met = (x: (typeof nights)[number]) =>
+    !target ? x.min !== null && x.min >= SLEEP_GOAL_MIN : x.bedOk && x.upOk ? true : x.bedOk === false || x.upOk === false ? false : null;
+  const judged = nights.filter((x) => met(x) !== null);
   return {
-    nights: n,
-    onTarget: target ? nights.filter((x) => x.bedOk && x.upOk).length : null,
+    nights: judged.length,
+    onTarget: target ? judged.filter(met).length : null,
     days: days.map((day) => {
       const x = nights.find((y) => y.day === day);
-      return { day, met: x ? (target ? !!(x.bedOk && x.upOk) : x.min >= SLEEP_GOAL_MIN) : null };
+      return { day, met: x ? met(x) : null, ...(x && !met(x) && (x.bedOk || x.upOk) ? { half: true as const } : {}) };
     }),
     facts,
   };
 }
 
-/** What can go on the calendar, timed from the target. */
+/** Kinds of calendar activity that fill in a night (lib/domain/health-taps.ts). */
+export const NIGHT = "night";
+export const LOG_SLEEP = "log_sleep";
+/** In bed, and up. Their names are from before they counted for anything. */
+export const PAIR = ["phone", "same_wake"];
+
+/** What can go on the calendar, timed from the target. First the three ways to keep track, from the
+ *  least to do to the most; then the ones that only remind. */
 export function sleepActivities(target: SleepTarget): HealthActivity[] {
   const before = (min: number) => toClock(toMin(target.bed) - min);
   return [
+    { kind: NIGHT, name: "Slept on time", why: "One tap each morning. Done means in bed and up on time.", time: target.wake, fills: true },
+    {
+      kind: PAIR[0],
+      name: "In bed on time",
+      title: "In bed on time, and up on time",
+      why: "One tap at night and one in the morning. Each counts by itself.",
+      time: target.bed,
+      fills: true,
+      and: [{ kind: PAIR[1], name: "Up on time", time: target.wake }],
+    },
+    {
+      kind: LOG_SLEEP,
+      name: "Log my sleep",
+      why: "Each morning it asks when you went to bed and got up. Shows how long you sleep too.",
+      time: target.wake,
+      fills: true,
+      form: {
+        fields: [
+          { id: "bed", type: "time", label: "Went to bed", required: true },
+          { id: "up", type: "time", label: "Got up", required: true },
+          { id: "fall", type: "single_select", label: "Minutes to fall asleep", required: false, options: FALL_ASLEEP.map((x) => x.label) },
+        ],
+      },
+    },
     { kind: "lights", name: "Dim the lights", time: before(60) },
     { kind: "wind_down", name: "Wind down, screens away", time: before(30) },
-    { kind: "phone", name: "Lights out, phone away from the bed", time: target.bed },
-    { kind: "same_wake", name: "Get up at the same time", time: target.wake },
   ];
 }

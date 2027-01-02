@@ -215,7 +215,7 @@ export function NutritionView({
       </section>
 
       <Meals plan={plan} />
-      <CalendarList area="nutrition" items={nutritionActivities()} linked={data.linked} todayStr={todayStr} />
+      {data.plan && <CalendarList area="nutrition" items={nutritionActivities(data.plan)} linked={data.linked} todayStr={todayStr} />}
       <p className="text-xs text-zinc-500">
         Estimates from USDA and Health Canada food data (Open Government Licence – Canada); brands and cooking change them. If you’re pregnant, have a health condition or
         have had an eating disorder, work this out with a dietitian or doctor instead.

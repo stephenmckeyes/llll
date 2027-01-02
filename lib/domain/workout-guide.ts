@@ -94,7 +94,7 @@ export type Answers = {
   cardio: CardioType;
   /** Their longest lately, by sport. */
   from: Partial<Record<CardioType, Size | null>>;
-  goal: (Goal & { date: string }) | null;
+  goals: Array<Goal & { date: string }>;
   /** Workout days a week, workouts on one of them (1.5 = two on some), and how long each. */
   days: number;
   perDay: number;
@@ -335,7 +335,8 @@ function cardioFor(w: Wanted, a: Answers, u: Units, today: string): { name: stri
       workout: wrap(u, [one({ timeSec: easyMin * 60 }, sport === "hike" ? "Walk" : DO[sport])]),
     };
   const from = a.from[sport] ?? null;
-  const first = a.goal?.size && a.goal.kind === sport ? longDays(sport, a.goal.size, from, today, a.goal.date)[0] : from;
+  const goal = a.goals.filter((g) => g.kind === sport && g.size).sort((x, y) => x.date.localeCompare(y.date))[0];
+  const first = goal?.size ? longDays(sport, goal.size, from, today, goal.date)[0] : from;
   const notes = sport === "swim" ? "Rest at the wall as often as you like. Never swim alone in open water." : `${walkToo}Slow enough to talk the whole time.`;
   if (!first) {
     const minutes = startShort ? 30 : between(five(a.minutes * 1.5), 30, 120);
@@ -349,6 +350,12 @@ function cardioFor(w: Wanted, a: Answers, u: Units, today: string): { name: stri
     workout: wrap(u, [one({ distanceM, climbM: sport !== "swim" && sport !== "ski" ? tidyClimb(first.climbM, u.distUnit) : null })]),
   };
 }
+
+/** How hard a set should be. Strength grows about the same with a few reps left or none; muscle grows
+ *  a little more close to the end (Robinson 2024), and people guess what's left best on later sets
+ *  (Halperin 2021). So the last set is the hard one. docs/REPORT-2027-01-02.md. */
+export const EFFORT = "Early sets: stop with two or three reps left in you. Last set of each exercise: go until you have one left. Stop when your form goes.";
+export const EFFORT_NEW = "Stop each set with two or three reps left in you while you learn the moves. Once they feel easy to repeat, take the last set closer.";
 
 const KIND: Record<Slot, Kind> = { long: "easy", easy: "easy", hard: "hard", sprint: "hard", lift: "strength", climb: "strength", mobility: "balance" };
 const BODY_NAME: Record<Body, string> = { all: "Whole body", upper: "Upper body", lower: "Legs", push: "Push", pull: "Pull" };
@@ -365,7 +372,7 @@ export function planWeek(a: Answers, known: ScoredSet[], u: Units, today: string
       const body = bodies[lifts++];
       const nth = seen[body] ?? 0;
       seen[body] = nth + 1;
-      return { ...base, body, name: BODY_NAME[body], minutes: between(a.minutes, 20, 120), notes: "Stop each set with about two more left in you.", workout: liftingFor(body, nth, a, known, u) };
+      return { ...base, body, name: BODY_NAME[body], minutes: between(a.minutes, 20, 120), notes: a.lifted === "new" ? EFFORT_NEW : EFFORT, workout: liftingFor(body, nth, a, known, u) };
     }
     if (w.slot === "climb")
       return { ...base, body: "upper", name: "Climb", minutes: between(a.minutes, 45, 120), notes: "Mostly just below your limit, and a few tries at it while you’re fresh.", workout: null };

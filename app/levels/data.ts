@@ -29,7 +29,7 @@ export async function readLevels() {
   ]);
   const nutrition = planResult(health.plan, health.followed, todayStr);
   const sleep = sleepStatus(health.logs, health.target, todayStr);
-  const slept = health.logs.some((l) => l.day === todayStr && l.asleep);
+  const slept = health.logs.some((l) => l.day === todayStr && (l.asleep || l.tapped?.up != null));
   // Only for someone who fills it in.
   const yesterday = lastDays(todayStr, 2)[0];
   const askFood = health.foodDays.length > 0 && !health.foodDays.some((d) => d.day >= yesterday);
@@ -41,7 +41,7 @@ export async function readLevels() {
       href: "/levels/sleep",
       emoji: "😴",
       name: "Sleep",
-      now: !health.target ? "Set a bedtime" : !slept ? "Log last night" : sleep ? `${sleep.onTarget} of ${sleep.nights} nights` : "Started",
+      now: !health.target ? "Set a bedtime" : !slept ? "Log last night" : sleep?.nights ? `${sleep.onTarget} of ${sleep.nights} nights` : "Started",
       waiting: !!health.target && !slept,
     },
     {

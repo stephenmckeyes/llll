@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clockGap, lastDays, minutesBetween } from "@/lib/domain/health";
+import { clockGap, lastDays, minutesBetween, withPairs } from "@/lib/domain/health";
 import { minutesAsleep, sleepActivities, sleepStatus, type SleepLog } from "@/lib/domain/sleep";
 
 const today = "2026-03-02"; // a Monday
@@ -61,6 +61,6 @@ describe("nights on target", () => {
     expect(with_(60)?.text).toBe("45+ minutes to fall asleep; 10–20 is usual");
   });
   it("times the activities from the target", () => {
-    expect(sleepActivities({ bed: "00:15", wake: "08:00" }).map((a) => a.time)).toEqual(["23:15", "23:45", "00:15", "08:00"]);
+    expect(withPairs(sleepActivities({ bed: "00:15", wake: "08:00" })).map((a) => `${a.kind} ${a.time}`)).toEqual(["night 08:00", "phone 00:15", "same_wake 08:00", "log_sleep 08:00", "lights 23:15", "wind_down 23:45"]);
   });
 });

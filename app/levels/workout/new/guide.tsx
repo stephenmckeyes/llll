@@ -2,8 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // The workout guide, one question to a page: what to improve, where you are now, what it's
-// for, how much time there is, then the week itself. Every workout comes filled in, and all
-// of it can be changed. Only the first page needs an answer. Rules: lib/domain/workout-guide.ts
+// for (one thing or several), how much time there is, the week itself, and how the weeks will go.
+// Every workout comes filled in, and all of it can be changed. Only the first page needs an answer. Rules: lib/domain/workout-guide.ts
 // (the week) and workout-growth.ts (how it changes). Survives a reload, like the goal planner.
 // ---------------------------------------------------------------------------
 
@@ -24,7 +24,7 @@ import type { CardioType } from "@/lib/domain/cardio";
 import { shortCity, type City } from "@/lib/domain/city";
 import { findPlaces } from "@/lib/domain/find-places";
 import { inCapitals } from "@/lib/domain/finish-line";
-import { addDays, goalOfAdventure, goalOfText, isEndurance, longDays, falls, pickNearby, readyOn, saySize, START_CHOICES, type Goal, type Size } from "@/lib/domain/mission";
+import { addDays, daysBetween, goalOfAdventure, goalOfText, isEndurance, pickNearby, saySize, START_CHOICES, type Goal, type Size } from "@/lib/domain/mission";
 import { DAY_NAMES } from "@/lib/domain/plan-text";
 import { askedRace, type RaceKey } from "@/lib/domain/races";
 import type { ScoredSet } from "@/lib/domain/strength";
@@ -49,8 +49,9 @@ import {
   type Lifted,
   type Split,
 } from "@/lib/domain/workout-guide";
-import { firstMonday } from "@/lib/domain/workout-growth";
+import { LIFT_TEST, LIFT_TESTS, MAX_GOALS, firstMonday, readiness, withGoals, type Grow, type LiftTest, type PlanAim } from "@/lib/domain/workout-growth";
 import { exerciseLines, kindOf, mondayOf, sessionName, type Session, type WorkoutPlan } from "@/lib/domain/workout-plan";
+import { roadOf, type Stage } from "@/lib/domain/workout-road";
 import { WORKOUT_PROMPT, readWorkouts } from "@/lib/domain/workout-text";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import { pageDraft } from "@/lib/ui/page-draft";
@@ -60,19 +61,25 @@ import { scrollToTop } from "@/lib/ui/scroll-to-top";
 export type MyGoal = { id: string; name: string; date: string; goal: Goal; /** What they already do for it each week. */ weekly: Array<{ id: string; name: string }> };
 /** `id` = one they already have. */
 type Chosen = { id?: string; name: string; placeId: string | null; goal: Goal; date: string };
-type Step = "aims" | "now" | "goal" | "time" | "week" | "paste" | "hand";
-const STEPS: Step[] = ["aims", "now", "goal", "time", "week"];
+type Step = "aims" | "now" | "goal" | "time" | "week" | "road" | "paste" | "hand";
+const STEPS: Step[] = ["aims", "now", "goal", "time", "week", "road"];
 /** What comes back after a reload. Raise the number below when this changes. */
 type Draft = {
   step: Step;
   aims: AimKey[];
   from: Partial<Record<CardioType, Size | null>>;
+  /** The sports asked about so far: a goal can bring a new one. */
+  asked: CardioType[];
   cardio: CardioType;
   lifted: Lifted;
   gear: Gear;
   test: boolean;
+  liftTest: LiftTest;
   text: string;
-  chosen: Chosen | null;
+  /** What it's for, in the order they were picked. */
+  chosen: Chosen[];
+  /** Looking for one more. */
+  adding: boolean;
   days: number;
   perDay: number;
   minutes: number;
@@ -82,12 +89,18 @@ type Draft = {
   replace: boolean;
   pasted: Session[];
 };
-const draft = pageDraft<Draft>("workout-guide", 1);
+const draft = pageDraft<Draft>("workout-guide", 2);
 const never = () => () => {};
 
 const ONE: Record<CardioType, string> = { hike: "hike or walk", run: "run", bike: "ride", swim: "swim", ski: "ski" };
 const CARDIO: Array<[CardioType, string]> = [["hike", "Walking"], ["run", "Running"], ["bike", "Cycling"], ["swim", "Swimming"], ["ski", "Skiing"]];
 const say = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const sportOf = (g: Goal): CardioType | null => (isEndurance(g.kind) ? g.kind : null);
+/** The way the plan keeps a goal. */
+const aimOf = (c: Chosen, from: Draft["from"]): PlanAim => {
+  const sport = sportOf(c.goal);
+  return { ...(c.id ? { id: c.id } : {}), name: c.name, date: c.date, heavy: c.goal.kind === "strength", sport, size: c.goal.size, from: sport ? (from[sport] ?? null) : null };
+};
 const isSize = (a: Size | null | undefined, b: Size | null) => !!a && !!b && a.distanceM === b.distanceM && a.climbM === b.climbM;
 
 type Props = {
@@ -137,13 +150,16 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
     return {
         step: "aims",
         aims: chosen ? aimsOfGoal(chosen.goal) : [],
+        liftTest: "five",
+        adding: false,
         from: Object.fromEntries(Object.entries(known).filter(([, v]) => v !== null)),
+        asked: [],
         cardio: "hike",
         lifted: lifts.length > 20 ? "regular" : lifts.length > 0 ? "some" : "new",
         gear: "gym",
         test: true,
         text: "",
-        chosen,
+        chosen: chosen ? [chosen] : [],
         days: 3,
         perDay: 1,
         minutes: 45,
@@ -170,7 +186,7 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
     gear: s.gear,
     cardio: s.cardio,
     from: s.from,
-    goal: s.chosen && { ...s.chosen.goal, date: s.chosen.date },
+    goals: s.chosen.map((c) => ({ ...c.goal, date: c.date })),
     days: s.days,
     perDay: s.perDay,
     minutes: s.minutes,
@@ -259,25 +275,15 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
   const sports = [...new Set(s.aims.flatMap((k) => aimFor(k).sport ?? []))];
   const wanted = slotsFor(answers);
 
+  const putFrom = (kind: CardioType) => (v: Size | null) => set({ from: { ...s.from, [kind]: v }, week: null });
+
   // ---- 2. Where they are now ----
   if (s.step === "now")
     return (
       <>
         {top}
         <h1 className="text-3xl font-semibold tracking-tight">Where are you now?</h1>
-        {sports.map((kind) => {
-          const mine = known[kind] ?? null;
-          const put = (v: Size | null) => set({ from: { ...s.from, [kind]: v }, week: null });
-          return (
-            <Question key={kind} label={`The longest ${ONE[kind]} you’ve done lately`}>
-              {mine && <Pick on={isSize(s.from[kind], mine)} onClick={() => put(mine)}>{saySize(kind, mine, unit)}</Pick>}
-              <Pick on={!s.from[kind]} onClick={() => put(null)}>None yet</Pick>
-              {START_CHOICES[kind].filter((x) => !isSize(x, mine)).map((x) => (
-                <Pick key={x.distanceM} on={isSize(s.from[kind], x)} onClick={() => put(x)}>{saySize(kind, x, unit)}</Pick>
-              ))}
-            </Question>
-          );
-        })}
+        {sports.map((kind) => <Longest key={kind} kind={kind} mine={known[kind] ?? null} value={s.from[kind] ?? null} unit={unit} onPut={putFrom(kind)} />)}
         {sports.length === 0 && (
           <Question label="Cardio you’d rather do">
             {CARDIO.map(([key, name]) => <Pick key={key} on={s.cardio === key} onClick={() => set({ cardio: key, week: null })}>{name}</Pick>)}
@@ -292,10 +298,10 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
         <div>
           <Check on={s.test} set={(test) => set({ test })}>Start with a test week</Check>
           <p className="pl-[1.875rem] text-sm text-zinc-600 dark:text-zinc-400">
-            One timed effort, and the weight you can lift five times. Worth it even if you know your numbers: it’s how you’ll see them go up.
+            One timed effort for each sport, and a lifting test you can pick. Worth it even if you know your numbers: it’s how you’ll see them go up.
           </p>
         </div>
-        <button type="button" onClick={() => go("goal")} className={primary}>Next</button>
+        <button type="button" onClick={() => go("goal", { asked: sports })} className={primary}>Next</button>
       </>
     );
 
@@ -310,14 +316,29 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
           goals={goals}
           aims={s.aims}
           from={s.from}
+          known={known}
+          asked={s.asked}
+          onFrom={(kind, v) => putFrom(kind)(v)}
           test={s.test}
           text={s.text}
           chosen={s.chosen}
           unit={unit}
           today={today}
+          adding={s.adding}
           onText={(text) => set({ text })}
-          onChoose={(chosen) => set({ chosen, week: null })}
-          onMine={(id) => set({ chosen: mineAt(id), week: null })}
+          onChange={(chosen) => set({ chosen, week: null })}
+          onAdd={(c) => {
+            // What it takes is trained too, when there's room for it.
+            const more = s.chosen.length || !s.aims.some((k) => aimsOfGoal(c.goal).includes(k)) ? aimsOfGoal(c.goal) : [];
+            const has = sportOf(c.goal) !== null && s.aims.some((k) => aimFor(k).sport === c.goal.kind);
+            set({ chosen: [...s.chosen, c], aims: has ? s.aims : [...new Set([...s.aims, ...more])].slice(0, MAX_AIMS), adding: false, text: "", week: null });
+            scrollToTop();
+          }}
+          onAdding={(adding) => {
+            set({ adding, text: "" });
+            scrollToTop();
+          }}
+          mineAt={mineAt}
           onNext={() => go("time")}
         />
       </>
@@ -372,37 +393,53 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
 
   // ---- 5. The week ----
   const week = s.week ?? [];
-  const goal = s.chosen;
-  const mine = goal?.id ? goals.find((g) => g.id === goal.id) : undefined;
+  const goals_ = [...s.chosen].sort((x, y) => x.date.localeCompare(y.date));
+  if (s.step === "week") {
+    const long = (k: CardioType) => week.some((x) => x.slot === "long" && x.workout?.exercises.some((e) => e.type === k));
+    const without = goals_.filter((c) => c.goal.size && sportOf(c.goal) && !long(sportOf(c.goal)!));
+    return (
+      <>
+        {top}
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Your week</h1>
+          <p className="mt-1 text-zinc-600 dark:text-zinc-400">Move anything to another day, or open a workout to change what’s in it.</p>
+        </div>
+        <Week sessions={week} perDay={Math.ceil(s.perDay)} power={s.aims.includes("power")} onChange={(next) => set({ week: next })} />
+        {without.length > 0 && (
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+            There’s no room for a long {ONE[sportOf(without[0].goal)!]} in this week, so it doesn’t build up to {without.map((c) => c.name).join(" or ")}. Another day a week would fix that.
+          </p>
+        )}
+        {s.aims.includes("fat") && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Losing fat is mostly about food: eating a little less than you use. Lifting is here so what you lose is fat, not muscle.{" "}
+            <Link href="/levels/nutrition" className="font-medium underline underline-offset-2">Plan your food</Link>
+          </p>
+        )}
+        <button type="button" disabled={week.length === 0} onClick={() => go("road")} className={primary}>Next</button>
+      </>
+    );
+  }
+
+  // ---- 6. How it'll go ----
+  const mine = goals_.flatMap((c) => goals.find((g) => g.id === c.id) ?? []).filter((g) => g.weekly.length > 0);
+  const plan: WorkoutPlan = {
+    length: 7,
+    start: mondayOf(today),
+    sessions: week,
+    grow: s.grow
+      ? { since: firstMonday(today), test: s.test, liftTest: s.liftTest, lifted: null, ...withGoals(goals_.map((c) => aimOf(c, s.from))) }
+      : null,
+  };
+  const lifts_ = week.some((x) => x.kind === "strength" && x.slot !== "climb" && x.workout);
   function save() {
     setError(null);
     start(async () => {
-      const kind = goal && isEndurance(goal.goal.kind) ? goal.goal.kind : null;
-      const plan: WorkoutPlan = {
-        length: 7,
-        start: mondayOf(today),
-        sessions: week,
-        grow: s.grow
-          ? {
-              since: firstMonday(today),
-              test: s.test,
-              lifted: null,
-              goal: goal && {
-                name: goal.name,
-                date: goal.date,
-                heavy: goal.goal.kind === "strength",
-                sport: kind,
-                size: goal.goal.size,
-                from: kind ? (s.from[kind] ?? null) : null,
-              },
-            }
-          : null,
-      };
-      const to: PlanGoal | null = !goal
-        ? null
-        : goal.id
-          ? { id: goal.id, replace: s.replace ? (mine?.weekly ?? []).map((a) => a.id) : [] }
-          : { name: goal.name, adventureId: goal.placeId, kind: goal.goal.kind, size: goal.goal.size, from: kind ? (s.from[kind] ?? null) : null, tri: goal.goal.tri ?? null, target: goal.date, unit };
+      const to = goals_.map((c): PlanGoal =>
+        c.id
+          ? { id: c.id, replace: s.replace ? (goals.find((g) => g.id === c.id)?.weekly ?? []).map((a) => a.id) : [] }
+          : { name: c.name, adventureId: c.placeId, kind: c.goal.kind, size: c.goal.size, from: aimOf(c, s.from).from, tri: c.goal.tri ?? null, target: c.date, unit }
+      );
       const r = await startWorkoutPlan(today, plan, to).catch(() => ({ error: "Couldn't save that. Check your connection and try again." }));
       if ("error" in r) setError(r.error);
       else done();
@@ -412,29 +449,37 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
     <>
       {top}
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Your week</h1>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">Move anything to another day, or open a workout to change what’s in it.</p>
-      </div>
-      <Week sessions={week} perDay={Math.ceil(s.perDay)} power={s.aims.includes("power")} onChange={(next) => set({ week: next })} />
-      <div className="flex flex-col gap-1">
-        <Check on={s.grow} set={(grow) => set({ grow })}>Adjust it as the weeks go by</Check>
-        <p className="pl-[1.875rem] text-sm text-zinc-600 dark:text-zinc-400">
-          A little more each week, an easier one every fourth{goal ? ", and lighter just before the day" : ""}. You see each change on the day, and can still edit anything.
+        <h1 className="text-3xl font-semibold tracking-tight">How it’ll go</h1>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+          {s.grow ? "You don’t have to remember any of this. Each day on your calendar says what to do." : "The same week, every week, until you change it."}
         </p>
       </div>
-      {mine && mine.weekly.length > 0 && (
+      {s.grow && (
+        <Road
+          stages={roadOf(plan, unit)}
+          test={
+            lifts_ && (
+              <div className="mt-3 flex flex-col gap-2">
+                <div role="group" aria-label="How to test your lifting" className="flex flex-wrap gap-2">
+                  {LIFT_TESTS.map((k) => <Pick key={k} on={s.liftTest === k} onClick={() => set({ liftTest: k })}>{LIFT_TEST[k].name}</Pick>)}
+                </div>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">{LIFT_TEST[s.liftTest].about}</p>
+              </div>
+            )
+          }
+        />
+      )}
+      <div className="flex flex-col gap-1">
+        {s.grow && <Check on={s.test} set={(test) => set({ test })}>Start with a test week</Check>}
+        <Check on={s.grow} set={(grow) => set({ grow })}>Adjust it as the weeks go by</Check>
+      </div>
+      {mine.length > 0 && (
         <div className="flex flex-col gap-1">
-          <Check on={s.replace} set={(replace) => set({ replace })}>Replace what you do for {mine.name} now</Check>
+          <Check on={s.replace} set={(replace) => set({ replace })}>Replace what you do for {mine.map((g) => g.name).join(" and ")} now</Check>
           <p className="pl-[1.875rem] text-sm text-zinc-600 dark:text-zinc-400">
-            {mine.weekly.map((a) => a.name).join(", ")}. {s.replace ? "They go to Archived, with everything you’ve done." : "They stay on your calendar next to the plan."}
+            {mine.flatMap((g) => g.weekly.map((a) => a.name)).join(", ")}. {s.replace ? "They go to Archived, with everything you’ve done." : "They stay on your calendar next to the plan."}
           </p>
         </div>
-      )}
-      {s.aims.includes("fat") && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Losing fat is mostly about food: eating a little less than you use. Lifting is here so what you lose is fat, not muscle.{" "}
-          <Link href="/levels/nutrition" className="font-medium underline underline-offset-2">Plan your food</Link>
-        </p>
       )}
       {hasPlan && <p className="text-sm text-zinc-600 dark:text-zinc-400">This takes the place of the plan you have now. What you’ve already done stays.</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -442,6 +487,47 @@ function Steps({ topButtons, places, city, known, lifts, goals, initialGoal, ini
         {pending ? "Adding…" : "Put it on my calendar"}
       </button>
     </>
+  );
+}
+
+const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** The weeks as a trail: a dot where each stretch starts, and a flag on every day it's for. */
+function Road({ stages, test }: { stages: Stage[]; test: React.ReactNode }) {
+  return (
+    <ol className="flex flex-col">
+      {stages.map((x, i) => {
+        const goal = x.key === "goal";
+        return (
+          <li key={`${x.key} ${x.from}`} className="relative flex gap-4 pb-6 last:pb-0">
+            {i < stages.length - 1 && <span aria-hidden className="absolute bottom-0 left-[0.6875rem] top-7 border-l-2 border-dashed border-zinc-300 dark:border-zinc-700" />}
+            <span aria-hidden className="flex h-7 w-6 shrink-0 items-center justify-center">
+              {goal ? (
+                <svg viewBox="0 0 24 24" className="h-6 w-6 text-emerald-700 dark:text-emerald-400">
+                  <path d="M6 3v18" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" />
+                  <path d="M6 4h12l-3 4 3 4H6z" fill="currentColor" />
+                </svg>
+              ) : (
+                <span className={`h-3 w-3 rounded-full ${x.key === "test" ? "bg-emerald-600 ring-4 ring-emerald-600/25 dark:bg-emerald-500 dark:ring-emerald-500/25" : x.key === "build" || x.key === "heavy" ? "bg-emerald-600 dark:bg-emerald-500" : "border-2 border-emerald-600 dark:border-emerald-500"}`} />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className={goal ? "text-xl font-semibold tracking-tight" : "font-semibold"}>{x.title}</h2>
+              <p className="text-sm text-zinc-500">
+                {goal ? say(x.from) : x.to ? `${shortDay(x.from)} to ${shortDay(x.to)}, ${x.when}` : `From ${shortDay(x.from)} on`}
+              </p>
+              {x.lines.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-0.5 text-sm font-medium">
+                  {x.lines.map((l) => <li key={l}>{l}</li>)}
+                </ul>
+              )}
+              {x.text && <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{x.text}</p>}
+              {x.key === "test" && test}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -456,6 +542,18 @@ function Question({ label, children }: { label: string; children: React.ReactNod
       <legend className="mb-2 font-medium">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
+  );
+}
+/** The longest one they've done lately: theirs from what they logged, or about how far. */
+function Longest({ kind, mine, value, unit, onPut }: { kind: CardioType; mine: Size | null; value: Size | null; unit: "km" | "mi"; onPut: (v: Size | null) => void }) {
+  return (
+    <Question label={`The longest ${ONE[kind]} you’ve done lately`}>
+      {mine && <Pick on={isSize(value, mine)} onClick={() => onPut(mine)}>{saySize(kind, mine, unit)}</Pick>}
+      <Pick on={!value} onClick={() => onPut(null)}>None yet</Pick>
+      {START_CHOICES[kind].filter((x) => !mine || saySize(kind, x, unit) !== saySize(kind, mine, unit)).map((x) => (
+        <Pick key={x.distanceM} on={isSize(value, x)} onClick={() => onPut(x)}>{saySize(kind, x, unit)}</Pick>
+      ))}
+    </Question>
   );
 }
 function Pick({ on, small, onClick, children }: { on: boolean; small?: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -490,14 +588,20 @@ function GoalPage({
   goals,
   aims,
   from,
+  known,
+  asked,
+  onFrom,
   test,
   text,
   chosen,
+  adding,
   unit,
   today,
   onText,
-  onChoose,
-  onMine,
+  onChange,
+  onAdd,
+  onAdding,
+  mineAt,
   onNext,
 }: {
   places: PlaceOption[];
@@ -505,15 +609,21 @@ function GoalPage({
   goals: MyGoal[];
   aims: AimKey[];
   from: Partial<Record<CardioType, Size | null>>;
+  known: Record<string, Size | null>;
+  asked: CardioType[];
+  onFrom: (kind: CardioType, v: Size | null) => void;
   /** A test week comes first. */
   test: boolean;
   text: string;
-  chosen: Chosen | null;
+  chosen: Chosen[];
+  adding: boolean;
   unit: "km" | "mi";
   today: string;
   onText: (t: string) => void;
-  onChoose: (c: Chosen | null) => void;
-  onMine: (id: string) => void;
+  onChange: (c: Chosen[]) => void;
+  onAdd: (c: Chosen) => void;
+  onAdding: (on: boolean) => void;
+  mineAt: (id: string) => Chosen | null;
   onNext: () => void;
 }) {
   const found = useMemo(() => findPlaces(places, text, city, today), [places, text, city, today]);
@@ -521,81 +631,79 @@ function GoalPage({
     if (!city) return [];
     // What's near and like what they picked: a hike for hiking, a wall for climbing.
     const kinds = new Set(aims.flatMap((k) => (k === "climbing" ? ["climb"] : (aimFor(k).sport ?? (aimFor(k).group === "broad" ? "hike" : [])))));
-    return pickNearby(places.filter((p) => kinds.has(p.category)), city).slice(0, 3);
-  }, [places, city, aims]);
-  const firstLong = addDays(firstMonday(today), test ? 12 : 5);
-  const ready = (goal: Goal): string => {
-    const k = goal.kind;
-    return isEndurance(k) && goal.size ? readyOn(k, goal.size, from[k] ?? null, firstLong) : addDays(firstMonday(today), 84);
+    const names = new Set([...goals, ...chosen].map((x) => x.name));
+    return pickNearby(places.filter((p) => kinds.has(p.category) && !names.has(p.name)), city).slice(0, 3);
+  }, [places, city, aims, goals, chosen]);
+  /** When they'd be ready for each, one after the other. */
+  const readyFor = (list: Chosen[]) => {
+    const g: Grow = { since: firstMonday(today), test, lifted: null, ...withGoals(list.map((c) => aimOf(c, from))) };
+    const long = (type: CardioType) => ({ slot: "long" as const, days: [5], workout: { unit: "lb" as const, exercises: [{ id: "x", name: "", sets: 1, target: null, measure: "reps" as const, weight: null, restSec: 0, type, distanceM: null, climbM: null, packKg: null }] } });
+    return readiness(g, CARDIO.map(([k]) => long(k)));
   };
   const choose = (name: string, goal: Goal, p: PlaceOption | null) => {
-    const soonest = ready(goal);
-    onChoose({ name: name.slice(0, 120), placeId: p?.id ?? null, goal, date: p?.eventOn && p.eventOn > addDays(today, 7) ? p.eventOn : soonest });
-    scrollToTop();
+    const c: Chosen = { name: name.slice(0, 120), placeId: p?.id ?? null, goal, date: addDays(today, 371) };
+    const on = readyFor([...chosen, c]).find((x) => x.goal.name === c.name && x.goal.date === c.date)?.on ?? addDays(firstMonday(today), 84);
+    const last = addDays(today, 371);
+    onAdd({ ...c, date: p?.eventOn && p.eventOn > addDays(today, 7) ? p.eventOn : on < last ? on : last });
   };
   const pick = (p: PlaceOption) => choose(p.name, goalOfAdventure(p, (askedRace(text)?.exact ?? null) as RaceKey | null), p);
   const said = text.trim();
 
-  if (chosen) {
-    const k = chosen.goal.kind;
-    const size = chosen.goal.size;
-    const soonest = ready(chosen.goal);
-    const past = chosen.date <= addDays(today, 6);
-    const short = isEndurance(k) && size !== null && !past && falls(longDays(k, size, from[k] ?? null, firstLong, chosen.date));
+  if (chosen.length > 0 && !adding) {
+    const ready = readyFor(chosen);
+    const order = [...chosen].sort((a, b) => a.date.localeCompare(b.date));
+    const close = order.flatMap((c, i) => (i && daysBetween(order[i - 1].date, c.date) < 21 ? [{ a: order[i - 1], b: c, days: daysBetween(order[i - 1].date, c.date) }] : []))[0];
+    const tooSoon = chosen.some((c) => c.date <= addDays(today, 6));
+    // One they weren't asked about, under the first goal that needs it.
+    const newTo = new Map([...order].reverse().flatMap((c) => (c.goal.size && sportOf(c.goal) && !asked.includes(sportOf(c.goal)!) ? [[sportOf(c.goal)!, c] as const] : [])));
     return (
       <>
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{chosen.name}</h1>
-          {size && isEndurance(k) && <p className="mt-1 text-zinc-600 dark:text-zinc-400">{saySize(k, size, unit)}</p>}
-        </div>
-        {chosen.id ? (
-          <p className="text-zinc-600 dark:text-zinc-400">{say(chosen.date)}. The plan builds up to it.</p>
-        ) : (
-          <label className="flex flex-col gap-2">
-            <span className="font-medium">When?</span>
-            <input
-              type="date"
-              value={chosen.date}
-              min={addDays(today, 7)}
-              max={addDays(today, 371)}
-              onChange={(e) => e.target.value && onChoose({ ...chosen, date: e.target.value })}
-              aria-invalid={past}
-              className={`${field} max-w-56`}
-            />
-            <span className="text-sm text-zinc-600 dark:text-zinc-400">
-              {past
-                ? "Give it at least a week."
-                : short
-                  ? `You’d be ready around ${say(soonest)}, adding a little each week. Sooner means getting part of the way.`
-                  : isEndurance(k) && size
-                    ? "Enough time to build up to it."
-                    : "Twelve weeks is enough to see a real change. Any day works."}
-            </span>
-            {short && (
-              <button type="button" onClick={() => onChoose({ ...chosen, date: soonest })} className={`${choice(false)} self-start`}>
-                Use {say(soonest)}
-              </button>
-            )}
-          </label>
+        <h1 className="text-3xl font-semibold tracking-tight">What it’s for</h1>
+        <ul className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          {order.map((c) => (
+            <OneGoal
+              key={`${c.id ?? ""} ${c.name} ${chosen.indexOf(c)}`}
+              c={c}
+              ready={ready.find((x) => x.goal.name === c.name && x.goal.date === c.date) ?? null}
+              unit={unit}
+              today={today}
+              onDate={(date) => onChange(chosen.map((x) => (x === c ? { ...x, date } : x)))}
+              onRemove={() => onChange(chosen.filter((x) => x !== c))}
+            >
+              {[...newTo].filter(([, x]) => x === c).map(([kind]) => (
+                <Longest key={kind} kind={kind} mine={known[kind] ?? null} value={from[kind] ?? null} unit={unit} onPut={(v) => onFrom(kind, v)} />
+              ))}
+            </OneGoal>
+          ))}
+        </ul>
+        {close && (
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+            {close.a.name} and {close.b.name} are {close.days === 0 ? "on the same day" : close.days === 1 ? "a day apart" : `${close.days} days apart`}. Most people need two to four weeks after a hard one, so take it easy on whichever matters less.
+          </p>
         )}
-        <button type="button" disabled={past} onClick={onNext} className={primary}>Next</button>
-        <button type="button" onClick={() => onChoose(null)} className="min-h-11 self-center px-4 text-sm font-medium underline underline-offset-2">Pick something else</button>
+        {chosen.length < MAX_GOALS && (
+          <button type="button" onClick={() => onAdding(true)} className={quiet}>+ Add another goal</button>
+        )}
+        <button type="button" disabled={tooSoon} onClick={onNext} className={primary}>Next</button>
       </>
     );
   }
-  const ideas = [...new Set(aims.flatMap((k) => IDEAS[k] ?? []))].slice(0, 5);
+  const ideas = [...new Set(aims.flatMap((k) => IDEAS[k] ?? []))].filter((t) => ![...goals, ...chosen].some((x) => x.name === t)).slice(0, 5);
+  const open = goals.filter((g) => !chosen.some((c) => c.id === g.id));
   const hits = [...found.named, ...found.races, ...found.routes].slice(0, 5);
   return (
     <>
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">What’s it for?</h1>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">A day to get ready for gives the plan somewhere to go.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{chosen.length ? "And what else?" : "What’s it for?"}</h1>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+          {chosen.length ? "The plan builds up to each one in turn, and keeps the others going." : "A day to get ready for gives the plan somewhere to go. You can add more than one."}
+        </p>
       </div>
-      {goals.length > 0 && (
+      {open.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {goals.map((g) => (
+          {open.map((g) => (
             <li key={g.id}>
-              <button type="button" onClick={() => onMine(g.id)} className={`${quiet} flex w-full items-center justify-between gap-3 border-emerald-700 text-left dark:border-emerald-600`}>
+              <button type="button" onClick={() => onAdd(mineAt(g.id)!)} className={`${quiet} flex w-full items-center justify-between gap-3 border-emerald-700 text-left dark:border-emerald-600`}>
                 <span className="min-w-0">
                   {g.name}
                   <span className="block text-sm font-normal text-zinc-600 dark:text-zinc-400">Your goal, {say(g.date)}</span>
@@ -630,8 +738,78 @@ function GoalPage({
           )}
         </>
       )}
-      <button type="button" onClick={onNext} className={quiet}>No goal yet</button>
+      {chosen.length ? (
+        <button type="button" onClick={() => onAdding(false)} className={quiet}>That’s all</button>
+      ) : (
+        <button type="button" onClick={onNext} className={quiet}>No goal yet</button>
+      )}
     </>
+  );
+}
+
+function OneGoal({
+  c,
+  ready,
+  unit,
+  today,
+  onDate,
+  onRemove,
+  children,
+}: {
+  c: Chosen;
+  ready: { on: string; late: boolean } | null;
+  unit: "km" | "mi";
+  today: string;
+  onDate: (d: string) => void;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  const sport = sportOf(c.goal);
+  const past = c.date <= addDays(today, 6);
+  const short = !past && ready?.late;
+  return (
+    <li className="flex flex-col gap-3 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold tracking-tight">{c.name}</h2>
+          {c.goal.size && sport && <p className="text-sm text-zinc-600 dark:text-zinc-400">{saySize(sport, c.goal.size, unit)}</p>}
+        </div>
+        <button type="button" aria-label={`Take out ${c.name}`} onClick={onRemove} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-xl leading-none text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">
+          ×
+        </button>
+      </div>
+      {children}
+      {c.id ? (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{say(c.date)}. Change the day on its own page.</p>
+      ) : (
+        <input
+          type="date"
+          aria-label={`When is ${c.name}?`}
+          value={c.date}
+          min={addDays(today, 7)}
+          max={addDays(today, 371)}
+          onChange={(e) => e.target.value && onDate(e.target.value)}
+          aria-invalid={past}
+          className={`${field} max-w-56`}
+        />
+      )}
+      {(past || short || !c.id) && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {past
+            ? "Give it at least a week."
+            : short
+              ? `You’d be ready around ${say(ready!.on)}, adding a little each week. Sooner means getting part of the way.`
+              : ready
+                ? "Enough time to build up to it."
+                : "Twelve weeks is enough to see a real change. Any day works."}
+        </p>
+      )}
+      {short && !c.id && ready!.on <= addDays(today, 371) && (
+        <button type="button" onClick={() => onDate(ready!.on)} className={`${choice(false)} self-start`}>
+          Use {say(ready!.on)}
+        </button>
+      )}
+    </li>
   );
 }
 

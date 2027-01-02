@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 
-import { addDaysTo, type HealthActivity } from "./health";
+import { addDaysTo, toClock, toMin, type HealthActivity } from "./health";
 
 // ---- Nutrients ---------------------------------------------------------------
 
@@ -371,7 +371,15 @@ export function richestIn(key: Nutrient, foods: Iterable<Food>, count = 4): stri
 }
 
 /** One day against the plan: 1 = followed it, 0 = not at all. `swap` = answers to SWAP_CHECKS. */
-export type FoodDay = { day: string; score: number; swap: boolean[] | null };
+export type FoodDay = {
+  day: string;
+  score: number;
+  swap: boolean[] | null;
+  /** From ticking off each meal on the calendar. */
+  meals?: { done: number; of: number };
+  /** Today, with meals still to come: shown, and not counted yet. */
+  open?: true;
+};
 
 // ---- Several plans, and which one when ----------------------------------------------
 
@@ -396,7 +404,7 @@ export function stretchesOf(starts: PlanStart[]): Stretch[] {
 
 /** How much of a stretch went to plan: days' worth followed, out of the days that were marked. */
 export function followedIn(days: FoodDay[], from: string, to: string | null): { followed: number; marked: number } {
-  const mine = days.filter((d) => d.day >= from && (to === null || d.day <= to));
+  const mine = days.filter((d) => !d.open && d.day >= from && (to === null || d.day <= to));
   return { followed: mine.reduce((n, d) => n + d.score, 0), marked: mine.length };
 }
 
@@ -424,7 +432,36 @@ export const swapScore = (answers: boolean[]): number => [0.5, 0.5, 0.6, 0.75, 1
 export const FOLLOW_DAILY = "follow_plan";
 export const FOLLOW_WEEKLY = "check_plan";
 
-export const nutritionActivities = (): HealthActivity[] => [
-  { kind: FOLLOW_DAILY, name: "Follow my food plan", why: "Every day. Done counts as a day on the plan.", time: null },
-  { kind: FOLLOW_WEEKLY, name: "Food plan check-in", why: "Sundays, to fill in the week above.", time: null, weekly: true },
-];
+export const EAT_MEALS = "eat_meals";
+
+const real = (p: NutritionPlan) => p.meals.filter((m) => m.foods.length > 0);
+/** How many meals the plan has on a date. */
+export const mealsOn = (p: NutritionPlan, date: string): number =>
+  real(p).filter((m) => m.days.includes((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7)).length;
+/** When they eat, on the day with the most meals. One without a time goes where it usually is. */
+export function mealTimes(p: NutritionPlan): string[] {
+  const usual = (name: string) =>
+    /breakfast/i.test(name) ? "07:30" : /lunch/i.test(name) ? "12:30" : /dinner|supper/i.test(name) ? "18:30" : /snack/i.test(name) ? "15:30" : "12:00";
+  const days = Array.from({ length: 7 }, (_, d) => real(p).filter((m) => m.days.includes(d)));
+  const most = days.reduce((a, b) => (b.length > a.length ? b : a));
+  const times: string[] = [];
+  for (const t of most.map((m) => m.time ?? usual(m.name)).sort()) {
+    // Two at the same time are still two to tick off.
+    let at = t;
+    while (times.includes(at)) at = toClock(toMin(at) + 15);
+    times.push(at);
+  }
+  return times.sort();
+}
+
+export function nutritionActivities(plan: NutritionPlan): HealthActivity[] {
+  const times = mealTimes(plan);
+  return [
+    ...(times.length > 1
+      ? [{ kind: EAT_MEALS, name: "Eat my planned meals", why: `${times.length} a day, each ticked off at its own time. One bad meal isn’t a bad day.`, time: null, times, fills: true as const }]
+      : []),
+    { kind: FOLLOW_DAILY, name: "Follow my food plan", why: "One tap for the whole day.", time: null, fills: true },
+    { kind: "meal_prep", name: "Meal prep", why: "Sundays, to cook for the week ahead.", time: null, weekly: true, notes: "Cook what keeps: grains, beans, meat, chopped vegetables. Your plan is in Levels, Nutrition." },
+    { kind: FOLLOW_WEEKLY, name: "Food plan check-in", why: "Sundays, to fill in the week above.", time: null, weekly: true, notes: "In Levels, Nutrition: tap how each day went." },
+  ];
+}

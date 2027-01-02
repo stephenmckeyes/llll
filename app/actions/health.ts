@@ -10,14 +10,16 @@ import { redirect } from "next/navigation";
 
 import { archiveActivity } from "@/app/actions/activities";
 import { FILLED_AHEAD } from "@/lib/domain/day-window";
-import { WINDOW_DAYS, addDaysTo, isClock, toClock, toMin, type HealthKey, type LinkedActivity } from "@/lib/domain/health";
+import { WINDOW_DAYS, addDaysTo, isClock, toClock, toMin, withPairs, type HealthActivity, type HealthKey, type LinkedActivity } from "@/lib/domain/health";
+import { FILLS, foodFromTaps, saidFirst, sleepFromTaps, type Tap } from "@/lib/domain/health-taps";
 import {
-  FOLLOW_DAILY,
+  EAT_MEALS,
   MAX_PLANS,
   PLAN_NAME,
   SWAP_CHECKS,
   followedIn,
   hasFood,
+  mealTimes,
   nutritionActivities,
   parsePlan,
   stretchesOf,
@@ -63,61 +65,67 @@ export async function getHealth(today: string): Promise<HealthData> {
   const [logs, target, changes, plan, food] = await Promise.all([
     supabase.from("health_logs").select("day, bed, asleep, awake, fall_asleep_min").eq("user_id", user.id).gte("day", from).lte("day", today),
     supabase.from("sleep_targets").select("bed, wake").eq("user_id", user.id).maybeSingle(),
-    supabase.from("health_changes").select("id, area, kind, activity_id, activities(archived_at)").eq("user_id", user.id).eq("closed", false),
+    supabase.from("health_changes").select("id, area, kind, closed, activity_id, activities(archived_at)").eq("user_id", user.id),
     supabase.from("food_plan_starts").select("day, food_plans(plan)").eq("user_id", user.id).lte("day", today).order("day", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("nutrition_days").select("day, score, swap").eq("user_id", user.id).gte("day", from).lte("day", today),
   ]);
   for (const r of [logs, target, changes, plan, food]) if (r.error) console.error("getHealth:", r.error.message);
   // Dropped or deleted from the calendar itself = no longer linked.
   const live = ((changes.data ?? []) as unknown as Array<
-    LinkedActivity & { activity_id: string | null; activities: { archived_at: string | null } | null }
-  >).filter((c) => c.activities && !c.activities.archived_at);
-  const foodDays = await withTaps(
-    supabase,
-    ((food.data ?? []) as Array<FoodDay>).map((d) => ({ ...d, score: Number(d.score) })),
-    live.flatMap((c) => (c.kind === FOLLOW_DAILY && c.activity_id ? [c.activity_id] : [])),
-    from,
-    today
-  );
+    LinkedActivity & { closed: boolean; activity_id: string | null; activities: { archived_at: string | null } | null }
+  >).filter((c) => !c.closed && c.activities && !c.activities.archived_at);
   const now = plan.data as unknown as { day: string; food_plans: { plan: unknown } | null } | null;
+  const eating = parsePlan(now?.food_plans?.plan);
+  const bed = (target.data as SleepTarget | null)?.bed ?? null;
+  // Taken off the calendar or not: the days it was marked still happened. A night starts the day before.
+  const taps = await readTaps(supabase, (changes.data ?? []) as Array<{ kind: string; activity_id: string | null }>, addDaysTo(from, -1), today);
+  const foodDays = saidFirst(((food.data ?? []) as FoodDay[]).map((d) => ({ ...d, score: Number(d.score) })), foodFromTaps(taps, eating, today)).filter((d) => d.day >= from);
   return {
-    logs: (logs.data ?? []) as SleepLog[],
+    logs: saidFirst(((logs.data ?? []) as SleepLog[]).filter((l) => l.awake), sleepFromTaps(taps, bed)),
     target: (target.data as SleepTarget | null) ?? null,
     linked: live.map(({ id, area, kind }) => ({ id, area, kind })),
-    plan: parsePlan(now?.food_plans?.plan),
+    plan: eating,
     foodDays,
     followed: followedIn(foodDays, now?.day ?? from, null),
   };
 }
 
-/** A day that was only marked on the calendar counts as followed or not. What was said here wins. */
-async function withTaps(
+/** Every day of the activities from these pages that count for them, with how much of it was done. */
+async function readTaps(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  said: FoodDay[],
-  daily: string[],
+  from_: Array<{ kind: string; activity_id: string | null }>,
   from: string,
   to: string
-): Promise<FoodDay[]> {
-  if (daily.length === 0) return said;
-  const { data } = await allRows((a, z) =>
+): Promise<Tap[]> {
+  const kindOf = new Map(from_.flatMap((c) => (c.activity_id && FILLS.includes(c.kind) ? [[c.activity_id, c.kind] as const] : [])));
+  if (kindOf.size === 0) return [];
+  const { data, error } = await allRows((a, z) =>
     supabase
       .from("activity_instances")
-      .select("status, scheduled_for")
-      .in("activity_id", daily)
-      .in("status", ["completed", "missed"])
+      .select("activity_id, status, scheduled_for, activities ( scheduled_times ), completion_instances ( completions ( entry ) )")
+      .in("activity_id", [...kindOf.keys()])
       .gte("scheduled_for", from)
       .lte("scheduled_for", to)
       .order("scheduled_for")
       .order("id")
       .range(a, z)
   );
-  const known = new Set(said.map((d) => d.day));
-  return [
-    ...said,
-    ...((data ?? []) as Array<{ status: string; scheduled_for: string }>)
-      .filter((x) => !known.has(x.scheduled_for))
-      .map((x) => ({ day: x.scheduled_for, score: x.status === "completed" ? 1 : 0, swap: null })),
-  ];
+  if (error) console.error("readTaps:", error.message);
+  type Row = {
+    activity_id: string;
+    status: string;
+    scheduled_for: string;
+    activities: { scheduled_times: string[] | null } | null;
+    completion_instances: Array<{ completions: { entry: unknown } | null }>;
+  };
+  return ((data ?? []) as unknown as Row[]).map((x) => ({
+    kind: kindOf.get(x.activity_id)!,
+    day: x.scheduled_for,
+    status: x.status,
+    done: x.completion_instances.length,
+    of: Math.max(1, x.activities?.scheduled_times?.length ?? 1),
+    entry: x.completion_instances.at(-1)?.completions?.entry ?? null,
+  }));
 }
 
 /** A day within the last week, in any time zone. */
@@ -170,7 +178,7 @@ export async function setSleepTarget(target: SleepTarget): Promise<Result> {
     .eq("user_id", user.id)
     .eq("area", "sleep")
     .eq("closed", false);
-  const times = new Map(sleepActivities(target).map((a) => [a.kind, a.time]));
+  const times = new Map(withPairs(sleepActivities(target)).map((a) => [a.kind, a.time]));
   await Promise.all(
     (data ?? []).flatMap((c) => {
       const time = times.get(c.kind as string);
@@ -202,7 +210,7 @@ export async function getFoodPlans(today: string): Promise<FoodPlans> {
     supabase.from("food_plans").select("id, name, plan").eq("user_id", user.id).order("created_at").order("id"),
     supabase.from("food_plan_starts").select("day, plan_id").eq("user_id", user.id).lte("day", today).order("day"),
     // Taken off the calendar or not: the days it was marked still happened.
-    supabase.from("health_changes").select("activity_id").eq("user_id", user.id).eq("kind", FOLLOW_DAILY).not("activity_id", "is", null),
+    supabase.from("health_changes").select("kind, activity_id").eq("user_id", user.id).eq("area", "nutrition").not("activity_id", "is", null),
   ]);
   for (const r of [plans, starts, taps]) if (r.error) console.error("getFoodPlans:", r.error.message);
   const stretches = stretchesOf(((starts.data ?? []) as Array<{ day: string; plan_id: string }>).map((s) => ({ day: s.day, planId: s.plan_id })));
@@ -212,19 +220,18 @@ export async function getFoodPlans(today: string): Promise<FoodPlans> {
         supabase.from("nutrition_days").select("day, score, swap").eq("user_id", user.id).gte("day", first).lte("day", today).order("day").range(a, z)
       )
     : { data: [] };
+  const all = ((plans.data ?? []) as Array<{ id: string; name: string; plan: unknown }>).flatMap((p) => {
+    const plan = parsePlan(p.plan);
+    return plan ? [{ id: p.id, name: p.name, plan }] : [];
+  });
+  const eating = all.find((p) => p.id === stretches[0]?.planId)?.plan ?? null;
   return {
-    plans: ((plans.data ?? []) as Array<{ id: string; name: string; plan: unknown }>).flatMap((p) => {
-      const plan = parsePlan(p.plan);
-      return plan ? [{ id: p.id, name: p.name, plan }] : [];
-    }),
+    plans: all,
     stretches,
     days: first
-      ? await withTaps(
-          supabase,
+      ? saidFirst(
           ((said ?? []) as FoodDay[]).map((d) => ({ ...d, score: Number(d.score) })),
-          [...new Set((taps.data ?? []).map((t) => t.activity_id as string))],
-          first,
-          today
+          foodFromTaps(await readTaps(supabase, (taps.data ?? []) as Array<{ kind: string; activity_id: string | null }>, first, today), eating, today)
         )
       : [],
   };
@@ -255,8 +262,22 @@ export async function saveFoodPlan(
     const { data: started } = await supabase.from("food_plan_starts").select("day").eq("user_id", user.id).limit(1);
     if (started?.length === 0) await supabase.from("food_plan_starts").insert({ user_id: user.id, day: today, plan_id: id });
   }
+  await syncMeals(supabase, user.id, today);
   revalidatePath("/levels", "layout");
   return { ok: true, id };
+}
+
+/** Its meals are on the calendar: they move with the plan. */
+async function syncMeals(supabase: Awaited<ReturnType<typeof createClient>>, userId: string, today: string) {
+  const [{ data: on }, { data: now }] = await Promise.all([
+    supabase.from("health_changes").select("activity_id").eq("user_id", userId).eq("kind", EAT_MEALS).eq("closed", false).limit(1),
+    supabase.from("food_plan_starts").select("food_plans(plan)").eq("user_id", userId).lte("day", today).order("day", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const plan = parsePlan((now as unknown as { food_plans: { plan: unknown } | null } | null)?.food_plans?.plan);
+  const times = plan ? mealTimes(plan) : [];
+  if (!on?.[0]?.activity_id || times.length === 0) return;
+  await supabase.from("activities").update({ scheduled_times: times }).eq("id", on[0].activity_id).eq("user_id", userId);
+  revalidatePath("/");
 }
 
 /** From today on, this one. */
@@ -266,6 +287,7 @@ export async function startFoodPlan(id: string, today: string): Promise<Result> 
   const { error } = await supabase.from("food_plan_starts").upsert({ user_id: user.id, day: today, plan_id: id }, { onConflict: "user_id,day" });
   if (error) return FAILED;
   await mergeStarts(supabase, user.id);
+  await syncMeals(supabase, user.id, today);
   revalidatePath("/levels", "layout");
   return { ok: true };
 }
@@ -322,13 +344,27 @@ export async function saveFoodDay(day: string, how: { score: 0 | 0.5 | 1 } | { s
 
 export async function addHealthActivity(area: HealthKey, kind: string, today: string): Promise<Result> {
   if (!validDay(today)) return FAILED;
-  const { supabase, user } = await authed();
   const data = await getHealth(today);
-  if (data.linked.some((c) => c.area === area && c.kind === kind)) return { ok: true };
-  const item = (area === "sleep" ? (data.target ? sleepActivities(data.target) : []) : data.plan ? nutritionActivities() : []).find(
-    (a) => a.kind === kind
-  );
+  const items = area === "sleep" ? (data.target ? sleepActivities(data.target) : []) : data.plan ? nutritionActivities(data.plan) : [];
+  const item = items.find((a) => a.kind === kind);
   if (!item) return { error: "Reload the page and try again." };
+  const mine = withPairs([item]);
+  const on = data.linked.filter((c) => c.area === area);
+  for (const a of mine.filter((x) => !on.some((c) => c.kind === x.kind))) {
+    const r = await putOn(area, a, today);
+    if ("error" in r) return r;
+  }
+  // Two that fill in the same thing would only get in each other's way.
+  if (item.fills) {
+    const others = withPairs(items.filter((a) => a.fills && a !== item)).map((a) => a.kind);
+    for (const c of on.filter((x) => others.includes(x.kind))) await removeHealthActivity(c.id);
+  }
+  return { ok: true };
+}
+
+async function putOn(area: HealthKey, item: HealthActivity, today: string): Promise<Result> {
+  const { supabase, user } = await authed();
+  const { kind } = item;
   // One that was dropped from the calendar itself is done with.
   await supabase.from("health_changes").update({ closed: true }).eq("user_id", user.id).eq("area", area).eq("kind", kind).eq("closed", false);
 
@@ -340,8 +376,9 @@ export async function addHealthActivity(area: HealthKey, kind: string, today: st
       name: item.name,
       rhythm,
       start_date: today,
-      scheduled_times: item.time ? [item.time] : [],
-      ...(item.weekly ? { notes: "In Levels, Nutrition: tap how each day went." } : {}),
+      scheduled_times: item.times ?? (item.time ? [item.time] : []),
+      ...(item.notes ? { notes: item.notes } : {}),
+      ...(item.form ? { entry_kind: "form", entry_schema: item.form } : {}),
     })
     .select("id")
     .single();

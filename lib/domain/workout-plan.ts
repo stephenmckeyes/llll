@@ -8,7 +8,8 @@
 import { z } from "zod";
 
 import { LIMITS, formatTarget, planDistUnit, workoutPlanSchema, type WorkoutPlan as Exercises } from "./entries";
-import { SLOTS, growSchema, onDate, phaseOf } from "./workout-growth";
+import { CARDIO_TYPES } from "./cardio";
+import { SLOTS, goalsOf, growSchema, onDate, phaseOf } from "./workout-growth";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const KINDS = [
@@ -106,15 +107,18 @@ export function sessionsOnDate(plan: WorkoutPlan, date: string): Session[] {
   const g = plan.grow;
   if (!g) return list;
   // The day it was all for.
-  if (g.goal?.date === date) return [];
+  if (goalsOf(g).some((x) => x.date === date)) return [];
   if (phaseOf(g, date).phase !== "test") return list.map((s) => onDate(s, g, date, { lift: false, cardio: false }));
-  // The first lifting day and the first cardio day that isn't the long one are the tests.
+  // The first lifting day, and the first day of each sport: not the long one, unless it's all there is.
   const from = Math.max(0, Math.round((at(date) - at(g.since)) / DAY_MS) - day);
   const first = (test: (s: Session) => boolean) =>
     Array.from({ length: 7 }, (_, i) => i + from).flatMap((d) => sessionsOn(plan, d).filter(test).map((s) => `${s.id} ${d}`))[0];
   const lift = first((s) => s.kind === "strength" && s.slot !== "climb");
-  const cardio = first((s) => s.slot === "hard") ?? first((s) => s.slot === "easy");
-  return list.map((s) => onDate(s, g, date, { lift: `${s.id} ${day}` === lift, cardio: `${s.id} ${day}` === cardio }));
+  const sport = (s: Session) => s.workout?.exercises.find((e) => e.type)?.type ?? null;
+  const cardio = new Set(
+    CARDIO_TYPES.map((k) => first((s) => s.slot === "hard" && sport(s) === k) ?? first((s) => s.slot === "easy" && sport(s) === k) ?? first((s) => s.slot === "long" && sport(s) === k))
+  );
+  return list.map((s) => onDate(s, g, date, { lift: `${s.id} ${day}` === lift, cardio: cardio.has(`${s.id} ${day}`) }));
 }
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;

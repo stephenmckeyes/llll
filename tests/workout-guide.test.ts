@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { AIMS, bodiesFor, coverage, moveTo, planWeek, putTheirs, restNotes, sayCoverage, slotsFor, weightFor, withWeights, type Answers } from "@/lib/domain/workout-guide";
-import { easeBack, firstMonday, phaseOf, readyAgain, type Grow } from "@/lib/domain/workout-growth";
+import { easeBack, firstMonday, goalsOf, nextGoal, phaseOf, readiness, readyAgain, sayWeek, withGoals, type Grow, type PlanAim } from "@/lib/domain/workout-growth";
+import { roadOf } from "@/lib/domain/workout-road";
 import { exerciseLines, parseWorkoutPlan, scoreWorkouts, sessionsOnDate, type Session, type WorkoutPlan } from "@/lib/domain/workout-plan";
 import { addDays, daysBetween } from "@/lib/domain/mission";
 import { scoreSets } from "@/lib/domain/strength";
@@ -9,7 +10,7 @@ import { scoreSets } from "@/lib/domain/strength";
 const US = { unit: "lb" as const, distUnit: "mi" as const };
 const TODAY = "2027-01-04"; // a Monday
 const MI = 1609.344;
-const base: Answers = { aims: ["fitness"], split: "any", lifted: "some", gear: "gym", cardio: "run", from: {}, goal: null, days: 4, perDay: 1, minutes: 45 };
+const base: Answers = { aims: ["fitness"], split: "any", lifted: "some", gear: "gym", cardio: "run", from: {}, goals: [], days: 4, perDay: 1, minutes: 45 };
 const week = (a: Partial<Answers>, known: Parameters<typeof planWeek>[1] = []) => planWeek({ ...base, ...a }, known, US, TODAY);
 const slots = (s: Session[]) => s.map((x) => x.slot).sort().join(" ");
 const plan = (sessions: Session[], grow: Grow | null = null): WorkoutPlan => ({ length: 7, start: TODAY, sessions, grow });
@@ -101,7 +102,7 @@ describe("what each workout has", () => {
     for (const [from, to, date] of [[3, 13.1, "2027-05-29"], [3, 13.1, "2027-04-01"], [6, 26.2, "2027-06-12"], [3, null, ""]] as const) {
       const goal = to ? { kind: "run" as const, size: { distanceM: to * MI, climbM: 0 }, date } : null;
       const start = { distanceM: from * MI, climbM: 0 };
-      const s = week({ aims: ["distance"], days: 3, from: { run: start }, goal }).find((x) => x.slot === "long")!;
+      const s = week({ aims: ["distance"], days: 3, from: { run: start }, goals: goal ? [{ kind: "run", size: goal.size, date }] : [] }).find((x) => x.slot === "long")!;
       const g: Grow = { since: TODAY, test: false, lifted: null, goal: goal && { name: "Race", date, heavy: false, sport: "run", size: goal.size, from: start } };
       const far = Array.from({ length: to ? 12 : 16 }, (_, w) => sessionsOnDate(plan([s], g), addDays(TODAY, s.days[0] + 7 * w))[0].workout!.exercises[0].distanceM!);
       far.forEach((m, i) => expect(m / Math.max(start.distanceM, ...far.slice(Math.max(0, i - 4), i)), `${from} to ${to}, week ${i + 1}`).toBeLessThan(1.13));
@@ -161,7 +162,7 @@ describe("as the weeks go by", () => {
   const half = (test: boolean): WorkoutPlan => {
     const goal = { kind: "run" as const, size: { distanceM: 13.1 * MI, climbM: 0 }, date: "2027-05-29" };
     const from = { distanceM: 3 * MI, climbM: 0 };
-    const s = week({ aims: ["distance", "strength"], days: 4, from: { run: from }, goal });
+    const s = week({ aims: ["distance", "strength"], days: 4, from: { run: from }, goals: [goal] });
     return plan(s, grow({ test, goal: { name: "Half", date: goal.date, heavy: false, sport: "run", size: goal.size, from } }));
   };
   const longOn = (p: WorkoutPlan, w: number) => {
@@ -202,7 +203,7 @@ describe("as the weeks go by", () => {
     expect(then[0]).toBeGreaterThan(longOn(p, 0).m);
     expect([then[1] > then[0], then[2] > then[1], then[3] < then[2], then[4] > then[2]]).toEqual([true, true, true, true]);
     // There was no slack before the day, so it's later now. With time to spare nothing is said.
-    expect(readyAgain(eased, p.sessions)).toBe("2027-07-10");
+    expect(readyAgain(eased, p.sessions)).toEqual({ name: "Half", on: "2027-07-10" });
     expect(readyAgain({ ...eased, goal: { ...eased.goal!, date: "2027-08-14" } }, p.sessions)).toBeNull();
     // Gone again right after: back further still.
     expect(phaseOf(easeBack(eased, p.sessions, last, addDays(eased.back!, 20))!, "2027-04-19").built).toBe(0);
@@ -211,7 +212,7 @@ describe("as the weeks go by", () => {
     const p = half(true);
     expect(easeBack(p.grow!, p.sessions, null, addDays(TODAY, 21))).toMatchObject({ since: addDays(TODAY, 21), test: true });
     const late = easeBack(p.grow!, p.sessions, addDays(TODAY, 40), addDays(TODAY, 98))!;
-    expect(readyAgain(late, p.sessions)! > "2027-05-29").toBe(true);
+    expect(readyAgain(late, p.sessions)!.on > "2027-05-29").toBe(true);
     expect(easeBack(p.grow!, p.sessions, addDays(TODAY, 40), "2027-05-20")).toBeNull();
   });
   it("adds a rep, then a rep, then weight", () => {
@@ -231,12 +232,12 @@ describe("as the weeks go by", () => {
     const s = week({ aims: ["fitness"], days: 4 });
     const p = plan(s, grow({ test: true }));
     const days = Array.from({ length: 7 }, (_, i) => sessionsOnDate(p, `2027-01-${String(4 + i).padStart(2, "0")}`)).flat();
-    expect(days.filter((x) => x.notes.startsWith("Test:")).length).toBe(2);
+    expect(days.filter((x) => x.name.startsWith("TEST: ")).length).toBe(2);
     expect(phaseOf(p.grow!, "2027-01-11")).toMatchObject({ phase: "build", built: 0 });
   });
   it("grows the long run to the goal and goes light before it", () => {
     const goal = { name: "Half", date: "2027-05-01", heavy: false, sport: "run" as const, size: { distanceM: 21097, climbM: 0 }, from: { distanceM: 6 * MI, climbM: 0 } };
-    const s = week({ aims: ["distance"], days: 3, from: { run: goal.from }, goal: { kind: "run", size: goal.size, date: goal.date } });
+    const s = week({ aims: ["distance"], days: 3, from: { run: goal.from }, goals: [{ kind: "run", size: goal.size, date: goal.date }] });
     const long = s.find((x) => x.slot === "long")!;
     const p = plan([{ ...long, days: [5] }], grow({ goal }));
     const km = ["2027-01-09", "2027-03-06", "2027-04-17", "2027-04-24"].map((d) => on(p, d)!.distanceM! / 1000);
@@ -274,4 +275,133 @@ describe("weights from what they've logged", () => {
 
 it("scores a guided week well for health", () => {
   expect(scoreWorkouts(plan(week({ days: 5, minutes: 45 }))).level).toBeGreaterThan(65);
+});
+
+describe("several goals", () => {
+  const M = 1609.344;
+  const half: PlanAim = { name: "Half", date: "2027-05-15", heavy: false, sport: "run", size: { distanceM: 21_097, climbM: 0 }, from: { distanceM: 5 * M, climbM: 0 } };
+  const ride: PlanAim = { name: "Century", date: "2027-07-10", heavy: false, sport: "bike", size: { distanceM: 100 * M, climbM: 0 }, from: { distanceM: 20 * M, climbM: 0 } };
+  const full: PlanAim = { name: "Marathon", date: "2027-10-09", heavy: false, sport: "run", size: { distanceM: 42_195, climbM: 0 }, from: { distanceM: 5 * M, climbM: 0 } };
+  const squat: PlanAim = { name: "Squat 300", date: "2027-06-12", heavy: true, sport: null, size: null, from: null };
+  const sessions = week({ aims: ["distance", "cycling"], days: 5, from: { run: half.from, bike: ride.from }, goals: [{ kind: "run", size: half.size, date: half.date }, { kind: "bike", size: ride.size, date: ride.date }] });
+  const g = (list: PlanAim[], test = true): Grow => ({ since: TODAY, test, lifted: null, ...withGoals(list) });
+  const p = (list: PlanAim[], test = true) => parseWorkoutPlan({ length: 7, start: TODAY, sessions, grow: g(list, test) })!;
+  const far = (plan: ReturnType<typeof p>, type: string) =>
+    Array.from({ length: 280 }, (_, i) => addDays(TODAY, i)).flatMap((d) =>
+      sessionsOnDate(plan, d).filter((s) => s.slot === "long" && s.workout?.exercises[0].type === type).map((s) => ({ d, m: s.workout!.exercises[0].distanceM! })));
+
+  it("keeps them soonest first, and survives being saved", () => {
+    expect(goalsOf(g([ride, half, squat])).map((x) => x.name)).toEqual(["Half", "Squat 300", "Century"]);
+    expect(goalsOf(p([ride, half]).grow!).map((x) => x.name)).toEqual(["Half", "Century"]);
+    expect(nextGoal(g([ride, half]), "2027-05-16")?.name).toBe("Century");
+  });
+  it("is lighter before each one, easy after, and then builds again", () => {
+    const on = (d: string) => phaseOf(g([half, ride]), d).phase;
+    expect([on("2027-05-10"), on("2027-05-15"), on("2027-05-18"), on("2027-07-05"), on("2027-07-11")]).toEqual(["taper", "taper", "recover", "taper", "after"]);
+    expect(["build", "easy"]).toContain(on("2027-05-28"));
+    expect(sayWeek(g([half, ride]), "2027-05-18")).toContain("get over Half");
+    expect(sayWeek(g([half, ride]), "2027-07-05")).toContain("fresh for Century");
+  });
+  it("builds each sport's long day up to its own goal, and leaves every goal's day free", () => {
+    const plan = p([half, ride]);
+    const runs = far(plan, "run"), rides = far(plan, "bike");
+    expect(Math.max(...runs.filter((x) => x.d < half.date).map((x) => x.m))).toBeGreaterThan(14_000);
+    expect(Math.max(...rides.filter((x) => x.d < ride.date).map((x) => x.m))).toBeGreaterThan(70 * M);
+    // The ride is light too in the week of the half.
+    const before = rides.filter((x) => x.d < "2027-05-01").at(-1)!, during = rides.find((x) => x.d >= "2027-05-08" && x.d < "2027-05-15")!;
+    expect(during.m).toBeLessThan(before.m);
+    // And no big jump after it: never much past the longest of the last five weeks.
+    for (const list of [runs, rides])
+      list.forEach((x, i) => {
+        if (i > 3 && x.d < ride.date) expect(x.m, x.d).toBeLessThanOrEqual(Math.max(...list.slice(Math.max(0, i - 5), i).map((y) => y.m)) * 1.22);
+      });
+    expect(sessionsOnDate(plan, half.date)).toEqual([]);
+    expect(sessionsOnDate(plan, ride.date)).toEqual([]);
+  });
+  it("goes on from one goal to a bigger one in the same sport", () => {
+    const runs = far(p([half, full]), "run");
+    const top = (a: string, b: string) => Math.max(...runs.filter((x) => x.d >= a && x.d < b).map((x) => x.m));
+    expect(top("2027-09-01", full.date)).toBeGreaterThan(top(TODAY, half.date) * 1.5);
+    expect(readiness(g([half, full]), sessions).map((x) => [x.goal.name, x.late])).toEqual([["Half", false], ["Marathon", false]]);
+    expect(readyAgain(g([half, { ...full, date: "2027-06-19" }]), sessions)?.name).toBe("Marathon");
+  });
+  it("doesn't let a day for lifting slow the running down", () => {
+    const both = week({ aims: ["distance", "strength"], days: 5, from: { run: full.from }, goals: [{ kind: "run", size: full.size, date: full.date }] });
+    const at = (list: PlanAim[], d: string, slot: string) => {
+      const plan = parseWorkoutPlan({ length: 7, start: TODAY, sessions: both, grow: g(list) })!;
+      return Array.from({ length: 7 }, (_, i) => sessionsOnDate(plan, addDays(d, i))).flat().filter((s) => s.slot === slot).map((s) => s.workout!.exercises[0]);
+    };
+    // The week between has the day itself, with nothing else on it.
+    for (const d of ["2027-05-31", "2027-06-14", "2027-06-21"]) {
+      expect(at([squat, full], d, "long")).toEqual(at([full], d, "long"));
+      expect(at([squat, full], d, "lift")[0].sets).toBeLessThanOrEqual(at([full], d, "lift")[0].sets);
+    }
+    expect(at([squat, full], "2027-06-05", "lift")[0].sets).toBeLessThan(3);
+    expect(readiness(g([squat, full]), both)).toEqual(readiness(g([full]), both));
+  });
+  it("only has heavy sets before the lift, not after it", () => {
+    const lifting = week({ aims: ["strength"], days: 3, lifted: "regular" });
+    const plan = parseWorkoutPlan({ length: 7, start: TODAY, sessions: lifting, grow: g([squat, full]) })!;
+    const reps = (d: string) => sessionsOnDate(plan, d).concat(sessionsOnDate(plan, addDays(d, 1)), sessionsOnDate(plan, addDays(d, 2)))[0].workout!.exercises[0].target!;
+    expect(reps("2027-05-17")).toBe(3);
+    expect(reps("2027-07-19")).toBeGreaterThan(3);
+  });
+  it("forgets the ones that are over when it eases back in", () => {
+    const eased = easeBack(g([half, full]), sessions, "2027-05-14", "2027-06-21")!;
+    expect(goalsOf(eased).map((x) => x.name)).toEqual(["Marathon"]);
+  });
+  it("still reads a plan saved with one goal", () => {
+    expect(goalsOf(parseWorkoutPlan({ length: 7, start: TODAY, sessions, grow: { since: TODAY, test: true, lifted: null, goal: half } })!.grow!)).toHaveLength(1);
+  });
+});
+
+describe("the test week", () => {
+  const grow = (x: Partial<Grow> = {}): Grow => ({ since: TODAY, test: true, lifted: null, goal: null, ...x });
+  const names = (a: Partial<Answers>, x: Partial<Grow> = {}) => {
+    const plan = parseWorkoutPlan({ length: 7, start: TODAY, sessions: week(a), grow: grow(x) })!;
+    return Array.from({ length: 7 }, (_, i) => sessionsOnDate(plan, addDays(TODAY, i))).flat().filter((s) => s.name.startsWith("TEST: "));
+  };
+  it("tests every sport and lifting in any week that has them, even when the only run is the long one", () => {
+    for (const aim of AIMS)
+      for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+        const s = week({ aims: [aim.key], days });
+        const sports = new Set(s.flatMap((x) => (["long", "easy", "hard"].includes(x.slot!) ? (x.workout?.exercises[0].type ?? []) : [])));
+        const t = names({ aims: [aim.key], days });
+        expect(t.filter((x) => x.workout!.exercises[0].type), `${aim.key} ${days}`).toHaveLength(sports.size);
+        expect(t.some((x) => !x.workout!.exercises[0].type)).toBe(s.some((x) => x.slot === "lift"));
+      }
+  });
+  it("is flat and without a pack, whatever the long hike is like", () => {
+    const e = names({ aims: ["hiking"], days: 3, from: { hike: { distanceM: 12_000, climbM: 600 } } }).find((x) => x.workout!.exercises[0].type)!.workout!.exercises[0];
+    expect([e.type, e.climbM, e.packKg]).toEqual(["hike", null, null]);
+  });
+  it("can be a one-rep max or something lighter, and counts reps when it's only your body", () => {
+    const first = (x: Partial<Grow>, a: Partial<Answers> = {}) => names({ aims: ["strength"], ...a }, x)[0].workout!.exercises[0];
+    expect(first({}).target).toBe(5);
+    expect(first({ liftTest: "one" }).target).toBe(1);
+    expect(first({ liftTest: "ten" }).target).toBe(10);
+    const body = names({ aims: ["strength"], gear: "body" })[0];
+    expect(body.workout!.exercises.every((e) => e.target === null && e.sets === 1)).toBe(true);
+    expect(body.notes).toContain("as many as you can");
+  });
+});
+
+describe("how it'll go", () => {
+  const road = (list: PlanAim[], test = true, a: Partial<Answers> = {}) =>
+    roadOf(parseWorkoutPlan({ length: 7, start: TODAY, sessions: week(a), grow: { since: TODAY, test, lifted: null, ...withGoals(list) } })!, "mi");
+  const aim = (x: Partial<PlanAim>): PlanAim => ({ name: "Race", date: "2027-05-15", heavy: false, sport: null, size: null, from: null, ...x });
+  it("says each stretch once, in order, with no day left out", () => {
+    const r = road([aim({}), aim({ name: "Lift", heavy: true, date: "2027-08-14" })]);
+    expect(r.map((x) => x.key)).toEqual(["test", "build", "taper", "goal", "recover", "build", "heavy", "taper", "goal"]);
+    expect(r.filter((x) => x.key === "goal").map((x) => x.title)).toEqual(["Race", "Lift"]);
+    for (let i = 1; i < r.length; i++) expect(r[i].from).toBe(addDays(r[i - 1].to!, 1));
+    expect(r[0].lines.every((l) => l.includes("TEST: "))).toBe(true);
+    expect(r[0].when).toBe("1 week");
+    expect(r.filter((x) => x.key === "taper").map((x) => x.text)).toEqual(["About half as much, so you’re fresh for Race.", "Less lifting, so you’re fresh for Lift. Everything else goes on."]);
+  });
+  it("goes on without a goal, and has no test when there isn't one", () => {
+    const r = road([], false);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ key: "build", to: null, when: null });
+  });
 });

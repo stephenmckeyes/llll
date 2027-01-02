@@ -25,7 +25,7 @@ import {
   type WorkoutPlan,
 } from "@/lib/domain/workout-plan";
 import type { ScoredSet } from "@/lib/domain/strength";
-import { addedOn, easeBack, readyAgain, sayWeek } from "@/lib/domain/workout-growth";
+import { addedOn, easeBack, goalsOf, readyAgain, sayWeek } from "@/lib/domain/workout-growth";
 import { withWeights } from "@/lib/domain/workout-guide";
 import { newEntryId } from "@/lib/domain/entries";
 import { dropPlanSeed, planSeed } from "@/lib/ui/plan-seed";
@@ -159,7 +159,7 @@ function Away({ plan, lastDone, todayStr }: { plan: WorkoutPlan; lastDone: strin
           {lastDone
             ? `Nothing here is marked done since ${shortDate(lastDone)}, and the plan kept building. It can step back and build up again from there.`
             : "Nothing here is marked done yet, and the plan kept building. It can start over from its first week."}
-          {ready && ` You’d be ready for ${eased.goal!.name} around ${shortDate(ready)}, so think about moving its date.`}
+          {ready && ` You’d be ready for ${ready.name} around ${shortDate(ready.on)}, so think about moving its date.`}
         </span>
       </p>
       <button type="button" disabled={pending} onClick={() => save(() => saveWorkoutPlan(todayStr, { ...plan, grow: eased }))} className={`${secondary} self-start`}>
@@ -235,14 +235,14 @@ function Days({ plan, todayStr }: { plan: WorkoutPlan; todayStr: string }) {
         // A week shows this week's own numbers, the way the calendar has them.
         const date = plan.length === 7 ? addDays(mondayOf(todayStr), day) : null;
         const sessions = date ? sessionsOnDate(plan, date) : sessionsOn(plan, day);
-        const goal = plan.grow?.goal;
+        const goal = date && plan.grow ? goalsOf(plan.grow).find((g) => g.date === date) : undefined;
         return (
           <li key={day} className={`flex gap-3 px-4 py-2.5 ${day === today ? "bg-zinc-100 dark:bg-zinc-900" : ""}`}>
             <span className="w-14 shrink-0 font-medium">
               {plan.length === 7 ? DAY_NAMES[day] : `Day ${day + 1}`}
               {day === today && <span className="block text-xs font-normal text-zinc-500">Today</span>}
             </span>
-            {goal && date === goal.date ? (
+            {goal ? (
               <span className="font-medium">{goal.name}</span>
             ) : sessions.length === 0 ? (
               <span className="text-zinc-500">Rest</span>

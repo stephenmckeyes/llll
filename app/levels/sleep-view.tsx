@@ -37,7 +37,7 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
   return (
     <div className="flex flex-col gap-6">
       <LevelTitle levelKey="sleep" emoji="😴" name="Sleep" />
-      {s && s.onTarget !== null && (
+      {s && s.onTarget !== null && s.nights > 0 && (
         <section className="flex flex-col gap-2.5">
           <p className="text-lg">
             <span className="text-3xl font-semibold tabular-nums">{s.onTarget}</span> of {s.nights} night
@@ -87,6 +87,7 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
           }}
           valueOf={(d) => {
             const l = byDay.get(d);
+            if (l?.tapped) return sayTapped(l.tapped);
             const min = l ? minutesAsleep(l) : null;
             return min === null ? null : `${clock(l!.bed ?? l!.asleep!)} – ${clock(l!.awake!)} · ${formatSleep(min)}`;
           }}
@@ -99,6 +100,10 @@ export function SleepView({ data, todayStr }: { data: HealthData; todayStr: stri
     </div>
   );
 }
+
+/** A night that was only marked on the calendar. */
+const sayTapped = ({ bed, up }: NonNullable<SleepLog["tapped"]>) =>
+  bed && up ? "On time" : bed ? (up === null ? "In bed on time" : "In bed on time, up late") : up ? (bed === null ? "Up on time" : "Up on time, in bed late") : "Not on time";
 
 function TargetForm({ target, onDone, cancel }: { target: SleepTarget | null; onDone: () => void; cancel?: () => void }) {
   const [bed, setBed] = useState(target?.bed ?? "22:30");
@@ -193,9 +198,13 @@ function NightForm({ day, log, target }: { day: string; log?: SleepLog; target: 
               {pending ? "Saving…" : "Save times"}
             </button>
           )}
-          <button type="button" disabled={pending} onClick={() => save(() => saveNight(day, null))} className={`${quiet} -ml-2`}>
-            Remove
-          </button>
+          {log.calendar ? (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">From your calendar. Changes here win.</p>
+          ) : (
+            <button type="button" disabled={pending} onClick={() => save(() => saveNight(day, null))} className={`${quiet} -ml-2`}>
+              Remove
+            </button>
+          )}
         </div>
       )}
       {alert}

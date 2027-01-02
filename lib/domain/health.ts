@@ -1,6 +1,8 @@
 // Shared by the Sleep and Nutrition pages under /levels: names, days and clock
 // times. Sleep rules: sleep.ts. Food plan rules: nutrition.ts.
 
+import type { FormSchema } from "./entries";
+
 export type HealthKey = "sleep" | "nutrition";
 
 export const HEALTH: Array<{ key: HealthKey; name: string; emoji: string }> = [
@@ -36,9 +38,21 @@ export const lastDays = (today: string, n: number): string[] =>
 export type HealthActivity = {
   kind: string;
   name: string;
+  /** On the page, when that should say more than its name on the calendar. */
+  title?: string;
   /** Shown under the name. */
   why?: string;
   time: string | null;
+  /** Several a day: each is ticked off by itself. */
+  times?: string[];
   weekly?: true;
+  /** What's marked on the calendar counts on the page. One of these at a time. */
+  fills?: true;
+  /** What it asks when it's done. */
+  form?: FormSchema;
+  notes?: string;
+  /** Goes on and off the calendar together with it. */
+  and?: HealthActivity[];
 };
+export const withPairs = (items: HealthActivity[]): HealthActivity[] => items.flatMap((a) => [a, ...(a.and ?? [])]);
 export type LinkedActivity = { id: string; area: HealthKey; kind: string };

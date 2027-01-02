@@ -22,7 +22,7 @@ const CHOICES = [
 const weekday = (d: string, weekday: "short" | "long") => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday });
 
 const isChoice = (d: FoodDay | undefined, c: (typeof CHOICES)[number]) =>
-  !!d && (c.score === null ? d.swap !== null : d.swap === null && d.score === c.score);
+  !!d && !d.open && (c.score === null ? d.swap !== null : d.swap === null && d.score === c.score);
 
 export function FoodDays({ days, todayStr }: { days: FoodDay[]; todayStr: string }) {
   const week = lastDays(todayStr, 7);
@@ -72,6 +72,11 @@ export function FoodDays({ days, todayStr }: { days: FoodDay[]; todayStr: string
           );
         })}
       </div>
+      {known?.meals && !swap && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {known.meals.done} of {known.meals.of} planned meals ticked off on your calendar{known.open ? " so far" : ""}. Tap below if it was different.
+        </p>
+      )}
       {swap ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Tap what was true of the meal you had instead.</p>
