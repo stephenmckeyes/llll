@@ -48,14 +48,17 @@ is done, move its details there and delete it from this page.
   Races that fit the words (`lib/domain/races.ts`) are offered under the box; their own words always go on. Too much is said (`cautions`), never refused.
   A race is an adventure with `event_url` (0136); its date only ever comes from the organizer. Pages scroll with `scrollToTop`, not `window`.
 - **Workout plan:** its activity's days carry their own name, notes, time and workout (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
-  The plan stores one week and `grow`; each date works out its own (`workout-growth.ts`). Made with a guide (`/levels/workout/new`, rules in `workout-guide.ts`). Rest and split notes inform, never block.
+  The plan stores one week and `grow`; each date works out its own (`workout-growth.ts`). Made with a guide (`/levels/workout/new`, rules in `workout-guide.ts`), for up to four goals. Tests are named "TEST: …". Rest and split notes inform, never block.
+- **Sleep and food from the calendar** (`health-taps.ts`): their activities fill in the page; what's typed on the page wins. One of them at a time.
+- **Quotes** end finished reviews (`lib/domain/quotes.ts`). Change docs/QUOTES.md with it. Only real ones, checked at the source; nobody controversial unless the user adds them.
 - **Nutrition** is a rough guide, kept small: one "cooked" per food, raw and dry weights are worked out (`beforeCooking`), not new foods.
 - Every new feature names who asked for it and what it replaces (docs/REPORT-2026-12-27.md, whose advice
   is no new features until 5 friends have used it for two weeks).
 
 ## Decided by the user
 
-- Live calendar linking (Google, Outlook, Apple) comes right after the app is in an app store, not before.
+- Live calendar linking (Google, Outlook, Apple) comes right after the app is in an app store, not before. Then the nutrition and fitness
+  apps that do that part better: ours is motivation and linking activities to levels, with the 80/20 of the rest.
 - Tags: "not all tags are skills, but all skills should be tags"; they're for finding things. Out of the app until needed.
 - Coaches stay (payments deliberately last). "Unlabeled" keeps its name. Groups, clubs and guilds are ONE thing: a group that is
   private or public. Every group has the same standard pages for now.
@@ -72,10 +75,7 @@ is done, move its details there and delete it from this page.
 
 - Dropped unless asked again: a Start button, and "When X" as its own box (time and place already are the cue).
 - Hiding custom ranks; cheers; one streak repair a month; friend nudges on "done" only.
-- Deleting unused database leftovers: the skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
-  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, `adventure_roads`, goals (`goal_target`,
-  `goal_period`, `goal_metric`), `nutrition_plans` (copied to `food_plans`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
-  `rollover_change_rhythm`, `add_activity_fields`, `auto_complete_community_past_due`, `completion_mode`, `auto_resolve`.
+- Deleting unused database leftovers (the list is in docs/BACKLOG-HISTORY.md, under "Unused in the database").
 - Avalanche terrain and season on adventures; asking about terrain right after an outing; a "Good next
   ones" sort.
 - An email sender in Supabase, needed for "forgot password".

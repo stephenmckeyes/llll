@@ -15,7 +15,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { markReviewSeen } from "@/app/actions/reviews";
 import type { WeeklyAdventure } from "@/app/actions/weekly-adventure";
 import { SwipeNav } from "@/app/_components/swipe-nav";
+import { formatClimb, toDist, type CardioType } from "@/lib/domain/cardio";
 import { trimNum } from "@/lib/domain/entries";
+import type { Gain } from "@/lib/domain/level-gains";
+import { sayDistance } from "@/lib/domain/mission";
+import type { Quote } from "@/lib/domain/quotes";
 import {
   CADENCE_LABEL,
   periodLabel,
@@ -25,7 +29,9 @@ import {
   type Bar,
   type Cadence,
   type Review,
+  type Training,
 } from "@/lib/domain/reviews";
+import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 
 import { WeeklyAdventureSlide } from "./weekly-adventure";
 
@@ -38,9 +44,10 @@ const NOUN: Record<Cadence, string> = {
 };
 const FILL = "bg-[#2a78d6] dark:bg-[#3987e5]";
 
-type Slide = { key: string; title: string; body: ReactNode };
+/** `bare` = nothing above it on the page. */
+type Slide = { key: string; title: string; body: ReactNode; bare?: true };
 
-function slidesOf(r: Review): Slide[] {
+function slidesOf(r: Review, gains: Gain[], fresh: number): Slide[] {
   const last = `last ${NOUN[r.period.cadence]}`;
   const out: Slide[] = [{ key: "total", title: "Overall", body: <Overall r={r} last={last} /> }];
 
@@ -61,6 +68,8 @@ function slidesOf(r: Review): Slide[] {
   if (r.slipping.length > 0) {
     out.push({ key: "slip", title: "Needs attention", body: <Lines lines={r.slipping} last={last} /> });
   }
+  if (r.training) out.push({ key: "training", title: "Workouts", body: <Workouts t={r.training} last={last} open={r.open} /> });
+  if (gains.length > 0) out.push({ key: "gains", title: gains.length === 1 ? "A level went up" : "Levels that went up", body: <Gains list={gains} /> });
   if (r.numbers.length > 0) {
     out.push({
       key: "numbers",
@@ -123,11 +132,14 @@ function slidesOf(r: Review): Slide[] {
       key: "adventures",
       title: "Adventures",
       body: (
-        <Rows>
-          {r.adventures.map((a, i) => (
-            <Row key={`a${i}`} label={a.name} value={shortDate(a.date)} />
-          ))}
-        </Rows>
+        <>
+          <Big n={r.adventures.length}>{fresh === 0 ? "" : fresh >= r.adventures.length ? (fresh === 1 ? "somewhere new" : "all somewhere new") : `${fresh} of them somewhere new`}</Big>
+          <Rows>
+            {r.adventures.map((a, i) => (
+              <Row key={`a${i}`} label={a.name} value={shortDate(a.date)} />
+            ))}
+          </Rows>
+        </>
       ),
     });
   }
@@ -136,24 +148,41 @@ function slidesOf(r: Review): Slide[] {
 
 export function ReviewSlides({
   review,
+  gains,
+  fresh,
+  quote,
   adventure = null,
+  week,
   tagMap,
   today,
 }: {
   review: Review;
-  /** The week's adventure, on the latest weekly review only. */
+  gains: Gain[];
+  /** How many of its adventures were somewhere they'd never been. */
+  fresh: number;
+  /** Ends a finished one. */
+  quote: Quote | null;
+  /** The week's adventure, on the latest review of each length. */
   adventure?: WeeklyAdventure | null;
+  /** The week it was picked for. */
+  week: string;
   tagMap: TagMap;
   today: string;
 }) {
-  const slides = slidesOf(review);
+  const slides = slidesOf(review, gains, fresh);
   if (adventure) {
     slides.push({
       key: "try",
       title: adventure.kind === "pick" && adventure.fit === "reach" ? "One to work toward" : "One to try",
-      body: <WeeklyAdventureSlide week={review.period.start} pick={adventure} tagMap={tagMap} today={today} />,
+      body: (
+        <>
+          {adventure.kind === "pick" && <Nudge r={review} reach={adventure.fit === "reach"} />}
+          <WeeklyAdventureSlide week={week} pick={adventure} tagMap={tagMap} today={today} />
+        </>
+      ),
     });
   }
+  if (quote) slides.push({ key: "quote", title: `${quote.by} said`, bare: true, body: <LastWord q={quote} /> });
   const [i, setI] = useState(0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cadence, start } = review.period;
@@ -211,7 +240,7 @@ export function ReviewSlides({
 
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
         <SwipeNav onPrev={() => go(at - 1)} onNext={() => go(at + 1)} className="flex min-h-full flex-col gap-5 py-2">
-          <h1 aria-live="polite" className="text-2xl font-semibold tracking-tight">
+          <h1 aria-live="polite" className={slides[at].bare ? "sr-only" : "text-2xl font-semibold tracking-tight"}>
             {slides[at].title}
             <span className="sr-only">, slide {at + 1} of {slides.length}</span>
           </h1>
@@ -273,6 +302,104 @@ function Overall({ r, last }: { r: Review; last: string }) {
         </p>
       )}
     </>
+  );
+}
+
+function Big({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <div>
+      <p className="text-6xl font-semibold tabular-nums tracking-tight">{n}</p>
+      {children && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{children}</p>}
+    </div>
+  );
+}
+
+const SPORT: Record<CardioType, string> = { run: "Running", hike: "Walking and hiking", bike: "Cycling", swim: "Swimming", ski: "Skiing" };
+
+function Workouts({ t, last, open }: { t: Training; last: string; open: boolean }) {
+  const unit = useDistanceUnit();
+  const more = t.prev === null || open ? null : t.count - t.prev;
+  const far = (type: CardioType, m: number) => (type === "swim" ? sayDistance(type, m, unit) : `${trimNum(Math.round(toDist(m, unit) * 10) / 10)} ${unit}`);
+  const top = Math.max(...t.bars.map((b) => b.count));
+  const every = t.bars.length > 8 ? Math.ceil(t.bars.length / 5) : 1;
+  return (
+    <>
+      <Big n={t.count}>
+        on {t.days} day{t.days === 1 ? "" : "s"}
+        {more === null ? "" : more === 0 ? `, the same as ${last}` : `, ${Math.abs(more)} ${more > 0 ? "more" : "fewer"} than ${last}`}
+      </Big>
+      <ol className="flex h-32 items-end gap-1">
+        {t.bars.map((b, i) => (
+          <li key={i} aria-label={`${b.label}: ${b.count}`} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1">
+            <span aria-hidden className="text-center text-xs tabular-nums text-zinc-600 dark:text-zinc-400">{b.count || ""}</span>
+            <span aria-hidden style={{ height: b.count ? `${(b.count / top) * 60}%` : "2px" }} className={`block rounded-t ${b.count ? FILL : "bg-zinc-200 dark:bg-zinc-800"}`} />
+            <span aria-hidden className="h-4 overflow-visible whitespace-nowrap text-center text-[11px] text-zinc-500">{i % every === 0 ? b.label : ""}</span>
+          </li>
+        ))}
+      </ol>
+      {t.far.length > 0 && (
+        <Rows>
+          {t.far.map((x) => (
+            <Row
+              key={x.type}
+              label={SPORT[x.type]}
+              value={far(x.type, x.distanceM)}
+              sub={x.climbM >= 30 ? `${formatClimb(x.climbM, unit)} up` : undefined}
+              share={x.prevM > 0 ? x.distanceM / Math.max(x.distanceM, x.prevM) : undefined}
+              delta={x.prevM > 0 ? `${far(x.type, x.prevM)} ${last}` : null}
+            />
+          ))}
+        </Rows>
+      )}
+    </>
+  );
+}
+
+/** Where each level was on its way to 99, and the part that's new. */
+function Gains({ list }: { list: Gain[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+      {list.map((g) => (
+        <li key={g.key} className="flex flex-col gap-1.5 py-3">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 break-words font-medium">{g.name}</span>
+            <span className="shrink-0 text-2xl font-semibold tabular-nums">{g.to}</span>
+          </span>
+          <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <span className={`h-full opacity-40 ${FILL}`} style={{ width: `${((g.from ?? 0) / 99) * 100}%` }} />
+            <span className={`h-full min-w-1 rounded-r-full ${FILL}`} style={{ width: `${((g.to - (g.from ?? 0)) / 99) * 100}%` }} />
+          </span>
+          <span className="text-xs text-zinc-500">{g.from === null ? "Your first level" : `Up ${g.to - g.from} from ${g.from}`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Out of the gym and off the usual loop, when that's all there was. */
+function Nudge({ r, reach }: { r: Review; reach: boolean }) {
+  const n = r.training?.count ?? 0;
+  if (n === 0 || r.adventures.length > 0) return null;
+  const noun = NOUN[r.period.cadence];
+  return (
+    <p>
+      {n} workout{n === 1 ? "" : "s"} last {noun}, and none of them an adventure.{" "}
+      {reach ? "Here’s what the work could be for." : "Take the next one somewhere you haven’t been."}
+    </p>
+  );
+}
+
+function LastWord({ q }: { q: Quote }) {
+  return (
+    <figure className="my-auto flex flex-col gap-5 py-8">
+      <blockquote className={`text-balance font-semibold leading-snug tracking-tight font-display ${q.text.length > 150 ? "text-2xl" : "text-3xl"}`}>
+        “{q.text}”
+      </blockquote>
+      <figcaption>
+        <span className="block font-medium">{q.by}</span>
+        <span className="block text-sm text-zinc-500">{q.from}</span>
+      </figcaption>
+    </figure>
   );
 }
 

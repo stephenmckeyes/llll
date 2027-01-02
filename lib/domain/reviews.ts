@@ -19,7 +19,8 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import { asCompletionEntry, planDistUnit, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
+import { CARDIO_TYPES, type CardioType } from "@/lib/domain/cardio";
+import { asCompletionEntry, scaleBounds, summarizeWorkout } from "@/lib/domain/entries";
 import { isPastDuePending } from "@/lib/domain/frequency-period";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
@@ -114,6 +115,17 @@ export type NumberLine = {
   prev: number | null;
 };
 
+/** The workouts that were logged, a run as much as a day of lifting. */
+export type Training = {
+  count: number;
+  /** Null when there was nothing to compare with. */
+  prev: number | null;
+  days: number;
+  /** Along the same days, weeks or months as the trend. */
+  bars: Array<{ label: string; count: number }>;
+  far: Array<{ type: CardioType; distanceM: number; climbM: number; prevM: number }>;
+};
+
 export type Review = {
   period: Period;
   /** Still running: numbers are "so far". */
@@ -135,6 +147,7 @@ export type Review = {
   slipping: ActivityLine[];
   tags: Array<{ name: string; done: number; prev: number }>;
   numbers: NumberLine[];
+  training: Training | null;
   /** How often each thing was worth it, from the Review button on the calendar. */
   glad: Array<{ id: string; name: string; glad: number; of: number }>;
   adventures: Array<{ name: string; date: string }>;
@@ -254,8 +267,32 @@ export function buildReview(data: ReviewData, period: Period, today: string): Re
     slipping,
     tags,
     numbers: buildNumbers(data, acts, inPeriod),
+    training: buildTraining(data, period, by, before.length > 0),
     glad: gladLines(data, acts, inPeriod),
     adventures: data.adventures.slice(0, 8),
+  };
+}
+
+function buildTraining(data: ReviewData, period: Period, by: "day" | "week" | "month", compare: boolean): Training | null {
+  const all = data.entries.flatMap(({ date, entry: raw }) => {
+    const entry = asCompletionEntry(raw);
+    if (entry?.kind !== "workout") return [];
+    const done = entry.sets.filter((s) => s.done);
+    const typeOf = new Map(entry.plan.exercises.map((e) => [e.id, e.type]));
+    return done.length ? [{ date, now: date >= period.start && date <= period.end, sets: done.map((s) => ({ type: typeOf.get(s.exerciseId), m: s.distanceM ?? 0, up: s.climbM ?? 0 })) }] : [];
+  });
+  const now = all.filter((w) => w.now);
+  const before = all.filter((w) => !w.now);
+  if (now.length === 0) return null;
+  const sum = (list: typeof all, type: CardioType, what: "m" | "up") => list.reduce((n, w) => n + w.sets.reduce((k, s) => k + (s.type === type ? s[what] : 0), 0), 0);
+  return {
+    count: now.length,
+    prev: compare || before.length > 0 ? before.length : null,
+    days: new Set(now.map((w) => w.date)).size,
+    bars: buckets(period, by).map((b) => ({ label: b.label, count: now.filter((w) => w.date >= b.from && w.date <= b.to).length })),
+    far: CARDIO_TYPES.map((type) => ({ type, distanceM: sum(now, type, "m"), climbM: sum(now, type, "up"), prevM: sum(before, type, "m") }))
+      .filter((x) => x.distanceM > 0)
+      .sort((a, b) => b.distanceM - a.distanceM),
   };
 }
 
@@ -337,8 +374,9 @@ function buildNumbers(
     if (entry.kind === "workout") {
       for (const r of summarizeWorkout(entry)) {
         if (r.setsDone === 0) continue;
-        if (r.exercise.type && r.distance === null) continue;
-        const weighted = !r.exercise.type && r.topWeight !== null && r.topWeight > 0;
+        // How far has its own slide, added up for each sport.
+        if (r.exercise.type) continue;
+        const weighted = r.topWeight !== null && r.topWeight > 0;
         add(
           e.date,
           {
@@ -346,9 +384,9 @@ function buildNumbers(
             activity,
             title: r.exercise.name || "Exercise",
             kind: weighted ? "best" : "total",
-            unit: r.exercise.type ? planDistUnit(entry.plan) : weighted ? entry.plan.unit : r.exercise.measure === "seconds" ? "s" : "reps",
+            unit: weighted ? entry.plan.unit : r.exercise.measure === "seconds" ? "s" : "reps",
           },
-          r.distance ?? (weighted ? r.topWeight! : r.totalValue)
+          weighted ? r.topWeight! : r.totalValue
         );
       }
     } else {

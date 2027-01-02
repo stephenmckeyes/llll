@@ -9,6 +9,20 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **Several goals in one workout plan** (user, Jan 2; `MAX_GOALS` = 4). `grow.goal` is the first and `grow.more` the rest. Each sport's long day
+  builds to its next goal and waits while another goal is near, then picks up where it was. Closing one goal keeps the plan for the others
+  (`letGoOfPlanGoal`). The guide's last page, "How it'll go", comes from `lib/domain/workout-road.ts`: test week, building, easier weeks, the
+  goal, after. The lifting test can be five heavy reps (suggested), a one-rep max or ten lighter ones. Every test says "TEST:". A plan
+  with a sport it wasn't asked about asks for the longest one. Sets: the last one is the hard one (docs/REPORT-2027-01-02.md has why).
+- **Sleep and food activities fill in their pages** (user, Jan 2): `lib/domain/health-taps.ts` reads the calendar's taps, nothing is copied.
+  One "fills" activity at a time for each page (`FILLS`). Meals are one activity with a time for each meal, kept in step by `syncMeals`.
+  What someone enters on the page itself wins. Half a night or some of the meals shows as a half dot.
+- **Workouts in the review** (user, Jan 2): how many, on how many days, by day, week or month, and how far in each sport next to last time
+  (these left "Logged results"). Levels that went up, before and after (`lib/domain/level-gains.ts`); what fell isn't mentioned. Adventures say how
+  many were somewhere new. The adventure to try is now on the latest review of every length, and says so when there were workouts and no
+  adventures. Still off with the same setting.
+- **A quote ends each finished review** (user, Jan 2): `lib/domain/quotes.ts` picks by how it went and the time of year, and never says why.
+  docs/QUOTES.md is the list for the user to look over; a test keeps the two the same. No setting to turn it off.
 - **The workout plan is a guide** (user, Jan 2; replaces the empty editor someone without a plan used to get). `/levels/workout/new`
   (`guide.tsx`): what to improve (up to three), where you are now, what it's for, how much time, your week. Or paste one, or by hand.
   Nothing is asked that isn't used. The rules are in `lib/domain/workout-guide.ts` and pure: which workouts a week gets (`slotsFor`),
@@ -308,6 +322,13 @@ When something on the current page is finished, move its details here, newest fi
 Captured ideas and follow-ups for future sessions. Not in priority order.
 Imported by `CLAUDE.md` so every new Claude Code session sees this on
 startup.
+
+## Unused in the database (waits for the user's yes)
+
+- The skydiving log (`skydive_log`, jumps and freefall on outings, 0122), XP and tag skills (0099, 0104), old single-activity coach
+  templates (0074), member-share / auto-add in groups, the food survey, `adventure_reviews`, `adventure_roads`, goals (`goal_target`,
+  `goal_period`, `goal_metric`), `nutrition_plans` (copied to `food_plans`), `plan_prompt`, `add_activity_density`, `default_untimed_open`, `rollover_missed_days`,
+  `rollover_change_rhythm`, `add_activity_fields`, `auto_complete_community_past_due`, `completion_mode`, `auto_resolve`.
 
 ## Where things stand (2026-12-28) — read this first
 

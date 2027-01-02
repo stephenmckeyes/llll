@@ -157,8 +157,10 @@ The design:
   the target. Nights not logged are left out, not failed.
 - **Facts, not advice**: on time how often, hours asleep (7+ h), later on weekends, how long it
   takes to fall asleep ([10–20 minutes is usual](https://www.sleepfoundation.org/how-sleep-works/sleep-latency)).
-- **On the calendar in one tap**: dim the lights, wind down, lights out, same wake-up time. They
-  move when the target moves.
+- **On the calendar in one tap**, and it fills in the night (user, Jan 2: the old ones didn't, "which could be annoying"). Three ways
+  to keep track, one at a time: "Slept on time" (one tap), In bed on time and Up on time (two taps, each half a night), or "Log my
+  sleep", a short form with the real times. Reminders that fill in nothing: dim the lights, wind down. What's typed on the Sleep page wins over the calendar. They move
+  when the target moves (`lib/domain/health-taps.ts`).
 - **Limits**: trouble sleeping 3+ nights a week for months, or loud snoring with gasping, says to
   see a doctor. The app never tells anyone to cut their time in bed.
 - Our own questions. The best-known short survey, RU-SATED, is
@@ -212,6 +214,8 @@ The design (the user's idea, Dec 28): **write one normal week of eating, once.**
   calendar activities remind you: every day (marking it done counts too) or Sundays, to fill in the week. From three
   marked days on, days off the plan count as an average diet (50). Unmarked = as if followed. A one-tap rating is
   [used in studies too](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3820046/), and people rate themselves a little high.
+- **Meal by meal** (user, Jan 2: "that way it's not all or nothing"): "Eat my planned meals" has one tap for each meal at its own time, and
+  the day counts for the share that got done. It follows the plan when meals change. "Meal prep" is a reminder, weekly.
 - **A swap that's as good isn't counted against you, and five things you can see on a plate say whether it was**
   (`SWAP_CHECKS`): vegetables or fruit, protein, not mostly fried or creamy, no sugary drink, a usual amount. Four of five
   counts in full; below that, 50–75% of a day, since the rest of the day was still on plan. They're about where meals out
@@ -242,6 +246,9 @@ health alone**. A powerlifter or an ultra runner can score low and be right to. 
   about 140 minutes of lifting a week studies can't say whether it helps.
 - The weights are a judgment built on those studies, not a formula from one. The studies follow people; they don't prove cause.
 - From three marked workouts on, the level counts the share really done.
+- **Up to four goals in one plan** (user, Jan 2), each with its own date: the long day builds to the nearest one of its sport, a goal of one
+  kind only lightens its own kind, and after one the rest build again. "How it'll go" shows every phase before anything is saved.
+- **Test weeks say TEST:** in the name ("TEST: Lifts", "TEST: Timed run"), one for lifting and one for each sport in the plan.
 - **One activity** ("Workout plan") goes on the calendar. Each day carries that day's name, notes and time, and changing the plan
   rewrites the days ahead. A workout can list its exercises (sets, reps, weight, or a run, ride or swim), and its day then opens
   as that workout; what gets logged feeds the levels. A rotation uses its own kind of repeat, `cycle`, counted from the start date.

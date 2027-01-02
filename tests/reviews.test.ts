@@ -120,3 +120,27 @@ describe("buildReview", () => {
     expect(r.total.prev).toBeNull();
   });
 });
+
+describe("workouts", () => {
+  const run = (m: number, up = 0) => ({
+    kind: "workout", startedAt: null, finishedAt: null,
+    plan: { unit: "lb", distUnit: "mi", exercises: [{ id: "r", name: "Run", sets: 1, target: null, measure: "reps", weight: null, restSec: 0, type: "run", distanceM: m, climbM: up, packKg: null }] },
+    sets: [{ exerciseId: "r", set: 1, value: null, weight: null, done: m > 0, ...(m > 0 ? { distanceM: m, climbM: up } : {}) }],
+  });
+  const review = (entries: Array<[string, unknown]>, x: Partial<ReviewData> = {}) =>
+    buildReview({ ...base, activities: [act("run")], entries: entries.map(([date, entry]) => ({ activityId: "run", date, entry })), ...x }, WEEK, "2026-12-24");
+  it("counts them by day, and adds up how far for each sport", () => {
+    const t = review([["2026-12-14", run(5000, 100)], ["2026-12-16", run(8000, 50)], ["2026-12-16", run(2000)], ["2026-12-09", run(4000)], ["2026-12-17", run(0)]]).training!;
+    expect(t).toMatchObject({ count: 3, prev: 1, days: 2 });
+    expect(t.bars.map((b) => b.count)).toEqual([1, 0, 2, 0, 0, 0, 0]);
+    expect(t.far).toEqual([{ type: "run", distanceM: 15000, climbM: 150, prevM: 4000 }]);
+  });
+  it("isn't there without any, and compares with nothing when there was nothing before", () => {
+    expect(review([["2026-12-09", run(4000)]]).training).toBeNull();
+    expect(review([["2026-12-14", run(4000)]]).training!.prev).toBeNull();
+    expect(review([["2026-12-14", run(4000)]], { rows: [["run", "2026-12-08", "completed", []]] }).training!.prev).toBe(0);
+  });
+  it("doesn't say how far twice", () => {
+    expect(review([["2026-12-14", run(5000)]]).numbers).toEqual([]);
+  });
+});
