@@ -19,6 +19,7 @@ import { getAdventureCatalog } from "@/app/actions/adventures";
 import { getSocialOverview } from "@/app/actions/friends";
 import { getMyLevelResults } from "@/app/actions/levels";
 import { getTerrainBundle } from "@/app/actions/terrain";
+import { movePlanGoal } from "@/app/actions/workout-plan";
 import { adventureWorkout } from "@/app/adventures/adventure-workout";
 import { asRun } from "@/lib/domain/good-run";
 import { adventureCalendarNotes, adventureEndDate } from "@/lib/domain/adventures";
@@ -297,6 +298,17 @@ type MissionRow = {
   done_on: string | null;
 };
 
+/** Each week's longest day, when a week has more than one. */
+function longest<T extends { date: string; share: number }>(days: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const d of days) {
+    const week = weekOf(d.date)[0];
+    const b = best.get(week);
+    if (!b || d.share > b.share) best.set(week, d);
+  }
+  return days.filter((d) => best.get(weekOf(d.date)[0]) === d);
+}
+
 /** Everything the Mission page shows, oldest mission first. */
 export async function getMyMissions(today: string): Promise<MissionView[]> {
   const { supabase, user } = await authed();
@@ -321,7 +333,11 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
     .order("id");
   const activities = (actRows ?? []) as unknown as Array<DayInstance["activity"] & { mission_id: string }>;
   const actIds = activities.map((a) => a.id);
-  const longIds = missions.flatMap((m) => m.plan?.longId ?? []);
+  // A workout plan for a goal has its long days in it, next to everything else.
+  const { data: trains } = await supabase.from("workout_plans").select("activity_id").eq("user_id", user.id).maybeSingle();
+  const training = activities.find((a) => a.id === trains?.activity_id);
+  const longIdOf = (m: { id: string; plan: MissionPlan | null }) => (training?.mission_id === m.id ? training.id : m.plan?.longId);
+  const longIds = missions.flatMap((m) => longIdOf(m) ?? []);
   const goalIds = missions.flatMap((m) => m.adventure_id ?? []);
   const stepIds = [...new Set(missions.flatMap((m) => m.steps ?? []))];
 
@@ -380,13 +396,14 @@ export async function getMyMissions(today: string): Promise<MissionView[]> {
       finish: besideName(m.name, m.plan?.finish),
       ownFinish: ownFinish(m),
       now: nowFor(soon.filter((r) => activities.find((a) => a.id === r.activity.id)?.mission_id === m.id), today),
-      long: byWeek(long
-        .filter((l) => l.activity_id === m.plan?.longId)
+      long: byWeek(longest(long
+        .filter((l) => l.activity_id === longIdOf(m))
         .flatMap((l) => {
           const w = parseEntrySchema("workout", l.workout);
-          const far = w.ok ? ((w.value as WorkoutPlan).exercises[0]?.distanceM ?? 0) : 0;
-          return goalKm && far ? [{ date: l.scheduled_for, share: far / goalKm, done: l.status === "completed", missed: l.status === "missed" }] : [];
-        })),
+          const x = w.ok ? (w.value as WorkoutPlan).exercises[0] : undefined;
+          const far = x && (x.type === m.plan?.kind || l.activity_id !== training?.id) ? (x.distanceM ?? 0) : 0;
+          return goalKm && far && !(m.target_date && l.scheduled_for >= m.target_date) ? [{ date: l.scheduled_for, share: far / goalKm, done: l.status === "completed", missed: l.status === "missed" }] : [];
+        }))),
       activities: mine.map((a) => {
         const w = week.filter((r) => r.activity_id === a.id);
         return { id: a.id, name: a.name, often: summarizeRhythm(a.rhythm), done: w.filter((r) => r.status === "completed").length, total: w.length };
@@ -587,8 +604,9 @@ export async function moveMission(id: string, target: string, start: string): Pr
     }
   }
   const failed = (await Promise.all(jobs)).some((r) => r.error);
+  const moved = await movePlanGoal(start, id, target);
   refresh(user.id);
-  return failed ? { error: "Part of that didn't save. Try the date again." } : { ok: true };
+  return failed || "error" in moved ? { error: "Part of that didn't save. Try the date again." } : { ok: true };
 }
 
 /** A 5K or an adventure is its own finish line: the week is built on it. */

@@ -1,11 +1,14 @@
 // About 700 foods and supplements with USDA and Health Canada amounts (built by
 // scripts/build-foods.mjs). ~110 KB, so in the browser only the plan editor loads it.
 
-import { foodFromRow, levelFollowed, richestIn, scorePlan, type Food, type FoodRow, type NutritionPlan, type PlanScore } from "@/lib/domain/nutrition";
+import { beforeCooking, foodFromRow, levelFollowed, richestIn, scorePlan, type Food, type FoodRow, type NutritionPlan, type PlanScore } from "@/lib/domain/nutrition";
 
 import rows from "./foods.json";
 
-export const FOODS: Map<string, Food> = new Map((rows as FoodRow[]).map((r) => [r[0], foodFromRow(r)]));
+export const FOODS: Map<string, Food> = new Map((rows as FoodRow[]).map((r) => {
+  const f = foodFromRow(r);
+  return [r[0], { ...f, portions: [...f.portions, ...beforeCooking(f)] }];
+}));
 
 export type PlanResult = PlanScore & {
   /** After days on and off the plan. */

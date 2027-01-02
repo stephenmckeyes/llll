@@ -141,8 +141,8 @@ export function CalendarSync({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Paste this URL into your calendar app to subscribe. Read-only —
-        events reflect the last ~30 days plus the next ~180.
+        Paste this link into your calendar app. It shows the last 30 days and the next 180, and changes
+        here show up there. You can’t edit them from that side.
       </p>
 
       {/* Subscription URL — user-selectable + read-only so accidental

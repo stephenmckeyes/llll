@@ -69,6 +69,7 @@ export function ActivityForm({
         todayStr={todayStr}
         showSelection
         showEntry
+        toPlan
       />
 
       {error && (

@@ -68,13 +68,18 @@ the coaches for that thing (`lib/domain/coach-specialties.ts`). An ability's lev
 |---|---|---|
 | Aerobic endurance | Runs from about a mile up | Distance, Ultra, Middle distance, Hiking |
 | Anaerobic endurance | Runs of 300 m to 1 km | Middle distance, Sprint, Swimming |
-| Power | Runs up to 200 m | Sprint |
-| Muscular endurance | Lifting sets over 10 reps | Exercises, Climbing |
+| Power | Runs up to 200 m, and lifts that are fast or use the legs | Areas, then exercises, Sprint |
+| Muscular endurance | Lifting sets over 10 reps | Areas, then exercises, Climbing |
 | Strength | Lifting sets of any length | Areas, then exercises, Climbing |
 | Mobility | Nothing yet | Climbing |
 | Balance | Nothing yet | Climbing, Skiing |
 
 Muscular endurance is about lifting (user, Dec 27), so hikes and ultras no longer feed it.
+
+**Strength, power and muscular endurance are one set of lifts read three ways** (user, Jan 2). Same areas, same
+exercises. Each rep range measures one and shows a minimum for the others: 1–10 reps strength, a fast lift of
+1–5 reps power, over 10 reps endurance (`says` in `lib/domain/strength.ts`). Muscular endurance is the
+weakest of push, pull and legs, like strength. Power is the better of a sprint and a fast or leg lift.
 
 With no direct test it shows "At least": a run's average pace was held over some stretch
 of every shorter distance in it, and a timed hike is worth at least its effort distance
@@ -227,11 +232,13 @@ health alone**. A powerlifter or an ultra runner can score low and be right to. 
 | Part | Weight | Full marks | Why |
 |---|---|---|---|
 | Cardio, hard minutes counting double | 50 | 300 min a week (150 earns 85%, 60 earns 55%) | [Most of the benefit comes early](https://pubmed.ncbi.nlm.nih.gov/35953241/): 1 hour a week went with 15% lower risk of dying, 3 hours with 27%. [Above 300–600 easy minutes there was no more to gain, and no harm](https://heart.org/en/news/2022/07/25/getting-more-exercise-than-guidelines-suggest-may-further-lower-death-risk) |
-| Strength | 30 | 2 days for upper body and for legs, 30 min in all | [30–60 minutes a week had the lowest risk](https://pmc.ncbi.nlm.nih.gov/articles/PMC9209691/), and with cardio 40% lower than neither |
+| Lifting | 30 | 2 days for upper body and for legs, 30 min in all | [30–60 minutes a week had the lowest risk](https://pmc.ncbi.nlm.nih.gov/articles/PMC9209691/), and with cardio 40% lower than neither |
 | Hard effort | 10 | 30 min a week | Raises fitness faster; the smallest part because studies mostly find total cardio is what counts |
 | Balance and mobility | 10 | 2 days | [Balance and functional exercise cut falls by 24%](https://www.cochrane.org/CD012424/); stretching alone has no such evidence |
 
-- **What 50 means**: active enough by the guidelines, but no strength work. Everything met = 99. More never lowers it; past
+- A push day and a pull day are half an upper body day each. Hard effort and lifting for a goal are in the plan for the goal's
+  sake; the level still only rates health.
+- **What 50 means**: active enough by the guidelines, but no lifting. Everything met = 99. More never lowers it; past
   about 140 minutes of lifting a week studies can't say whether it helps.
 - The weights are a judgment built on those studies, not a formula from one. The studies follow people; they don't prove cause.
 - From three marked workouts on, the level counts the share really done.

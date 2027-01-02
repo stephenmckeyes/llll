@@ -21,7 +21,7 @@ import {
   type NutritionPlan,
   proteinTarget,
 } from "@/lib/domain/nutrition";
-import { parsePlanText, planToText } from "@/lib/domain/plan-text";
+import { asFood, closest, parsePlanText, planToText } from "@/lib/domain/plan-text";
 
 const food = (key: string, name: string, n: Partial<Amounts>, portions = [{ label: "cup", g: 200 }]): Food => ({
   key, name, grams: 100, n, portions,
@@ -188,7 +188,7 @@ describe("plans as text", () => {
     ]);
     expect(meals[0].foods).toEqual([{ food: "oats", qty: 1, unit: "cup" }, { food: "egg", qty: 2, unit: "egg" }]);
     expect(meals[1].foods).toEqual([{ food: "salmon", qty: 150, unit: "g" }, { food: "beans", qty: 0.5, unit: "cup" }]);
-    expect(missed).toEqual(["1 unicorn steak"]);
+    expect(missed).toEqual({ [meals[1].id]: ["1 unicorn steak"] });
   });
   it("round-trips", () => {
     const text = "Lunch, 12:30, Mon Wed\n2 half cup Black beans, cooked\n80 g Egg, whole";
@@ -197,10 +197,45 @@ describe("plans as text", () => {
 });
 
 describe("the real food list", () => {
+  const all = [...FOODS.values()];
+  const read = (line: string) => {
+    const f = parsePlanText(line, all, () => "m").meals[0]?.foods[0];
+    return f ? `${Math.round(f.qty * 100) / 100} ${f.unit} ${FOODS.get(f.food)!.name}` : null;
+  };
+  it("knows foods by what people call them", () => {
+    expect(read("40 g dry rolled oats")).toBe("40 g Oats, dry");
+    expect(read("6 oz grilled boneless skinless chicken breast")).toBe("6 ounce Chicken breast, cooked");
+    expect(read("1 cup steamed broccoli")).toBe("1 cup Broccoli, cooked");
+    expect(read("1 cup raw spinach")).toBe("1 cup Spinach, raw");
+    expect(read("1 cup rice")).toBe("1 cup White rice, cooked");
+    expect(read("1 tbsp olive oil")).toBe("1 tablespoon Olive oil");
+  });
+  it("takes weights from before cooking", () => {
+    expect(read("200 g raw chicken breast")).toBe("200 g raw Chicken breast, cooked");
+    expect(read("200 g chicken breast (raw)")).toBe("200 g raw Chicken breast, cooked");
+    expect(read("8 oz salmon, raw")).toBe("8 ounce raw Salmon, cooked");
+    expect(read("75 g dry pasta")).toBe("75 g dry Pasta, cooked");
+    expect(read("1/4 cup dry rice")).toBe("0.25 cup dry White rice, cooked");
+    const g = (key: string, unit: string) => FOODS.get(key)!.portions.find((p) => p.label === unit)?.g;
+    expect(g("chicken_breast_cooked", "g raw")).toBe(0.75);
+    // A pound of dry pasta is a bit over two pounds cooked; rice nearly triples.
+    expect(g("pasta_cooked", "g dry")).toBeCloseTo(2.3, 1);
+    expect(g("white_rice_cooked", "g dry")).toBeCloseTo(2.8, 1);
+    for (const k of ["green_beans_cooked", "cauliflower_rice_cooked", "broccoli_cooked"]) expect(FOODS.get(k)!.portions.some((p) => / (raw|dry)$/.test(p.label))).toBe(false);
+  });
+  it("keeps the time out of a meal's name", () => {
+    expect(parsePlanText("Lunch 12:30\n2 eggs\nMeal 2 at 6 pm\n2 eggs", all, () => "m").meals.map((m) => [m.name, m.time])).toEqual([["Lunch", "12:30"], ["Meal 2", "18:00"]]);
+  });
+  it("offers the closest foods for the rest", () => {
+    expect(closest("2 almond flour tortillas", all).length).toBeGreaterThan(0);
+    expect(closest("1 unicorn steak", all).every((f) => f.name.startsWith("Steak"))).toBe(true);
+    expect(asFood("150 g mystery steak", FOODS.get("steak_sirloin_cooked")!)).toEqual({ food: "steak_sirloin_cooked", qty: 150, unit: "g" });
+    expect(searchFoods(all, "dry rolled oats")[0].name).toBe("Oats, dry");
+  });
   const level = (text: string) => {
     let i = 0;
     const { meals, missed } = parsePlanText(text, [...FOODS.values()], () => `m${i++}`);
-    expect(missed).toEqual([]);
+    expect(missed).toEqual({});
     return scorePlan({ ...emptyPlan(), meals }, FOODS, 2026)!.level;
   };
   it("has amounts that add up", () => {

@@ -28,7 +28,7 @@ import {
   type NutritionPlan,
   type PlanFood,
 } from "@/lib/domain/nutrition";
-import { DAY_NAMES, parsePlanText, planInstructions } from "@/lib/domain/plan-text";
+import { DAY_NAMES, asFood, closest, parsePlanText, planInstructions } from "@/lib/domain/plan-text";
 import { useDistanceUnit } from "@/lib/ui/distance-unit-client";
 import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
@@ -69,6 +69,8 @@ export default function PlanEditor({
     () => saved?.plan ?? { ...emptyPlan(), body: from?.plan.body ?? null, custom: from?.plan.custom ?? [], meals: PRESETS.slice(0, 3).map(newMeal) }
   );
   const [pasting, setPasting] = useState(false);
+  // Lines of a pasted plan that matched no food, by the meal they were under.
+  const [missed, setMissed] = useState<Record<string, string[]>>({});
   const { save, pending, alert } = useSave();
   const foods = useMemo(() => planFoods({ ...plan, meals: [] }, FOODS), [plan]);
   const score = useMemo(() => scorePlan(plan, FOODS, Number(todayStr.slice(0, 4))), [plan, todayStr]);
@@ -98,10 +100,12 @@ export default function PlanEditor({
       )}
       {pasting ? (
         <PasteCard
+          left={Object.values(missed).flat().length}
           onClose={() => setPasting(false)}
-          onAdd={(meals) => {
+          onAdd={(meals, left) => {
             // Replaces the empty starter meals, adds to anything already filled in.
-            setPlan((p) => ({ ...p, meals: [...p.meals.filter((m) => m.foods.length > 0), ...meals] }));
+            setPlan((p) => ({ ...p, meals: [...p.meals.filter((m) => m.foods.length > 0 || missed[m.id]?.length), ...meals] }));
+            setMissed((x) => ({ ...x, ...left }));
           }}
         />
       ) : (
@@ -109,11 +113,16 @@ export default function PlanEditor({
           Paste a plan, or have your AI write it
         </button>
       )}
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Amounts are for cooked food. If you weigh it first, pick g raw or g dry.
+      </p>
       {plan.meals.map((m) => (
         <MealCard
           key={m.id}
           meal={m}
           foods={foods}
+          missed={missed[m.id] ?? []}
+          onMissed={(list) => setMissed((x) => ({ ...x, [m.id]: list }))}
           onChange={(x) => setMeal(m.id, x)}
           onCustom={(c) => setPlan((p) => ({ ...p, custom: [...p.custom, c].slice(-PLAN_LIMITS.custom) }))}
           onCopy={() => setPlan((p) => ({ ...p, meals: p.meals.flatMap((x) => (x.id === m.id ? [x, { ...m, id: newId() }] : [x])) }))}
@@ -193,6 +202,8 @@ export default function PlanEditor({
 function MealCard({
   meal,
   foods,
+  missed,
+  onMissed,
   onChange,
   onCustom,
   onCopy,
@@ -200,6 +211,8 @@ function MealCard({
 }: {
   meal: Meal;
   foods: Map<string, Food>;
+  missed: string[];
+  onMissed: (left: string[]) => void;
   onChange: (m: Partial<Meal>) => void;
   onCustom: (c: CustomFood) => void;
   onCopy: () => void;
@@ -264,6 +277,21 @@ function MealCard({
           ))}
         </ul>
       )}
+      {missed.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {missed.map((line, i) => (
+            <Missed
+              key={`${line}:${i}`}
+              line={line}
+              foods={foods}
+              onPick={(f) => {
+                if (f && meal.foods.length < PLAN_LIMITS.foods) onChange({ foods: [...meal.foods, asFood(line, f)] });
+                onMissed(missed.filter((_, j) => j !== i));
+              }}
+            />
+          ))}
+        </ul>
+      )}
       {meal.foods.length < PLAN_LIMITS.foods && (
         <AddFood
           foods={foods}
@@ -281,6 +309,35 @@ function MealCard({
         {kcal > 0 && <span className="ml-auto text-sm tabular-nums text-zinc-500">{Math.round(kcal).toLocaleString("en-US")} cal</span>}
       </div>
     </section>
+  );
+}
+
+/** A pasted line that matched nothing, with the closest foods to pick from. */
+function Missed({ line, foods, onPick }: { line: string; foods: Map<string, Food>; onPick: (f: Food | null) => void }) {
+  const near = useMemo(() => closest(line, [...foods.values()]), [line, foods]);
+  return (
+    <li className="flex flex-col gap-2 rounded-md bg-zinc-50 p-3 text-sm dark:bg-zinc-900/50">
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0">
+          <span className="font-medium break-words">{line}</span>
+          <span className="block text-zinc-600 dark:text-zinc-400">
+            {near.length ? "Not on the list. Is it one of these?" : "Not on the list. Add it below from its label."}
+          </span>
+        </span>
+        <button type="button" aria-label={`Leave out ${line}`} onClick={() => onPick(null)} className="-m-2 min-h-11 min-w-11 shrink-0 rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">
+          ✕
+        </button>
+      </span>
+      {near.length > 0 && (
+        <span className="flex flex-wrap gap-2">
+          {near.map((f) => (
+            <button key={f.key} type="button" onClick={() => onPick(f)} className={`${secondary} text-left`}>
+              {f.name}
+            </button>
+          ))}
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -527,11 +584,28 @@ function BodyCard({ body, year, onChange }: { body: Body | null; year: number; o
   );
 }
 
-function PasteCard({ onAdd, onClose }: { onAdd: (m: Meal[]) => void; onClose: () => void }) {
+function PasteCard({ left, onAdd, onClose }: { left: number; onAdd: (m: Meal[], missed: Record<string, string[]>) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
-  const [result, setResult] = useState<{ meals: number; missed: string[] } | null>(null);
+  const [result, setResult] = useState<{ meals: number } | null>(null);
   const foods = useMemo(() => [...FOODS.values()], []);
+  // It's in: the meals are what to look at now.
+  if (result?.meals)
+    return (
+      <div role="status" className="text-sm">
+        <p className="font-medium">
+          Added {result.meals} {result.meals === 1 ? "meal" : "meals"}. Check the amounts.
+        </p>
+        {left > 0 && (
+          <p className="text-zinc-600 dark:text-zinc-400">
+            {left === 1 ? "One food isn’t" : `${left} foods aren’t`} on the list. Each is in its meal, with the closest ones to pick.
+          </p>
+        )}
+        <button type="button" onClick={() => setResult(null)} className={`${quiet} -ml-2`}>
+          Paste more
+        </button>
+      </div>
+    );
   return (
     <section className={card}>
       <h2 className="font-medium">Paste a plan</h2>
@@ -564,12 +638,9 @@ function PasteCard({ onAdd, onClose }: { onAdd: (m: Meal[]) => void; onClose: ()
         className={`${box} py-2`}
       />
       {result && (
-        <div role="status" className="text-sm">
-          <p>{result.meals === 0 ? "No meals found." : `Added ${result.meals} meal${result.meals === 1 ? "" : "s"}. Check the amounts below.`}</p>
-          {result.missed.length > 0 && (
-            <p className="text-amber-700 dark:text-amber-400">Not matched, add by hand: {result.missed.join("; ")}</p>
-          )}
-        </div>
+        <p role="status" className="text-sm">
+          No meals found. Start each meal with its name, then one food on each line, with its amount first.
+        </p>
       )}
       <div className="flex items-center gap-1">
         <button
@@ -577,8 +648,8 @@ function PasteCard({ onAdd, onClose }: { onAdd: (m: Meal[]) => void; onClose: ()
           disabled={!text.trim()}
           onClick={() => {
             const r = parsePlanText(text, foods, newId);
-            onAdd(r.meals);
-            setResult({ meals: r.meals.length, missed: r.missed });
+            onAdd(r.meals, r.missed);
+            setResult({ meals: r.meals.length });
             if (r.meals.length) setText("");
           }}
           className={primary}

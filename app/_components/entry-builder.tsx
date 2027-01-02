@@ -14,7 +14,10 @@
 // stored form/workout untouched instead of wiping it.
 // ---------------------------------------------------------------------------
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+import { keepPlanSeed } from "@/lib/ui/plan-seed";
 
 import { Check } from "./check";
 
@@ -121,6 +124,7 @@ export function EntryBuilder({
   initialWorkout,
   offer = true,
   before = null,
+  toPlan = false,
 }: {
   activityId?: string;
   /** Start a new activity on this workout (e.g. an adventure's hike). */
@@ -129,7 +133,10 @@ export function EntryBuilder({
   offer?: boolean;
   /** Another checkbox on the same line. */
   before?: React.ReactNode;
+  /** Offer to build a whole workout plan around it. */
+  toPlan?: boolean;
 }) {
+  const router = useRouter();
   const [loaded, setLoaded] = useState(!activityId);
   /** Null is one tap. */
   const [kind, setKind] = useState<EntryKind | null>(
@@ -341,6 +348,23 @@ export function EntryBuilder({
       )}
 
       {kind === "workout" && <ExerciseEditor draft={workout} onChange={setWorkout} />}
+      {kind === "workout" && !activityId && toPlan && workout.exercises.some((x) => x.type || x.name.trim()) && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const named = e.currentTarget.form?.elements.namedItem("name");
+            const list = workout.exercises.filter((x) => x.type || x.name.trim());
+            keepPlanSeed({ name: named instanceof HTMLInputElement ? named.value : "", workout: toWorkoutPlan({ ...workout, exercises: list }) });
+            router.push("/levels/workout");
+          }}
+          className="flex min-h-11 items-center justify-center gap-1 self-center px-3 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        >
+          Make it a full workout plan
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

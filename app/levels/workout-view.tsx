@@ -3,22 +3,32 @@
 // The workout plan: a week or a rotation someone put in, one level for how much of the
 // health benefit of exercise it covers, and one activity that shows each day's part.
 
-import { useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { putWorkoutPlanOnCalendar, takeWorkoutPlanOff, type MyWorkoutPlan } from "@/app/actions/workout-plan";
+import { PendingLink } from "@/app/_components/pending-link";
+import { putWorkoutPlanOnCalendar, saveWorkoutPlan, takeWorkoutPlanOff, type MyWorkoutPlan } from "@/app/actions/workout-plan";
+import { addDays } from "@/lib/domain/mission";
 import { DAY_NAMES } from "@/lib/domain/plan-text";
 import {
   MIN_MARKED,
   exerciseLines,
   kindOf,
+  mondayOf,
   planDay,
   scoreWorkouts,
   sessionName,
   sessionsOn,
+  sessionsOnDate,
   workoutLevel,
   type Kind,
+  type Session,
   type WorkoutPlan,
 } from "@/lib/domain/workout-plan";
+import type { ScoredSet } from "@/lib/domain/strength";
+import { addedOn, sayWeek } from "@/lib/domain/workout-growth";
+import { withWeights } from "@/lib/domain/workout-guide";
+import { newEntryId } from "@/lib/domain/entries";
+import { dropPlanSeed, planSeed } from "@/lib/ui/plan-seed";
 import { formatTime } from "@/lib/ui/format-time";
 import { useTimeFormat } from "@/lib/ui/format-time-client";
 
@@ -29,33 +39,53 @@ import { WorkoutEditor } from "./workout-editor";
 
 const ICON: Record<string, Kind> = { cardio: "easy", strength: "strength", hard: "hard", balance: "balance" };
 
-export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr: string }) {
-  const [editing, setEditing] = useState(false);
-  const { plan, done } = data;
-  const title = (
-    <LevelTitle levelKey="workout" emoji="🗓️" name="Workout plan" />
+const never = () => () => {};
+
+export function WorkoutView({ plan, data, lifts, todayStr }: { plan: WorkoutPlan; data: MyWorkoutPlan; lifts: ScoredSet[]; todayStr: string }) {
+  // A workout written in Add Activity opens the plan with that one added, waiting for its days.
+  const seed = useSyncExternalStore(never, planSeed, () => null);
+  const [editing, setEditing] = useState<boolean | null>(null);
+  const [adding] = useState(() => newEntryId("x").replace(/[^a-z0-9]/g, ""));
+  useEffect(() => () => dropPlanSeed(), []);
+  const add = useMemo(
+    (): Session[] =>
+      seed
+        ? [
+            {
+              id: adding,
+              kind: seed.workout.exercises.some((e) => !e.type) ? "strength" : seed.workout.exercises.some((e) => e.sets > 1) ? "hard" : "easy",
+              name: seed.name,
+              minutes: 45,
+              body: "all",
+              slot: null,
+              time: null,
+              notes: "",
+              workout: seed.workout,
+              days: [],
+            },
+          ]
+        : [],
+    [seed, adding]
   );
-  if (editing || !plan)
+  const { done } = data;
+  const title = <LevelTitle levelKey="workout" emoji="🗓️" name="Workout plan" />;
+  if (editing ?? seed !== null)
     return (
       <div className="flex flex-col gap-6">
         {title}
-        {editing ? (
-          <WorkoutEditor plan={plan} todayStr={todayStr} onClose={() => setEditing(false)} />
-        ) : (
-          <>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Say what you do on which days, with sets, reps and weights if you like. Your calendar then shows each day’s
-              workout, ready to start. Or have a coach write it for you.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setEditing(true)} className={primary}>
-                Make my plan
-              </button>
-            </div>
-          </>
-        )}
+        <WorkoutEditor
+          key={seed ? "add" : "edit"}
+          plan={plan}
+          add={add}
+          todayStr={todayStr}
+          onClose={() => {
+            dropPlanSeed();
+            setEditing(false);
+          }}
+        />
       </div>
     );
+  const weekly = plan.grow && sayWeek(plan.grow, todayStr);
   const planned = scoreWorkouts(plan);
   const counted = done.marked >= MIN_MARKED;
   return (
@@ -65,7 +95,12 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
         <button type="button" onClick={() => setEditing(true)} className={primary}>
           Edit my plan
         </button>
+        <PendingLink href="/levels/workout/new" className={`${secondary} inline-flex items-center`}>
+          Make a new one
+        </PendingLink>
       </div>
+      <Weights plan={plan} lifts={lifts} todayStr={todayStr} />
+      {weekly && <p className="-mb-3 font-medium">{weekly}</p>}
       <Days plan={plan} todayStr={todayStr} />
       <OnCalendar on={data.onCalendar} todayStr={todayStr} />
       <section className="flex flex-col gap-2">
@@ -107,6 +142,37 @@ export function WorkoutView({ data, todayStr }: { data: MyWorkoutPlan; todayStr:
   );
 }
 
+/** They can lift more than the plan says, or it has no weights yet: one tap puts that right. */
+function Weights({ plan, lifts, todayStr }: { plan: WorkoutPlan; lifts: ScoredSet[]; todayStr: string }) {
+  const { save, pending, alert } = useSave();
+  const { sessions, changes } = useMemo(
+    // Only when the plan is theirs to adjust: a light day by choice stays light.
+    () => (plan.grow ? withWeights(plan.sessions, lifts, addedOn(plan.grow, todayStr)) : { sessions: [], changes: [] }),
+    [plan, lifts, todayStr]
+  );
+  if (changes.length === 0) return null;
+  const unit = plan.sessions.find((s) => s.workout)!.workout!.unit;
+  return (
+    <section className={card}>
+      <p className="text-sm">
+        <span className="font-medium">From what you’ve lifted</span>
+        <span className="block text-zinc-600 dark:text-zinc-400">
+          {changes.map((c) => `${c.name} ${c.from === null ? "" : `${c.from} to `}${c.to} ${unit}`).join(", ")}
+        </span>
+      </p>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => save(() => saveWorkoutPlan(todayStr, { ...plan, sessions, grow: plan.grow && { ...plan.grow, lifted: todayStr } }))}
+        className={`${secondary} self-start`}
+      >
+        {pending ? "…" : changes.length === 1 ? "Use this weight" : "Use these weights"}
+      </button>
+      {alert}
+    </section>
+  );
+}
+
 function OnCalendar({ on, todayStr }: { on: boolean; todayStr: string }) {
   const { save, pending, alert } = useSave();
   return (
@@ -138,7 +204,8 @@ function Days({ plan, todayStr }: { plan: WorkoutPlan; todayStr: string }) {
   return (
     <ul className={`${list} text-sm`}>
       {Array.from({ length: plan.length }, (_, day) => {
-        const sessions = sessionsOn(plan, day);
+        // A week shows this week's own numbers, the way the calendar has them.
+        const sessions = plan.length === 7 ? sessionsOnDate(plan, addDays(mondayOf(todayStr), day)) : sessionsOn(plan, day);
         return (
           <li key={day} className={`flex gap-3 px-4 py-2.5 ${day === today ? "bg-zinc-100 dark:bg-zinc-900" : ""}`}>
             <span className="w-14 shrink-0 font-medium">

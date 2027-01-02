@@ -136,7 +136,7 @@ export function GoalStep({
   );
 }
 
-function Places({ list, unit, today, onPick }: { list: PlaceOption[]; unit: "km" | "mi"; today: string; onPick: (p: PlaceOption) => void }) {
+export function Places({ list, unit, today, onPick }: { list: PlaceOption[]; unit: "km" | "mi"; today: string; onPick: (p: PlaceOption) => void }) {
   return (
     <ul className="flex flex-col gap-2">
       {list.map((p) => {

@@ -151,6 +151,7 @@ export function NewActivityModal({
               // One tied to something else (an adventure, a friend's) stays one activity.
               showSelection={!hidden}
               showEntry
+              toPlan={!hidden}
             />
 
             {error && (

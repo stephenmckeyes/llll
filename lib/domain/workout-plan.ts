@@ -8,12 +8,13 @@
 import { z } from "zod";
 
 import { LIMITS, formatTarget, planDistUnit, workoutPlanSchema, type WorkoutPlan as Exercises } from "./entries";
+import { SLOTS, growSchema, onDate, phaseOf } from "./workout-growth";
 import type { Rhythm } from "@/lib/validators/rhythm";
 
 export const KINDS = [
   { key: "easy", name: "Easy cardio", emoji: "🚶", about: "You could hold a conversation: walking, easy cycling, hiking" },
   { key: "hard", name: "Hard cardio", emoji: "🏃", about: "Only a few words at a time: running, intervals, fast swimming" },
-  { key: "strength", name: "Strength", emoji: "🏋️", about: "Weights, machines, or your own body" },
+  { key: "strength", name: "Lifting", emoji: "🏋️", about: "Weights, machines, or your own body" },
   { key: "balance", name: "Balance and mobility", emoji: "🧘", about: "Yoga, stretching, balance work" },
 ] as const;
 export type Kind = (typeof KINDS)[number]["key"];
@@ -23,7 +24,10 @@ export const BODY = [
   { key: "all", name: "Whole body" },
   { key: "upper", name: "Upper body" },
   { key: "lower", name: "Legs" },
+  { key: "push", name: "Push" },
+  { key: "pull", name: "Pull" },
 ] as const;
+export type Body = (typeof BODY)[number]["key"];
 
 export const MAX_LENGTH = 28;
 export const MAX_SESSIONS = 40;
@@ -33,8 +37,10 @@ const sessionSchema = z.object({
   kind: z.enum(["easy", "hard", "strength", "balance"]),
   name: z.string().trim().max(60),
   minutes: z.number().int().min(5).max(600),
-  /** For strength. */
-  body: z.enum(["all", "upper", "lower"]),
+  /** For lifting. */
+  body: z.enum(["all", "upper", "lower", "push", "pull"]),
+  /** What it is in the week, when the guide made it: it grows and rests by that. */
+  slot: z.enum(SLOTS).nullable().default(null),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
   notes: z.string().trim().max(1000),
   /** Its exercises, the way a workout activity has them. */
@@ -48,6 +54,8 @@ const planSchema = z.object({
   /** The date of a first day. */
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   sessions: z.array(sessionSchema).min(1).max(MAX_SESSIONS),
+  /** They said it may change a little every week (workout-growth.ts). */
+  grow: growSchema.nullable().default(null),
 });
 export type WorkoutPlan = z.infer<typeof planSchema>;
 export type Session = WorkoutPlan["sessions"][number];
@@ -91,6 +99,22 @@ export const mondayOf = (date: string): string => {
 export const sessionsOn = (plan: WorkoutPlan, day: number): Session[] =>
   plan.sessions.filter((s) => s.days.includes(day)).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
 
+/** A date's sessions the way they are that week. */
+export function sessionsOnDate(plan: WorkoutPlan, date: string): Session[] {
+  const day = planDay(plan, date);
+  const list = sessionsOn(plan, day);
+  const g = plan.grow;
+  if (!g) return list;
+  if (phaseOf(g, date).phase !== "test") return list.map((s) => onDate(s, g, date, { lift: false, cardio: false }));
+  // The first lifting day and the first cardio day that isn't the long one are the tests.
+  const from = Math.max(0, Math.round((at(date) - at(g.since)) / DAY_MS) - day);
+  const first = (test: (s: Session) => boolean) =>
+    Array.from({ length: 7 }, (_, i) => i + from).flatMap((d) => sessionsOn(plan, d).filter(test).map((s) => `${s.id} ${d}`))[0];
+  const lift = first((s) => s.kind === "strength" && s.slot !== "climb");
+  const cardio = first((s) => s.slot === "hard") ?? first((s) => s.slot === "easy");
+  return list.map((s) => onDate(s, g, date, { lift: `${s.id} ${day}` === lift, cardio: `${s.id} ${day}` === cardio }));
+}
+
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 /** Which dates the one activity is on. */
@@ -110,7 +134,7 @@ export function planOn(plan: WorkoutPlan, date: string): {
   planned_end_time: string | null;
   workout: Exercises | null;
 } | null {
-  const list = sessionsOn(plan, planDay(plan, date));
+  const list = sessionsOnDate(plan, date);
   if (list.length === 0) return null;
   const notes = list
     .map((s) =>
@@ -170,12 +194,14 @@ export function perWeek(plan: WorkoutPlan, done = 1) {
   const week = (7 / plan.length) * done;
   const minutes = (kind: Kind) => plan.sessions.filter((s) => s.kind === kind).reduce((a, s) => a + s.minutes * s.days.length, 0) * week;
   const days = (test: (s: Session) => boolean) => new Set(plan.sessions.filter(test).flatMap((s) => s.days)).size * week;
+  const lifts = (...bodies: Body[]) => days((s) => s.kind === "strength" && bodies.includes(s.body));
   return {
     easy: minutes("easy"),
     hard: minutes("hard"),
     strength: minutes("strength"),
-    upper: days((s) => s.kind === "strength" && s.body !== "lower"),
-    lower: days((s) => s.kind === "strength" && s.body !== "upper"),
+    // A push day and a pull day make one day for the upper body.
+    upper: lifts("all", "upper") + (lifts("push") + lifts("pull")) / 2,
+    lower: lifts("all", "lower"),
     balance: days((s) => s.kind === "balance"),
   };
 }
@@ -205,7 +231,7 @@ export function scoreWorkouts(plan: WorkoutPlan, done = 1): WorkoutScore {
     },
     {
       key: "strength",
-      name: "Strength",
+      name: "Lifting",
       yours: w.upper === w.lower ? `${times(w.upper)} a week` : `${n1(w.upper)} upper, ${n1(w.lower)} legs a week`,
       goal: "2 days for upper body and legs",
       score: strength,

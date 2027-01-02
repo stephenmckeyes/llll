@@ -4,9 +4,9 @@ import { generateInstances } from "@/lib/domain/rhythms";
 import { mondayOf, parseWorkoutPlan, planDay, planOn, planRhythm, scoreWorkouts, type Session, type WorkoutPlan } from "@/lib/domain/workout-plan";
 
 const s = (kind: Session["kind"], minutes: number, days: number[], more: Partial<Session> = {}): Session => ({
-  id: kind + days.join(""), kind, name: "", minutes, body: "all", time: null, notes: "", workout: null, days, ...more,
+  id: kind + days.join(""), kind, name: "", minutes, body: "all", slot: null, time: null, notes: "", workout: null, days, ...more,
 });
-const week = (...sessions: Session[]): WorkoutPlan => ({ length: 7, start: "2026-12-28", sessions });
+const week = (...sessions: Session[]): WorkoutPlan => ({ length: 7, start: "2026-12-28", sessions, grow: null });
 
 describe("the level", () => {
   it("puts cardio without strength near the middle, and the guidelines well above it", () => {
@@ -34,7 +34,7 @@ describe("the level", () => {
     expect(r.parts.find((p) => p.key === "strength")!.add).toContain("leg");
   });
   it("evens a longer cycle out to a week, and counts what was really done", () => {
-    const cycle: WorkoutPlan = { length: 14, start: "2026-12-28", sessions: [s("easy", 60, [0, 3, 6, 9, 12])] };
+    const cycle: WorkoutPlan = { length: 14, start: "2026-12-28", sessions: [s("easy", 60, [0, 3, 6, 9, 12])], grow: null };
     expect(scoreWorkouts(cycle).parts[0].yours).toBe("150 min a week");
     expect(scoreWorkouts(cycle, 0.5).parts[0].yours).toBe("75 min a week");
     expect(scoreWorkouts(cycle, 0.5).level).toBeLessThan(scoreWorkouts(cycle).level);
@@ -44,7 +44,7 @@ describe("the level", () => {
 describe("on the calendar", () => {
   it("is on its weekdays in a week, and keeps its beat in a cycle", () => {
     expect(planRhythm(week(s("easy", 30, [0, 5])))).toEqual({ type: "weekdays", days: ["mon", "sat"] });
-    const four: WorkoutPlan = { length: 4, start: "2026-12-30", sessions: [s("strength", 40, [0]), s("hard", 20, [1])] };
+    const four: WorkoutPlan = { length: 4, start: "2026-12-30", sessions: [s("strength", 40, [0]), s("hard", 20, [1])], grow: null };
     const dates = generateInstances(planRhythm(four), { from: "2027-01-01", to: "2027-01-08" }, { anchor: four.start }).map((i) => i.scheduledFor);
     expect(dates).toEqual(["2027-01-03", "2027-01-04", "2027-01-07", "2027-01-08"]);
     for (const d of dates) expect(planOn(four, d)).not.toBeNull();
@@ -77,7 +77,7 @@ describe("on the calendar", () => {
     );
     const monday = planOn(plan, "2027-01-04")!;
     expect(monday.workout?.exercises.map((e) => e.name)).toEqual(["Squat", "Run"]);
-    expect(monday.notes).toBe("Strength, 45 min\nSquat 3 × 5 @ 135 lb\n\nHard cardio, 30 min\nRun 3 mi");
+    expect(monday.notes).toBe("Lifting, 45 min\nSquat 3 × 5 @ 135 lb\n\nHard cardio, 30 min\nRun 3 mi");
     expect(planOn(plan, "2027-01-06")!.workout?.exercises).toHaveLength(1);
     // Nothing written down: one tap, like before.
     expect(planOn(plan, "2027-01-08")!.workout).toBeNull();

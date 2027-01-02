@@ -121,6 +121,7 @@ export function ActivityFormFields({
   showReminders = true,
   showSelection = false,
   showEntry = false,
+  toPlan = false,
   activityId,
 }: {
   initialValues: ActivityFormInitial;
@@ -139,6 +140,8 @@ export function ActivityFormFields({
   showSelection?: boolean;
   /** Offer a form or a workout to fill in (migration 0092). */
   showEntry?: boolean;
+  /** A workout here can become a whole workout plan (their own new activity only). */
+  toPlan?: boolean;
   /** The activity being edited, so its form or workout can be loaded. */
   activityId?: string;
 }) {
@@ -449,6 +452,7 @@ export function ActivityFormFields({
           activityId={activityId}
           initialWorkout={initialValues.entry_workout}
           offer={showEntry}
+          toPlan={toPlan}
           before={
             withStreak && (
               <Check on={streak} set={setStreak}>

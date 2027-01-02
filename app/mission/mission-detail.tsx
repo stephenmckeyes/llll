@@ -71,6 +71,9 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
   const done = activities.reduce((n, a) => n + a.done, 0);
   const total = activities.reduce((n, a) => n + a.total, 0);
   const tooEarly = date !== "" && date <= from;
+  // The guide builds a full week toward it. Not for learning Spanish, and not twice.
+  const canTrain =
+    !m.doneOn && m.plan !== null && m.plan.kind !== "learn" && m.plan.kind !== "other" && m.targetDate !== null && m.targetDate > today && !m.activities.some((a) => a.name === "Workout plan");
   const asking = m.doneOn !== null || m.next.kind === "did-it";
   const reach = Math.max(0, ...long.map((d) => d.share));
   const nextRoad = m.road.find((s) => !s.done);
@@ -281,6 +284,11 @@ export function MissionDetail({ mission: m, today, friends }: { mission: Mission
             <button type="button" disabled={pending} onClick={() => run(() => finishMission(m.id, today), () => celebrate("You did it!"))} className={secondary}>
               I did it
             </button>
+          )}
+          {canTrain && (
+            <Link href={`/levels/workout/new?goal=${m.id}`} className={secondary}>
+              Make a workout plan for it
+            </Link>
           )}
           {m.adventureId && (
             <Link href={`/adventures?open=${m.adventureId}`} className={secondary}>

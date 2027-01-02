@@ -23,7 +23,7 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
       <div className="flex items-center justify-between gap-3">
         <BackButton href="/" label="Calendar" />
         <PendingLink href="/mission/new?from=mission" className="inline-flex min-h-11 items-center rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
-          + Another mission
+          + Another goal
         </PendingLink>
       </div>
       {missions.length > 1 && (

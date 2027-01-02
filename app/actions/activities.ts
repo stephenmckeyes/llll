@@ -663,7 +663,7 @@ export async function missInstance(
 
   const { data: instRow } = await supabase
     .from("activity_instances")
-    .select("id, scheduled_for, name, notes, activities ( id, rhythm, start_date, end_date )")
+    .select("id, scheduled_for, name, notes, workout, activities ( id, rhythm, start_date, end_date )")
     .eq("id", instanceId)
     .maybeSingle();
 
@@ -672,6 +672,8 @@ export async function missInstance(
     scheduled_for: string;
     name: string | null;
     notes: string | null;
+    /** A workout plan's days each have their own. */
+    workout: unknown;
     activities: { id: string; rhythm: Rhythm; start_date: string; end_date: string | null } | null;
   };
   const inst = instRow as Row | null;
@@ -727,7 +729,7 @@ export async function missInstance(
   const { data: inserted } = await supabase
     .from("activity_instances")
     .upsert(
-      { activity_id: activity.id, scheduled_for: next.makeUp, status: "pending", tags: [], name: inst.name, notes: inst.notes },
+      { activity_id: activity.id, scheduled_for: next.makeUp, status: "pending", tags: [], name: inst.name, notes: inst.notes, workout: inst.workout },
       { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true }
     )
     .select("id");

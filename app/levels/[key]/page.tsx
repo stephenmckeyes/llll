@@ -2,7 +2,7 @@
 // area, an exercise, and Skills with its five-step skills and certificates. A skill opened from an ability goes back to it
 // (?from=), and so does an exercise opened from an area.
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { getFoodPlans, getHealth } from "@/app/actions/health";
 import { getMyCertificates, getMySteps } from "@/app/actions/kit";
@@ -18,7 +18,7 @@ import { canFavorite } from "@/lib/domain/coach-specialties";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
 import { stepSkillFor } from "@/lib/domain/steps";
-import { QUALITIES, areaFor, isQuality, liftFor } from "@/lib/domain/strength";
+import { QUALITIES, areaFor, isQuality, liftFor, scoreSets } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 import { workoutLevel } from "@/lib/domain/workout-plan";
 
@@ -84,7 +84,9 @@ export default async function LevelPage({
   } else if (step) {
     body = <StepView skillKey={step.key} initial={(await getMySteps())[step.key] ?? null} />;
   } else if (key === "workout") {
-    body = <WorkoutView data={await getMyWorkoutPlan(todayStr)} todayStr={todayStr} />;
+    const [data, lifts] = await Promise.all([getMyWorkoutPlan(todayStr), getMyLifts()]);
+    if (!data.plan) redirect("/levels/workout/new");
+    body = <WorkoutView plan={data.plan} data={data} lifts={scoreSets(lifts.sets, lifts.weights)} todayStr={todayStr} />;
   } else if (key === "certificates") {
     body = <CertificatesView certificates={await getMyCertificates()} todayStr={todayStr} />;
   } else if (key === "skills") {

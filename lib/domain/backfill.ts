@@ -42,10 +42,13 @@ export function invalidateBackfillCache(userId: string): void {
  *  FILLED_AHEAD, so the calendar is right the first time it's opened. */
 export function firstDays(
   activity: { rhythm: Rhythm; start_date: string; end_date: string | null },
-  todayStr: string
+  todayStr: string,
+  /** Farther ahead, for one that builds toward a day. */
+  through = ""
 ): string[] {
   const { rhythm, start_date: start, end_date: end } = activity;
-  const ahead = plusDays(start > todayStr ? start : todayStr, FILLED_AHEAD);
+  const filled = plusDays(start > todayStr ? start : todayStr, FILLED_AHEAD);
+  const ahead = through > filled ? through : filled;
   const firstMonth = plusDays(start, 30);
   return generateInstances(rhythm, { from: start, to: end && end < ahead ? end : ahead })
     .map((i) => i.scheduledFor)

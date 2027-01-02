@@ -6,8 +6,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { archiveActivity } from "@/app/actions/activities";
+import { createMission, type NewMission } from "@/app/actions/missions";
 import { firstDays, invalidateBackfillCache } from "@/lib/domain/backfill";
 import { WINDOW_DAYS, addDaysTo } from "@/lib/domain/health";
 import { parseWorkoutPlan, planOn, planRhythm, type WorkoutPlan } from "@/lib/domain/workout-plan";
@@ -71,7 +73,10 @@ const startOf = (plan: WorkoutPlan, today: string) => (plan.length === 7 ? today
 /** Writes the days from today on, each saying what that day is. */
 async function fill(supabase: Client, activityId: string, plan: WorkoutPlan, today: string) {
   const activity = { rhythm: planRhythm(plan), start_date: startOf(plan, today), end_date: null };
-  const rows = firstDays(activity, today)
+  // All the way to the goal at once, so its page can show the whole climb. At most a year.
+  const year = addDaysTo(today, 365);
+  const goal = plan.grow?.goal?.date ?? "";
+  const rows = firstDays(activity, today, goal > year ? year : goal)
     .filter((d) => d >= today)
     .map((d) => ({ activity_id: activityId, scheduled_for: d, status: "pending" as const, tags: [], ...planOn(plan, d) }));
   return supabase.from("activity_instances").upsert(rows, { onConflict: "activity_id,scheduled_for", ignoreDuplicates: true });
@@ -128,6 +133,54 @@ export async function putWorkoutPlanOnCalendar(today: string): Promise<Result> {
   revalidatePath("/levels", "layout");
   revalidatePath("/");
   return { ok: true };
+}
+
+/** What a guided plan is for: a goal they already have (`replace` = its weekly activities the plan
+ *  takes over, which go to Archived), or a new one. */
+export type PlanGoal = { id: string; replace: string[] } | Omit<NewMission, "items" | "counting" | "start" | "finish" | "legFrom">;
+
+/** The guide's last button: the plan, on the calendar, and the goal it's for. */
+export async function startWorkoutPlan(today: string, input: WorkoutPlan, goal: PlanGoal | null): Promise<Result> {
+  for (const step of [() => saveWorkoutPlan(today, input), () => putWorkoutPlanOnCalendar(today)]) {
+    const r = await step();
+    if ("error" in r) return r;
+  }
+  if (!goal) return { ok: true };
+  const { supabase, user } = await authed();
+  const { activityId } = await read(supabase, user.id);
+  const half = { error: "The plan is saved, but it isn't tied to your goal yet. Try again." };
+  if (!activityId) return half;
+  if (!("id" in goal)) {
+    const r = await createMission({ ...goal, start: today, items: [], counting: [activityId] });
+    return "error" in r ? r : { ok: true };
+  }
+  const ids = z.object({ id: z.string().uuid(), replace: z.array(z.string().uuid()).max(20) }).safeParse(goal);
+  if (!ids.success) return half;
+  const { data: mine } = await supabase.from("missions").select("id").eq("id", ids.data.id).eq("user_id", user.id).maybeSingle();
+  if (!mine) return half;
+  const { error } = await supabase.from("activities").update({ mission_id: mine.id }).eq("id", activityId).eq("user_id", user.id);
+  if (error) return half;
+  const { data: old } = await supabase
+    .from("activities")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("mission_id", mine.id)
+    .is("archived_at", null)
+    .neq("id", activityId)
+    .in("id", ids.data.replace);
+  for (const a of old ?? []) await archiveActivity(a.id);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The goal it's for is on another day now: it builds up to that one instead. */
+export async function movePlanGoal(today: string, goalId: string, date: string): Promise<Result> {
+  const { supabase, user } = await authed();
+  const { plan, activityId } = await read(supabase, user.id);
+  if (!activityId || !plan?.grow?.goal || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: true };
+  const { data: tied } = await supabase.from("activities").select("id").eq("id", activityId).eq("user_id", user.id).eq("mission_id", goalId).maybeSingle();
+  if (!tied) return { ok: true };
+  return saveWorkoutPlan(today, { ...plan, grow: { ...plan.grow, goal: { ...plan.grow.goal, date } } });
 }
 
 /** Off the calendar; what was marked stays in the history. */

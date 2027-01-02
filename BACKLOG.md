@@ -48,6 +48,8 @@ is done, move its details there and delete it from this page.
   Races that fit the words (`lib/domain/races.ts`) are offered under the box; their own words always go on. Too much is said (`cautions`), never refused.
   A race is an adventure with `event_url` (0136); its date only ever comes from the organizer. Pages scroll with `scrollToTop`, not `window`.
 - **Workout plan:** its activity's days carry their own name, notes, time and workout (`planOn`), written when the plan is saved and by the top-up. It's edited in Levels, never in the form.
+  The plan stores one week and `grow`; each date works out its own (`workout-growth.ts`). Made with a guide (`/levels/workout/new`, rules in `workout-guide.ts`). Rest and split notes inform, never block.
+- **Nutrition** is a rough guide, kept small: one "cooked" per food, raw and dry weights are worked out (`beforeCooking`), not new foods.
 - Every new feature names who asked for it and what it replaces (docs/REPORT-2026-12-27.md, whose advice
   is no new features until 5 friends have used it for two weeks).
 

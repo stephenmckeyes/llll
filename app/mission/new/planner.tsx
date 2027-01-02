@@ -622,6 +622,20 @@ function Steps({
       >
         + Add your own
       </button>
+      {goal.kind !== "learn" && goal.kind !== "other" && goal.kind !== "dive" && goal.kind !== "skydive" && (
+        <Link
+          href={`/levels/workout/new?${new URLSearchParams({ name: mission.name, ...(place ? { adventure: place.id } : {}), ...(target ? { date: target } : {}) })}`}
+          className={`${quiet} flex items-center justify-between gap-3 py-2 text-left`}
+        >
+          <span>
+            Make it a full workout plan
+            <span className="block text-sm font-normal text-zinc-600 dark:text-zinc-400">With exercises, sets, rest and easier weeks</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-5 w-5 shrink-0">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </Link>
+      )}
       {existing.length > 0 && (
         <details>
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Something I already do counts too</summary>

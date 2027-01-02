@@ -14,6 +14,7 @@ import {
   type WorkoutDraft,
   draftOf,
 } from "@/app/_components/exercise-editor";
+import { Check } from "@/app/_components/check";
 import { putWorkoutPlanOnCalendar, saveWorkoutPlan } from "@/app/actions/workout-plan";
 import type { CardioType } from "@/lib/domain/cardio";
 import { DAY_NAMES } from "@/lib/domain/plan-text";
@@ -34,6 +35,7 @@ import { scrollToTop } from "@/lib/ui/scroll-to-top";
 
 import { box, primary, quiet, secondary, useSave } from "./health-shared";
 
+const NONE: Session[] = [];
 const MINUTES: Record<Kind, number> = { easy: 30, hard: 30, strength: 45, balance: 15 };
 /** What a new exercise starts as. Null is sets. */
 const STARTS_AS: Record<Kind, CardioType | null> = { easy: "hike", hard: "run", strength: null, balance: null };
@@ -43,20 +45,39 @@ const newSession = (kind: Kind): Session => ({
   name: "",
   minutes: MINUTES[kind],
   body: "all",
+  slot: null,
   time: null,
   notes: "",
   workout: null,
   days: [],
 });
-const chip = (on: boolean) =>
+export const chip = (on: boolean) =>
   `min-h-11 rounded-lg border text-sm font-medium ${
     on
       ? "border-emerald-700 bg-emerald-700 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
       : "border-zinc-300 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900"
   }`;
 
-export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: WorkoutPlan | null; todayStr: string; onClose: () => void }) {
-  const [sessions, setSessions] = useState<Session[]>(saved?.sessions ?? []);
+export function WorkoutEditor({
+  plan: saved,
+  add = NONE,
+  todayStr,
+  onClose,
+  onSaved = onClose,
+}: {
+  plan: WorkoutPlan | null;
+  /** Workouts that come with it: pasted, or written in Add Activity. */
+  add?: Session[];
+  todayStr: string;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
+  const [sessions, setSessions] = useState<Session[]>(() => {
+    const has = saved?.sessions ?? [];
+    // First, so it's what they see: it still needs its days.
+    return [...add.slice(0, MAX_SESSIONS - has.length), ...has];
+  });
+  const [grow, setGrow] = useState(saved?.grow ?? null);
   const [length, setLength] = useState(saved?.length ?? 7);
   const [rotation, setRotation] = useState(saved ? saved.length !== 7 : false);
   const [lengthStr, setLengthStr] = useState(String(saved && saved.length !== 7 ? saved.length : 4));
@@ -64,10 +85,10 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
   const { save, pending, alert } = useSave();
   // The exercises as they're being typed, by workout. One set of units for the whole plan.
   const [exercises, setExercises] = useState<Record<string, ExerciseDraft[]>>(() =>
-    Object.fromEntries((saved?.sessions ?? []).map((s) => [s.id, s.workout ? draftOf(s.workout).exercises : []]))
+    Object.fromEntries(sessions.map((s) => [s.id, s.workout ? draftOf(s.workout).exercises : []]))
   );
   const [units, setUnits] = useState<Pick<WorkoutDraft, "unit" | "distUnit"> | null>(() => {
-    const w = saved?.sessions.find((s) => s.workout)?.workout;
+    const w = sessions.find((s) => s.workout)?.workout;
     return w ? { unit: w.unit, distUnit: w.distUnit ?? "km" } : null;
   });
   const unitsNow = units ?? { unit: "kg" as const, distUnit: "km" as const };
@@ -78,8 +99,8 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
       const u = units ?? { unit: "kg" as const, distUnit: "km" as const };
       return { ...s, workout: list.length ? toWorkoutPlan({ ...u, exercises: list }) : null };
     });
-    return parseWorkoutPlan({ length, start: rotation ? start : mondayOf(todayStr), sessions: withExercises });
-  }, [length, rotation, start, sessions, exercises, units, todayStr]);
+    return parseWorkoutPlan({ length, start: rotation ? start : mondayOf(todayStr), sessions: withExercises, grow: rotation ? null : grow });
+  }, [length, rotation, start, sessions, exercises, units, todayStr, grow]);
   function addSession(kind: Kind) {
     const s = newSession(kind);
     setSessions((all) => [...all, s]);
@@ -142,6 +163,12 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
         />
       ))}
 
+      {saved?.grow && !rotation && (
+        <Check on={grow !== null} set={(on) => setGrow(on ? saved.grow : null)}>
+          Adjust it as the weeks go by
+        </Check>
+      )}
+
       {sessions.length < MAX_SESSIONS && (
         <div className="grid gap-2 sm:grid-cols-2">
           {KINDS.map((k) => (
@@ -188,7 +215,7 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
                   return saved || "error" in r ? r : putWorkoutPlanOnCalendar(todayStr);
                 },
                 () => {
-                  onClose();
+                  onSaved();
                   scrollToTop();
                 }
               )
@@ -204,7 +231,7 @@ export function WorkoutEditor({ plan: saved, todayStr, onClose }: { plan: Workou
   );
 }
 
-function SessionCard({
+export function SessionCard({
   s,
   length,
   workout,
@@ -213,6 +240,7 @@ function SessionCard({
   onRemove,
 }: {
   s: Session;
+  /** Days to choose from. 0 = its day is picked somewhere else. */
   length: number;
   workout: WorkoutDraft;
   onWorkout: (d: WorkoutDraft) => void;
@@ -237,7 +265,7 @@ function SessionCard({
           ✕
         </button>
       </div>
-      <div role="group" aria-label="Days" className="grid grid-cols-7 gap-1">
+      {length > 0 && <div role="group" aria-label="Days" className="grid grid-cols-7 gap-1">
         {Array.from({ length }, (_, d) => {
           const on = s.days.includes(d);
           return (
@@ -252,11 +280,11 @@ function SessionCard({
             </button>
           );
         })}
-      </div>
+      </div>}
       {s.kind === "strength" && (
-        <div role="group" aria-label="What it trains" className="grid grid-cols-3 gap-1">
-          {BODY.map((b) => (
-            <button key={b.key} type="button" aria-pressed={s.body === b.key} onClick={() => onChange({ body: b.key })} className={chip(s.body === b.key)}>
+        <div role="group" aria-label="What it trains" className="grid grid-cols-6 gap-1">
+          {BODY.map((b, i) => (
+            <button key={b.key} type="button" aria-pressed={s.body === b.key} onClick={() => onChange({ body: b.key })} className={`${chip(s.body === b.key)} ${i < 3 ? "col-span-2" : "col-span-3"}`}>
               {b.name}
             </button>
           ))}
@@ -291,7 +319,7 @@ function SessionCard({
         maxLength={1000}
         value={s.notes}
         onChange={(e) => onChange({ notes: e.target.value })}
-        className={`${box} py-2`}
+        className={`${box} max-h-56 resize-none py-2 [field-sizing:content]`}
       />
     </section>
   );

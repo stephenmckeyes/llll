@@ -69,6 +69,25 @@ export const foodFromRow = ([key, name, per, p, own]: FoodRow): Food => ({
   portions: Array.from({ length: p.length / 2 }, (_, i) => ({ label: String(p[i * 2]), g: Number(p[i * 2 + 1]) })),
 });
 
+const GRAIN = /^(oatmeal|(brown|white|wild|sushi|basmati or jasmine) rice|quinoa|couscous|barley|buckwheat|(whole-wheat |gluten-free )?pasta|(egg|rice|soba) noodles|millet|bulgur|farro|amaranth), cooked$/i;
+const BEAN = /^(black beans|kidney beans|pinto beans|white beans|navy beans|chickpeas|lentils|split peas|fava beans|mung beans|soybeans|black-eyed peas), cooked$/i;
+const MEAT = /^(chicken|turkey|ground|duck|steak|beef|lamb|veal|bison|venison|moose|caribou|elk|rabbit|pork (chop|tenderloin)|salmon|cod|halibut|tilapia|shrimp|trout|mackerel|tuna steak|haddock|catfish|sea bass|snapper|swordfish|mahi-mahi|flounder|pollock|scallops)\b.*, cooked$/i;
+/** Grams in a cup before cooking, where people measure it by the cup. */
+const DRY_CUP: Array<[RegExp, number]> = [[/ rice,/i, 185], [/^oatmeal/i, 80], [/^quinoa/i, 170], [/^couscous/i, 173], [/^(lentils|split peas)/i, 192], [/^(.* beans|chickpeas|.* peas),/i, 185], [/^(barley|millet)/i, 200], [/^bulgur/i, 140]];
+
+/** A cooked food weighed before cooking: what each raw or dry amount comes to on the plate.
+ *  Meat and fish lose about a quarter of their weight. Dry grains all have close to 365
+ *  calories per 100 g and dry beans 345, so the cooked ones say how much they grew. */
+export function beforeCooking(f: Food): Food["portions"] {
+  if (f.grams !== 100) return [];
+  if (MEAT.test(f.name)) return [{ label: "g raw", g: 0.75 }, { label: "ounce raw", g: 21 }];
+  const dry = GRAIN.test(f.name) ? 365 : /^soybeans/i.test(f.name) ? 446 : /^chickpeas/i.test(f.name) ? 378 : BEAN.test(f.name) ? 345 : 0;
+  if (!dry || !f.n.kcal) return [];
+  const grown = Math.round((dry / f.n.kcal) * 100) / 100;
+  const cup = DRY_CUP.find(([re]) => re.test(f.name))?.[1];
+  return [{ label: "g dry", g: grown }, ...(cup ? [{ label: "cup dry", g: Math.round(cup * grown) }] : [])];
+}
+
 /** Every word has to start a word of the name; names that start with it come first. */
 export function searchFoods<T extends { name: string }>(foods: T[], query: string, max = 12): T[] {
   const words = query.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean);
@@ -78,6 +97,13 @@ export function searchFoods<T extends { name: string }>(foods: T[], query: strin
     const hit = words.map((w) => parts.findIndex((p) => p.startsWith(w) || (w.endsWith("s") && p === w.slice(0, -1))));
     return hit.some((i) => i < 0) ? [] : [{ f, s: hit[0] * 10 + parts.length }];
   });
+  // "Dry rolled oats" is "Oats, dry" here: then whatever shares its main word, closest first.
+  if (scored.length === 0 && words.length > 1)
+    for (const f of foods) {
+      const parts = f.name.toLowerCase().split(/[^a-z0-9%]+/);
+      const at = words.map((w) => (w.length < 3 ? -1 : parts.findIndex((p) => p.startsWith(w) || (w.endsWith("s") && p === w.slice(0, -1)))));
+      if (at.includes(0)) scored.push({ f, s: at.filter((i) => i < 0).length * 100 + parts.length });
+    }
   return scored.sort((a, b) => a.s - b.s).slice(0, max).map((x) => x.f);
 }
 

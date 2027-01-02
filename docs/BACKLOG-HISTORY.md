@@ -9,6 +9,30 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **The workout plan is a guide** (user, Jan 2; replaces the empty editor someone without a plan used to get). `/levels/workout/new`
+  (`guide.tsx`): what to improve (up to three), where you are now, what it's for, how much time, your week. Or paste one, or by hand.
+  Nothing is asked that isn't used. The rules are in `lib/domain/workout-guide.ts` and pure: which workouts a week gets (`slotsFor`),
+  the split ("No preference" first; one they pick gets the days it needs), what's in each (`RECIPES`, `DOSE`), which day (`placed` tries
+  the orders and keeps the one with the fewest `restNotes`). The same notes show when something is moved. They inform, never block.
+  Saving makes the goal too, or joins one you have; its weekly activities that the plan covers go to Archived.
+- **A plan that changes as the weeks go by** (`lib/domain/workout-growth.ts`): one checkbox, on by default in the guide. It starts on a
+  Monday with a test week, then three building weeks and an easier fourth (65%), and a lighter last week or two before the goal. Lifts add
+  a rep a week for three weeks, then a little weight; the long day follows the same climb as a goal's (`longDays`); hard days get more
+  repeats, never faster. Heavy triples in the last six weeks before a lifting goal. The plan stores only the first week and `grow`; each
+  date works out its own (`sessionsOnDate`), so changing the plan changes everything ahead. Days are written all the way to the goal.
+  After new results, "Use these weights" on the plan offers heavier ones (`withWeights`), counted from what the weeks already added.
+- **Sized to the person:** an easy day stays under about 80% of what their longest outing takes, someone new to running gets 30 minutes
+  with walking in it, and a long run never goes more than about 10% past the longest of the last month (a test holds it; short runs go
+  by tenths of a mile for that reason, docs/REPORT-2027-01-02.md). A missed plan day now takes its workout along to the next day.
+- **Goals and the plan know each other:** a goal's page and the goal planner link to the guide with it filled in, the goal's chart draws
+  the plan's long days, and moving the goal's date moves the plan's (`movePlanGoal`). Add Activity offers "Make it a full workout plan"
+  under a workout (`lib/ui/plan-seed.ts`, this tab only, 30 minutes).
+- **Pasting a workout plan** (`lib/domain/workout-text.ts`): days start a workout, lines with sets or a distance are exercises, and any
+  other line goes into that workout's notes, so nothing is lost.
+- **Food before cooking** (user, Jan 2: "dry rolled oats is not an option"). Cooked meat, fish, grains and beans can be entered as g raw,
+  ounce raw, g dry or cup dry (`beforeCooking`): worked out, not stored, so the list didn't grow. Steamed, grilled and so on are the
+  cooked food: USDA's retention table gives boiled greens 55% of their vitamin C and stir-fried 85%, but it moved none of three test plans
+  by a level. Lines of a pasted plan that match nothing sit in their own meal with the closest foods to pick (`closest`).
 - **The workout editor has one layout for everything** (user, Jan 2; replaces a different row of boxes per kind). Sets, how much (reps,
   seconds, minutes or a distance), how hard (weight, climb or a pack) and rest, always in the same places, with what each is measured in
   picked right above its box (`exercise-editor.tsx`). One exercise can have its own unit (`distIn`: 200 m sprints among miles) or be
