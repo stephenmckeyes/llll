@@ -4,12 +4,10 @@
 // AdventuresView — the Adventures tab: a catalog of specific outings you can
 // browse as a List or on a Map (tap a dot for the basics, again to open it),
 // with search + filters (type, my / min / max level, prerequisites, done, max
-// length, max distance from a chosen point) and sorting (name, nearest, top rated, newest).
+// length, max distance from their city) and sorting (name, nearest, top rated, newest).
 //
-// Location is always a one-off stamp the user shares (one device reading, or
-// a point picked on the map) — never watched in the background — and is only
-// remembered on this device if they say so (same pref as Invitations).
-// Distances are computed client-side; the point never leaves the browser.
+// Where to look is one button and one box (place-picker.tsx): a city, or a
+// state or country. The device is never asked where it is.
 // ---------------------------------------------------------------------------
 
 import Link from "next/link";
@@ -17,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { reviewAdventureSubmission, type AdventureCatalog } from "@/app/actions/adventures";
-import { CityButton, CityPicker } from "@/app/_components/city-picker";
+import { CityButton } from "@/app/_components/city-picker";
 import { LevelSlider } from "@/app/_components/level-slider";
 import { MultiPinMapLazy } from "@/app/_components/multi-pin-map-lazy";
 import {
@@ -26,7 +24,6 @@ import {
   SKILL_LABEL,
   adventureBasics,
   areaOf,
-  isState,
   daysAgoLabel,
   formatDistance,
   formatDuration,
@@ -40,7 +37,7 @@ import {
   type HazardReport,
   type AdventureCategory,
 } from "@/lib/domain/adventures";
-import type { City } from "@/lib/domain/city";
+import { shortCity, type City } from "@/lib/domain/city";
 import type { Invitation, InvitationCommunity } from "@/lib/domain/invitations";
 import { asRun, goodRun } from "@/lib/domain/good-run";
 import { gearFor, gearName, lackingCertificates, missingGear, type Certificate } from "@/lib/domain/kit";
@@ -60,6 +57,7 @@ import { FeedbackQueue, InvitationsLine } from "./adventure-extras";
 import { AdventureFormModal } from "./adventure-form";
 import { NeedsLine } from "./needs";
 import { VerdictChip } from "./outlook";
+import { PlacePicker } from "./place-picker";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-50";
@@ -163,6 +161,8 @@ export function AdventuresView({
   function changeCity(next: City | null) {
     setHere(next);
     setPicking(false);
+    // A city just chosen is where they want to look, not the state from before.
+    if (next) pickArea("");
     if (!next) setMaxAwayKm(null);
     setSort((s) => (next && s === "name" ? "nearest" : !next && s === "nearest" ? "name" : s));
   }
@@ -401,18 +401,27 @@ export function AdventuresView({
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search adventures, places, gear…"
+            placeholder="Search adventures, gear…"
             className={inputCls}
             aria-label="Search adventures"
           />
-          {here && <CityButton city={here} open={picking} onToggle={() => setPicking((p) => !p)} />}
+          <CityButton
+            label={inArea || (here ? `Near ${shortCity(here)}` : "Where?")}
+            open={picking}
+            onToggle={() => setPicking((p) => !p)}
+          />
         </div>
-        {/* Without a city the list can only start at A, so that comes first. */}
-        {!here && (
-          <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-            <h2 className="text-lg font-semibold tracking-tight">See what’s near you first</h2>
-            <CityPicker city={null} onChange={changeCity} bare />
-          </section>
+        {picking && (
+          <PlacePicker
+            city={here}
+            area={inArea}
+            areas={areas}
+            onCity={changeCity}
+            onArea={(next) => {
+              pickArea(next);
+              setPicking(false);
+            }}
+          />
         )}
 
         <div className="flex flex-wrap items-center gap-2">
@@ -435,26 +444,7 @@ export function AdventuresView({
           <button type="button" onClick={() => setEditing("new")} className={smallBtn}>
             + Add one
           </button>
-          {areas.length > 1 && (
-            <select value={inArea} onChange={(e) => pickArea(e.target.value)} className={selectCls} aria-label="Place">
-              <option value="">Everywhere</option>
-              {[
-                { name: "United States", list: areas.filter(isState) },
-                { name: "Other places", list: areas.filter((s) => !isState(s)) },
-              ].map(
-                (g) =>
-                  g.list.length > 0 && (
-                    <optgroup key={g.name} label={g.name}>
-                      {g.list.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </optgroup>
-                  )
-              )}
-            </select>
-          )}
         </div>
-        {here && picking && <CityPicker city={here} onChange={changeCity} />}
 
         {showFilters && (
           <div className="flex flex-col divide-y divide-zinc-200 rounded-md border border-zinc-200 px-3 text-xs dark:divide-zinc-800 dark:border-zinc-800">

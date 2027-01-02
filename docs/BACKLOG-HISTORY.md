@@ -9,6 +9,11 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **One place control on Adventures** (user, Jan 1; replaces the "See what’s near you first" card, the city button and the state
+  dropdown). One button beside the search box says where you are looking ("Near Anchorage", "Colorado", "Where?") and opens one box for
+  a city, state or country (`app/adventures/place-picker.tsx`). States filter as you type (`areasMatching`); a city is looked up only when
+  asked, and becomes the saved city. Choosing a city clears the state. Invitations, Missions and Settings keep `CityPicker`; the
+  lookup itself is shared (`useCitySearch`).
 - **Catching up is lighter, and only when it's needed** (user, Jan 1: "if you only didn't fill things out for the previous day or
   two this can be really annoying"). Unlabeled, and its line in Notifications, open `/catch-up` only when what's unfilled is on more
   than two different days; on one or two they go to the first of them on the calendar, as they did before the page existed, and the

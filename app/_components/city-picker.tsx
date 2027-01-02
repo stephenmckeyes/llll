@@ -29,26 +29,28 @@ function useForgetOldSpots() {
   }, []);
 }
 
-export function CityButton({ city, open, onToggle }: { city: City | null; open: boolean; onToggle: () => void }) {
+export function CityButton({
+  city = null,
+  label,
+  open,
+  onToggle,
+}: {
+  city?: City | null;
+  /** Said instead of the city's name. */
+  label?: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   useForgetOldSpots();
   return (
     <button type="button" onClick={onToggle} aria-expanded={open} className={`${smallBtn} max-w-36 shrink-0 truncate`}>
-      📍 {city ? shortCity(city) : "Set your city"}
+      📍 {label ?? (city ? shortCity(city) : "Set your city")}
     </button>
   );
 }
 
-export function CityPicker({
-  city,
-  onChange,
-  bare = false,
-}: {
-  city: City | null;
-  onChange: (city: City | null) => void;
-  /** No box of its own: it's already in one. */
-  bare?: boolean;
-}) {
-  useForgetOldSpots();
+/** Looking a city up and saving it, for whatever box it's typed in. */
+export function useCitySearch(onChange: (city: City | null) => void) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<City[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,6 +85,61 @@ export function CityPicker({
       onChange(next);
       return null;
     });
+  return {
+    query,
+    // Typing again puts the old matches away.
+    setQuery: (next: string) => {
+      setQuery(next);
+      setResults(null);
+      setError(null);
+    },
+    results,
+    busy,
+    error,
+    find,
+    save,
+  };
+}
+
+export function CityResults({
+  results,
+  busy,
+  onPick,
+}: {
+  results: City[];
+  busy: boolean;
+  onPick: (city: City) => Promise<void>;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+      {results.map((r) => (
+        <li key={r.name}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onPick(r)}
+            className="min-h-11 w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+          >
+            {r.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function CityPicker({
+  city,
+  onChange,
+  bare = false,
+}: {
+  city: City | null;
+  onChange: (city: City | null) => void;
+  /** No box of its own: it's already in one. */
+  bare?: boolean;
+}) {
+  useForgetOldSpots();
+  const { query, setQuery, results, busy, error, find, save } = useCitySearch(onChange);
 
   return (
     <div className={`flex flex-col gap-2 ${bare ? "" : "rounded-md border border-zinc-200 p-3 dark:border-zinc-800"}`}>
@@ -111,20 +168,7 @@ export function CityPicker({
         </button>
       </div>
       {results && (
-        <ul className="flex flex-col divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
-          {results.map((r) => (
-            <li key={r.name}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void save(r)}
-                className="min-h-11 w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
-              >
-                {r.name}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <CityResults results={results} busy={busy} onPick={save} />
       )}
       {error && (
         <p role="alert" className="text-xs text-red-600 dark:text-red-400">

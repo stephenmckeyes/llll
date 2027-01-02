@@ -36,3 +36,10 @@ export function citiesFrom(rows: PlaceRow[]): City[] {
 
 /** The part before the comma, for small buttons. */
 export const shortCity = (c: City): string => c.name.split(",")[0];
+
+/** The states and countries a typed word could mean: ones that start with it first. */
+export function areasMatching(areas: string[], typed: string): string[] {
+  const q = typed.trim().toLowerCase();
+  const starts = areas.filter((a) => a.toLowerCase().startsWith(q));
+  return [...starts, ...areas.filter((a) => !starts.includes(a) && a.toLowerCase().includes(q))];
+}
