@@ -6,7 +6,7 @@ import {
   LIFTS,
   areaStanding,
   bodyWeightOn,
-  enduranceStanding,
+  says,
   formatSet,
   liftFor,
   liftMeaning,
@@ -74,7 +74,28 @@ describe("strength", () => {
     expect(s.level).toBeCloseTo(scoreSet(set("push-up", null, 10), me)!.level);
     expect(s.endurance!).toBeGreaterThan(s.level);
     expect(scoreSet(set("push-up", null, 10), me)!.endurance).toBeNull();
-    expect(enduranceStanding([s], today)?.state).toBe("measured");
+    expect(liftStanding([s], "push-up", today, "muscular")?.state).toBe("measured");
+  });
+  it("one set says something about strength, power and endurance", () => {
+    const heavy = scoreSet(set("bench-press", 100, 5), me)!;
+    expect(says(heavy, "strength")).toMatchObject({ floor: false });
+    for (const q of ["power", "muscular"] as const) {
+      const s = says(heavy, q)!;
+      expect(s.floor).toBe(true);
+      expect(s.level).toBeLessThan(heavy.level);
+    }
+    // A fast lift shows power itself, a light set of many reps doesn't at all.
+    expect(says(scoreSet(set("power-clean", 80, 3), me)!, "power")).toMatchObject({ floor: false });
+    expect(says(scoreSet(set("power-clean", 60, 8), me)!, "power")).toMatchObject({ floor: true });
+    expect(says(scoreSet(set("push-up", null, 30), me)!, "power")).toBeNull();
+  });
+  it("muscular endurance is set by the weakest of push, pull and legs too", () => {
+    const push = set("push-up", null, 30), pull = set("barbell-row", 40, 20), legs = set("squat", 60, 20);
+    expect(strength(score(push), today, "muscular").standing).toBeNull();
+    const all = strength(score(push, pull, legs), today, "muscular");
+    expect(all.standing).toMatchObject({ state: "measured" });
+    // A strength level always comes with at least some endurance.
+    expect(strength(score(set("bench-press", 100, 5), set("barbell-row", 60, 5), set("squat", 120, 5)), today, "muscular").standing?.state).toBe("at_least");
   });
   it("a partly worked area gets a floor below the lift's own level", () => {
     const b = score(set("bench-press", 100, 5));

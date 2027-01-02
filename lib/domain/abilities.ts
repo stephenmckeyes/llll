@@ -11,7 +11,8 @@
 //     running level, only this floor.
 // Rides can't show anaerobic endurance or power: without a power meter, a short
 // one says more about the hill, the wind and the drafting than the rider.
-// Strength and muscular endurance come from lifts instead (strength.ts).
+// Strength and muscular endurance come from lifts instead (strength.ts), and power from
+// both: the best of a sprint and a lift.
 // Pure and computed on read, like levels.ts.
 // ---------------------------------------------------------------------------
 
@@ -28,13 +29,13 @@ import {
 } from "./levels";
 import { rideKm } from "./sports";
 import {
-  TRAIN_ENDURANCE,
-  TRAIN_STRENGTH,
-  enduranceStanding,
+  QUALITIES,
+  liftedPower,
   scoreSets,
   strength,
   type BodyWeight,
   type LiftSet,
+  type ScoredSet,
 } from "./strength";
 
 export type AbilityKey =
@@ -79,10 +80,10 @@ export const ABILITIES: Ability[] = [
     emoji: "⚡",
     covers: "Short, explosive efforts",
     skills: ["sprint"],
-    train: "Short, all-out sprints with full rests, once or twice a week.",
+    train: QUALITIES.power.train,
   },
-  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: ["climbing"], train: TRAIN_ENDURANCE },
-  { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: ["climbing"], train: TRAIN_STRENGTH },
+  { key: "muscular", name: "Muscular endurance", emoji: "🔁", covers: "Lifting the same weight many times", skills: ["climbing"], train: QUALITIES.muscular.train },
+  { key: "strength", name: "Strength", emoji: "🏋️", covers: "Moving heavy things", skills: ["climbing"], train: QUALITIES.strength.train },
   { key: "mobility", name: "Mobility", emoji: "🤸", covers: "Moving freely through a full range", skills: ["climbing"], train: null },
   { key: "balance", name: "Balance", emoji: "🧘", covers: "Staying steady on uneven ground", skills: ["climbing", "skiing"], train: null },
 ];
@@ -153,8 +154,10 @@ export function fitness(results: LevelResult[], lifts: Lifts, today: string): Fi
       a.key === "strength"
         ? str.standing
         : a.key === "muscular"
-          ? enduranceStanding(scored, today)
-          : abilityStanding(results, a.key, today),
+          ? strength(scored, today, "muscular").standing
+          : a.key === "power"
+            ? powerStanding(results, scored, today)
+            : abilityStanding(results, a.key, today),
   }));
   return { all, weakest: weakLink(all.map(({ a, s }) => [a.key, s])), missing: str.missing };
 }
@@ -177,6 +180,12 @@ export function abilityStanding(results: LevelResult[], key: AbilityKey, today: 
     state: !current ? "old" : top.r.estimated ? "estimated" : top.direct ? "measured" : "at_least",
     from: top.r,
   };
+}
+
+/** The best of a sprint and a lift. One from this year beats an old one. */
+export function powerStanding(results: LevelResult[], scored: ScoredSet[], today: string): (AbilityStanding & { best?: ScoredSet }) | null {
+  const both = [abilityStanding(results, "power", today), liftedPower(scored, today)].filter((s) => s !== null);
+  return both.sort((a, b) => Number(a.state === "old") - Number(b.state === "old") || b.exact - a.exact)[0] ?? null;
 }
 
 const TESTED_BY: Partial<Record<AbilityKey, SkillKey>> = {

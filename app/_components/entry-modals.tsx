@@ -29,6 +29,7 @@ import {
   cardioOf,
   formatAnswer,
   formatTarget,
+  restAfter,
   newEntryId,
   planDistUnit,
   scaleBounds,
@@ -473,7 +474,7 @@ function freshSession(plan: WorkoutPlan): Session {
       value: e.target === null ? "" : String(e.target),
       weight: e.weight === null ? "" : trimNum(e.weight),
       done: false,
-      ...(e.type ? { cardio: cardioToDraft(e, planDistUnit(plan), plan.unit, e.type) } : {}),
+      ...(e.type ? { cardio: cardioToDraft(e, planDistUnit(plan), plan.unit, e.type, e.distIn) } : {}),
     }));
   }
   return { startedAt: new Date().toISOString(), sets, extras: [], restEndsAt: null, restTotal: 0 };
@@ -720,15 +721,18 @@ export function WorkoutSessionModal({
 
   async function finish() {
     if (doneCount === 0 && !single && !window.confirm("Nothing is checked off yet. Finish anyway?")) return;
-    const noDistance = exercises.find(
+    // A planned 30 minutes can be done without knowing how far it was.
+    const nothing = exercises.find(
       (e) =>
         e.type &&
-        (session.sets[e.id] ?? []).some(
-          (d) => (d.done || single) && draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type).distanceM === null
-        )
+        (session.sets[e.id] ?? []).some((d) => {
+          if (!d.done && !single) return false;
+          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type, e.distIn);
+          return c.distanceM === null && (c.timeSec === null || !e.timeSec);
+        })
     );
-    if (noDistance) {
-      setError(`Add a distance for ${noDistance.name}.`);
+    if (nothing) {
+      setError(`Add a distance for ${nothing.name}.`);
       return;
     }
     setError(null);
@@ -737,13 +741,13 @@ export function WorkoutSessionModal({
     for (const e of exercises) {
       (session.sets[e.id] ?? []).map((d) => (single ? { ...d, done: true } : d)).forEach((d, i) => {
         if (e.type) {
-          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type);
+          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(plan), plan.unit, e.type, e.distIn);
           sets.push({
             exerciseId: e.id,
             set: i + 1,
             value: null,
             weight: null,
-            done: d.done && c.distanceM !== null,
+            done: d.done && (c.distanceM !== null || c.timeSec !== null),
             ...(d.at ? { at: d.at } : {}),
             ...c,
           });
@@ -802,11 +806,20 @@ export function WorkoutSessionModal({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <div className="mx-auto flex max-w-md flex-col gap-4">
-          {exercises.map((e) => {
+          {exercises.map((e, at) => {
+            const rest = restAfter(exercises, at);
             const isExtra = session.extras.some((x) => x.id === e.id);
             const list = session.sets[e.id] ?? [];
             return (
-              <section key={e.id} className="flex flex-col gap-1.5">
+              <section
+                key={e.id}
+                className={`flex flex-col gap-1.5 ${
+                  e.withNext || exercises[at - 1]?.withNext ? "border-l-4 border-emerald-600 pl-3 dark:border-emerald-500" : ""
+                } ${exercises[at - 1]?.withNext ? "-mt-4 pt-4" : ""}`}
+              >
+                {e.withNext && !exercises[at - 1]?.withNext && (
+                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Superset: a set of each, then rest</p>
+                )}
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="font-semibold">{e.name}</h3>
                   {isExtra ? (
@@ -835,11 +848,12 @@ export function WorkoutSessionModal({
                       value={d.cardio ?? BLANK_CARDIO}
                       distUnit={planDistUnit(plan)}
                       weightUnit={plan.unit}
+                      distIn={e.distIn}
                       onChange={(cardio) =>
                         patchSet(e.id, i, {
                           cardio,
                           // Typing in a time means it's done; ✓ still undoes it.
-                          ...(!d.done && !draftTime(d.cardio ?? BLANK_CARDIO) && draftTime(cardio)
+                          ...(!d.done && !e.timeSec && !draftTime(d.cardio ?? BLANK_CARDIO) && draftTime(cardio)
                             ? { done: true, at: new Date().toISOString() }
                             : {}),
                         })
@@ -847,7 +861,7 @@ export function WorkoutSessionModal({
                     />
                     <button
                       type="button"
-                      onClick={() => toggleDone(e.id, i, e.restSec)}
+                      onClick={() => toggleDone(e.id, i, rest)}
                       aria-pressed={d.done}
                       aria-label={d.done ? `Undo ${e.name}` : `${e.name} done`}
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-lg font-semibold transition-colors ${
@@ -889,7 +903,7 @@ export function WorkoutSessionModal({
                     <span className="flex-1" />
                     <button
                       type="button"
-                      onClick={() => toggleDone(e.id, i, e.restSec)}
+                      onClick={() => toggleDone(e.id, i, rest)}
                       aria-pressed={d.done}
                       aria-label={d.done ? `Undo set ${i + 1}` : `Set ${i + 1} done`}
                       className={`flex h-11 w-11 items-center justify-center rounded-md text-lg font-semibold transition-colors ${
@@ -1041,7 +1055,7 @@ export function EntryDetails({ logged }: { logged: LoggedEntry }) {
                 ? "—"
                 : exercise.type
                   ? done
-                      .map((s) => formatCardio(cardioOf(s), planDistUnit(entry.plan), entry.plan.unit, exercise.type))
+                      .map((s) => formatCardio(cardioOf(s), planDistUnit(entry.plan), entry.plan.unit, exercise.type, exercise.distIn))
                       .join(", ")
                   : done
                     .map((s) =>
@@ -1173,7 +1187,7 @@ function WorkoutEditModal({
           weight: x.weight === null ? "" : trimNum(x.weight),
           done: x.done,
           ...(x.at ? { at: x.at } : {}),
-          ...(e.type ? { cardio: cardioToDraft(x, planDistUnit(entry.plan), entry.plan.unit, e.type) } : {}),
+          ...(e.type ? { cardio: cardioToDraft(x, planDistUnit(entry.plan), entry.plan.unit, e.type, e.distIn) } : {}),
         }));
     }
     return out;
@@ -1191,13 +1205,13 @@ function WorkoutEditModal({
     for (const e of entry.plan.exercises) {
       (rows[e.id] ?? []).forEach((d, i) => {
         if (e.type) {
-          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(entry.plan), entry.plan.unit, e.type);
+          const c = draftToCardio(d.cardio ?? BLANK_CARDIO, planDistUnit(entry.plan), entry.plan.unit, e.type, e.distIn);
           sets.push({
             exerciseId: e.id,
             set: i + 1,
             value: null,
             weight: null,
-            done: d.done && c.distanceM !== null,
+            done: d.done && (c.distanceM !== null || c.timeSec !== null),
             ...(d.at ? { at: d.at } : {}),
             ...c,
           });
@@ -1261,6 +1275,7 @@ function WorkoutEditModal({
                 value={d.cardio ?? BLANK_CARDIO}
                 distUnit={planDistUnit(entry.plan)}
                 weightUnit={entry.plan.unit}
+                distIn={e.distIn}
                 onChange={(cardio) => patch(e.id, i, { cardio, done: true })}
               />
             ) : (

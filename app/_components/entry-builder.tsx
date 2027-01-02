@@ -30,7 +30,7 @@ import {
   type WorkoutPlan,
 } from "@/lib/domain/entries";
 
-import { ExerciseEditor, blankDraft, chip, draftOf, move, toWorkoutPlan, type WorkoutDraft } from "./exercise-editor";
+import { ExerciseEditor, blankDraft, browserUnits, chip, draftOf, move, toWorkoutPlan, type WorkoutDraft } from "./exercise-editor";
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
@@ -190,7 +190,14 @@ export function EntryBuilder({
             <Check on={kind === "form"} set={(on) => setKind(on ? "form" : null)}>
               Form
             </Check>
-            <Check on={kind === "workout"} set={(on) => setKind(on ? "workout" : null)}>
+            <Check
+              on={kind === "workout"}
+              set={(on) => {
+                setKind(on ? "workout" : null);
+                // Nothing measured yet: start in the units this browser uses.
+                if (on && !workout.exercises.some((x) => x.type || x.weight || x.name)) setWorkout({ ...blankDraft(), ...browserUnits() });
+              }}
+            >
               Workout
             </Check>
           </>

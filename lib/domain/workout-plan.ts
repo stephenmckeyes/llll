@@ -64,9 +64,11 @@ export function parseWorkoutPlan(v: unknown): WorkoutPlan | null {
 
 export const sessionName = (s: Pick<Session, "name" | "kind">) => s.name || kindOf(s.kind).name;
 
-/** "Squat 3 × 10 @ 60 kg", one per exercise. */
+/** "Squat 3 × 10 @ 60 kg", one per exercise. The second half of a superset starts with "+". */
 export const exerciseLines = (w: Exercises | null): string[] =>
-  (w?.exercises ?? []).map((e) => `${e.name} ${formatTarget(e, w!.unit, planDistUnit(w!))}`.trim());
+  (w?.exercises ?? []).map((e, i, all) =>
+    `${all[i - 1]?.withNext ? "+ " : ""}${e.name} ${formatTarget(e, w!.unit, planDistUnit(w!))}`.trim()
+  );
 
 // ---- On the calendar -------------------------------------------------------------
 

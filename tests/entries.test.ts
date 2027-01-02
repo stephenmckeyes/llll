@@ -161,7 +161,7 @@ describe("workouts", () => {
 
   it("formatTarget describes the plan", () => {
     expect(formatTarget(plan.exercises[0], "kg")).toBe("3 × 10 @ 60 kg");
-    expect(formatTarget(plan.exercises[1], "kg")).toBe("2 × 45s");
+    expect(formatTarget(plan.exercises[1], "kg")).toBe("2 × 45 s");
   });
 });
 

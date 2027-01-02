@@ -9,6 +9,27 @@ When something on the current page is finished, move its details here, newest fi
 
 ## Finished since the split
 
+- **The workout editor has one layout for everything** (user, Jan 2; replaces a different row of boxes per kind). Sets, how much (reps,
+  seconds, minutes or a distance), how hard (weight, climb or a pack) and rest, always in the same places, with what each is measured in
+  picked right above its box (`exercise-editor.tsx`). One exercise can have its own unit (`distIn`: 200 m sprints among miles) or be
+  planned by time (`timeSec`), and both are optional fields in the saved workout, so old ones read as before. A new exercise copies the
+  last one's type, sets and rest. The name is a box with an arrow that always opens the list (`exercise-name.tsx`). A superset is
+  `withNext` on the first of the two: no rest until both are done (`restAfter`), in the session's timer too.
+- **Strength, power and muscular endurance share one foundation** (user, Jan 2: "they are all measured the same way"). Same sets, same
+  seven areas, same exercises, read three ways (`says` in `lib/domain/strength.ts`). Each rep range measures one and shows a minimum for
+  the others: 1–10 reps strength, fast lifts of 1–5 reps power, over 10 reps endurance. An area or exercise page switches between the
+  three in place (`?as=`). Muscular endurance is now the weakest of push, pull and legs, like strength. Power is the best of a sprint and a
+  lift that is fast or uses the legs.
+- **The top of the calendar** (user, Jan 2; replaces the word "Mission", "‹ 2027" and a row of loose arrows). Your goal is the title, or
+  "Set a goal". Under it one bar for every calendar (`date-bar.tsx`): the date between its arrows, Today only when you're elsewhere,
+  Unlabeled on the right, then Plan and Review beside List and Hours. Friends' calendars and streaks use the same bar.
+- **Find a coach on every level page** (user, Jan 2), in one title component (`LevelTitle` in `coach-link.tsx`), and coming back from a
+  coach goes to that page. On Coaches the three steps are gone, a card opens the full profile, and Message is only there. A coach can take
+  their own card down (0139); clients, chats and plans stay.
+- **A goal and looking for adventures are two things** (user, Jan 2; "Plan it" is gone). Adventures opens with a green panel for your goal
+  and "Find an adventure" under it. What was "mission" in front of people is "goal"; the app is still Mission, and the code still says mission.
+- **Settings:** City and time zone are one page, and so are Calendar and data (user, Jan 2). The old addresses lead to them.
+- **Editing:** "Just this day" and "Every day" are two large cards, and when moving the start moves the end, the end lights up (user, Jan 2).
 - **One place control on Adventures** (user, Jan 1; replaces the "See what’s near you first" card, the city button and the state
   dropdown). One button beside the search box says where you are looking ("Near Anchorage", "Colorado", "Where?") and opens one box for
   a city, state or country (`app/adventures/place-picker.tsx`). States filter as you type (`areasMatching`); a city is looked up only when

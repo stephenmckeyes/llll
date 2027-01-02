@@ -6,7 +6,7 @@ is done, move its details there and delete it from this page.
 
 ## Rules that are easy to break
 
-- **Migrations:** next is **0139**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
+- **Migrations:** next is **0140**. SQL files in `lib/db/migrations/`, applied with `npm run db:apply`.
   Don't use `drizzle-kit generate` (its snapshots are out of sync).
 - **Database functions** start closed (0125): a new one the app calls needs `GRANT EXECUTE ... TO authenticated`, and must
   check `auth.uid()` itself. `is_community_member`, `is_community_leadership`, `has_community_permission`,
@@ -34,7 +34,7 @@ is done, move its details there and delete it from this page.
 - **Overlaps** (`clashes` in `lib/domain/day-hours.ts`) are amber wherever hours are drawn. Amber means nothing else there.
 - **Celebrations:** whatever completes something calls `celebrate()` (`lib/ui/celebrate.ts`), never Missed. Confetti is the default and stays silent.
 - **Look:** trail-map greens are theme variables in globals.css (the `zinc` steps are redefined there),
-  National Park for headings, `trail-top` on a page with a title, `Avatar` for people and groups, `DateField` for the date in a calendar's bar, the `tap` class for small controls, `BackButton` to go back,
+  National Park for headings, `trail-top` on a page with a title, `Avatar` for people and groups, `DateBar` with a `DateField` in it above every calendar (the calendar's own title is your goal), `LevelTitle` (with Find a coach) on every level page, the `tap` class for small controls, `BackButton` to go back,
   `ViewBar` at the bottom of Calendar, Streaks (Day, Week, Month, Custom) and Total View, for friends and groups too, and nothing like it on top.
 - **Location:** the device is never asked where it is (blocked in `next.config.ts` too). Distances go from the one
   city a person saves (`home_cities`, 0124; `readHomeCity`). A pin on an adventure or invitation is that place, not the person.
@@ -88,13 +88,14 @@ is done, move its details there and delete it from this page.
 
 ## Open ideas, by area
 
+- **Gyms as adventures** (wanted): gyms with free weights, with things to do there such as "Squat 400 lb" or "Bench 315".
 - **Adventures:** one adventure done several ways (hike, run, bike); group planning beyond invitations;
   hand-made storyline roads.
 - **Invitations:** saved friend groups, removing someone who joined, attendees seeing who's going; a repeating
   online copy can be an hour off in weeks when two countries change clocks on different dates.
 - **Notifications:** group chat pushes, watched-friend pushes, quiet hours, snooze. True hold-to-complete, a
   Lock Screen widget and dropping "from Mission" on iPhone need a native app.
-- **Workouts and forms:** supersets, effort per set, plate math; conditional questions, edit history, a page
+- **Workouts and forms:** effort per set (RPE) and % of your one-rep max worked out for you (both wanted), plate math; conditional questions, edit history, a page
   of charts with date and tag filters.
 - **Grid:** "2/3 done" per week for "3 times a week"; one column per week for long ranges; other pictures (river
   with dams, a line for numbers, one calendar with dots).

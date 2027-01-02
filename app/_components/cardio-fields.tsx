@@ -2,12 +2,11 @@
 
 // ---------------------------------------------------------------------------
 // The boxes for one run, hike, ride, swim or ski: distance, time, and where they
-// matter climb and pack.
-// Used by the workout builder (planning: no time), a workout session, editing a
-// logged one, /levels, and marking an adventure done.
+// matter climb and pack. Used by a workout session, editing a logged one, /levels,
+// and marking an adventure done. Planning one is in exercise-editor.tsx.
 // ---------------------------------------------------------------------------
 
-import { distUnitOf, hasClimb, type CardioDraft, type CardioType, type DistUnit } from "@/lib/domain/cardio";
+import { distUnitOf, hasClimb, type CardioDraft, type CardioType, type DistIn, type DistUnit } from "@/lib/domain/cardio";
 
 export const CARDIO_NAME: Record<CardioType, string> = { run: "Run", hike: "Hike", bike: "Ride", swim: "Swim", ski: "Ski" };
 
@@ -57,15 +56,15 @@ export function CardioFields({
   onChange,
   distUnit,
   weightUnit,
-  planning = false,
+  distIn,
 }: {
   type: CardioType;
   value: CardioDraft;
   onChange: (v: CardioDraft) => void;
   distUnit: DistUnit;
   weightUnit: "kg" | "lb";
-  /** A plan has no time yet. */
-  planning?: boolean;
+  /** This one's own unit. */
+  distIn?: DistIn;
 }) {
   const field = (key: "dist" | "climb" | "pack", label: string, unit: string) => (
     <Labeled label={label}>
@@ -83,8 +82,8 @@ export function CardioFields({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className="flex flex-wrap gap-x-3 gap-y-2">
-        {field("dist", "Distance", distUnitOf(distUnit, type).name)}
-        {!planning && <TimeBoxes value={value} onChange={(t) => onChange({ ...value, ...t })} />}
+        {field("dist", "Distance", distUnitOf(distUnit, type, distIn).name)}
+        <TimeBoxes value={value} onChange={(t) => onChange({ ...value, ...t })} />
         {hasClimb(type) && field("climb", "Climb", distUnit === "mi" ? "ft" : "m")}
         {type === "hike" && field("pack", "Pack", weightUnit)}
       </div>

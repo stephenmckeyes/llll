@@ -18,7 +18,7 @@ import { canFavorite } from "@/lib/domain/coach-specialties";
 import { healthFor } from "@/lib/domain/health";
 import { isSkillKey } from "@/lib/domain/levels";
 import { stepSkillFor } from "@/lib/domain/steps";
-import { areaFor, liftFor } from "@/lib/domain/strength";
+import { QUALITIES, areaFor, isQuality, liftFor } from "@/lib/domain/strength";
 import { todayInTimeZone } from "@/lib/domain/today-in-time-zone";
 import { workoutLevel } from "@/lib/domain/workout-plan";
 
@@ -32,22 +32,24 @@ import { SkillsView } from "../skills-view";
 import { SleepView } from "../sleep-view";
 import { StepView } from "../step-view";
 import { WorkoutView } from "../workout-view";
-import { AreaView, EnduranceView, LiftView, StrengthView } from "../strength-view";
+import { AreaView, LiftView, StrengthView } from "../strength-view";
 
 export default async function LevelPage({
   params,
   searchParams,
 }: {
   params: Promise<{ key: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
+  searchParams: Promise<{ from?: string | string[]; as?: string | string[] }>;
 }) {
-  const [{ key }, { from }] = await Promise.all([params, searchParams]);
+  const [{ key }, { from, as }] = await Promise.all([params, searchParams]);
   const ability = abilityFor(key);
   const health = healthFor(key);
   const skill = isSkillKey(key) ? key : null;
   const area = areaFor(key);
   const lift = liftFor(key);
   const step = stepSkillFor(key);
+  // The same sets read as strength, power or endurance.
+  const quality = isQuality(as) ? as : "strength";
   if (!ability && !health && !skill && !area && !lift && !step && !["fitness", "workout", "skills", "certificates"].includes(key))
     notFound();
   const { profile } = await requireOnboardedUser();
@@ -59,10 +61,10 @@ export default async function LevelPage({
   if (parent) back = { href: `/levels/${parent.key}`, name: parent.name };
 
   if (step || key === "certificates") back = { href: "/levels/skills", name: "Skills" };
-  if (area) back = { href: "/levels/strength", name: "Strength" };
+  if (area) back = { href: `/levels/${quality}`, name: QUALITIES[quality].short };
   if (lift) {
     const on = (typeof from === "string" ? areaFor(from) : null) ?? areaFor(lift.main[0])!;
-    back = { href: `/levels/${on.key}`, name: on.name };
+    back = { href: `/levels/${on.key}?as=${quality}`, name: on.name };
   }
 
   const favorites = canFavorite(key) ? getFavoriteSkills() : null;
@@ -90,16 +92,14 @@ export default async function LevelPage({
     body = <SkillsView steps={steps} certificates={certificates} todayStr={todayStr} />;
   } else if (skill) {
     body = <SkillView skillKey={skill} results={await getMyLevelResults()} todayStr={todayStr} />;
-  } else if (area || lift || key === "strength" || key === "muscular") {
+  } else if (area || lift || isQuality(key)) {
     const props = { lifts: await getMyLifts(), todayStr };
     body = area ? (
-      <AreaView area={area.key} {...props} />
+      <AreaView area={area.key} quality={quality} {...props} />
     ) : lift ? (
-      <LiftView lift={lift} {...props} />
-    ) : key === "strength" ? (
-      <StrengthView {...props} results={await getMyLevelResults()} />
+      <LiftView lift={lift} quality={quality} {...props} />
     ) : (
-      <EnduranceView {...props} results={await getMyLevelResults()} />
+      <StrengthView quality={isQuality(key) ? key : "strength"} {...props} results={await getMyLevelResults()} />
     );
   } else if (ability) {
     body = <AbilityView abilityKey={ability.key} results={await getMyLevelResults()} todayStr={todayStr} />;

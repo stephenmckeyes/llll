@@ -6,9 +6,13 @@
 //   - A set becomes an estimated one-rep max. Over 10 reps that estimate gets
 //     poor, so the set only proves a floor for strength and counts toward
 //     muscular endurance instead.
+//   - Strength, power and muscular endurance read the same sets, on the same
+//     exercises and areas. Each rep range measures one of them and only proves a
+//     minimum for the others.
 //   - A body weight move lifts a share of your body weight plus what you add.
 //   - An area it only partly works gets a floor ("at least"), never a level.
-//   - Strength is the weakest of push, pull and legs, once all three are known.
+//   - Strength and muscular endurance are the weakest of push, pull and legs, once
+//     all three are known. Power is the best one: it's about the whole body moving fast.
 //
 // Pure and computed on read, like levels.ts.
 // ---------------------------------------------------------------------------
@@ -217,7 +221,33 @@ export type ScoredSet = {
   floor: boolean;
   /** Muscular endurance level: sets over 10 reps only. */
   endurance: number | null;
+  /** The body weight was guessed, on the light side. */
+  guessed: boolean;
 };
+
+/** What the same sets say: how much, how fast, how many times. */
+export type Quality = "strength" | "power" | "muscular";
+export const isQuality = (v: unknown): v is Quality => v === "strength" || v === "power" || v === "muscular";
+/** Lifts that only work when they're done fast, so they show power themselves. */
+const EXPLOSIVE = ["power-clean", "clean-and-jerk", "snatch", "push-press"];
+const FAST_REPS = 5;
+/** The least of one that another proves. Careful on purpose: it only ever reads "at least". */
+const PROVES = { muscular: 0.75, power: 0.6 };
+
+/** One set's level for strength, power or muscular endurance, and whether it only shows a minimum. */
+export function says(s: ScoredSet, q: Quality): { level: number; floor: boolean } | null {
+  if (q === "strength") return { level: s.level, floor: s.floor };
+  if (q === "muscular")
+    return s.endurance !== null
+      ? { level: s.endurance, floor: s.guessed }
+      : s.level * PROVES.muscular >= 2
+        ? { level: s.level * PROVES.muscular, floor: true }
+        : null;
+  // Light sets of many reps say nothing about speed.
+  if (s.endurance !== null) return null;
+  if (EXPLOSIVE.includes(s.lift.key)) return { level: s.level, floor: s.set.reps > FAST_REPS };
+  return s.level * PROVES.power >= 2 ? { level: s.level * PROVES.power, floor: true } : null;
+}
 
 export function scoreSet(set: LiftSet, weights: BodyWeight[]): ScoredSet | null {
   const l = liftFor(set.lift) ?? matchLift(set.lift);
@@ -233,6 +263,7 @@ export function scoreSet(set: LiftSet, weights: BodyWeight[]): ScoredSet | null 
     level: at(Math.min(set.reps, MAX_REPS)),
     floor: long || (l.load === "body" && known === null),
     endurance: long ? at(Math.min(set.reps, 100)) : null,
+    guessed: l.load === "body" && known === null,
   };
 }
 export const scoreSets = (sets: LiftSet[], weights: BodyWeight[]): ScoredSet[] =>
@@ -272,24 +303,27 @@ function best(all: Array<{ s: ScoredSet; level: number; floor: boolean }>, today
   };
 }
 
-export const liftStanding = (scored: ScoredSet[], key: string, today: string) =>
-  best(scored.filter((s) => s.lift.key === key).map((s) => ({ s, level: s.level, floor: s.floor })), today);
+const sayings = (scored: ScoredSet[], q: Quality) =>
+  scored.flatMap((s) => {
+    const x = says(s, q);
+    return x ? [{ s, ...x }] : [];
+  });
 
-export function areaStanding(scored: ScoredSet[], area: Area, today: string): LiftStanding | null {
+export const liftStanding = (scored: ScoredSet[], key: string, today: string, q: Quality = "strength") =>
+  best(sayings(scored.filter((s) => s.lift.key === key), q), today);
+
+export function areaStanding(scored: ScoredSet[], area: Area, today: string, q: Quality = "strength"): LiftStanding | null {
   return best(
-    scored.flatMap((s) =>
-      s.lift.main.includes(area)
-        ? [{ s, level: s.level, floor: s.floor }]
-        : s.lift.part.includes(area) && s.level * PART >= 2
-          ? [{ s, level: s.level * PART, floor: true }]
+    sayings(scored, q).flatMap((x) =>
+      x.s.lift.main.includes(area)
+        ? [x]
+        : x.s.lift.part.includes(area) && x.level * PART >= 2
+          ? [{ ...x, level: x.level * PART, floor: true }]
           : []
     ),
     today
   );
 }
-
-export const enduranceStanding = (scored: ScoredSet[], today: string) =>
-  best(scored.flatMap((s) => (s.endurance === null ? [] : [{ s, level: s.endurance, floor: false }])), today);
 
 const GROUPS: Array<{ name: string; areas: Area[] }> = [
   { name: "a push (such as a bench press or push-ups)", areas: ["chest", "shoulders"] },
@@ -304,16 +338,22 @@ export type Strength = {
   missing: string[];
 };
 
+/** Power from lifts: the best one that's fast or uses the legs, since it's said as a sprint.
+ *  Sprints are added in abilities.ts. */
+export const liftedPower = (scored: ScoredSet[], today: string) =>
+  best(
+    sayings(
+      scored.filter((s) => EXPLOSIVE.includes(s.lift.key) || s.lift.main.some((a) => a === "front-legs" || a === "back-legs")),
+      "power"
+    ),
+    today
+  );
+
 /** Partly worked areas don't count here: a bench press alone can't stand for pulling. */
-export function strength(scored: ScoredSet[], today: string): Strength {
+export function strength(scored: ScoredSet[], today: string, q: "strength" | "muscular" = "strength"): Strength {
   const groups = GROUPS.map((g) => ({
     g,
-    s: best(
-      scored
-        .filter((s) => s.lift.main.some((a) => g.areas.includes(a)))
-        .map((s) => ({ s, level: s.level, floor: s.floor })),
-      today
-    ),
+    s: best(sayings(scored.filter((s) => s.lift.main.some((a) => g.areas.includes(a))), q), today),
   }));
   const missing = groups.filter((x) => !x.s || x.s.state === "old").map((x) => x.g.name);
   if (missing.length > 0) return { standing: null, missing };
@@ -334,17 +374,17 @@ function plates(kg: number, u: LiftUnit): string {
 }
 
 /** What reaches a level on one lift: "185 lb × 5" or "12 reps". */
-export function liftMeaning(l: Lift, level: number, u: LiftUnit, bodyKg: number | null): string {
+export function liftMeaning(l: Lift, level: number, u: LiftUnit, bodyKg: number | null, at = 5): string {
   const need = kgAt(l.like, level) * l.factor;
   if (l.load !== "body") {
     const each = l.load === "each" ? 2 : 1;
-    return `${plates(need / oneRep(1, 5) / each, u)}${each === 2 ? " each" : ""} × 5`;
+    return `${plates(need / oneRep(1, at) / each, u)}${each === 2 ? " each" : ""} × ${at}`;
   }
   const own = (l.body ?? 1) * (bodyKg ?? ASSUMED_BODY_KG);
   const reps = need <= own ? 1 : Math.max(2, Math.ceil((need / own - 1) * 30 - 1e-6));
   // Past 10 reps strength needs weight, not more reps.
   if (reps <= MAX_REPS) return `${reps} ${reps === 1 ? "rep" : "reps"}`;
-  return `${plates(need / oneRep(1, 5) - own, u)} added × 5`;
+  return `${plates(need / oneRep(1, at) - own, u)} added × ${at}`;
 }
 
 /** A level in main lifts: "Squat 285 lb, bench 215 lb, deadlift 335 lb". */
@@ -353,9 +393,15 @@ export function strengthMeaning(level: number, u: LiftUnit): string {
   return `Squat ${once("squat")}, bench ${once("bench")}, deadlift ${once("deadlift")}, once each`;
 }
 
-/** "Squat 185 lb × 20" */
-export const enduranceMeaning = (level: number, u: LiftUnit): string =>
-  `Squat ${plates(kgAt("squat", level) / oneRep(1, 20), u)} × 20`;
+/** "Squat 185 lb × 20", or on one lift just "65 lb × 20" or "34 reps". */
+export function enduranceMeaning(level: number, u: LiftUnit, l?: Lift, bodyKg: number | null = null): string {
+  if (!l) return `Squat ${plates(kgAt("squat", level) / oneRep(1, 20), u)} × 20`;
+  const need = kgAt(l.like, level) * l.factor;
+  if (l.load !== "body") return `${plates(need / oneRep(1, 20) / (l.load === "each" ? 2 : 1), u)}${l.load === "each" ? " each" : ""} × 20`;
+  const own = (l.body ?? 1) * (bodyKg ?? ASSUMED_BODY_KG);
+  const reps = Math.max(MAX_REPS + 1, Math.ceil((need / own - 1) * 30 - 1e-6));
+  return reps <= 100 ? `${reps} reps` : `${plates(need / oneRep(1, 20) - own, u)} added × 20`;
+}
 
 export function formatSet(s: Pick<LiftSet, "reps" | "kg">, l: Lift, u: LiftUnit): string {
   const kg = s.kg ? `${Math.round(toUnit(s.kg, u) * 10) / 10} ${u}` : null;
@@ -363,6 +409,25 @@ export function formatSet(s: Pick<LiftSet, "reps" | "kg">, l: Lift, u: LiftUnit)
   return `${kg ?? "–"}${l.load === "each" ? " each" : ""} × ${s.reps}`;
 }
 
-export const TRAIN_STRENGTH =
-  "Two or three sets of 5 to 8, twice a week. Add a little weight once every rep feels solid.";
-export const TRAIN_ENDURANCE = "Two or three sets of 15 to 25 with short rests, twice a week.";
+/** What builds each one, and which sets measure it. */
+export const QUALITIES: Record<Quality, { name: string; short: string; train: string; counts: string }> = {
+  strength: {
+    name: "Strength",
+    short: "Strength",
+    train: "Two or three sets of 5 to 8, twice a week. Add a little weight once every rep feels solid.",
+    counts: "Sets of 1 to 10 reps measure it. Longer ones show a minimum.",
+  },
+  power: {
+    name: "Power",
+    short: "Power",
+    train: "Three to five sets of 2 to 5 fast reps with full rests: cleans, push presses, jumps or short sprints.",
+    counts: "Sprints and fast lifts of 1 to 5 reps (clean, snatch, push press) measure it. Other heavy sets show a minimum.",
+  },
+  muscular: {
+    name: "Muscular endurance",
+    short: "Endurance",
+    train: "Two or three sets of 15 to 25 with short rests, twice a week.",
+    counts: "Sets of more than 10 reps measure it. Heavier ones show a minimum.",
+  },
+};
+

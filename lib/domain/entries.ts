@@ -17,6 +17,7 @@ import { z } from "zod";
 import {
   CARDIO_LIMITS,
   CARDIO_TYPES,
+  DIST_IN,
   formatCardio,
   toDist,
   type Cardio,
@@ -129,6 +130,12 @@ const exerciseSchema = z.object({
   distanceM: z.number().positive().max(CARDIO_LIMITS.distanceM).nullable().optional(),
   climbM: z.number().min(0).max(CARDIO_LIMITS.climbM).nullable().optional(),
   packKg: z.number().min(0).max(CARDIO_LIMITS.packKg).nullable().optional(),
+  /** Planned by time instead of by distance: "run 30 min". */
+  timeSec: z.number().int().positive().max(CARDIO_LIMITS.timeSec).nullable().optional(),
+  /** The unit its distance was typed in, when it has its own. */
+  distIn: z.enum(DIST_IN).optional(),
+  /** A superset: go straight to the next one, and rest after both. */
+  withNext: z.boolean().optional(),
 });
 export type WorkoutExercise = z.infer<typeof exerciseSchema>;
 
@@ -365,11 +372,19 @@ export function formatTarget(
   distUnit: DistUnit = "km"
 ): string {
   if (e.type) {
-    const each = formatCardio(cardioOf(e), distUnit, unit, e.type);
+    const minutes = e.timeSec ? `${trimNum(e.timeSec / 60)} min` : "";
+    const rest = formatCardio({ ...cardioOf(e), timeSec: null }, distUnit, unit, e.type, e.distIn);
+    const each = [minutes, rest].filter(Boolean).join(", ");
     return e.sets > 1 ? `${e.sets}${each ? ` × ${each}` : "×"}` : each;
   }
   const each =
-    e.target === null ? "" : e.measure === "seconds" ? ` × ${e.target}s` : ` × ${e.target}`;
+    e.target === null
+      ? ""
+      : e.measure === "seconds"
+        ? e.target >= 60 && e.target % 60 === 0
+          ? ` × ${e.target / 60} min`
+          : ` × ${e.target} s`
+        : ` × ${e.target}`;
   const w = e.weight !== null && e.weight > 0 ? ` @ ${trimNum(e.weight)} ${unit}` : "";
   return `${e.sets}${each}${w}`;
 }
@@ -408,6 +423,10 @@ export function summarizeWorkout(entry: WorkoutEntry): Array<{
     return { exercise, setsDone: done.length, topWeight: top, volume, totalValue, distance: meters > 0 ? round2(toDist(meters, planDistUnit(entry.plan))) : null };
   });
 }
+
+/** What happens after a set: straight on to the other half of a superset, or a rest. */
+export const restAfter = (list: WorkoutExercise[], i: number): number =>
+  list[i].withNext && i < list.length - 1 ? 0 : list[i].restSec;
 
 /** Short random id for new fields / exercises (stable once saved). */
 export function newEntryId(prefix: "f" | "x"): string {

@@ -35,14 +35,26 @@ const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
 
 export const toDist = (m: number, u: DistUnit) => (u === "mi" ? m / M_PER_MI : m / 1000);
 
+/** One exercise's own unit, when it isn't the usual one: 200 m sprints among miles. */
+export const DIST_IN = ["m", "km", "mi", "yd"] as const;
+export type DistIn = (typeof DIST_IN)[number];
+const IN: Record<DistIn, { name: string; m: number; digits: number }> = {
+  m: { name: "m", m: 1, digits: 0 },
+  yd: { name: "yd", m: M_PER_YD, digits: 0 },
+  km: { name: "km", m: 1000, digits: 2 },
+  mi: { name: "mi", m: M_PER_MI, digits: 2 },
+};
+
 /** What a distance is typed in: pools are measured in metres or yards. */
-export function distUnitOf(u: DistUnit, type?: CardioType): { name: string; m: number; digits: number } {
+export function distUnitOf(u: DistUnit, type?: CardioType, own?: DistIn | null): { name: string; m: number; digits: number } {
+  if (own) return IN[own];
   if (type === "swim") return u === "mi" ? { name: "yd", m: M_PER_YD, digits: 0 } : { name: "m", m: 1, digits: 0 };
   return { name: u, m: u === "mi" ? M_PER_MI : 1000, digits: 2 };
 }
 
 /** "5.25 mi", "400 m" (short track distances stay in metres). */
-export function formatDist(m: number, u: DistUnit, type?: CardioType): string {
+export function formatDist(m: number, u: DistUnit, type?: CardioType, own?: DistIn | null): string {
+  if (own) return `${round(m / IN[own].m, IN[own].digits).toLocaleString("en-US")} ${own}`;
   if (type === "swim") {
     const d = distUnitOf(u, type);
     return `${Math.round(m / d.m).toLocaleString("en-US")} ${d.name}`;
@@ -79,9 +91,9 @@ function pace(distanceM: number, timeSec: number, u: DistUnit, type?: CardioType
 }
 
 /** "5.25 mi · 42:00 · 8:00/mi · 500 ft up · 20 lb pack" */
-export function formatCardio(c: Cardio, u: DistUnit, weight: "kg" | "lb", type?: CardioType): string {
+export function formatCardio(c: Cardio, u: DistUnit, weight: "kg" | "lb", type?: CardioType, own?: DistIn | null): string {
   const parts: string[] = [];
-  if (c.distanceM) parts.push(formatDist(c.distanceM, u, type));
+  if (c.distanceM) parts.push(formatDist(c.distanceM, u, type, own));
   if (c.timeSec) {
     parts.push(formatClock(c.timeSec));
     const p = c.distanceM ? pace(c.distanceM, c.timeSec, u, type) : null;
@@ -110,10 +122,11 @@ export function cardioToDraft(
   c: Partial<Cardio>,
   u: DistUnit,
   weight: "kg" | "lb",
-  type?: CardioType
+  type?: CardioType,
+  own?: DistIn | null
 ): CardioDraft {
   const t = c.timeSec ?? null;
-  const d = distUnitOf(u, type);
+  const d = distUnitOf(u, type, own);
   return {
     dist: c.distanceM ? String(round(c.distanceM / d.m, d.digits)) : "",
     h: t === null ? "" : String(Math.floor(t / 3600)),
@@ -134,12 +147,18 @@ export function draftTime(d: Pick<CardioDraft, "h" | "m" | "s">): number | null 
   return t > 0 ? Math.min(Math.round(t), CARDIO_LIMITS.timeSec) : null;
 }
 
-export function draftToCardio(d: CardioDraft, u: DistUnit, weight: "kg" | "lb", type?: CardioType): Cardio {
+export function draftToCardio(
+  d: CardioDraft,
+  u: DistUnit,
+  weight: "kg" | "lb",
+  type?: CardioType,
+  own?: DistIn | null
+): Cardio {
   const dist = num(d.dist, 1e6);
   const climb = num(d.climb, 1e6);
   const pack = num(d.pack, 1e4);
   return {
-    distanceM: dist === null ? null : Math.min(round(dist * distUnitOf(u, type).m, 1), CARDIO_LIMITS.distanceM),
+    distanceM: dist === null ? null : Math.min(round(dist * distUnitOf(u, type, own).m, 1), CARDIO_LIMITS.distanceM),
     timeSec: draftTime(d),
     climbM:
       climb === null
